@@ -1,0 +1,293 @@
+.dialog > div:has(> .session-picker) {
+  display: flex;
+  flex-direction: column;
+  height: min(680px, calc(90dvh - 2px));
+  min-height: 240px;
+}
+.session-picker {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-height: 0;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.sp-overview,
+.sp-chip,
+.sp-main,
+.sp-sub,
+.sp-sub > span:first-child,
+.sp-option,
+.sp-more,
+.session-picker footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.sp-overview {
+  color: var(--muted);
+  font-size: 12px;
+  justify-content: space-between;
+}
+.sp-overview b {
+  color: var(--text);
+  white-space: nowrap;
+}
+.sp-selection,
+.sp-tools {
+  display: grid;
+  gap: 8px;
+}
+.sp-selection {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sp-chip {
+  padding: 3px 4px 3px 8px;
+  gap: 6px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 12px;
+}
+.sp-chip.picked {
+  color: var(--text);
+  background: var(--tint);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
+}
+.sp-chip > span,
+.sp-main strong {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 750;
+  width: 20px;
+  height: 20px;
+  background: var(--panel);
+}
+.sp-chip.picked > span,
+.sp-main strong {
+  background: var(--accent);
+  color: var(--panel);
+}
+.sp-chip small {
+  color: var(--accent);
+  font-size: 11px;
+}
+.sp-chip .icon-btn {
+  margin-left: auto;
+  width: 26px;
+  height: 28px;
+}
+.sp-tools {
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 25%);
+}
+.sp-tools label {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+}
+.sp-tools label svg {
+  position: absolute;
+  left: 11px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.sp-tools input[type='search']:not([type='range']) {
+  width: 100%;
+  padding-left: 34px;
+}
+.sp-tools select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.sp-options {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 70px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.sp-option {
+  cursor: pointer;
+  padding: 11px 13px;
+  gap: 11px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 0.14s;
+}
+.sp-option:last-child {
+  border-bottom: none;
+}
+.sp-option:has(input:disabled) {
+  cursor: default;
+  color: var(--muted);
+}
+.sp-option:hover:not(:has(input:disabled)) {
+  background: var(--soft);
+}
+.sp-option.picked {
+  background: color-mix(in srgb, var(--tint) 52%, var(--panel));
+}
+.sp-option:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.sp-option input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+  cursor: inherit;
+}
+.sp-content {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sp-main code,
+.sp-main time,
+.sp-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.sp-main code {
+  max-width: 36%;
+}
+.sp-main time {
+  margin-left: auto;
+  flex: none;
+}
+.sp-main strong {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+}
+.sp-sub {
+  font-size: 12px;
+}
+.sp-sub > span:first-child {
+  flex: none;
+  gap: 4px;
+  color: var(--secondary);
+  font-size: 11px;
+}
+.sp-more {
+  justify-content: center;
+  width: 100%;
+  min-height: 38px;
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.sp-more:hover {
+  background: var(--soft);
+}
+.sp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  padding: 14px;
+  text-align: center;
+  gap: 9px;
+  min-height: 100%;
+}
+.session-picker footer {
+  justify-content: end;
+}
+.session-picker footer .muted {
+  margin-right: auto;
+  font-size: 12px;
+}
+@media (max-width: 570px) {
+  .sp-selection {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .sp-chip {
+    height: 34px;
+  }
+  .sp-main time,
+  .sp-option .avatar,
+  .session-picker footer .muted {
+    display: none;
+  }
+  .sp-main code {
+    margin-left: auto;
+    max-width: 46%;
+    font-size: 10px;
+  }
+  .sp-option {
+    padding: 10px;
+    gap: 10px;
+  }
+  .sp-tools {
+    grid-template-columns: minmax(0, 1fr) 102px;
+    gap: 6px;
+  }
+  .sp-tools select {
+    padding-inline: 6px;
+  }
+  .sp-tools label svg {
+    left: 8px;
+  }
+  .sp-tools input[type='search']:not([type='range']) {
+    padding-inline: 28px 4px;
+  }
+  .session-picker {
+    gap: 10px;
+  }
+  .session-picker footer .btn {
+    padding-inline: 10px;
+  }
+  .sp-overview {
+    font-size: 11.5px;
+    gap: 6px;
+  }
+}
+@media (max-height: 450px) {
+  .dialog > div:has(> .session-picker) {
+    padding: 8px 14px;
+  }
+  .dialog > div:has(> .session-picker) > header {
+    margin-bottom: 5px;
+  }
+  .session-picker {
+    gap: 6px;
+  }
+  .sp-overview {
+    display: none;
+  }
+  .sp-chip {
+    height: 30px;
+  }
+  .sp-option {
+    padding-block: 7px;
+  }
+  .sp-selection {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .sp-tools input[type='search']:not([type='range']),
+  .sp-tools select {
+    padding-block: 5px;
+  }
+  .session-picker footer .btn {
+    height: 32px;
+  }
+  .sp-empty {
+    padding: 6px;
+    gap: 4px;
+  }
+  .sp-empty > svg {
+    display: none;
+  }
+}

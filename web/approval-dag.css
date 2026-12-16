@@ -1,0 +1,347 @@
+.ad-preview {
+  margin-top: 16px;
+  min-width: 0;
+}
+.ad-preview > .between {
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+.ad-preview strong,
+.ad-summary,
+.ad-legend,
+.ad-next,
+.ad-affected button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.ad-preview strong svg,
+.ad-next svg {
+  color: var(--accent);
+}
+.ad-mini {
+  border: 1px solid var(--line);
+  border-radius: var(--graph-radius);
+  padding: 11px 9px;
+}
+.ad-anchor {
+  margin: auto;
+  width: fit-content;
+  position: relative;
+  color: var(--secondary);
+  font-size: 12px;
+  padding: 4px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.ad-anchor:after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  height: 13px;
+  left: 50%;
+  border-left: 1px solid var(--graph-edge);
+}
+.ad-choices {
+  display: flex;
+  gap: 6px;
+  margin-top: 24px;
+}
+.ad-branch {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 2px;
+  gap: 3px;
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 8px;
+  color: var(--text);
+}
+.ad-branch:before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  height: 12px;
+  border-left: 1px solid var(--graph-edge);
+}
+.ad-branch:after {
+  content: '';
+  position: absolute;
+  bottom: calc(100% + 11px);
+  left: -5px;
+  right: -5px;
+  border-top: 1px solid var(--graph-edge);
+}
+.ad-branch:first-child:after {
+  left: 50%;
+}
+.ad-branch:last-child:after {
+  right: 50%;
+}
+.ad-branch small {
+  font-size: 11px;
+  color: var(--secondary);
+}
+.ad-branch svg {
+  color: var(--accent);
+}
+.ad-cancel svg {
+  color: var(--red);
+}
+.ad-clarify svg {
+  color: var(--blue);
+}
+.ad-branch.chosen,
+.ad-branch:hover {
+  border-color: var(--accent);
+  background: var(--tint);
+  color: var(--accent);
+}
+.ad-next {
+  width: 100%;
+  margin-top: 10px;
+  text-align: left;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.ad-next span {
+  flex: 1;
+}
+.ad-next small {
+  font-size: 11px;
+  color: var(--accent);
+}
+.ad-record {
+  margin-top: 9px;
+}
+.ad-receipt {
+  border-left: 3px solid var(--orange);
+  padding: 9px 10px;
+  margin-bottom: 9px;
+  background: var(--soft);
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.ad-receipt span {
+  color: var(--secondary);
+}
+.ad-summary,
+.ad-legend {
+  flex-wrap: wrap;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.ad-summary {
+  gap: 10px 16px;
+  overflow-wrap: anywhere;
+  margin-bottom: 16px;
+}
+.ad-summary strong {
+  color: var(--text);
+  font-size: 14px;
+}
+.ad-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 252px;
+  min-width: 0;
+  background: var(--panel);
+  border-radius: var(--graph-radius);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.ad-map {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.ad-scroll {
+  height: clamp(292px, 51dvh, 528px);
+  overflow: auto;
+  display: grid;
+  align-items: safe center;
+  justify-content: safe center;
+  overscroll-behavior: contain;
+  padding-bottom: 52px;
+}
+.ad-scroll > div {
+  position: relative;
+  overflow: clip;
+}
+.ad-inner {
+  transform-origin: top left;
+  position: relative;
+}
+.ad-inner > svg {
+  position: absolute;
+  inset: 0;
+  fill: var(--graph-edge);
+}
+.ad-inner > svg path {
+  stroke: var(--graph-edge);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  fill: none;
+}
+.ad-inner g.live path {
+  stroke-dasharray: none;
+}
+.ad-inner g.live path,
+.ad-inner g.focused path {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.ad-inner g.live,
+.ad-inner g.focused {
+  fill: var(--accent);
+}
+.ad-node {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  position: absolute;
+  border-radius: var(--graph-radius);
+  padding: 9px 10px;
+  box-shadow: var(--shadow);
+  display: grid;
+  text-align: left;
+  grid-template-columns: 31px minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 7px;
+  font-size: 13px;
+}
+.ad-node > span {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--secondary);
+  height: 31px;
+}
+.ad-node > small {
+  color: var(--secondary);
+  font-size: 11px;
+}
+.ad-node > svg {
+  position: absolute;
+  right: 5px;
+  top: 4px;
+  color: var(--accent);
+}
+.ad-node.live,
+.ad-node.focused,
+.ad-node:hover {
+  border-color: var(--accent);
+}
+.ad-node[aria-pressed='true'] {
+  box-shadow: var(--graph-focus);
+  background: var(--tint);
+}
+.ad-node.focused > span,
+.ad-node.live > span {
+  color: var(--accent);
+  background: var(--panel);
+}
+.ad-zoom {
+  bottom: 12px;
+  left: 14px;
+}
+.ad-inspect {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border-inline-start: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  max-height: clamp(292px, 51dvh, 528px);
+  overflow: auto;
+}
+.ad-inspect h3 {
+  font-size: 16px;
+}
+.ad-inspect small,
+.ad-inspect p,
+.ad-inspect code {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.ad-inspect > .btn {
+  margin-top: auto;
+  flex-shrink: 0;
+  white-space: normal;
+  height: auto;
+  min-height: 36px;
+}
+.ad-affected {
+  overflow: auto;
+  width: 100%;
+}
+.ad-affected button {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 34px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.ad-affected button:hover {
+  color: var(--accent);
+}
+.ad-legend {
+  padding-top: 12px;
+}
+.ad-legend span {
+  border-top: 2px solid var(--accent);
+  width: 22px;
+}
+.ad-legend span + span {
+  border-top: 2px dashed var(--graph-edge);
+  margin-left: 10px;
+}
+.ad-legend p {
+  margin-left: auto;
+}
+@media (max-width: 840px) {
+  .ad-work {
+    display: block;
+  }
+  .ad-scroll {
+    height: clamp(200px, 41dvh, 360px);
+  }
+  .ad-inspect {
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+    padding: 13px;
+    gap: 7px;
+    max-height: 250px;
+  }
+  .ad-legend p {
+    width: 100%;
+  }
+  .ad-inspect > .btn {
+    margin-top: 5px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ad-node,
+  .ad-branch {
+    transition:
+      border-color 0.16s,
+      background 0.16s,
+      box-shadow 0.16s;
+  }
+}

@@ -1,0 +1,341 @@
+{
+  "date": "2026-12-15",
+  "os": "macOS 26.3 arm64",
+  "scope": "Local, synthetic data. Two 2000-sample runs with 12 labels per sample. Before and after refer to builds made at the start and after the changes of this iteration.",
+  "locate": {
+    "timing": "1440 x 900 Chrome, independent sessions, 4 pairs alternating AB BA AB BA. Measure from DOM click on clear filters and locate through two requestAnimationFrame callbacks, ms rounded per trial. No network request included.",
+    "case": "SC-1999. All A replies include 今天, all B replies do not. Filter regressions then stale B. Accept the default for the last B sample. Verify a single write with the correct internal ID, summary focus and the confirmed B entity.",
+    "before": {
+      "twoRafMs": [
+        143,
+        145,
+        147,
+        145
+      ],
+      "medianMs": 145.0,
+      "elements": 14133,
+      "rows": 2000
+    },
+    "after": {
+      "twoRafMs": [
+        16,
+        8,
+        15,
+        17
+      ],
+      "medianMs": 15.5,
+      "elements": 354,
+      "rows": 20
+    }
+  },
+  "browser": {
+    "node": "v25.8.0",
+    "cpu": "Apple M2 Pro",
+    "chrome": "159.0.8154.59",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "rounds": 8,
+    "warmup": 1,
+    "timing": "Event to first matching frame. Gap is the largest interval through two matching frames. index is a reopen on the same report.",
+    "heap": "Forced GC at fresh report (A), after cold close (B), after warm review close (C). coldHeapDelta = B-A, heapDelta = C-B, totalHeapDelta = C-A.",
+    "samplesPerSide": 2000,
+    "tagsPerSample": 12,
+    "results": [
+      {
+        "name": "before",
+        "indexHash": "7809da6c9311",
+        "median": {
+          "coldIndexMs": 99.05,
+          "coldIndexGapMs": 30.3,
+          "indexMs": 81.7,
+          "indexGapMs": 18.65,
+          "searchMs": 5.55,
+          "openReviewMs": 31,
+          "saveAndReturnMs": 94.7,
+          "closeMs": 13.75,
+          "maxFrameGapMs": 18.65,
+          "heapAfterBytes": 9396490,
+          "coldHeapDeltaBytes": 79630,
+          "heapDeltaBytes": 49908,
+          "totalHeapDeltaBytes": 139578
+        },
+        "worstGapMs": {
+          "coldIndex": 31.400000035762787,
+          "index": 19.69999998807907,
+          "warmFlow": 19.69999998807907
+        },
+        "heapAfterEach": [
+          9039568,
+          9184516,
+          9261180,
+          9373012,
+          9419968,
+          9502728,
+          9562508,
+          9625480
+        ]
+      },
+      {
+        "name": "after",
+        "indexHash": "dd4fb013df08",
+        "median": {
+          "coldIndexMs": 82.55,
+          "coldIndexGapMs": 18.1,
+          "indexMs": 80.7,
+          "indexGapMs": 18.05,
+          "searchMs": 5.5,
+          "openReviewMs": 30.9,
+          "saveAndReturnMs": 93.35,
+          "closeMs": 13.75,
+          "maxFrameGapMs": 18.5,
+          "heapAfterBytes": 9404490,
+          "coldHeapDeltaBytes": 79236,
+          "heapDeltaBytes": 49852,
+          "totalHeapDeltaBytes": 130362
+        },
+        "worstGapMs": {
+          "coldIndex": 28.400000035762787,
+          "index": 21.69999998807907,
+          "warmFlow": 21.69999998807907
+        },
+        "heapAfterEach": [
+          9040264,
+          9190252,
+          9265032,
+          9379656,
+          9429324,
+          9529164,
+          9576452,
+          9636924
+        ]
+      }
+    ]
+  },
+  "cpu": {
+    "before": {
+      "environment": {
+        "node": "v25.8.0",
+        "v8": "14.1.146.11-node.20",
+        "platform": "darwin",
+        "release": "25.3.0",
+        "arch": "arm64",
+        "cpu": "Apple M2 Pro"
+      },
+      "clock": "threadCpuUsage",
+      "perSide": 2000,
+      "tagsPerSample": 12,
+      "warmups": 6,
+      "rounds": 32,
+      "repetitions": 2,
+      "sparse": {
+        "decidedSamples": 200,
+        "entityRefs": 200,
+        "jsonBytes": {
+          "original": 381575,
+          "compact": 8038
+        },
+        "medianCpuMs": {
+          "original": 1.513,
+          "compactCold": 17.67,
+          "compactRefresh": 0.444
+        }
+      },
+      "full": {
+        "decidedSamples": 4000,
+        "entityRefs": 8000,
+        "jsonBytes": {
+          "original": 681975,
+          "compact": 166095
+        },
+        "medianCpuMs": {
+          "original": 1.876,
+          "compactCold": 20.23,
+          "compactRefresh": 2.857
+        }
+      }
+    },
+    "after": {
+      "environment": {
+        "node": "v25.8.0",
+        "v8": "14.1.146.11-node.20",
+        "platform": "darwin",
+        "release": "25.3.0",
+        "arch": "arm64",
+        "cpu": "Apple M2 Pro"
+      },
+      "clock": "threadCpuUsage",
+      "perSide": 2000,
+      "tagsPerSample": 12,
+      "warmups": 6,
+      "rounds": 32,
+      "repetitions": 2,
+      "sparse": {
+        "decidedSamples": 200,
+        "entityRefs": 200,
+        "jsonBytes": {
+          "original": 381575,
+          "compact": 8038
+        },
+        "medianCpuMs": {
+          "original": 1.547,
+          "compactCold": 6.596,
+          "compactRefresh": 0.446
+        }
+      },
+      "full": {
+        "decidedSamples": 4000,
+        "entityRefs": 8000,
+        "jsonBytes": {
+          "original": 681975,
+          "compact": 166095
+        },
+        "medianCpuMs": {
+          "original": 1.922,
+          "compactCold": 9.187,
+          "compactRefresh": 2.791
+        }
+      }
+    }
+  },
+  "retentionProbe": {
+    "method": "Separate diagnostic with WeakRef on Response.json results and opened controls. Each pair is [seen, still reachable after forced GC]. Roster is each report A array, rows is the first A sample, summaries is the first summary per opening. Timing excluded.",
+    "before": {
+      "rounds": 24,
+      "afterForcedGcBytes": [
+        8813168,
+        9021908,
+        9186636,
+        9262220,
+        9371712,
+        9415096,
+        9524004,
+        9571192,
+        9624520,
+        9692188,
+        9711772,
+        9727756,
+        9734332,
+        9742780,
+        9766944,
+        9769952,
+        9815004,
+        9821340,
+        9845960,
+        9846856,
+        9857836,
+        9864872,
+        9868740,
+        9870080
+      ],
+      "final": {
+        "round": 24,
+        "documents": 2,
+        "nodes": 899,
+        "jsEventListeners": 427,
+        "afterBytes": 9870080,
+        "reports": [
+          49,
+          1
+        ],
+        "roster": [
+          49,
+          1
+        ],
+        "rows": [
+          49,
+          1
+        ],
+        "indexes": [
+          72,
+          0
+        ],
+        "dialogs": [
+          48,
+          0
+        ],
+        "summaries": [
+          48,
+          0
+        ]
+      },
+      "domNodeMinMax": [
+        899,
+        899
+      ],
+      "listenerMinMax": [
+        427,
+        427
+      ]
+    },
+    "after": {
+      "rounds": 24,
+      "afterForcedGcBytes": [
+        8852212,
+        9065240,
+        9230780,
+        9294020,
+        9407804,
+        9455884,
+        9558940,
+        9609468,
+        9672564,
+        9715188,
+        9766100,
+        9769428,
+        9777004,
+        9787720,
+        9816748,
+        9812488,
+        9849484,
+        9870312,
+        9894872,
+        9905448,
+        9907680,
+        9916272,
+        9918440,
+        9919440
+      ],
+      "final": {
+        "round": 24,
+        "documents": 2,
+        "nodes": 899,
+        "jsEventListeners": 427,
+        "afterBytes": 9919440,
+        "reports": [
+          49,
+          1
+        ],
+        "roster": [
+          49,
+          1
+        ],
+        "rows": [
+          49,
+          1
+        ],
+        "indexes": [
+          72,
+          0
+        ],
+        "dialogs": [
+          48,
+          0
+        ],
+        "summaries": [
+          48,
+          0
+        ]
+      },
+      "domNodeMinMax": [
+        899,
+        899
+      ],
+      "listenerMinMax": [
+        427,
+        427
+      ]
+    }
+  }
+}

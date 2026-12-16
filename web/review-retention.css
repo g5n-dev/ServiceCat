@@ -1,0 +1,135 @@
+.rr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.rr-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 15px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--orange) 9%, var(--panel));
+}
+.rr-head svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--orange);
+}
+.rr-head strong {
+  font-size: 15px;
+}
+.rr-head p,
+.rr small,
+.rr-paid {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.rr-counts,
+.rr-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.rr-counts span:first-child {
+  flex: none;
+  max-width: 100%;
+}
+.rr-counts span:last-child {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.rr-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+  padding-block: 11px;
+  gap: 9px;
+  color: var(--secondary);
+}
+.rr-summary b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: 4px;
+}
+.rr h3 {
+  font-size: 13px;
+  margin: 4px 0 -6px;
+}
+.rr-scroll {
+  max-height: min(32dvh, 260px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.rr-item {
+  padding: 10px 13px;
+}
+.rr-item + .rr-item {
+  border-top: 1px solid var(--line);
+}
+.rr-item div {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 9px;
+  flex-wrap: wrap;
+}
+.rr-item b {
+  min-width: 0;
+}
+.rr-item span {
+  color: var(--secondary);
+}
+.rr-item strong {
+  margin-inline-start: auto;
+}
+.rr-buttons {
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 5px;
+}
+.rr-buttons .btn {
+  white-space: normal;
+  height: auto;
+  min-height: 36px;
+  max-width: 100%;
+}
+@media (max-width: 550px) {
+  .dialog > div:has(> .rr) > header {
+    margin-bottom: 9px;
+  }
+  .rr {
+    gap: 8px;
+  }
+  .rr-head {
+    padding: 9px 10px;
+    gap: 7px;
+  }
+  .rr-head strong {
+    font-size: 14px;
+  }
+  .rr-counts {
+    gap: 1px 8px;
+  }
+  .rr-item {
+    padding: 7px 10px;
+  }
+  .rr-summary {
+    padding-block: 7px;
+    gap: 4px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rr-item strong {
+    margin: 0;
+  }
+  .rr-scroll {
+    max-height: 40dvh;
+  }
+  .rr-buttons .btn {
+    flex: 1 1 auto;
+  }
+}

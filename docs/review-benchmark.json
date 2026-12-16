@@ -1,0 +1,95 @@
+{
+  "node": "v25.8.0",
+  "processor": "Apple M2 Pro",
+  "seedMs": 10619,
+  "dbMiB": 48.6,
+  "coldStats": {
+    "httpMs": [
+      185.2
+    ],
+    "maxTimerGapMs": 19.5
+  },
+  "capacity": {
+    "missions": 1000,
+    "questions": 20000,
+    "bytes": 20151000
+  },
+  "warmStats": {
+    "httpMs": [
+      5.8,
+      4.2,
+      3.6,
+      4.6,
+      5.5
+    ],
+    "maxTimerGapMs": 7.1
+  },
+  "warmHub": {
+    "httpMs": [
+      6.5,
+      6.2,
+      8.3,
+      6.5,
+      7.6
+    ],
+    "maxTimerGapMs": 9.1
+  },
+  "lastDay": {
+    "httpMs": [
+      3.7,
+      2,
+      1.2,
+      1.1,
+      2.4
+    ],
+    "maxTimerGapMs": 5.5
+  },
+  "oneMission": {
+    "httpMs": [
+      2.5,
+      1.2,
+      1,
+      1,
+      1.2
+    ],
+    "maxTimerGapMs": 4.5
+  },
+  "agentStats": {
+    "httpMs": [
+      4.3,
+      2.8,
+      2.6,
+      2.4,
+      2.9
+    ],
+    "maxTimerGapMs": 5.4
+  },
+  "agentHub": {
+    "httpMs": [
+      3.3,
+      3.1,
+      4,
+      3.5,
+      3.3
+    ],
+    "maxTimerGapMs": 5.9
+  },
+  "warmBurst4": {
+    "httpMs": [
+      14.9
+    ],
+    "maxTimerGapMs": 6.7
+  },
+  "coldHub": {
+    "httpMs": [
+      53.6
+    ],
+    "maxTimerGapMs": 52.7
+  },
+  "coldBurst4": {
+    "httpMs": [
+      161.1
+    ],
+    "maxTimerGapMs": 36.8
+  }
+}

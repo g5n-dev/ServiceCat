@@ -1,0 +1,6 @@
+{
+  "name": "servicecat",
+  "version": "1.0.0",
+  "author": { "name": "ServiceCat" },
+  "description": "Draft ServiceCat configuration changes from a manually paired request in Claude Code."
+}

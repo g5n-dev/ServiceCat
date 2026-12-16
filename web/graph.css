@@ -1,0 +1,33 @@
+:root {
+  --graph-surface: color-mix(in srgb, var(--soft) 38%, var(--panel));
+  --graph-dot: color-mix(in srgb, var(--muted) 24%, transparent);
+  --graph-edge: color-mix(in srgb, var(--muted) 74%, var(--line));
+  --graph-focus: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  --graph-radius: 10px;
+}
+.graph-grid {
+  background-color: var(--graph-surface);
+  background-image: radial-gradient(var(--graph-dot) 0.85px, transparent 1px);
+  background-size: 18px 18px;
+}
+.graph-zoom {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  background: var(--panel);
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  color: var(--secondary);
+}
+.graph-zoom .graph-zoom-value {
+  font: 12px var(--mono);
+  width: 44px;
+  min-height: 30px;
+  border-radius: 7px;
+}
+.graph-zoom .graph-zoom-value:hover {
+  background: var(--soft);
+  color: var(--accent);
+}

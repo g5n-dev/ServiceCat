@@ -1,0 +1,6 @@
+dist
+.data
+node_modules
+voice/target
+test-results
+docs/product.md

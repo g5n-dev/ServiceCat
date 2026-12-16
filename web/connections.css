@@ -1,0 +1,27 @@
+.connections article {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+.connections article > div {
+  min-width: 0;
+}
+.connections code {
+  margin: 5px 0;
+}
+.connections article .st-muted {
+  gap: 4px 14px;
+}
+.connection-form > .st-muted {
+  margin-top: -12px;
+}
+.connection-form .st-note h4 {
+  font-size: 13px;
+}
+@media (max-width: 540px) {
+  .connection-form .st-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .connection-form .st-submit .btn {
+    padding-inline: 9px;
+  }
+}

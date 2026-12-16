@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "servicecat": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/bridge.mjs"],
+      "env": {
+        "ANTHROPIC_AUTH_TOKEN": "",
+        "ANTHROPIC_API_KEY": "",
+        "CLAUDE_CODE_OAUTH_TOKEN": ""
+      }
+    }
+  }
+}

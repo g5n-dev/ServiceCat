@@ -1,0 +1,40 @@
+.receipt-review {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  overflow-wrap: anywhere;
+}
+.receipt-review dl {
+  display: grid;
+  grid-template-columns: fit-content(34%) minmax(0, 1fr);
+  gap: 7px 12px;
+  margin: 0;
+  padding: 13px;
+  border-radius: 10px;
+  background: var(--soft);
+  font-size: 12.5px;
+}
+.receipt-review dt,
+.receipt-review small {
+  color: var(--secondary);
+}
+.receipt-review dd {
+  margin: 0;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.receipt-review .receipt-message {
+  max-height: 20dvh;
+  overflow: auto;
+}
+.receipt-review .foot {
+  flex-wrap: wrap;
+}
+.receipt-review .foot .btn {
+  white-space: normal;
+  min-height: 36px;
+  height: auto;
+  padding-block: 7px;
+}
+.receipt-review [role='alert'] {
+  color: var(--red);
+}

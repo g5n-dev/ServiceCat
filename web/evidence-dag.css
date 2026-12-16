@@ -1,0 +1,141 @@
+.ev-graph {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.ev-graph-head,
+.ev-graph-head button,
+.ev-legend,
+.ev-legend span,
+.ev-node strong,
+.ev-graph-extra {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ev-graph-head,
+.ev-legend,
+.ev-graph-extra {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.ev-graph-head button {
+  font-weight: 650;
+}
+.ev-graph-head small,
+.ev-legend,
+.ev-graph-extra > span {
+  font-size: 11px;
+  color: var(--secondary);
+}
+.ev-graph-head small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.ev-graph [data-status='paired'] {
+  --stage: var(--accent);
+}
+.ev-graph [data-status='observed'] {
+  --stage: var(--blue);
+}
+.ev-graph [data-status='missing'] {
+  --stage: var(--dim);
+}
+.ev-graph [data-status='bad'] {
+  --stage: var(--red);
+}
+.ev-legend span:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--stage);
+}
+.ev-graph-canvas {
+  position: relative;
+  margin: 12px 0 3px;
+  border-radius: var(--graph-radius);
+}
+.ev-graph-canvas > svg,
+.ev-graph-canvas > .ev-node {
+  position: absolute;
+}
+.ev-node {
+  background: var(--panel);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--graph-radius);
+  border: 1px solid color-mix(in srgb, var(--stage) 40%, var(--line));
+  box-shadow: var(--shadow);
+  padding: 4px;
+  overflow: hidden;
+  min-width: 0;
+}
+.ev-node strong {
+  max-width: 100%;
+  min-width: 0;
+}
+.ev-node strong span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ev-node svg,
+.ev-node small {
+  color: var(--stage);
+  flex: none;
+}
+.ev-node small {
+  font-size: 11px;
+}
+.ev-node[data-status='missing'] {
+  border-style: dashed;
+  box-shadow: none;
+  color: var(--secondary);
+}
+.ev-node[data-muted='true'] {
+  opacity: 0.65;
+}
+.ev-node[data-status='bad'] {
+  background: color-mix(in srgb, var(--red) 6%, var(--panel));
+}
+.ev-node:is([aria-pressed='true'], :hover, :focus-visible) {
+  background: var(--tint);
+  border-color: var(--accent);
+  opacity: 1;
+  color: var(--accent);
+  box-shadow: var(--graph-focus);
+}
+.ev-graph-extra {
+  margin-top: 10px;
+}
+.ev-graph-extra .ev-node {
+  padding: 6px 12px;
+  max-width: 100%;
+}
+@container evidence (max-width: 980px) {
+  .ev-graph-head small {
+    margin-left: 0;
+  }
+  .ev-node {
+    font-size: 11px;
+  }
+  .ev-node strong {
+    gap: 4px;
+  }
+}
+@container evidence (max-width: 470px) {
+  .ev-graph {
+    padding-inline: 10px;
+  }
+  .ev-node strong svg {
+    display: none;
+  }
+  .ev-node small {
+    font-size: 10px;
+  }
+}

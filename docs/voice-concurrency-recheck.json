@@ -1,0 +1,109 @@
+{
+  "concurrency": 6,
+  "verified": 6,
+  "exactIgnoringPunctuationAndSpaces": 5,
+  "finalEvents": 6,
+  "previewEvents": 13,
+  "cpu": "Apple M2 Pro",
+  "node": "v25.8.0",
+  "model": "Whisper base",
+  "source": "macOS Tingting, PCM16 mono 16 kHz",
+  "frameMs": 20,
+  "endMs": 800,
+  "queueMs": {
+    "min": 0,
+    "median": 64,
+    "max": 402
+  },
+  "providerMs": {
+    "min": 129,
+    "median": 353,
+    "max": 403
+  },
+  "speechEndToFinalMs": {
+    "min": 915,
+    "median": 1249.5,
+    "max": 1521
+  },
+  "limits": "本机回环单批次，独立客户 WebSocket。按语义、实体和业务结果验收，逐字匹配另计。排队仅计 Node 入口等待，识别耗时包括 Rust 内部等待。使用合成语音与本机业务样例，不含真人麦克风、电话网络、回复合成或播放。",
+  "records": [
+    {
+      "phrase": "你好，请帮我查询一下昨天的订单。",
+      "text": "你好,请帮我查询一下昨天的订单。",
+      "exact": true,
+      "intent": "order.query",
+      "status": "completed",
+      "reply": "订单 SC20260518 当前状态为「未发货」。",
+      "events": 24,
+      "previews": 3,
+      "queueMs": 0,
+      "providerMs": 280,
+      "speechEndToFinalMs": 1063
+    },
+    {
+      "phrase": "请帮我取消昨天的订单。",
+      "text": "请帮我取消昨天的订单。",
+      "exact": true,
+      "intent": "order.cancel",
+      "status": "waiting_approval",
+      "reply": "取消订单 · 该操作需人工审批，尚未执行。",
+      "events": 19,
+      "previews": 2,
+      "queueMs": 0,
+      "providerMs": 129,
+      "speechEndToFinalMs": 915
+    },
+    {
+      "phrase": "请帮我查询一下昨天的物流。",
+      "text": "请帮我查询一下昨天的物流。",
+      "exact": true,
+      "intent": "logistics.query",
+      "status": "completed",
+      "reply": "订单 SC20260518 当前状态为「未发货」。",
+      "events": 21,
+      "previews": 2,
+      "queueMs": 0,
+      "providerMs": 403,
+      "speechEndToFinalMs": 1188
+    },
+    {
+      "phrase": "你好，请帮我转人工客服。",
+      "text": "你好,请帮我转人工客户。",
+      "exact": false,
+      "intent": "human.transfer",
+      "status": "completed",
+      "reply": "已转交人工客服。",
+      "events": 22,
+      "previews": 2,
+      "queueMs": 128,
+      "providerMs": 399,
+      "speechEndToFinalMs": 1311
+    },
+    {
+      "phrase": "请问工作时间是多少？",
+      "text": "请问工作时间是多少?",
+      "exact": true,
+      "intent": "knowledge.query",
+      "status": "completed",
+      "reply": "在线客服工作时间为每天 9:00 至 21:00。",
+      "events": 22,
+      "previews": 2,
+      "queueMs": 402,
+      "providerMs": 334,
+      "speechEndToFinalMs": 1521
+    },
+    {
+      "phrase": "昨天的订单我要申请退款。",
+      "text": "昨天的订单我要申请退款。",
+      "exact": true,
+      "intent": "order.refund",
+      "status": "waiting_approval",
+      "reply": "申请退款 · 该操作需人工审批，尚未执行。",
+      "events": 20,
+      "previews": 2,
+      "queueMs": 277,
+      "providerMs": 372,
+      "speechEndToFinalMs": 1437
+    }
+  ]
+}

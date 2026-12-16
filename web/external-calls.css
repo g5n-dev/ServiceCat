@@ -1,0 +1,48 @@
+.ex-calls {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 16px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ex-head,
+.ex-head b {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ex-head select {
+  min-width: 0;
+  max-width: 100%;
+  width: min(240px, 100%);
+  margin-left: auto;
+}
+.ex-head .btn {
+  flex-wrap: wrap;
+}
+.ex-calls p,
+.ex-calls span {
+  color: var(--muted);
+}
+.ex-call {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 0.8fr 0.8fr 1.4fr;
+  align-items: center;
+  gap: 9px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 880px) {
+  .ex-call {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ex-call span:last-child {
+    grid-column: 1/-1;
+  }
+  .ex-head select {
+    margin-left: 0;
+  }
+}

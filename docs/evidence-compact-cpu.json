@@ -1,0 +1,43 @@
+{
+  "command": "node --experimental-transform-types scripts/bench-evidence-compact.ts",
+  "environment": {
+    "node": "v25.8.0",
+    "v8": "14.1.146.11-node.20",
+    "platform": "darwin",
+    "release": "25.3.0",
+    "arch": "arm64",
+    "cpu": "Apple M2 Pro"
+  },
+  "clock": "threadCpuUsage",
+  "perSide": 2000,
+  "tagsPerSample": 12,
+  "warmups": 6,
+  "rounds": 32,
+  "repetitions": 2,
+  "sparse": {
+    "decidedSamples": 200,
+    "entityRefs": 200,
+    "jsonBytes": {
+      "original": 381575,
+      "compact": 8038
+    },
+    "medianCpuMs": {
+      "original": 1.538,
+      "compactCold": 17.655,
+      "compactRefresh": 0.434
+    }
+  },
+  "full": {
+    "decidedSamples": 4000,
+    "entityRefs": 8000,
+    "jsonBytes": {
+      "original": 681975,
+      "compact": 166095
+    },
+    "medianCpuMs": {
+      "original": 1.908,
+      "compactCold": 20.214,
+      "compactRefresh": 2.841
+    }
+  }
+}

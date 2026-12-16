@@ -1,0 +1,47 @@
+.sandbox-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+  background: var(--tint);
+}
+.sandbox-panel [aria-invalid='true'] {
+  border-color: var(--red);
+}
+.sandbox-panel .sandbox-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sandbox-panel .sandbox-switch input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.sandbox-panel small {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.sandbox-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(112px, 35%);
+  gap: 10px;
+}
+.sandbox-panel .field,
+.sandbox-panel select,
+.sandbox-panel textarea {
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 520px) {
+  .sandbox-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

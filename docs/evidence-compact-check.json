@@ -1,0 +1,269 @@
+{
+  "command": "node --experimental-transform-types scripts/verify-evidence-queue.ts",
+  "environment": {
+    "node": "v25.8.0",
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "requests": 98,
+  "samplesPerTaggedRun": 2000,
+  "labelsPerSample": 12,
+  "untaggedControl": 2,
+  "uncompressedUtf8JsonBytes": {
+    "unreviewed": {
+      "confirmed": 120,
+      "withQueue": 372130,
+      "extra": 372010,
+      "compact": 160,
+      "compactMinusConfirmed": 40,
+      "savedVsQueue": 371970,
+      "rows": 4000,
+      "totals": {
+        "unreviewed": 48000,
+        "stale": 0,
+        "confirmed": 0,
+        "ignored": 0
+      }
+    },
+    "untagged": {
+      "confirmed": 65,
+      "withQueue": 76,
+      "extra": 11,
+      "compact": 105,
+      "compactMinusConfirmed": 40,
+      "savedVsQueue": -29,
+      "rows": 0,
+      "totals": {
+        "unreviewed": 0,
+        "stale": 0,
+        "confirmed": 0,
+        "ignored": 0
+      }
+    },
+    "reviewed": {
+      "confirmed": 234354,
+      "withQueue": 602364,
+      "extra": 368010,
+      "compact": 142386,
+      "compactMinusConfirmed": -91968,
+      "savedVsQueue": 459978,
+      "rows": 4000,
+      "totals": {
+        "unreviewed": 15999,
+        "stale": 0,
+        "confirmed": 18001,
+        "ignored": 14000
+      }
+    },
+    "incremental": {
+      "confirmed": 117354,
+      "withQueue": 485364,
+      "extra": 368010,
+      "compact": 109386,
+      "compactMinusConfirmed": -7968,
+      "savedVsQueue": 375978,
+      "rows": 4000,
+      "totals": {
+        "unreviewed": 15999,
+        "stale": 16001,
+        "confirmed": 9002,
+        "ignored": 6998
+      }
+    },
+    "accepted": {
+      "confirmed": 117432,
+      "withQueue": 485442,
+      "extra": 368010,
+      "compact": 109408,
+      "compactMinusConfirmed": -8024,
+      "savedVsQueue": 376034,
+      "rows": 4000,
+      "totals": {
+        "unreviewed": 15999,
+        "stale": 15997,
+        "confirmed": 9005,
+        "ignored": 6999
+      }
+    },
+    "entityChanged": {
+      "confirmed": 78310,
+      "withQueue": 446320,
+      "extra": 368010,
+      "compact": 98291,
+      "compactMinusConfirmed": 19981,
+      "savedVsQueue": 348029,
+      "rows": 4000,
+      "totals": {
+        "unreviewed": 15999,
+        "stale": 17997,
+        "confirmed": 7005,
+        "ignored": 6999
+      }
+    },
+    "restartBA": {
+      "confirmed": 78310,
+      "withQueue": 446320,
+      "extra": 368010,
+      "compact": 98291,
+      "compactMinusConfirmed": 19981,
+      "savedVsQueue": 348029,
+      "rows": 4000,
+      "totals": {
+        "unreviewed": 15999,
+        "stale": 17997,
+        "confirmed": 7005,
+        "ignored": 6999
+      }
+    },
+    "singleA": {
+      "confirmed": 39216,
+      "withQueue": 223226,
+      "extra": 184010,
+      "compact": 49225,
+      "compactMinusConfirmed": 10009,
+      "savedVsQueue": 174001,
+      "rows": 2000,
+      "totals": {
+        "unreviewed": 7999,
+        "stale": 9998,
+        "confirmed": 3003,
+        "ignored": 3000
+      }
+    },
+    "singleB": {
+      "confirmed": 39216,
+      "withQueue": 223226,
+      "extra": 184010,
+      "compact": 49225,
+      "compactMinusConfirmed": 10009,
+      "savedVsQueue": 174001,
+      "rows": 2000,
+      "totals": {
+        "unreviewed": 8000,
+        "stale": 7999,
+        "confirmed": 4002,
+        "ignored": 3999
+      }
+    },
+    "AandUntagged": {
+      "confirmed": 39271,
+      "withQueue": 223281,
+      "extra": 184010,
+      "compact": 49280,
+      "compactMinusConfirmed": 10009,
+      "savedVsQueue": 174001,
+      "rows": 2000,
+      "totals": {
+        "unreviewed": 7999,
+        "stale": 9998,
+        "confirmed": 3003,
+        "ignored": 3000
+      }
+    },
+    "mixed": {
+      "confirmed": 65,
+      "withQueue": 167,
+      "extra": 102,
+      "compact": 105,
+      "compactMinusConfirmed": 40,
+      "savedVsQueue": 62,
+      "rows": 1,
+      "totals": {
+        "unreviewed": 1,
+        "stale": 0,
+        "confirmed": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "localGzipLevel6Bytes": {
+    "unreviewed": {
+      "confirmed": 121,
+      "withQueue": 92723,
+      "extra": 92602,
+      "compact": 150,
+      "compactMinusConfirmed": 29,
+      "savedVsQueue": 92573
+    },
+    "untagged": {
+      "confirmed": 85,
+      "withQueue": 94,
+      "extra": 9,
+      "compact": 114,
+      "compactMinusConfirmed": 29,
+      "savedVsQueue": -20
+    },
+    "reviewed": {
+      "confirmed": 130762,
+      "withQueue": 223498,
+      "extra": 92736,
+      "compact": 57303,
+      "compactMinusConfirmed": -73459,
+      "savedVsQueue": 166195
+    },
+    "incremental": {
+      "confirmed": 65868,
+      "withQueue": 160834,
+      "extra": 94966,
+      "compact": 35227,
+      "compactMinusConfirmed": -30641,
+      "savedVsQueue": 125607
+    },
+    "accepted": {
+      "confirmed": 65911,
+      "withQueue": 160894,
+      "extra": 94983,
+      "compact": 35257,
+      "compactMinusConfirmed": -30654,
+      "savedVsQueue": 125637
+    },
+    "entityChanged": {
+      "confirmed": 44065,
+      "withQueue": 138981,
+      "extra": 94916,
+      "compact": 35067,
+      "compactMinusConfirmed": -8998,
+      "savedVsQueue": 103914
+    },
+    "restartBA": {
+      "confirmed": 44066,
+      "withQueue": 138951,
+      "extra": 94885,
+      "compact": 35006,
+      "compactMinusConfirmed": -9060,
+      "savedVsQueue": 103945
+    },
+    "singleA": {
+      "confirmed": 22371,
+      "withQueue": 69785,
+      "extra": 47414,
+      "compact": 15679,
+      "compactMinusConfirmed": -6692,
+      "savedVsQueue": 54106
+    },
+    "singleB": {
+      "confirmed": 22329,
+      "withQueue": 69655,
+      "extra": 47326,
+      "compact": 15705,
+      "compactMinusConfirmed": -6624,
+      "savedVsQueue": 53950
+    },
+    "AandUntagged": {
+      "confirmed": 22406,
+      "withQueue": 69815,
+      "extra": 47409,
+      "compact": 15714,
+      "compactMinusConfirmed": -6692,
+      "savedVsQueue": 54101
+    },
+    "mixed": {
+      "confirmed": 83,
+      "withQueue": 156,
+      "extra": 73,
+      "compact": 115,
+      "compactMinusConfirmed": 32,
+      "savedVsQueue": 41
+    }
+  }
+}

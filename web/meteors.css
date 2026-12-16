@@ -1,0 +1,238 @@
+.meteor-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  text-align: left;
+}
+.meteor-switch svg,
+.meteor-switch[aria-checked='true'] {
+  color: var(--accent);
+}
+.meteor-switch i {
+  display: inline-flex;
+  width: 31px;
+  height: 18px;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--dim);
+  margin-left: auto;
+}
+.meteor-switch i::after {
+  content: '';
+  background: white;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #1126352e;
+  transition: transform 0.2s;
+}
+.meteor-switch[aria-checked='true'] i {
+  background: var(--accent2);
+}
+.meteor-switch[aria-checked='true'] i::after {
+  transform: translateX(13px);
+}
+.meteor-pref {
+  display: grid;
+  gap: 6px;
+  padding: 13px 16px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.meteor-pref p {
+  color: var(--muted);
+  font-size: 12px;
+  padding-left: 24px;
+}
+.meteors {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  z-index: 2;
+  contain: layout paint;
+}
+.meteor {
+  --tone: var(--accent);
+  --duration: 3.25s;
+  position: absolute;
+  top: 24%;
+  left: max(5%, 50% - 310px);
+  --entry: -1;
+  max-width: min(236px, 84%);
+  width: max-content;
+}
+.meteor.lane-1 {
+  left: auto;
+  right: max(4%, 50% - 316px);
+  top: 38%;
+  --entry: 1;
+}
+.meteor.lane-2 {
+  top: 51%;
+  left: max(9%, 50% - 277px);
+}
+.meteor[data-phase='预测'] {
+  --tone: var(--blue);
+}
+.meteor[data-phase='已撤回'] {
+  --tone: var(--muted);
+  --duration: 1.35s;
+}
+.meteor:is([data-phase='待审批'], [data-phase='待补充'], [data-phase='失败'], [data-phase='已拦截']) {
+  --tone: var(--orange);
+}
+.meteor-path {
+  position: relative;
+  animation: meteor-flight var(--duration) cubic-bezier(0.23, 0.72, 0.22, 1) both;
+}
+.meteor-chip {
+  position: relative;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 8px 13px 8px 10px;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tone) 21%, var(--panel));
+  border-radius: 24px;
+  color: var(--tone);
+  box-shadow:
+    0 4px 16px #0f424312,
+    0 0 22px color-mix(in srgb, var(--tone) 9%, transparent);
+  white-space: nowrap;
+}
+.meteor-chip svg {
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 11%, transparent);
+  stroke-width: 2.3;
+}
+.meteor-chip strong {
+  font-size: 13px;
+  color: var(--text);
+}
+.meteor-chip span,
+.meteor-chip small {
+  font-size: 11px;
+  font-weight: 600;
+}
+.meteor-chip small {
+  font-variant-numeric: tabular-nums;
+}
+.meteor-path i {
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  right: 89%;
+  width: 120px;
+  transform-origin: right center;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--tone) 60%, transparent) 80%,
+    var(--tone)
+  );
+  transform: rotate(18deg);
+  border-radius: 50%;
+  animation: meteor-tail var(--duration) both;
+}
+.lane-1 .meteor-path i {
+  left: 89%;
+  right: auto;
+  transform-origin: left center;
+  transform: rotate(-18deg) scaleX(1);
+  background: linear-gradient(90deg, var(--tone), transparent);
+}
+.meteor-path i:nth-child(2) {
+  top: 28%;
+  width: 68px;
+  height: 1px;
+}
+.meteor-path i:nth-child(3) {
+  top: 65%;
+  width: 84px;
+  height: 1px;
+}
+@keyframes meteor-flight {
+  0% {
+    opacity: 0;
+    transform: translate(calc(var(--entry) * 168px), -56px) scale(0.75);
+  }
+  13% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1.025);
+  }
+  22% {
+    transform: translate(0, 0) scale(1);
+  }
+  79% {
+    opacity: 1;
+    transform: translate(calc(var(--entry) * -6px), -4px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--entry) * -105px), 31px) scale(0.72);
+  }
+}
+@keyframes meteor-tail {
+  0%,
+  99% {
+    opacity: 0;
+  }
+  7%,
+  85% {
+    opacity: 1;
+  }
+  23%,
+  79% {
+    opacity: 0;
+  }
+}
+.conversation {
+  position: relative;
+}
+.meteors-compact {
+  inset: 80px 0 0;
+}
+.meteors-compact .meteor {
+  top: 4px;
+  left: auto;
+  right: 6%;
+  --entry: 1;
+}
+.meteors-compact .meteor.lane-0 {
+  top: 48px;
+  left: 6%;
+  right: auto;
+  --entry: -1;
+}
+@media (max-width: 550px) {
+  .meteor-chip {
+    padding: 6px 10px;
+    gap: 5px;
+  }
+  .meteor-chip strong {
+    font-size: 12px;
+  }
+  .meteor {
+    max-width: 70%;
+  }
+  .meteor.lane-2 {
+    top: 48%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meteor-path,
+  .meteor-path i {
+    animation: none !important;
+  }
+  .meteor-path i {
+    display: none;
+  }
+}

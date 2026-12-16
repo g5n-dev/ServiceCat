@@ -1,0 +1,288 @@
+import { Language } from './i18n'
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
+import { Check, Monitor, Moon, Palette, Sun } from 'lucide-react'
+import { CatColorContext, CatMark, catUrl, type CatColor } from './CatMark'
+import { Modal } from './ui'
+import './preferences.css'
+
+export const skins = [
+  ['emerald', '翡翠', 'Emerald'],
+  ['blue', '海蓝', 'Ocean'],
+  ['violet', '紫罗兰', 'Violet'],
+  ['amber', '琥珀', 'Amber'],
+] as const
+const modes = [
+  ['light', Sun, '浅色', 'Light'],
+  ['dark', Moon, '深色', 'Dark'],
+  ['system', Monitor, '跟随系统', 'System'],
+] as const
+type Preferences = {
+  skin: (typeof skins)[number][0]
+  catColor: CatColor | 'theme'
+  mode: (typeof modes)[number][0]
+  language: 'zh-CN' | 'en'
+}
+type PreferencesValue = Preferences & {
+  dark: boolean
+  saved: boolean
+  update: (change: Partial<Preferences>) => void
+  toggleDark: () => void
+}
+const PreferencesContext = createContext<PreferencesValue | null>(null)
+
+function storageKey(account: string) {
+  return 'servicecat.preferences.v1:' + account
+}
+function readPreferences(account: string): Preferences {
+  function read(key: string) {
+    try {
+      return localStorage.getItem(key)
+    } catch {
+      return null
+    }
+  }
+  const guest = account.slice(0, account.lastIndexOf('/') + 1) + 'guest'
+  for (const name of new Set([account, guest])) {
+    try {
+      const value = JSON.parse(read(storageKey(name)) || 'null') as Preferences | null
+      if (
+        value &&
+        skins.some(([id]) => id === value.skin) &&
+        modes.some(([id]) => id === value.mode) &&
+        (value.language === 'zh-CN' || value.language === 'en')
+      )
+        return {
+          skin: value.skin,
+          catColor: skins.some(([id]) => id === value.catColor) ? value.catColor : 'theme',
+          mode: value.mode,
+          language: value.language,
+        }
+    } catch {
+      /* Ignore obsolete or malformed settings. */
+    }
+  }
+  const old = read('theme')
+  return {
+    skin: 'emerald',
+    catColor: 'theme',
+    mode: old === 'dark' || old === 'light' ? old : 'system',
+    language: 'zh-CN',
+  } satisfies Preferences
+}
+
+const system = window.matchMedia('(prefers-color-scheme: dark)')
+function subscribe(listener: () => void) {
+  system.addEventListener('change', listener)
+  return () => system.removeEventListener('change', listener)
+}
+export function PreferencesProvider({ account, children }: { account: string; children: ReactNode }) {
+  return (
+    <AccountPreferences key={account} account={account}>
+      {children}
+    </AccountPreferences>
+  )
+}
+function AccountPreferences({ account, children }: { account: string; children: ReactNode }) {
+  const [settings, set] = useState<Preferences>(() => readPreferences(account))
+  const [saved, markSaved] = useState(true)
+  const systemDark = useSyncExternalStore(subscribe, () => system.matches)
+  const dark = settings.mode === 'system' ? systemDark : settings.mode === 'dark'
+  const color = settings.catColor === 'theme' ? settings.skin : settings.catColor
+  const key = storageKey(account)
+
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.dataset.theme = dark ? 'dark' : 'light'
+    root.dataset.skin = settings.skin
+    root.lang = settings.language
+  }, [dark, settings.skin, settings.language])
+
+  useLayoutEffect(() => {
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (icon) icon.href = catUrl(color)
+  }, [color])
+
+  useLayoutEffect(() => {
+    try {
+      const value = JSON.stringify(settings)
+      if (localStorage.getItem(key) !== value) localStorage.setItem(key, value)
+      markSaved(true)
+    } catch {
+      markSaved(false)
+    }
+  }, [key, settings])
+  useLayoutEffect(() => {
+    function sync(event: StorageEvent) {
+      if (event.key === key || event.key === null) set(readPreferences(account))
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [account, key])
+
+  const value = useMemo<PreferencesValue>(() => {
+    function update(change: Partial<Preferences>) {
+      set((current) => ({ ...current, ...change }))
+    }
+    return { ...settings, dark, saved, update, toggleDark: () => update({ mode: dark ? 'light' : 'dark' }) }
+  }, [dark, saved, settings])
+  return (
+    <PreferencesContext.Provider value={value}>
+      <CatColorContext.Provider value={color}>
+        <Language.Provider value={settings.language}>{children}</Language.Provider>
+      </CatColorContext.Provider>
+    </PreferencesContext.Provider>
+  )
+}
+
+export function usePreferences() {
+  const value = useContext(PreferencesContext)
+  if (!value) throw new Error('PreferencesProvider is required')
+  return value
+}
+
+export function PreferenceButton() {
+  const [open, show] = useState(false)
+  function close() {
+    show(false)
+  }
+  const { language, skin, catColor, mode, saved, update } = usePreferences()
+  const en = language === 'en'
+  const title = en ? 'Appearance & language' : '外观与语言'
+  const follow = en ? 'Follow theme' : '跟随主题'
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={title}
+        title={title}
+        className="icon-btn pref-trigger"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => show(true)}
+      >
+        <Palette size={18} />
+      </button>
+      {open && (
+        <Modal title={title} width={468} onClose={close}>
+          <div className="pref-panel" translate="no">
+            <div aria-hidden="true" className="pref-preview">
+              <span>
+                <CatMark size={28} />
+              </span>
+              <div>
+                <strong>ServiceCat</strong>
+                <p>{en ? 'How can I help today?' : '您好，今天有什么可以帮您？'}</p>
+              </div>
+              <div>{en ? 'Track my order' : '查一下订单进度'}</div>
+            </div>
+            <fieldset>
+              <legend>{en ? 'Theme color' : '主题色'}</legend>
+              <div className="pref-skins">
+                {skins.map(([id, cn, english]) => (
+                  <label key={id} className="pref-choice" data-skin={id}>
+                    <input
+                      type="radio"
+                      name="skin"
+                      checked={skin === id}
+                      onChange={() => update({ skin: id })}
+                    />
+                    <span className="pref-swatch">{skin === id && <Check size={15} aria-hidden />}</span>
+                    {en ? english : cn}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>{en ? 'ServiceCat icon' : '客服喵图标'}</legend>
+              <div className="pref-icons">
+                <button
+                  type="button"
+                  className="pref-choice"
+                  aria-pressed={catColor === 'theme'}
+                  title={follow}
+                  aria-label={follow}
+                  onClick={() => update({ catColor: 'theme' })}
+                >
+                  {follow}
+                </button>
+                {skins.map(([id, cn, english]) => {
+                  const label = en ? 'ServiceCat · ' + english : '客服喵 · ' + cn
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className="pref-choice"
+                      aria-pressed={catColor === id}
+                      title={label}
+                      aria-label={label}
+                      onClick={() => update({ catColor: id })}
+                    >
+                      <CatMark size={26} color={id} />
+                      {catColor === id && <Check size={13} className="pref-icon-check" aria-hidden />}
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>{en ? 'Appearance' : '显示模式'}</legend>
+              <div className="pref-modes">
+                {modes.map(([id, Icon, cn, english]) => (
+                  <label key={id} className="pref-choice">
+                    <input
+                      type="radio"
+                      name="mode"
+                      checked={mode === id}
+                      onChange={() => update({ mode: id })}
+                    />
+                    <Icon size={15} aria-hidden />
+                    {en ? english : cn}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>{en ? 'Language' : '界面语言'}</legend>
+              <div className="pref-languages">
+                {(['zh-CN', 'en'] as const).map((id) => (
+                  <label key={id} className="pref-choice" lang={id}>
+                    <input
+                      type="radio"
+                      name="language"
+                      checked={language === id}
+                      onChange={() => update({ language: id })}
+                    />
+                    {id === 'en' ? 'English' : '简体中文'}
+                    {language === id && <Check size={15} aria-hidden />}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <footer>
+              <small role="status">
+                {saved
+                  ? en
+                    ? 'Saved in this browser'
+                    : '已保存在此浏览器中'
+                  : en
+                    ? 'Storage unavailable. Changes are temporary.'
+                    : '浏览器存储不可用，本次更改仅临时生效。'}
+              </small>
+              <button type="button" className="btn primary" onClick={close}>
+                {en ? 'Done' : '完成'}
+              </button>
+            </footer>
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}

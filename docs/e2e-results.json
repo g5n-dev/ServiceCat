@@ -1,0 +1,1815 @@
+{
+  "date": "2026-12-15",
+  "command": "npm run rust:verify && npm run rust:coverage:check && npm run build && npm test && npm run test:coverage:server && npm run test:coverage:assistant && npm run verify:interactions && npm run verify:layout && npm run voice:verify && npm run voice:verify -- --customer",
+  "scope": "分步执行。SERVICECAT_TEST_VOICE=1 和 SERVICECAT_TEST_OLLAMA=1，独立工作区使用本机 Rust 语音服务。Chrome 使用三个隔离分片，耗时来自 Playwright JSON。本轮复测统计、Node、Chrome 和布局。Rust、虚拟麦克风、运营助手个人套餐实测、计时器及其他专项检查沿用前次记录，本轮没有调用付费云模型。",
+  "rust": {
+    "passed": 112,
+    "failed": 0,
+    "ignored": 0,
+    "clippy": "passed",
+    "format": "passed",
+    "targets": {
+      "CPU": 112,
+      "Metal": 112
+    },
+    "unit": 96,
+    "process": 16,
+    "coverage": {
+      "kind": "CPU debug executable lines",
+      "hit": 1052,
+      "lines": 1052,
+      "percent": 100
+    },
+    "report": "rust-results.json"
+  },
+  "node": {
+    "passed": 391,
+    "skipped": 0,
+    "failed": 0,
+    "serverCoverage": {
+      "lines": 97.79,
+      "branches": 92.81,
+      "functions": 96.09
+    },
+    "assistantCoverage": {
+      "lines": 100.0,
+      "branches": 94.29,
+      "functions": 98.18
+    }
+  },
+  "chrome": {
+    "passed": 243,
+    "skipped": 0,
+    "failed": 0,
+    "shards": [
+      {
+        "passed": 82,
+        "elapsed": "3.4m"
+      },
+      {
+        "passed": 82,
+        "elapsed": "3.0m"
+      },
+      {
+        "passed": 79,
+        "elapsed": "3.0m"
+      }
+    ],
+    "scenarios": [
+      {
+        "file": "tests/admin.spec.ts",
+        "scenario": "管理员创建坐席、校验密码一致性、停用和启用账户",
+        "result": "passed",
+        "seconds": 2.106
+      },
+      {
+        "file": "tests/admin.spec.ts",
+        "scenario": "洞察可以查看示例来源、按归因筛选并打开空白规则草稿",
+        "result": "passed",
+        "seconds": 0.941
+      },
+      {
+        "file": "tests/admin.spec.ts",
+        "scenario": "单价和预算更新并重新加载，最后恢复测试工作空间",
+        "result": "passed",
+        "seconds": 1.247
+      },
+      {
+        "file": "tests/admin.spec.ts",
+        "scenario": "声学参数与语义词表支持场景验证、冲突拦截、持久化和恢复默认",
+        "result": "passed",
+        "seconds": 0.499
+      },
+      {
+        "file": "tests/annotation-stats.spec.ts",
+        "scenario": "按员工统计有效答题和独立裁决，未揭盲的票不显示，名单下钻经返回恢复，坐席只能查本人",
+        "result": "passed",
+        "seconds": 2.834
+      },
+      {
+        "file": "tests/annotation-stats.spec.ts",
+        "scenario": "连续标注支持键盘跳回、两键归因和下一组；每位评审每题只计一次",
+        "result": "passed",
+        "seconds": 1.089
+      },
+      {
+        "file": "tests/attachments.spec.ts",
+        "scenario": "员工会话的附件通过订阅链接按需下载，刷新后仍与上传字节一致",
+        "result": "passed",
+        "seconds": 1.388
+      },
+      {
+        "file": "tests/badcases.spec.ts",
+        "scenario": "从事件还原历史轮次，手动复测和修正，正式用例与重复收录互联",
+        "result": "passed",
+        "seconds": 2.573
+      },
+      {
+        "file": "tests/badcases.spec.ts",
+        "scenario": "窄屏英文编辑器可用，远端编辑冲突保护本地内容",
+        "result": "passed",
+        "seconds": 1.29
+      },
+      {
+        "file": "tests/badcases.spec.ts",
+        "scenario": "从轮次、会话和事件取消收录后回到来源，直接打开链接则回列表",
+        "result": "passed",
+        "seconds": 3.639
+      },
+      {
+        "file": "tests/cards.spec.ts",
+        "scenario": "物流卡支持实时字段绑定、修改进度、拖动排序、复制、删除与恢复模板",
+        "result": "passed",
+        "seconds": 1.012
+      },
+      {
+        "file": "tests/cards.spec.ts",
+        "scenario": "保存知识卡草稿、发布到访客会话、停用后保留历史消息卡片",
+        "result": "passed",
+        "seconds": 2.715
+      },
+      {
+        "file": "tests/cards.spec.ts",
+        "scenario": "手机卡片画布和属性面板可以切换，预览进度与字段不超出可视宽度",
+        "result": "passed",
+        "seconds": 0.409
+      },
+      {
+        "file": "tests/challenge-lifecycle.spec.ts",
+        "scenario": "单人评测仅转派未交题，坐席只见自己的任务，终止后刷新仍停止收票",
+        "result": "passed",
+        "seconds": 3.192
+      },
+      {
+        "file": "tests/challenge-review.spec.ts",
+        "scenario": "同一漏识别从三列分发，双人独立作答、回访跳题、分歧裁决和 Badcase 人工收录",
+        "result": "passed",
+        "seconds": 4.943
+      },
+      {
+        "file": "tests/challenge-review.spec.ts",
+        "scenario": "窄屏从轮次观测只分发匹配项，核对上文，待复核经裁决不奖励积分",
+        "result": "passed",
+        "seconds": 2.181
+      },
+      {
+        "file": "tests/compare-attention.spec.ts",
+        "scenario": "内容一致也标明问题列，差异与需关注互斥，分发包含整行且跳过缺轮",
+        "result": "passed",
+        "seconds": 1.52
+      },
+      {
+        "file": "tests/compare-attention.spec.ts",
+        "scenario": "对比只渲染首批行时，分发仍包含后续轮次且不超过初始选择上限",
+        "result": "passed",
+        "seconds": 0.897
+      },
+      {
+        "file": "tests/connection-binding.spec.ts",
+        "scenario": "HTTP 能力绑定只存相对路径，更换连接器与解除绑定均不转发旧令牌",
+        "result": "passed",
+        "seconds": 5.233
+      },
+      {
+        "file": "tests/connection-binding.spec.ts",
+        "scenario": "MCP 与 A2A 分协议绑定及发现，试调使用固定端点，卡片不得替换地址",
+        "result": "passed",
+        "seconds": 2.496
+      },
+      {
+        "file": "tests/connection-recovery.spec.ts",
+        "scenario": "首次获取身份遇到临时故障，不误退登录，自动恢复原链接",
+        "result": "passed",
+        "seconds": 1.564
+      },
+      {
+        "file": "tests/connection-recovery.spec.ts",
+        "scenario": "移动端断连保留草稿，手动重连补齐离线期间的消息，不刷新页面",
+        "result": "passed",
+        "seconds": 0.514
+      },
+      {
+        "file": "tests/connection-recovery.spec.ts",
+        "scenario": "访问不存在的租户时说明原因，不展示登录或反复请求",
+        "result": "passed",
+        "seconds": 0.191
+      },
+      {
+        "file": "tests/connection-recovery.spec.ts",
+        "scenario": "事件流无声断开时自动重连，有心跳或有效增量时保持连接",
+        "result": "passed",
+        "seconds": 0.657
+      },
+      {
+        "file": "tests/connection-recovery.spec.ts",
+        "scenario": "后台冻结不反复重连，回到前台后恢复心跳检查",
+        "result": "passed",
+        "seconds": 1.127
+      },
+      {
+        "file": "tests/connection-recovery.spec.ts",
+        "scenario": "损坏的快照、增量和 token 不覆盖当前页面，逐次重新获取快照",
+        "result": "passed",
+        "seconds": 0.907
+      },
+      {
+        "file": "tests/connection-recovery.spec.ts",
+        "scenario": "只有心跳没有首个快照时保留握手时限，重连成功后再显示工作空间",
+        "result": "passed",
+        "seconds": 0.659
+      },
+      {
+        "file": "tests/connection-reuse.spec.ts",
+        "scenario": "通过界面创建共享连接器，两个函数分别授权并触发，修改一次连接器后同时换到新地址和凭据",
+        "result": "passed",
+        "seconds": 6.996
+      },
+      {
+        "file": "tests/connections.spec.ts",
+        "scenario": "管理员轮换连接器凭据、切换认证并清除，真实本地 HTTP 请求只携带当前凭据",
+        "result": "passed",
+        "seconds": 5.094
+      },
+      {
+        "file": "tests/connections.spec.ts",
+        "scenario": "窄屏管理 MCP 与 A2A 端点，显示引用、停用和重新启用，解除关联后才可删除",
+        "result": "passed",
+        "seconds": 4.784
+      },
+      {
+        "file": "tests/connector-setup.spec.ts",
+        "scenario": "管理员从 A2A 发现、试调、授权和意图映射到会话审批，GET 草稿试调不保存",
+        "result": "passed",
+        "seconds": 5.89
+      },
+      {
+        "file": "tests/connector-setup.spec.ts",
+        "scenario": "MCP 从发现工具到 Schema 校验、确认试调和保存，试调不落库",
+        "result": "passed",
+        "seconds": 1.785
+      },
+      {
+        "file": "tests/copilot-local.spec.ts",
+        "scenario": "本机模型在当前上线页生成门禁建议，仅人工确认后保存",
+        "result": "passed",
+        "seconds": 1.595
+      },
+      {
+        "file": "tests/copilot.spec.ts",
+        "scenario": "窄屏配对可取消，配对码不可复用，管理员确认后只填入上线门禁草稿",
+        "result": "passed",
+        "seconds": 5.258
+      },
+      {
+        "file": "tests/copilot.spec.ts",
+        "scenario": "模型接入引导到运营助手，不传递套餐密钥，剪贴板写入失败可手动复制",
+        "result": "passed",
+        "seconds": 1.233
+      },
+      {
+        "file": "tests/copilot.spec.ts",
+        "scenario": "通知、候选策略和质检建议分别进入目标编辑器，不自动保存或试发",
+        "result": "passed",
+        "seconds": 8.307
+      },
+      {
+        "file": "tests/copilot.spec.ts",
+        "scenario": "运营可接收建议但不能填入管理员门禁，坐席和客户看不到运营助手",
+        "result": "passed",
+        "seconds": 4.755
+      },
+      {
+        "file": "tests/copilot.spec.ts",
+        "scenario": "取消配对后迟到的建议不可填入草稿，原始需求可用于下一次配对",
+        "result": "passed",
+        "seconds": 3.887
+      },
+      {
+        "file": "tests/copilot.spec.ts",
+        "scenario": "生成回执中断后手动重试保留需求，新指令替换旧授权，异处重新配对后可恢复编辑",
+        "result": "passed",
+        "seconds": 4.202
+      },
+      {
+        "file": "tests/copilot.spec.ts",
+        "scenario": "轮询暂时中断后收到只读指引，修改需求再填入建议，前进后退互不覆盖同页未保存草稿",
+        "result": "passed",
+        "seconds": 5.902
+      },
+      {
+        "file": "tests/copilot.spec.ts",
+        "scenario": "取消失败后收起再打开不接收旧建议，取消回执丢失可再次确认撤销",
+        "result": "passed",
+        "seconds": 2.641
+      },
+      {
+        "file": "tests/copilot.spec.ts",
+        "scenario": "前次剪贴板授权迟到，不隐藏当前配对的手动复制指令",
+        "result": "passed",
+        "seconds": 0.69
+      },
+      {
+        "file": "tests/date-fields.spec.ts",
+        "scenario": "自定义日期按本地日历天筛选轮次与实验，支持单边、纠错、清除和返回",
+        "result": "passed",
+        "seconds": 2.505
+      },
+      {
+        "file": "tests/date-fields.spec.ts",
+        "scenario": "320 像素下四套皮肤的明暗日期控件可操作，切至英文保持日期、样式和键盘焦点",
+        "result": "passed",
+        "seconds": 4.376
+      },
+      {
+        "file": "tests/date-fields.spec.ts",
+        "scenario": "运营和标注统计沿用预设时段，窄屏可切换",
+        "result": "passed",
+        "seconds": 0.858
+      },
+      {
+        "file": "tests/date-fields.spec.ts",
+        "scenario": "桌面日历可翻月、从闰日用方向键跨月并确认，取消时还原触发按钮焦点",
+        "result": "passed",
+        "seconds": 0.913
+      },
+      {
+        "file": "tests/date-fields.spec.ts",
+        "scenario": "日历两端互相约束，允许同日、单侧清空并选择本地今天",
+        "result": "passed",
+        "seconds": 1.015
+      },
+      {
+        "file": "tests/date-fields.spec.ts",
+        "scenario": "320 × 568 窄屏桌面日历完整显示六周，弹层跟随明暗主题",
+        "result": "passed",
+        "seconds": 1.711
+      },
+      {
+        "file": "tests/date-fields.spec.ts",
+        "scenario": "英文日历支持快捷键翻年和点击外部关闭，不改写输入值",
+        "result": "passed",
+        "seconds": 0.939
+      },
+      {
+        "file": "tests/date-fields.spec.ts",
+        "scenario": "沿用原生日期输入，不叠加第二个日历按钮",
+        "result": "passed",
+        "seconds": 0.656
+      },
+      {
+        "file": "tests/delivery-resilience.spec.ts",
+        "scenario": "工作台与语音文字输入遇到挂起请求时释放发送锁，原稿、回执保留到手动重试",
+        "result": "passed",
+        "seconds": 0.899
+      },
+      {
+        "file": "tests/delivery-resilience.spec.ts",
+        "scenario": "访客和坐席双方在响应挂起后都能手动重试，已落库的消息只出现一次",
+        "result": "passed",
+        "seconds": 1.325
+      },
+      {
+        "file": "tests/delivery-resilience.spec.ts",
+        "scenario": "已收到服务端回执且任务仍在执行时延长等待，不自动重放或中断",
+        "result": "passed",
+        "seconds": 2.809
+      },
+      {
+        "file": "tests/desk-continuity.spec.ts",
+        "scenario": "访客转人工待确认时阻止重复开单，回到历史会话后恢复对应草稿和附件",
+        "result": "passed",
+        "seconds": 2.313
+      },
+      {
+        "file": "tests/desk-continuity.spec.ts",
+        "scenario": "坐席发送中切换客户再返回，发送锁不会丢失，失败后可原样重试",
+        "result": "passed",
+        "seconds": 2.735
+      },
+      {
+        "file": "tests/desk-continuity.spec.ts",
+        "scenario": "坐席暂停操作晚返回时不会把正在接待的另一位客户切走",
+        "result": "passed",
+        "seconds": 2.18
+      },
+      {
+        "file": "tests/desk-continuity.spec.ts",
+        "scenario": "服务端已收消息但响应丢失，双方重试仅落一条，主动再发同文仍算新消息",
+        "result": "passed",
+        "seconds": 2.187
+      },
+      {
+        "file": "tests/desk-continuity.spec.ts",
+        "scenario": "访客首次建会话响应丢失后重试沿用原请求，发新消息不重复建单",
+        "result": "passed",
+        "seconds": 1.715
+      },
+      {
+        "file": "tests/desk-continuity.spec.ts",
+        "scenario": "访客发送等待中可切换咨询，旧响应不能清空新输入，暂停并恢复后仍可发送",
+        "result": "passed",
+        "seconds": 2.287
+      },
+      {
+        "file": "tests/desk-continuity.spec.ts",
+        "scenario": "访客消息已送达但确认丢失，坐席结束会话后重试不会跨会话重复发送",
+        "result": "passed",
+        "seconds": 2.066
+      },
+      {
+        "file": "tests/desk-continuity.spec.ts",
+        "scenario": "按键搜索不会抢焦点，手机坐席来回切换后附件与多行草稿按客户隔离",
+        "result": "passed",
+        "seconds": 2.58
+      },
+      {
+        "file": "tests/desk.spec.ts",
+        "scenario": "同一浏览器的访客与坐席独立登录，接管后可双向回复并暂停、恢复、结束",
+        "result": "passed",
+        "seconds": 2.105
+      },
+      {
+        "file": "tests/entry-setup.spec.ts",
+        "scenario": "管理员在独立租户启用对外服务，四类调用示例可用，密钥只显示一次、更换和关闭立即生效",
+        "result": "passed",
+        "seconds": 4.42
+      },
+      {
+        "file": "tests/evidence-audio.spec.ts",
+        "scenario": "双轨录音导入拒绝坏文件，重新选取声道并测量，刷新和重复上传不增加样本",
+        "result": "passed",
+        "seconds": 2.52
+      },
+      {
+        "file": "tests/evidence-import.spec.ts",
+        "scenario": "跨系统评测导入支持手动映射、受控 AI 建议、自定义指标、复用方案与冲突阻止",
+        "result": "passed",
+        "seconds": 5.697
+      },
+      {
+        "file": "tests/evidence-labels.spec.ts",
+        "scenario": "意图标准答案与 AI 打标按指定意图生效，低置信结果可人工复核并回溯",
+        "result": "passed",
+        "seconds": 2.617
+      },
+      {
+        "file": "tests/evidence-report.spec.ts",
+        "scenario": "跨批次 AI 仅在确认范围后调用，人工确认才重算，交换后可撤销，移动端可查依据",
+        "result": "passed",
+        "seconds": 1.638
+      },
+      {
+        "file": "tests/evidence-report.spec.ts",
+        "scenario": "空库示例仅读、写入密钥只显示一次、撤销和删除批次有确认",
+        "result": "passed",
+        "seconds": 1.885
+      },
+      {
+        "file": "tests/evidence-report.spec.ts",
+        "scenario": "会话对比进入分层评测，导入的观测可定位到原始轮次",
+        "result": "passed",
+        "seconds": 1.528
+      },
+      {
+        "file": "tests/evidence-report.spec.ts",
+        "scenario": "图谱覆盖所有评测层，跳转到回复质检，模型评分需授权且能追溯",
+        "result": "passed",
+        "seconds": 1.065
+      },
+      {
+        "file": "tests/evidence-rules.spec.ts",
+        "scenario": "分层评测规则按配对 P95 判定，快照可对比，恢复旧规则产生新版本",
+        "result": "passed",
+        "seconds": 2.532
+      },
+      {
+        "file": "tests/evidence-rules.spec.ts",
+        "scenario": "发布冲突可保留草稿并核对新版本，批次更新会阻止旧结果入库",
+        "result": "passed",
+        "seconds": 1.494
+      },
+      {
+        "file": "tests/evidence-rules.spec.ts",
+        "scenario": "仅发布回复检查时保留规则和版本，但不误报批次门槛结果",
+        "result": "passed",
+        "seconds": 1.278
+      },
+      {
+        "file": "tests/experiment-loop.spec.ts",
+        "scenario": "实验命名、历史直链和跨实验对比，排除增删改的样本，重评保留原报告",
+        "result": "passed",
+        "seconds": 2.095
+      },
+      {
+        "file": "tests/experiment-loop.spec.ts",
+        "scenario": "自动质检只读预演、保存与运行，待标注排除，人工标注后复测并定位原轮",
+        "result": "passed",
+        "seconds": 4.755
+      },
+      {
+        "file": "tests/experiment-loop.spec.ts",
+        "scenario": "超过 20 份后仍可带入旧参数、定位复测记录，草稿未保存不执行",
+        "result": "passed",
+        "seconds": 2.679
+      },
+      {
+        "file": "tests/flow-save.spec.ts",
+        "scenario": "新流程保存期间的修改会保留到回退和再次保存，刷新后展示新版",
+        "result": "passed",
+        "seconds": 1.794
+      },
+      {
+        "file": "tests/flow-save.spec.ts",
+        "scenario": "保存响应迟到不会把已切换的新流程改回旧流程",
+        "result": "passed",
+        "seconds": 1.693
+      },
+      {
+        "file": "tests/flow-save.spec.ts",
+        "scenario": "已有流程保存时离开并返回，迟到的回执更新基线但不会丢失后续可撤销的编辑",
+        "result": "passed",
+        "seconds": 1.486
+      },
+      {
+        "file": "tests/graph-style.spec.ts",
+        "scenario": "四种皮肤与明暗切换同步更新星图、流程图和评测链路的底色、缩放与激活态",
+        "result": "passed",
+        "seconds": 3.501
+      },
+      {
+        "file": "tests/graph-style.spec.ts",
+        "scenario": "三处下拉框支持聚焦、实际展开、键盘选择与退出，小屏不越界",
+        "result": "passed",
+        "seconds": 3.978
+      },
+      {
+        "file": "tests/graph-style.spec.ts",
+        "scenario": "保留平台原生选择器，星图可缩放且不遮盖范围标签",
+        "result": "passed",
+        "seconds": 0.365
+      },
+      {
+        "file": "tests/intent-priority.spec.ts",
+        "scenario": "编辑父意图并批量设置三级优先级，预览不改线上配置，保存后刷新可复核",
+        "result": "passed",
+        "seconds": 2.99
+      },
+      {
+        "file": "tests/intent-priority.spec.ts",
+        "scenario": "运营手机英文端同级预览按优先级和命中长度排序，可整体提交且不溢出",
+        "result": "passed",
+        "seconds": 1.96
+      },
+      {
+        "file": "tests/intent-priority.spec.ts",
+        "scenario": "异地更新时保留未保存的优先级，须确认放弃后才能重新载入",
+        "result": "passed",
+        "seconds": 0.927
+      },
+      {
+        "file": "tests/intent-sequence.spec.ts",
+        "scenario": "在小屏添加完整预期顺序，试跑能区分后续漏项和顺序正确",
+        "result": "passed",
+        "seconds": 1.497
+      },
+      {
+        "file": "tests/interaction-concurrency.spec.ts",
+        "scenario": "三个标签同时确认批准同一订单，仅执行一次，其他标签禁用过期确认",
+        "result": "passed",
+        "seconds": 1.419
+      },
+      {
+        "file": "tests/interaction-concurrency.spec.ts",
+        "scenario": "批准与取消均已确认，先送达的取消阻止迟到的批准，订单和回执一致",
+        "result": "passed",
+        "seconds": 2.08
+      },
+      {
+        "file": "tests/interaction-concurrency.spec.ts",
+        "scenario": "两名坐席同时发相同文案，客户和两端各见两条，审计能区分发送人且指向同一轮",
+        "result": "passed",
+        "seconds": 1.733
+      },
+      {
+        "file": "tests/interaction-concurrency.spec.ts",
+        "scenario": "两客连发期间同事恢复 AI，在途人工回复被拒，错误和草稿按客户隔离，重新接管后可重发",
+        "result": "passed",
+        "seconds": 3.093
+      },
+      {
+        "file": "tests/interaction-sandbox-isolation.spec.ts",
+        "scenario": "同租户双页并行沙盒评估，成功和失败结果、模型回复与正式记录互不覆盖",
+        "result": "passed",
+        "seconds": 0.942
+      },
+      {
+        "file": "tests/interaction-sandbox-isolation.spec.ts",
+        "scenario": "同一智能体实际请求等待期间，沙盒可独立完成工具和模型回复，回执按会话隔离",
+        "result": "passed",
+        "seconds": 2.342
+      },
+      {
+        "file": "tests/interaction-sandbox-isolation.spec.ts",
+        "scenario": "共享连接器双页试调，真实草稿进行时锁定操作，另一页切出沙盒只发送自己的相对路径",
+        "result": "passed",
+        "seconds": 1.829
+      },
+      {
+        "file": "tests/interaction-sandbox-isolation.spec.ts",
+        "scenario": "关闭进行中的试调页面只中止对应请求，另一个页面仍能使用原配置完成调用",
+        "result": "passed",
+        "seconds": 1.538
+      },
+      {
+        "file": "tests/knowledge-review.spec.ts",
+        "scenario": "企业批量导入后可逐篇核对和发布，遇到同时编辑时整批保留草稿",
+        "result": "passed",
+        "seconds": 2.112
+      },
+      {
+        "file": "tests/mission-delivery.spec.ts",
+        "scenario": "管理员保存未启用的飞书规则，预览、签名保密、明确确认后试发并二次确认删除",
+        "result": "passed",
+        "seconds": 2.376
+      },
+      {
+        "file": "tests/mission-delivery.spec.ts",
+        "scenario": "手机英文端管理员可编辑，运营仅可改普通配置，坐席无配置入口和读取权限",
+        "result": "passed",
+        "seconds": 3.271
+      },
+      {
+        "file": "tests/mission-dispatch.spec.ts",
+        "scenario": "飞书质检群仅收到选中的分发和完成卡片，评审从租户链接登录交卷后提醒自动取消",
+        "result": "passed",
+        "seconds": 3.991
+      },
+      {
+        "file": "tests/mission-dispatch.spec.ts",
+        "scenario": "企微质检群仅收到选中的分发和完成卡片，评审从租户链接登录交卷后提醒自动取消",
+        "result": "passed",
+        "seconds": 3.894
+      },
+      {
+        "file": "tests/model-commit.spec.ts",
+        "scenario": "模型写入失败保留编辑内容和原默认模型，恢复后可以通过页面重试",
+        "result": "passed",
+        "seconds": 1.709
+      },
+      {
+        "file": "tests/models.spec.ts",
+        "scenario": "模型接入 · 预设校验、发现、测试、保存、切换、编辑保留密钥、发送会话和移除",
+        "result": "passed",
+        "seconds": 2.544
+      },
+      {
+        "file": "tests/models.spec.ts",
+        "scenario": "模型接入 · 真实 Ollama 列表和生成",
+        "result": "passed",
+        "seconds": 1.986
+      },
+      {
+        "file": "tests/navigation.spec.ts",
+        "scenario": "页面链接可复制，工作台返回保持访问顺序，直达二级页只回模块首页",
+        "result": "passed",
+        "seconds": 1.934
+      },
+      {
+        "file": "tests/navigation.spec.ts",
+        "scenario": "命令搜索子菜单，切页返回保留打断设置、滚动位置和语音草稿",
+        "result": "passed",
+        "seconds": 0.982
+      },
+      {
+        "file": "tests/navigation.spec.ts",
+        "scenario": "会话切出再返回，保留本次语音对话且不开麦、不重放",
+        "result": "passed",
+        "seconds": 1.218
+      },
+      {
+        "file": "tests/navigation.spec.ts",
+        "scenario": "首次事件流握手返回 503 后自动恢复，窄屏可以切页并返回",
+        "result": "passed",
+        "seconds": 1.985
+      },
+      {
+        "file": "tests/navigation.spec.ts",
+        "scenario": "返回卡片设计与流程编排恢复未保存内容、选择和撤销记录",
+        "result": "passed",
+        "seconds": 1.149
+      },
+      {
+        "file": "tests/navigation.spec.ts",
+        "scenario": "切换界面语言时保留草稿，英文导航和搜索可用，返回后可继续输入",
+        "result": "passed",
+        "seconds": 1.377
+      },
+      {
+        "file": "tests/ontology.spec.ts",
+        "scenario": "租户知识星图从分类查看原文，搜索定位、维护实体和有向关系，窄屏刷新后可继续操作",
+        "result": "passed",
+        "seconds": 5.992
+      },
+      {
+        "file": "tests/operations-links.spec.ts",
+        "scenario": "从筛选后的任务定位事件，前进后退与刷新保持详情，分享只含公开标识",
+        "result": "passed",
+        "seconds": 1.784
+      },
+      {
+        "file": "tests/operations-links.spec.ts",
+        "scenario": "审批列表状态变更后保留原详情并允许重新定位，不会误选下一任务",
+        "result": "passed",
+        "seconds": 1.259
+      },
+      {
+        "file": "tests/operations-links.spec.ts",
+        "scenario": "不存在的任务、会话和事件链接不会悄悄展示其他记录",
+        "result": "passed",
+        "seconds": 0.544
+      },
+      {
+        "file": "tests/operations-links.spec.ts",
+        "scenario": "事件 ID 和链路 ID 可直接访问，同一页面切换 URL 不会保留过期选项",
+        "result": "passed",
+        "seconds": 0.47
+      },
+      {
+        "file": "tests/operations.spec.ts",
+        "scenario": "执行中心拒绝已发货订单的取消请求，关联链路并只读回放",
+        "result": "passed",
+        "seconds": 2.448
+      },
+      {
+        "file": "tests/operations.spec.ts",
+        "scenario": "测试评估支持新增、试跑、回归失败、编辑修复和删除，且无业务副作用",
+        "result": "passed",
+        "seconds": 2.346
+      },
+      {
+        "file": "tests/operations.spec.ts",
+        "scenario": "桌面与手机的链路、任务和评估页面保持在可视宽度内",
+        "result": "passed",
+        "seconds": 0.619
+      },
+      {
+        "file": "tests/policy-comparison.spec.ts",
+        "scenario": "策略管理带入草稿，定位回退用例，拒绝过期报告，再评测应用并保留原策略备份",
+        "result": "passed",
+        "seconds": 3.372
+      },
+      {
+        "file": "tests/policy-comparison.spec.ts",
+        "scenario": "320px 策略评测可打开 Badcase 和切换英文，表单、结果与历史均可操作",
+        "result": "passed",
+        "seconds": 1.107
+      },
+      {
+        "file": "tests/portal-attachments.spec.ts",
+        "scenario": "访客与接管坐席可双向发送图片和文本，失败后保留草稿，支持预览、移除、受保护下载",
+        "result": "passed",
+        "seconds": 2.61
+      },
+      {
+        "file": "tests/portal-attachments.spec.ts",
+        "scenario": "切换语音不会自动提交文字附件，返回文字保留草稿，新咨询不继承附件",
+        "result": "passed",
+        "seconds": 0.647
+      },
+      {
+        "file": "tests/preference.spec.ts",
+        "scenario": "同题偏好从只读示例、双批复核到训练、验证、发布和停用建议",
+        "result": "passed",
+        "seconds": 2.777
+      },
+      {
+        "file": "tests/preferences.spec.ts",
+        "scenario": "旧主题沿用，系统变化、快捷开关与跨标签页切换保持一致",
+        "result": "passed",
+        "seconds": 1.9
+      },
+      {
+        "file": "tests/preferences.spec.ts",
+        "scenario": "四套皮肤的明暗配色对比度和窄屏交互",
+        "result": "passed",
+        "seconds": 1.51
+      },
+      {
+        "file": "tests/preferences.spec.ts",
+        "scenario": "登录前偏好按租户继承一次，客户偏好不影响员工和登录页",
+        "result": "passed",
+        "seconds": 2.055
+      },
+      {
+        "file": "tests/prompt-studio.spec.ts",
+        "scenario": "话术校验、变量插入、离线对比、草稿、发布与历史恢复",
+        "result": "passed",
+        "seconds": 4.964
+      },
+      {
+        "file": "tests/prompt-studio.spec.ts",
+        "scenario": "并发修改不覆盖本地编辑，核对版本后可继续保存",
+        "result": "passed",
+        "seconds": 1.057
+      },
+      {
+        "file": "tests/prompt-studio.spec.ts",
+        "scenario": "模型对比由用户明确发起，向本地兼容接口分别提交线上与草稿系统提示词",
+        "result": "passed",
+        "seconds": 1.647
+      },
+      {
+        "file": "tests/prompt-studio.spec.ts",
+        "scenario": "等待承接超过两秒才展示个性化话术，正式回复后消失且不写入消息记录",
+        "result": "passed",
+        "seconds": 4.715
+      },
+      {
+        "file": "tests/quick-model.spec.ts",
+        "scenario": "能力中心快速接入 · 测试草稿后可仅保存，也可将手填模型启用为默认",
+        "result": "passed",
+        "seconds": 3.153
+      },
+      {
+        "file": "tests/qwen-asr.spec.ts",
+        "scenario": "百炼语音识别 · 地域校验、测试、保留密钥和语音台导入录音",
+        "result": "passed",
+        "seconds": 2.673
+      },
+      {
+        "file": "tests/release.spec.ts",
+        "scenario": "上线门禁按真实样本拦截，修改门槛后提交、确认、复验并恢复对应备份",
+        "result": "passed",
+        "seconds": 3.726
+      },
+      {
+        "file": "tests/release.spec.ts",
+        "scenario": "提交管理员不能自审，另一位管理员批准后允许上线，刷新保留审批记录",
+        "result": "passed",
+        "seconds": 2.4
+      },
+      {
+        "file": "tests/release.spec.ts",
+        "scenario": "提交管理员不能自审，另一位管理员驳回后禁止上线，刷新保留审批记录",
+        "result": "passed",
+        "seconds": 2.757
+      },
+      {
+        "file": "tests/release.spec.ts",
+        "scenario": "撤销待上线申请后旧页面不能发布，重新申请使用新编号，原策略和版本不变",
+        "result": "passed",
+        "seconds": 2.224
+      },
+      {
+        "file": "tests/release.spec.ts",
+        "scenario": "流程引导保留候选参数，策略配置经评测回到门禁，查看实验后可返回",
+        "result": "passed",
+        "seconds": 2.633
+      },
+      {
+        "file": "tests/roles.spec.ts",
+        "scenario": "企业管理员调整运营角色，员工实时退出，权限交接后仅剩的管理员受保护",
+        "result": "passed",
+        "seconds": 3.042
+      },
+      {
+        "file": "tests/sandbox-desk.spec.ts",
+        "scenario": "坐席在实时列表、人工接管和窄屏任务中能区分沙盒与普通会话",
+        "result": "passed",
+        "seconds": 2.035
+      },
+      {
+        "file": "tests/sandbox-evaluation.spec.ts",
+        "scenario": "正式回归仅检查路由，沙盒优先使用两项工具结果，独立对话用例检查模型回复，均不改正式结果",
+        "result": "passed",
+        "seconds": 2.432
+      },
+      {
+        "file": "tests/sandbox-simulation.spec.ts",
+        "scenario": "仿真会话按次锁定沙盒，未配模拟结果不调用外部服务，显式退出后恢复调用",
+        "result": "passed",
+        "seconds": 7.08
+      },
+      {
+        "file": "tests/sandbox-trial.spec.ts",
+        "scenario": "同一 POST 草稿从真实切到沙盒再返回，模拟缺项、错误和成功均不外发，真实执行重新确认",
+        "result": "passed",
+        "seconds": 2.413
+      },
+      {
+        "file": "tests/select-fields.spec.ts",
+        "scenario": "会话渠道下拉框显示当前值，展开后支持键盘选择和清空",
+        "result": "passed",
+        "seconds": 0.871
+      },
+      {
+        "file": "tests/session-apm.spec.ts",
+        "scenario": "会话 APM 按字段区分本地估算与模型上报，拆分总数和明确零不污染合计",
+        "result": "passed",
+        "seconds": 1.524
+      },
+      {
+        "file": "tests/session-apm.spec.ts",
+        "scenario": "会话 APM 顺着多意图依赖定位到模型调用、原始事件和失败轮次",
+        "result": "passed",
+        "seconds": 1.838
+      },
+      {
+        "file": "tests/session-compare.spec.ts",
+        "scenario": "从当前会话选择对比，搜索保留已选项，扩至四列后切换基准、移除并打开原会话",
+        "result": "passed",
+        "seconds": 2.366
+      },
+      {
+        "file": "tests/session-compare.spec.ts",
+        "scenario": "深链刷新保持会话顺序，按轮次展开、差异筛选、搜索和下钻返回均不改变未读",
+        "result": "passed",
+        "seconds": 1.518
+      },
+      {
+        "file": "tests/session-compare.spec.ts",
+        "scenario": "默认最近两条，混合链接去重并忽略无效编号，窄屏可在局部滚动区操作第四列",
+        "result": "passed",
+        "seconds": 1.183
+      },
+      {
+        "file": "tests/session-compare.spec.ts",
+        "scenario": "从轮次进入对比，按原话筛选并查看耗时，实时更新保留列顺序并对齐新消息",
+        "result": "passed",
+        "seconds": 2.255
+      },
+      {
+        "file": "tests/session-continuity.spec.ts",
+        "scenario": "工作台创建和消息提交收到损坏响应，重试不重复建会话、消息或审批",
+        "result": "passed",
+        "seconds": 1.909
+      },
+      {
+        "file": "tests/session-continuity.spec.ts",
+        "scenario": "搜索历史消息准确定位，链接只带编号，回退恢复上下文，失效链接可恢复",
+        "result": "passed",
+        "seconds": 1.532
+      },
+      {
+        "file": "tests/session-continuity.spec.ts",
+        "scenario": "窄屏失效会话入口可返回列表，筛选清空后能继续，返回不产生循环",
+        "result": "passed",
+        "seconds": 0.7
+      },
+      {
+        "file": "tests/session-continuity.spec.ts",
+        "scenario": "选中的会话不符合列表筛选时提供原地恢复入口",
+        "result": "passed",
+        "seconds": 0.394
+      },
+      {
+        "file": "tests/session-return.spec.ts",
+        "scenario": "卡片可跳转到关联任务、模板与链路，返回时保留筛选和草稿",
+        "result": "passed",
+        "seconds": 0.727
+      },
+      {
+        "file": "tests/session-return.spec.ts",
+        "scenario": "会话及接管身份隔离文字和附件，返回时恢复消息滚动位置",
+        "result": "passed",
+        "seconds": 1.004
+      },
+      {
+        "file": "tests/studio-navigation.spec.ts",
+        "scenario": "搜索打开的智能体关闭后可重新搜索，返回列表保留筛选且无重复历史",
+        "result": "passed",
+        "seconds": 1.951
+      },
+      {
+        "file": "tests/studio-navigation.spec.ts",
+        "scenario": "直达能力和意图详情关闭后保留分类，刷新、后退都不重开弹窗",
+        "result": "passed",
+        "seconds": 1.357
+      },
+      {
+        "file": "tests/studio-navigation.spec.ts",
+        "scenario": "跳转模型配置后返回智能体草稿，取消后不保留输入",
+        "result": "passed",
+        "seconds": 1.383
+      },
+      {
+        "file": "tests/studio.spec.ts",
+        "scenario": "binds an editable workflow, previews without side effects, persists and runs an agent",
+        "result": "passed",
+        "seconds": 4.857
+      },
+      {
+        "file": "tests/studio.spec.ts",
+        "scenario": "通过 OpenAPI 配置能力和意图，未授权时预览，解除关联并删除后刷新核对",
+        "result": "passed",
+        "seconds": 2.937
+      },
+      {
+        "file": "tests/studio.spec.ts",
+        "scenario": "creates a version after evaluation and restores the prior policy through the UI",
+        "result": "passed",
+        "seconds": 0.699
+      },
+      {
+        "file": "tests/tenants.spec.ts",
+        "scenario": "平台创建租户、复制两个入口、租户登录与访客咨询、重命名和启停",
+        "result": "passed",
+        "seconds": 2.833
+      },
+      {
+        "file": "tests/tenants.spec.ts",
+        "scenario": "手机租户管理 · 长名称和入口不溢出，深色模式下可编辑",
+        "result": "passed",
+        "seconds": 1.189
+      },
+      {
+        "file": "tests/token-usage.spec.ts",
+        "scenario": "工作台调用实时更新 Token 用量，分辨缺报并只为会话打开链路",
+        "result": "passed",
+        "seconds": 1.52
+      },
+      {
+        "file": "tests/token-usage.spec.ts",
+        "scenario": "统计加载重试、服务端自然日跨度、筛选交集、窄屏深色英文与键盘趋势提示",
+        "result": "passed",
+        "seconds": 1.389
+      },
+      {
+        "file": "tests/token-usage.spec.ts",
+        "scenario": "跨租户按功能与模型名合并，隔离调用原文，个人配对触发独立的用量刷新",
+        "result": "passed",
+        "seconds": 2.082
+      },
+      {
+        "file": "tests/topic.spec.ts",
+        "scenario": "智能体主题约束仅办理已选子树，混合诉求、连续偏离和主动换题可在会话及轮次复核",
+        "result": "passed",
+        "seconds": 2.696
+      },
+      {
+        "file": "tests/topic.spec.ts",
+        "scenario": "英文手机上停用主题约束，保留上次有效配置并能继续编辑",
+        "result": "passed",
+        "seconds": 2.367
+      },
+      {
+        "file": "tests/turn-drilldown.spec.ts",
+        "scenario": "轮次筛选证据、试跑和下钻，返回恢复事件与阅读位置，复制直链和按键翻轮",
+        "result": "passed",
+        "seconds": 2.98
+      },
+      {
+        "file": "tests/turn-review.spec.ts",
+        "scenario": "从中段通过，按筛选顺序前进并回绕，最后一轮停留；通过和撤销在刷新后可核验",
+        "result": "passed",
+        "seconds": 2.506
+      },
+      {
+        "file": "tests/turn-review.spec.ts",
+        "scenario": "320px 内联归因、连续收录与查看 Badcase，保留原话、来源和多行期望",
+        "result": "passed",
+        "seconds": 2.971
+      },
+      {
+        "file": "tests/turn-review.spec.ts",
+        "scenario": "全部轮次中跳过已复核和已收录的轮次，保存失败时保留当前轮且允许手动重试",
+        "result": "passed",
+        "seconds": 1.715
+      },
+      {
+        "file": "tests/turn-review.spec.ts",
+        "scenario": "回看上一条可复测路由，核对案例后携带原话进入话术调优并回到原轮",
+        "result": "passed",
+        "seconds": 2.724
+      },
+      {
+        "file": "tests/turn-review.spec.ts",
+        "scenario": "键盘跳过、标记和通过，编辑时字母和方向键仅影响草稿",
+        "result": "passed",
+        "seconds": 0.779
+      },
+      {
+        "file": "tests/turn-tree.spec.ts",
+        "scenario": "多意图按历史计划顺序显示，父子能定位且各自链接到原执行任务",
+        "result": "passed",
+        "seconds": 1.654
+      },
+      {
+        "file": "tests/turn-tree.spec.ts",
+        "scenario": "跨轮诉求从挂起到恢复可双向定位，手机英文可上下翻轮并返回原列表",
+        "result": "passed",
+        "seconds": 1.812
+      },
+      {
+        "file": "tests/turn-tree.spec.ts",
+        "scenario": "原轮修正规则后复测由失败转通过，未重办或审批原任务",
+        "result": "passed",
+        "seconds": 2.125
+      },
+      {
+        "file": "tests/turns.spec.ts",
+        "scenario": "轮次观测从原话下钻并定位、复制地址重开、收录 Badcase、回到筛选",
+        "result": "passed",
+        "seconds": 4.37
+      },
+      {
+        "file": "tests/ui-commit-chain.spec.ts",
+        "scenario": "审批写入失败后，管理员重载页面仍应看到与 SQLite 一致的待审批状态",
+        "result": "passed",
+        "seconds": 1.111
+      },
+      {
+        "file": "tests/ui-commit-chain.spec.ts",
+        "scenario": "人工接待写入失败后，访客原样重试，确认回执须对应一条已落库消息",
+        "result": "passed",
+        "seconds": 0.729
+      },
+      {
+        "file": "tests/ui-commit-chain.spec.ts",
+        "scenario": "新建会话回滚后重试，工作台、数据库和创建事件都只有一条",
+        "result": "passed",
+        "seconds": 0.931
+      },
+      {
+        "file": "tests/ui-commit-chain.spec.ts",
+        "scenario": "智能接待写入失败保留草稿，原样重发后仅落库一次 · message.received",
+        "result": "passed",
+        "seconds": 0.653
+      },
+      {
+        "file": "tests/ui-commit-chain.spec.ts",
+        "scenario": "智能接待写入失败保留草稿，原样重发后仅落库一次 · interaction.backchannel",
+        "result": "passed",
+        "seconds": 0.609
+      },
+      {
+        "file": "tests/ui-commit-chain.spec.ts",
+        "scenario": "撤单完成写入失败时双端只报回滚，重试重新审批后只产生一次成功回执",
+        "result": "passed",
+        "seconds": 1.764
+      },
+      {
+        "file": "tests/ui-commit-chain.spec.ts",
+        "scenario": "预算保存失败不改变生效值，保留输入并可原样重试",
+        "result": "passed",
+        "seconds": 2.429
+      },
+      {
+        "file": "tests/ui-commit-chain.spec.ts",
+        "scenario": "任务入队回滚后不残留待执行任务，访客看到未执行提示并可重新发起",
+        "result": "passed",
+        "seconds": 0.689
+      },
+      {
+        "file": "tests/ui-conversation-chain.spec.ts",
+        "scenario": "客户用账户登录、结束后开启新咨询，重新登录可看历史，停用后两个窗口同步退出",
+        "result": "passed",
+        "seconds": 2.595
+      },
+      {
+        "file": "tests/ui-conversation-chain.spec.ts",
+        "scenario": "访客在工作台消息送达前转人工，服务端拒绝过期身份，切回 AI 后按原身份重试",
+        "result": "passed",
+        "seconds": 1.97
+      },
+      {
+        "file": "tests/ui-conversation-chain.spec.ts",
+        "scenario": "访客语音提交临时转写和终稿，工作台收到同一轮次，打断后回到文字并刷新核对",
+        "result": "passed",
+        "seconds": 1.337
+      },
+      {
+        "file": "tests/ui-conversation-chain.spec.ts",
+        "scenario": "关闭打断时，播报结束后 20 ms 到达的新终稿不能抢在已排队的终稿前面",
+        "result": "passed",
+        "seconds": 1.558
+      },
+      {
+        "file": "tests/ui-evaluation-chain.spec.ts",
+        "scenario": "访客跨订单查询，工作台按实际派发顺序导入工具并按同序预期评分",
+        "result": "passed",
+        "seconds": 2.031
+      },
+      {
+        "file": "tests/ui-evaluation-chain.spec.ts",
+        "scenario": "访客申请取消后尚待审批，工作台导入不能把未派发的任务算成已执行工具",
+        "result": "passed",
+        "seconds": 1.456
+      },
+      {
+        "file": "tests/ui-evaluation-chain.spec.ts",
+        "scenario": "粘贴绝对时间事件，按识别阶段差值评估 P95，重载后核对链路节点和快照",
+        "result": "passed",
+        "seconds": 2.343
+      },
+      {
+        "file": "tests/ui-evaluation-chain.spec.ts",
+        "scenario": "回复检查按适用意图批量保存，人工复核后重载保留原判与复核理由",
+        "result": "passed",
+        "seconds": 2.14
+      },
+      {
+        "file": "tests/ui-graph-chain.spec.ts",
+        "scenario": "知识星图双窗口编辑冲突保留草稿，实体与关系可保存、重载、修改及删除",
+        "result": "passed",
+        "seconds": 3.879
+      },
+      {
+        "file": "tests/ui-knowledge-chain.spec.ts",
+        "scenario": "企业接入从页面拉取知识，刷新后核对草稿、删除，并验证凭证轮换和撤销",
+        "result": "passed",
+        "seconds": 2.169
+      },
+      {
+        "file": "tests/ui-knowledge-chain.spec.ts",
+        "scenario": "平台草稿经批量审核发布，检索命中，撤回后消失并永久删除测试草稿",
+        "result": "passed",
+        "seconds": 3.413
+      },
+      {
+        "file": "tests/ui-local-voice.spec.ts",
+        "scenario": "工作台用本机语音合成和转写查单，员工及访客都能播完服务端合成的答复",
+        "result": "passed",
+        "seconds": 19.702
+      },
+      {
+        "file": "tests/ui-notification-chain.spec.ts",
+        "scenario": "feishu 卡片试发返回业务拒绝，取消重试无副作用，确认重试只更新原记录并在刷新后保留",
+        "result": "passed",
+        "seconds": 2.859
+      },
+      {
+        "file": "tests/ui-notification-chain.spec.ts",
+        "scenario": "wecom 卡片试发返回业务拒绝，取消重试无副作用，确认重试只更新原记录并在刷新后保留",
+        "result": "passed",
+        "seconds": 2.039
+      },
+      {
+        "file": "tests/ui-operations-chain.spec.ts",
+        "scenario": "画布创建和修改流程，智能体授权、复制和启停，客户实跑后解除删除限制",
+        "result": "passed",
+        "seconds": 5.031
+      },
+      {
+        "file": "tests/ui-operations-chain.spec.ts",
+        "scenario": "访客申请撤单，管理员退出确认后再批准，客户即时及刷新后只收到一次成功回执",
+        "result": "passed",
+        "seconds": 1.779
+      },
+      {
+        "file": "tests/ui-operations-chain.spec.ts",
+        "scenario": "已发货订单撤单失败，管理员重试需再次审批，客户两次收到失败原因",
+        "result": "passed",
+        "seconds": 2.189
+      },
+      {
+        "file": "tests/ui-operations-chain.spec.ts",
+        "scenario": "管理员取消待审批任务，访客应收到撤销结果",
+        "result": "passed",
+        "seconds": 1.621
+      },
+      {
+        "file": "tests/ui-operations-chain.spec.ts",
+        "scenario": "另一窗口撤回撤单权限，旧审批不能修改订单，客户刷新后仍只看到一次拒绝回执",
+        "result": "passed",
+        "seconds": 2.543
+      },
+      {
+        "file": "tests/ui-operations-chain.spec.ts",
+        "scenario": "两步查询先审批后置任务，暂停后完成前置任务，继续后才向客户回传物流",
+        "result": "passed",
+        "seconds": 3.285
+      },
+      {
+        "file": "tests/ui-preference-chain.spec.ts",
+        "scenario": "运营纠正留出题后重训，管理员发布并恢复排序，未投票者主动揭示建议",
+        "result": "passed",
+        "seconds": 3.64
+      },
+      {
+        "file": "tests/ui-preference-chain.spec.ts",
+        "scenario": "同一评审的两个窗口发生冲突后重新加载，交换批次及改判均仅保留一票",
+        "result": "passed",
+        "seconds": 2.613
+      },
+      {
+        "file": "tests/ui-topic-chain.spec.ts",
+        "scenario": "智能体主题约束保存后生效，主题外连续两轮分别提示边界和引导且不执行额外任务",
+        "result": "passed",
+        "seconds": 3.665
+      },
+      {
+        "file": "tests/ux-connectors.spec.ts",
+        "scenario": "重复访问能力中心或打开已失效的能力链接，新能力保存后仍可授权与绑定意图",
+        "result": "passed",
+        "seconds": 2.244
+      },
+      {
+        "file": "tests/ux-connectors.spec.ts",
+        "scenario": "窄屏注册中新增、纠错和启停连接器不丢能力草稿，独立令牌不随绑定转移",
+        "result": "passed",
+        "seconds": 3.836
+      },
+      {
+        "file": "tests/ux-forms.spec.ts",
+        "scenario": "键盘清空预算与单价不可提交，只有明确填入零才取消限额",
+        "result": "passed",
+        "seconds": 1.155
+      },
+      {
+        "file": "tests/ux-forms.spec.ts",
+        "scenario": "知识保存回执延迟时禁止修改、关闭和重复提交，重开后内容一致",
+        "result": "passed",
+        "seconds": 1.039
+      },
+      {
+        "file": "tests/ux-forms.spec.ts",
+        "scenario": "更换模型服务后清空草稿密钥，获取新地址的列表与保存都不携带原密钥",
+        "result": "passed",
+        "seconds": 1.052
+      },
+      {
+        "file": "tests/ux-forms.spec.ts",
+        "scenario": "模型保存后仅清除遮挡结果的筛选，取消编辑、符合搜索时保留原条件",
+        "result": "passed",
+        "seconds": 1.865
+      },
+      {
+        "file": "tests/ux-operations.spec.ts",
+        "scenario": "审批默认任务时新请求插队，确认框仍固定原订单，只批准原任务",
+        "result": "passed",
+        "seconds": 0.953
+      },
+      {
+        "file": "tests/ux-operations.spec.ts",
+        "scenario": "同事取消待审批任务后，弹窗解释状态变化，不能再批准",
+        "result": "passed",
+        "seconds": 1.043
+      },
+      {
+        "file": "tests/ux-operations.spec.ts",
+        "scenario": "审批连接器任务时能核对服务地址、请求方法和相对路径，取消确认后不执行",
+        "result": "passed",
+        "seconds": 0.79
+      },
+      {
+        "file": "tests/ux-operations.spec.ts",
+        "scenario": "链路页回放不随其他客户的新消息改名，关闭后仍可查看最新链路",
+        "result": "passed",
+        "seconds": 1.055
+      },
+      {
+        "file": "tests/ux-operations.spec.ts",
+        "scenario": "坐席确认结束时他人已结束会话，关闭失效确认并可重新定位到已结束列表",
+        "result": "passed",
+        "seconds": 1.148
+      },
+      {
+        "file": "tests/ux-operations.spec.ts",
+        "scenario": "移动端列表和搜索不会把隐藏会话标为已读，打开后读回执生效，详情可关闭并返回",
+        "result": "passed",
+        "seconds": 0.953
+      },
+      {
+        "file": "tests/ux-operations.spec.ts",
+        "scenario": "沙盒会话和审批明确标识模拟范围，确认后真实订单不变",
+        "result": "passed",
+        "seconds": 1.699
+      },
+      {
+        "file": "tests/ux-operations.spec.ts",
+        "scenario": "评估状态切换和返回保留搜索与智能体，搜索内容不进入 URL 和历史记录",
+        "result": "passed",
+        "seconds": 0.933
+      },
+      {
+        "file": "tests/ux-sandbox.spec.ts",
+        "scenario": "取消交互设置后仍沿用已确认的沙盒，不能向真实模型发送下一条消息",
+        "result": "passed",
+        "seconds": 2.055
+      },
+      {
+        "file": "tests/ux-sandbox.spec.ts",
+        "scenario": "小屏切换仿真频道保留输入草稿，反复切换沙盒后仍可恢复模型设置",
+        "result": "passed",
+        "seconds": 1.885
+      },
+      {
+        "file": "tests/ux-sandbox.spec.ts",
+        "scenario": "试调切换真实与模拟模式不清除已编辑的 JSON，选择未配置后不提交旧数据",
+        "result": "passed",
+        "seconds": 2.057
+      },
+      {
+        "file": "tests/ux-sandbox.spec.ts",
+        "scenario": "沙盒评估定位隐藏的错误字段，修复并返回配置后保留所选能力和输入",
+        "result": "passed",
+        "seconds": 1.143
+      },
+      {
+        "file": "tests/ux-sandbox.spec.ts",
+        "scenario": "侧栏切换仿真频道时沿用沙盒，文字不会触达模型服务",
+        "result": "passed",
+        "seconds": 1.568
+      },
+      {
+        "file": "tests/ux-shell.spec.ts",
+        "scenario": "手机收起的导航不接收 Tab，展开后焦点只在菜单内循环，横竖屏切换解除遮罩",
+        "result": "passed",
+        "seconds": 1.131
+      },
+      {
+        "file": "tests/ux-shell.spec.ts",
+        "scenario": "不预先点输入框，快捷键可直接输入、选择并返回，注册表单按 Esc 恢复焦点",
+        "result": "passed",
+        "seconds": 0.745
+      },
+      {
+        "file": "tests/ux-shell.spec.ts",
+        "scenario": "搜索能定位连接器管理和沙盒评估，关闭后不自动执行，返回原页",
+        "result": "passed",
+        "seconds": 1.621
+      },
+      {
+        "file": "tests/ux-shell.spec.ts",
+        "scenario": "运营助手在窄屏和横屏不会盖住表单，导航覆盖面板期间保留输入",
+        "result": "passed",
+        "seconds": 0.899
+      },
+      {
+        "file": "tests/ux-shell.spec.ts",
+        "scenario": "通知区分同一能力下两位客户的沙盒和非沙盒任务，点开后核对任务编号",
+        "result": "passed",
+        "seconds": 1.224
+      },
+      {
+        "file": "tests/ux-shell.spec.ts",
+        "scenario": "自定义意图分类可用 audio、history、interruptions，不会跳到语音设置",
+        "result": "passed",
+        "seconds": 0.938
+      },
+      {
+        "file": "tests/ux-shell.spec.ts",
+        "scenario": "外观设置关闭后立即转到知识星图的下拉框，下一帧不会抢回焦点",
+        "result": "passed",
+        "seconds": 0.71
+      },
+      {
+        "file": "tests/ux-shell.spec.ts",
+        "scenario": "触摸菜单、任务状态、清除筛选和遮罩，切换方向时输入区仍可点按",
+        "result": "passed",
+        "seconds": 2.345
+      },
+      {
+        "file": "tests/voice-order.spec.ts",
+        "scenario": "访客关闭打断后逐轮提交终稿，慢请求与合成播报不能跳过语音回执",
+        "result": "passed",
+        "seconds": 1.606
+      },
+      {
+        "file": "tests/voice-recovery.spec.ts",
+        "scenario": "慢建连只发起一次，取消迟到授权、拒绝后重试、语音和文字草稿并存、切页释放",
+        "result": "passed",
+        "seconds": 1.895
+      },
+      {
+        "file": "tests/voice-recovery.spec.ts",
+        "scenario": "浏览器一直不回应授权时退出等待，迟到授权不抢占文字会话",
+        "result": "passed",
+        "seconds": 2.139
+      },
+      {
+        "file": "tests/voice-recovery.spec.ts",
+        "scenario": "已提交但响应丢失，重试复用会话和消息编号，新输入重新分配",
+        "result": "passed",
+        "seconds": 0.998
+      },
+      {
+        "file": "tests/voice-recovery.spec.ts",
+        "scenario": "真实网关收到转写取消，识别故障后重试，连接中止与迟到字幕不污染后续对话",
+        "result": "passed",
+        "seconds": 2.722
+      },
+      {
+        "file": "tests/voice-replay.spec.ts",
+        "scenario": "打断的回复不会自动播报，下一轮手动朗读该片段仍归原轮次",
+        "result": "passed",
+        "seconds": 2.057
+      },
+      {
+        "file": "tests/voice-ui.spec.ts",
+        "scenario": "模拟浏览器识别和播报，附和恢复播报，修正打断，关闭打断后顺序提交",
+        "result": "passed",
+        "seconds": 2.056
+      },
+      {
+        "file": "tests/workbench.spec.ts",
+        "scenario": "语音和会话共享意图流星偏好，历史不重播，系统减弱动态时显示静态标签",
+        "result": "passed",
+        "seconds": 4.981
+      },
+      {
+        "file": "tests/workbench.spec.ts",
+        "scenario": "运营流程通过知识编辑、命中测试、客户答复和撤回来验证内容生效范围",
+        "result": "passed",
+        "seconds": 2.042
+      }
+    ]
+  },
+  "virtualMicrophone": [
+    {
+      "customer": false,
+      "rustSocket": true,
+      "sample": "你好，请你帮我查询一下昨天的订单，看看有没有发货。",
+      "query": "你好,请你帮我查询一下昨天的订单,看看有没有发货。",
+      "answer": "订单 SC20260518 当前状态为「未发货」。",
+      "partials": 5,
+      "revisions": 5,
+      "completed": 1,
+      "synthesized": 1,
+      "dagVerified": true
+    },
+    {
+      "customer": true,
+      "rustSocket": true,
+      "sample": "你好，请你帮我查询一下昨天的订单，看看有没有发货。",
+      "query": "你好,请你帮我查询一下昨天的订单,看看有没有发货。",
+      "answer": "订单 SC20260518 当前状态为「未发货」。",
+      "partials": 5,
+      "revisions": 5,
+      "completed": 1,
+      "synthesized": 1,
+      "dagVerified": true
+    }
+  ],
+  "additionalChrome": {
+    "command": "npm run e2e -- tests/copilot.spec.ts tests/copilot-local.spec.ts tests/mission-delivery.spec.ts tests/mission-dispatch.spec.ts tests/release.spec.ts tests/sandbox-desk.spec.ts",
+    "passed": 14,
+    "elapsed": "1.3m",
+    "skipped": 0,
+    "failed": 0,
+    "note": "本轮较早阶段的专项回归，与全量套件重叠。",
+    "scenarios": [
+      {
+        "file": "tests/copilot-local.spec.ts",
+        "scenario": "本机模型在当前上线页生成门禁建议，仅人工确认后保存",
+        "result": "passed",
+        "seconds": 8.2
+      },
+      {
+        "file": "tests/copilot.spec.ts",
+        "scenario": "窄屏配对可取消，配对码不可复用，管理员确认后只填入上线门禁草稿",
+        "result": "passed",
+        "seconds": 4.2
+      },
+      {
+        "file": "tests/copilot.spec.ts",
+        "scenario": "通知、候选策略和质检建议分别进入目标编辑器，不自动保存或试发",
+        "result": "passed",
+        "seconds": 7.4
+      },
+      {
+        "file": "tests/copilot.spec.ts",
+        "scenario": "运营可接收建议但不能填入管理员门禁，坐席和客户看不到运营助手",
+        "result": "passed",
+        "seconds": 5.2
+      },
+      {
+        "file": "tests/mission-delivery.spec.ts",
+        "scenario": "管理员保存未启用的飞书规则，预览、签名保密、明确确认后试发并二次确认删除",
+        "result": "passed",
+        "seconds": 2.4
+      },
+      {
+        "file": "tests/mission-delivery.spec.ts",
+        "scenario": "手机英文端管理员可编辑，运营仅可改普通配置，坐席无配置入口和读取权限",
+        "result": "passed",
+        "seconds": 4.9
+      },
+      {
+        "file": "tests/mission-dispatch.spec.ts",
+        "scenario": "飞书质检群仅收到选中的分发和完成卡片，评审从租户链接登录交卷后提醒自动取消",
+        "result": "passed",
+        "seconds": 5.6
+      },
+      {
+        "file": "tests/mission-dispatch.spec.ts",
+        "scenario": "企微质检群仅收到选中的分发和完成卡片，评审从租户链接登录交卷后提醒自动取消",
+        "result": "passed",
+        "seconds": 5.7
+      },
+      {
+        "file": "tests/release.spec.ts",
+        "scenario": "上线门禁按真实样本拦截，修改门槛后提交、确认、复验并恢复对应备份",
+        "result": "passed",
+        "seconds": 4.5
+      },
+      {
+        "file": "tests/release.spec.ts",
+        "scenario": "提交管理员不能自审，另一位管理员批准后允许上线，刷新保留审批记录",
+        "result": "passed",
+        "seconds": 4.6
+      },
+      {
+        "file": "tests/release.spec.ts",
+        "scenario": "提交管理员不能自审，另一位管理员驳回后禁止上线，刷新保留审批记录",
+        "result": "passed",
+        "seconds": 4.2
+      },
+      {
+        "file": "tests/release.spec.ts",
+        "scenario": "撤销待上线申请后旧页面不能发布，重新申请使用新编号，原策略和版本不变",
+        "result": "passed",
+        "seconds": 2.7
+      },
+      {
+        "file": "tests/release.spec.ts",
+        "scenario": "流程引导保留候选参数，策略配置经评测回到门禁，查看实验后可返回",
+        "result": "passed",
+        "seconds": 2.8
+      },
+      {
+        "file": "tests/sandbox-desk.spec.ts",
+        "scenario": "坐席在实时列表、人工接管和窄屏任务中能区分沙盒与普通会话",
+        "result": "passed",
+        "seconds": 3.0
+      }
+    ]
+  },
+  "layout": {
+    "command": "npm run verify:layout",
+    "note": "中文翡翠浅色、英文紫罗兰深色。间距依次为顶部、左侧、标题与内容之间、滚到底部的留白，单位为 CSS px。auto 表示页面无需纵向滚动。允许 1 像素取整误差。",
+    "passed": 816,
+    "failed": 0,
+    "visibleSelectAndDateControls": 702,
+    "matrix": [
+      {
+        "language": "zh-CN",
+        "viewport": "1440x900",
+        "routes": 68,
+        "standard": 55,
+        "spacing": ["28/32/20/28", "28/32/20/auto", "28/32/20/29"]
+      },
+      {
+        "language": "zh-CN",
+        "viewport": "1366x640",
+        "routes": 68,
+        "standard": 55,
+        "spacing": ["20/24/16/20", "20/24/16/auto", "20/24/16/21"]
+      },
+      {
+        "language": "zh-CN",
+        "viewport": "1024x768",
+        "routes": 68,
+        "standard": 55,
+        "spacing": ["20/24/16/20", "20/24/16/auto"]
+      },
+      {
+        "language": "zh-CN",
+        "viewport": "390x700",
+        "routes": 68,
+        "standard": 55,
+        "spacing": ["16/14/14/16", "16/14/14/auto"]
+      },
+      {
+        "language": "zh-CN",
+        "viewport": "320x568",
+        "routes": 68,
+        "standard": 55,
+        "spacing": ["16/14/14/16", "16/14/14/auto"]
+      },
+      {
+        "language": "zh-CN",
+        "viewport": "720x320",
+        "routes": 68,
+        "standard": 55,
+        "spacing": ["12/14/12/12", "12/14/12/13", "12/14/12/auto"]
+      },
+      {
+        "language": "en",
+        "viewport": "1440x900",
+        "routes": 68,
+        "standard": 55,
+        "spacing": ["28/32/20/28", "28/32/20/auto", "28/32/20/29"]
+      },
+      {
+        "language": "en",
+        "viewport": "1366x640",
+        "routes": 68,
+        "standard": 55,
+        "spacing": ["20/24/16/20", "20/24/16/auto"]
+      },
+      {
+        "language": "en",
+        "viewport": "1024x768",
+        "routes": 68,
+        "standard": 55,
+        "spacing": ["20/24/16/20", "20/24/16/auto"]
+      },
+      {
+        "language": "en",
+        "viewport": "390x700",
+        "routes": 68,
+        "standard": 55,
+        "spacing": ["16/14/14/16", "16/14/14/auto", "16/14/14/17"]
+      },
+      {
+        "language": "en",
+        "viewport": "320x568",
+        "routes": 68,
+        "standard": 55,
+        "spacing": ["16/14/14/16", "16/14/14/auto", "16/14/14/17"]
+      },
+      {
+        "language": "en",
+        "viewport": "720x320",
+        "routes": 68,
+        "standard": 55,
+        "spacing": ["12/14/12/12", "12/14/12/13", "12/14/12/auto"]
+      }
+    ]
+  },
+  "timer": {
+    "command": "npm run verify:timer",
+    "passed": 1,
+    "failed": 0,
+    "msToFire": 60003,
+    "lateMs": 1,
+    "sampled": 1,
+    "matched": 1,
+    "collected": 1,
+    "experimentSize": 6,
+    "excluded": 1,
+    "scope": "2026-12-14 质检自动化定时器独立验证，上轮结果"
+  },
+  "sessionComparison": {
+    "scope": "上轮独立测试，四列各 100 轮合成文本，单次点击至第二次 requestAnimationFrame。",
+    "expandFirstRows": 50,
+    "renderedReplies": 200,
+    "expandMs": 24.6,
+    "searchTurn": 97,
+    "returnTurn": 78,
+    "scrollBefore": [704, 15837],
+    "scrollAfter": [704, 15837]
+  },
+  "earlierFailures": [
+    "预算保存失败后生效值错误",
+    "入队失败后保留任务记录",
+    "模拟终端显示提示和关闭回显顺序不稳定",
+    "沙盒含工具流程追加多余模型步骤",
+    "仿真横屏输入区超出 9 像素"
+  ],
+  "workspace": {
+    "assistantDrivers": 2,
+    "gateEnabled": false,
+    "deliveryRules": 0,
+    "releaseSteps": 6,
+    "viewports": ["1440x900", "320x568"],
+    "sessions": 9,
+    "tasks": 4,
+    "activeModels": 3,
+    "digestUnchanged": true,
+    "evidenceStages": 11,
+    "readOnlyAfterLogin": true
+  },
+  "assistant": {
+    "command": "node_modules/.bin/tsx --test scripts/verify-assistant.ts",
+    "model": "Ollama qwen2.5:0.5b",
+    "scenarios": 11,
+    "verified": "11 组合成配置输入，核验模块和字段，未将父级测试重复计入。",
+    "claudePluginValidation": "passed",
+    "mcp": "Connected",
+    "liveTokenPlan": true,
+    "realGroupCardsSent": false,
+    "tokenPlanCheck": {
+      "method": "official interactive Claude Code 2.1.138 + ServiceCat extension",
+      "model": "auto",
+      "context": "isolated local workspace",
+      "target": "release",
+      "changes": [
+        {
+          "key": "minSamples",
+          "value": "45"
+        },
+        {
+          "key": "requireApproval",
+          "value": "true"
+        }
+      ],
+      "draftVerified": true,
+      "saved": false,
+      "screenBeforeLabelChange": "screenshots/token-plan.png",
+      "currentEntry": "screenshots/assistant.png",
+      "currentPairingUI": "screenshots/assistant-pair.png",
+      "regression": "Interactive session tested once. Automated browser tests use a local bridge fixture or local Ollama."
+    }
+  },
+  "operationsRecheck": {
+    "command": "npm run build && npm run e2e -- tests/ux-operations.spec.ts",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "elapsed": "9.7s",
+    "includedInFullSet": true
+  }
+}

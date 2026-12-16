@@ -1,0 +1,664 @@
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import type { Session, State } from '../shared'
+import type { PublicVoice, SpeechDecision } from '../workspaceContracts'
+import {
+  speechEvidence,
+  interruptionAllowed,
+  interruptionAction,
+  defaultInterruption,
+  rms,
+  SpeechGate,
+  type Interruption,
+  type SpeechKind,
+} from '../speech'
+import { rustCapture, type Capture } from './pcm'
+import { api, apiRoot } from './ui'
+
+type VoiceOptions = {
+  state: Pick<State, 'models' | 'policy' | 'interruption'> | PublicVoice
+  session?: Session
+  delivering: boolean
+  onPartial: (text: string) => void
+  onFinal: (text: string, speechId?: string) => void
+  onInterrupt: () => void
+}
+
+interface Recognition {
+  lang: string
+  continuous: boolean
+  interimResults: boolean
+  onresult: (event: { resultIndex: number; results: SpeechRecognitionResultList }) => void
+  onerror: (event: { error: string }) => void
+  onend: () => void
+  start(): void
+  abort(): void
+}
+
+function configFor(state: VoiceOptions['state']): Interruption {
+  return 'models' in state ? state.interruption : { ...defaultInterruption, mode: state.mode }
+}
+
+export async function voiceRequest(path: string, body: object, signal: AbortSignal) {
+  const response = await fetch(apiRoot + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  })
+  if (!response.ok) {
+    const error = await response.json().catch(() => null)
+    throw new Error(error?.error || '语音请求失败 · ' + response.status)
+  }
+  return response
+}
+
+function browserRecognition(callbacks: Capture) {
+  const browser = window as Window & {
+    SpeechRecognition?: new () => Recognition
+    webkitSpeechRecognition?: new () => Recognition
+  }
+  const Recognition = browser.SpeechRecognition ?? browser.webkitSpeechRecognition
+  if (!Recognition) throw new Error('浏览器不支持语音识别，请在模型接入中配置语音识别服务')
+  const service = new Recognition()
+  const { signal, partial, final, fail } = callbacks
+  let timer: number | undefined
+  let lastInterim = ''
+  service.lang = 'zh-CN'
+  service.continuous = true
+  service.interimResults = true
+  service.onresult = (event) => {
+    if (signal.aborted) return
+    let draft = '',
+      confirmed = ''
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const result = event.results[i]
+      if (result.isFinal) confirmed += result[0].transcript
+      else draft += result[0].transcript
+    }
+    if (confirmed.trim()) {
+      lastInterim = ''
+      final(confirmed.trim())
+    }
+    if (lastInterim !== draft.trim()) {
+      lastInterim = draft.trim()
+      partial(lastInterim)
+    }
+  }
+  service.onerror = ({ error }) => {
+    if (signal.aborted || error === 'no-speech') return
+    const explanations: Record<string, string> = {
+      'not-allowed': '麦克风权限被拒绝，请在浏览器中允许录音',
+      'service-not-allowed': '浏览器语音服务不可用，请在模型接入中配置语音识别服务',
+      network: '浏览器语音识别网络异常，可在模型接入中配置本机 Whisper',
+      'audio-capture': '未找到可用的麦克风',
+    }
+    fail(explanations[error] || '浏览器语音识别失败 · ' + error)
+  }
+  service.onend = () => {
+    if (signal.aborted) return
+    if (lastInterim) {
+      lastInterim = ''
+      partial('')
+    }
+    timer = window.setTimeout(() => {
+      if (signal.aborted) return
+      try {
+        service.start()
+      } catch {
+        fail('浏览器语音识别已中断，请重新开启麦克风')
+      }
+    }, 300)
+  }
+  signal.addEventListener(
+    'abort',
+    () => {
+      clearTimeout(timer)
+      service.abort()
+    },
+    { once: true },
+  )
+  service.start()
+}
+
+type Playback = {
+  controller: AbortController
+  audio?: HTMLAudioElement
+  utterance?: SpeechSynthesisUtterance
+  paused?: boolean
+  resume?: () => void
+}
+
+function pausePlaying(playing: Playback, active: boolean) {
+  if (!!playing.paused === active || playing.controller.signal.aborted) return
+  playing.paused = active
+  if (!active) playing.resume?.()
+  if (playing.audio) {
+    const audio = playing.audio
+    if (active) audio.pause()
+    else
+      audio.play().catch(() => {
+        if (!playing.paused && playing.audio === audio) playing.controller.abort()
+      })
+  } else if (playing.utterance) {
+    if (active) speechSynthesis.pause()
+    else speechSynthesis.resume()
+  }
+}
+
+async function readyToPlay(playing: Playback) {
+  const signal = playing.controller.signal
+  if (playing.paused && !signal.aborted) {
+    await new Promise<void>((resolve) => {
+      function resume() {
+        signal.removeEventListener('abort', resume)
+        playing.resume = undefined
+        resolve()
+      }
+      playing.resume = resume
+      signal.addEventListener('abort', resume, { once: true })
+    })
+  }
+  signal.throwIfAborted()
+}
+
+async function playSegment(
+  playing: Playback,
+  text: string,
+  modelId: string | undefined,
+  sessionId: string,
+  messageId?: string,
+) {
+  const { signal } = playing.controller
+  if (modelId !== undefined) {
+    const response = await voiceRequest('/models/speech', { text, sessionId, modelId, messageId }, signal)
+    const data = await response.blob()
+    await readyToPlay(playing)
+    const url = URL.createObjectURL(data)
+    const audio = (playing.audio = new Audio(url))
+    try {
+      await new Promise<void>((resolve, reject) => {
+        audio.onended = () => resolve()
+        audio.onerror = () => reject(new Error('浏览器无法播放返回的音频'))
+        signal.addEventListener(
+          'abort',
+          () => {
+            audio.pause()
+            resolve()
+          },
+          { once: true },
+        )
+        audio.play().catch(() => {
+          if (!playing.paused) reject(new Error('自动播放被阻止，请点击朗读按钮重试'))
+        })
+      })
+    } finally {
+      playing.audio = undefined
+      URL.revokeObjectURL(url)
+    }
+  } else {
+    if (!window.speechSynthesis) throw new Error('浏览器不支持朗读，请在模型接入中配置语音合成服务')
+    await readyToPlay(playing)
+    const message = (playing.utterance = new SpeechSynthesisUtterance(text))
+    message.lang = 'zh-CN'
+    await new Promise<void>((resolve, reject) => {
+      message.onend = () => resolve()
+      message.onerror = () => reject(new Error('语音播放失败，请检查系统中文语音包'))
+      signal.addEventListener(
+        'abort',
+        () => {
+          if (playing.utterance === message) {
+            speechSynthesis.cancel()
+            if (speechSynthesis.paused) speechSynthesis.resume()
+          }
+          resolve()
+        },
+        { once: true },
+      )
+      speechSynthesis.speak(message)
+    })
+    playing.utterance = undefined
+  }
+}
+
+// Only pending receipts need a window. Once echoed, the append-only transcript
+// is pinned by the IDs of the foreground message and the end of its ack run.
+const receiptWindow = 32
+type VoicePosition = { sessionId: string; index: number; id: string; through: number; tail: string }
+
+function foregroundIndex(session: Session, prior: VoicePosition | undefined, acks: Set<string>) {
+  const { messages } = session
+  const pinned = prior?.sessionId === session.id && messages[prior.index]?.id === prior.id ? prior : undefined
+  // A non-acknowledgement would end this stream on the server. Keep its
+  // position even if one SSE patch batches more receipts than our window.
+  if (pinned && messages[pinned.index].streaming) return pinned.index
+  let i = messages.length - 1
+  while (i > 0) {
+    const m = messages[i]
+    if (pinned && i === pinned.through && m.id === pinned.tail) return pinned.index
+    if (
+      m.role !== 'user' ||
+      !(m.caseInfo ? m.caseInfo.backchannel : m.clientMessageId && acks.has(m.clientMessageId))
+    )
+      break
+    i--
+  }
+  return i
+}
+
+export function useVoice(options: VoiceOptions) {
+  const current = useRef(options)
+  current.current = options
+  const capture = useRef<AbortController | null>(null)
+  const playback = useRef<Playback | null>(null)
+  const holdPlayback = useRef(false)
+  const interruptedMessage = useRef<string | undefined>(undefined)
+  const level = useRef(0)
+  const deferred = useRef<{ text: string; speechId?: string }[]>([])
+  const awaitingEcho = useRef<{ id: string; deadline?: number } | undefined>(undefined)
+  const [queueRevision, queueChanged] = useReducer((n: number) => n + 1, 0)
+  const echoed =
+    !!awaitingEcho.current &&
+    !!options.session?.messages.some((m) => m.clientMessageId === awaitingEcho.current?.id)
+  const config = configFor(options.state)
+  const [opening, setOpening] = useState<'' | 'permission' | 'connecting'>('')
+  const [listening, setListening] = useState(false)
+  const [recognizing, setRecognizing] = useState(false)
+  const [speaking, setSpeaking] = useState(false)
+  const [interim, setInterim] = useState('')
+  const [error, setError] = useState('')
+  const [playbackError, setPlaybackError] = useState('')
+  const clearError = useCallback(() => {
+    setError('')
+    setPlaybackError('')
+  }, [])
+  const sessionId = options.session?.id
+  const status = options.session?.status
+  // The customer projection omits caseInfo. Keep only opaque receipt IDs for
+  // recent acknowledgements and reuse the position for older confirmed ones.
+  const acknowledgements = useRef(new Set<string>())
+  const position = useRef<VoicePosition | undefined>(undefined)
+  useLayoutEffect(
+    () => () => {
+      acknowledgements.current.clear()
+      position.current = undefined
+    },
+    [sessionId],
+  )
+  const messages = options.session?.messages
+  const index = options.session
+    ? foregroundIndex(options.session, position.current, acknowledgements.current)
+    : -1
+  const foreground = messages?.[index]
+  const latest = foreground?.role === 'assistant' ? foreground : messages?.at(-1)
+  const busyGenerating = !!(options.delivering || options.session?.pendingReply || latest?.streaming)
+  useLayoutEffect(() => {
+    if (sessionId && messages && foreground) {
+      position.current = {
+        sessionId,
+        index,
+        id: foreground.id,
+        through: messages.length - 1,
+        tail: messages.at(-1)!.id,
+      }
+    } else position.current = undefined
+  }, [sessionId, messages, index, foreground])
+  const model = (kind: 'asr' | 'tts') =>
+    'models' in options.state
+      ? options.state.models.find((m) => m.active && m.kind === kind)
+      : options.state[kind]
+        ? { id: '', baseUrl: '', model: '' }
+        : undefined
+  const asr = model('asr')
+  const tts = model('tts')
+  const acousticKey = asr
+    ? ''
+    : [config.threshold, config.attackMs, config.endMs, config.adaptive, config.sustainRatio].join(':')
+
+  const silence = useCallback(() => {
+    const stream = current.current.session?.messages.findLast((m) => m.streaming)
+    if (stream) interruptedMessage.current = stream.id
+    holdPlayback.current = false
+    playback.current?.controller.abort()
+    playback.current = null
+    setSpeaking(false)
+  }, [])
+
+  const mute = useCallback(() => {
+    capture.current?.abort()
+    capture.current = null
+    deferred.current = []
+    awaitingEcho.current = undefined
+    level.current = 0
+    holdPlayback.current = false
+    if (playback.current) pausePlaying(playback.current, false)
+    setOpening('')
+    setRecognizing(false)
+    setListening(false)
+    setInterim('')
+  }, [])
+
+  const stop = useCallback(() => {
+    silence()
+    mute()
+    clearError()
+  }, [mute, silence, clearError])
+
+  // A late transcript must never be delivered into another session or to a new provider.
+  useEffect(() => {
+    return stop
+  }, [
+    sessionId,
+    status,
+    asr?.id,
+    asr?.baseUrl,
+    asr?.model,
+    tts?.id,
+    tts?.baseUrl,
+    tts?.model,
+    acousticKey,
+    stop,
+  ])
+
+  // Let the owner's auto-read effect claim playback first. Dispatch exactly one
+  // final per idle turn, including its original ASR receipt. The HTTP request
+  // can still be in flight before any streaming state arrives over SSE.
+  useEffect(() => {
+    const owner = capture.current
+    if (echoed) awaitingEcho.current = undefined
+    if (!owner || speaking || busyGenerating) return
+    // A quick HTTP acknowledgement can precede the batched SSE update that
+    // starts auto-read. Bound only this wait in case delivery or SSE failed.
+    const echo = awaitingEcho.current
+    if (echo) echo.deadline ??= performance.now() + 1000
+    if (!deferred.current.length) return
+    const delay = echo?.deadline ? Math.max(0, echo.deadline - performance.now()) : 0
+    const timer = window.setTimeout(() => {
+      const { session, delivering, onFinal } = current.current
+      if (
+        owner.signal.aborted ||
+        owner !== capture.current ||
+        !session ||
+        session.id !== sessionId ||
+        session.status !== status ||
+        playback.current ||
+        delivering ||
+        session.pendingReply ||
+        session.messages.some((m) => m.streaming)
+      )
+        return
+      const next = deferred.current.shift()
+      if (!next) return
+      const id = next.speechId ?? crypto.randomUUID()
+      awaitingEcho.current = { id }
+      onFinal(next.text, id)
+      if (deferred.current.length) queueChanged()
+    }, delay)
+    return () => clearTimeout(timer)
+  }, [busyGenerating, speaking, sessionId, status, queueRevision, echoed])
+
+  const speak = useCallback(
+    async (value: string, messageId?: string, source: 'auto' | 'manual' = 'auto') => {
+      // The server closes the interrupted stream even if only a fragment was
+      // generated. Never auto-read that fragment. An explicit replay is allowed.
+      if (source === 'auto' && messageId && messageId === interruptedMessage.current) return
+      const text = value.trim()
+      if (!sessionId || !text) return
+      playback.current?.controller.abort()
+      const playing = { controller: new AbortController(), paused: holdPlayback.current }
+      playback.current = playing
+      setSpeaking(true)
+      setPlaybackError('')
+      try {
+        const max = tts ? 4096 : 160
+        for (let offset = 0; offset < text.length; offset += max) {
+          if (playing.controller.signal.aborted) return
+          await playSegment(playing, text.slice(offset, offset + max), tts?.id, sessionId, messageId)
+        }
+      } catch (reason) {
+        if (!playing.controller.signal.aborted)
+          setPlaybackError(reason instanceof Error ? reason.message : '朗读失败')
+      } finally {
+        if (playback.current === playing) {
+          playback.current = null
+          setSpeaking(false)
+        }
+      }
+    },
+    [sessionId, tts?.id],
+  )
+
+  const start = useCallback(async () => {
+    if (capture.current) return
+    if (!sessionId || status === 'paused' || status === 'ended') return setError('请先开启会话')
+    if (!navigator.mediaDevices?.getUserMedia)
+      return setError('请通过本机地址或 HTTPS 打开工作区以启用麦克风')
+    const controller = new AbortController()
+    capture.current = controller
+    const { signal } = controller
+    clearError()
+    setOpening('permission')
+    function fail(message: string) {
+      if (!signal.aborted) {
+        mute()
+        setError(message)
+      }
+    }
+    // getUserMedia may stay pending indefinitely when the browser prompt is ignored.
+    // Late grants are released below, even after a retry has already connected.
+    const startup = window.setTimeout(() => fail('麦克风开启超时，请确认权限后重试'), 45000)
+    let publishedDraft = false
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(startup)
+        const { session, onPartial } = current.current
+        if (publishedDraft && session?.id === sessionId && session.status === 'active') onPartial('')
+      },
+      { once: true },
+    )
+    let interrupted = false
+    let serverMode: Interruption['mode'] | undefined
+    let serverKind: SpeechKind | undefined
+    let outstanding = false
+    const mode = () => {
+      const state = current.current.state
+      if (!('models' in state)) return serverMode ?? state.mode
+      const allow = interruptionAllowed(state.policy, current.current.session?.agentId)
+      return serverMode ?? (allow ? configFor(state).mode : 'off')
+    }
+    const responding = () =>
+      !!(playback.current || current.current.session?.messages.some((m) => m.streaming))
+    function interrupt() {
+      holdPlayback.current = false
+      if (!responding()) return
+      // A later final may supersede audio queued after the first interruption.
+      // Stop that new playback without repeating the server-side interruption.
+      silence()
+      if (!interrupted) {
+        interrupted = true
+        current.current.onInterrupt()
+      }
+    }
+    function hold(active: boolean) {
+      holdPlayback.current = active
+      if (playback.current) pausePlaying(playback.current, active)
+    }
+    function handleText(text: string, confirmed: boolean, speechId?: string) {
+      if (signal.aborted) return
+      const { state, session, onPartial, onFinal } = current.current
+      if (!session || session.id !== sessionId) return
+      setInterim(confirmed ? '' : text)
+      setRecognizing(outstanding || (!confirmed && !!text))
+      const strategy = mode()
+      if (
+        deferred.current.length ||
+        (strategy === 'off' &&
+          (confirmed || responding() || current.current.delivering || session.pendingReply))
+      ) {
+        hold(false)
+        if (confirmed) {
+          if (!outstanding) interrupted = false
+          publishedDraft = false
+          if (text.trim()) {
+            deferred.current.push({ text: text.trim(), speechId })
+            queueChanged()
+          }
+        }
+        return
+      }
+      const cfg = configFor(state)
+      const kind = serverKind ?? speechEvidence(text, cfg, !confirmed)
+      const action = interruptionAction(strategy, text.trim() ? kind : 'empty', confirmed)
+      if (action === 'interrupt') interrupt()
+      // An earlier ASR receipt cannot resume audio over a newer speech segment.
+      if (strategy === 'semantic' && (action !== 'interrupt' || outstanding))
+        hold(outstanding || action === 'hold')
+      if (confirmed) {
+        if (!outstanding) interrupted = false
+        publishedDraft = false
+        if (text.trim()) {
+          if (kind === 'backchannel' && strategy === 'semantic' && session.status === 'active') {
+            speechId ??= crypto.randomUUID()
+            const receipts = acknowledgements.current
+            receipts.add(speechId)
+            if (receipts.size > receiptWindow) receipts.delete(receipts.values().next().value!)
+          } else acknowledgements.current.clear()
+          onFinal(text, speechId)
+        }
+      } else if (kind !== 'pending') {
+        publishedDraft = !!text
+        onPartial(text)
+      }
+    }
+    const callbacks: Capture = {
+      signal,
+      fail,
+      decision(nextMode, kind, more = false) {
+        outstanding = more
+        serverMode = nextMode
+        serverKind = kind
+      },
+      partial: (text) => handleText(text, false),
+      final: (text, speechId) => handleText(text, true, speechId),
+      overlap(active) {
+        if (signal.aborted) return
+        if (asr) setRecognizing(active)
+        if (!active) interrupted = false
+        const action = interruptionAction(mode(), 'onset')
+        if (active && action === 'interrupt') interrupt()
+        else hold(active && action === 'hold')
+      },
+    }
+    try {
+      const context = new AudioContext()
+      signal.addEventListener(
+        'abort',
+        () => {
+          void context.close()
+        },
+        { once: true },
+      )
+      if (context.state === 'suspended') await context.resume()
+      if (signal.aborted) return
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false,
+      })
+      const release = () => stream.getTracks().forEach((track) => track.stop())
+      if (signal.aborted) return release()
+      signal.addEventListener('abort', release, { once: true })
+      setOpening('connecting')
+      stream.getAudioTracks().forEach((track) => {
+        track.onended = () => fail('麦克风已断开')
+      })
+      const analyser = context.createAnalyser()
+      analyser.fftSize = 1024
+      context.createMediaStreamSource(stream).connect(analyser)
+      const samples = new Float32Array(analyser.fftSize)
+      const config = configFor(current.current.state)
+      let gate: ((volume: number) => void) | undefined
+      if (!asr) {
+        if ('models' in current.current.state) browserRecognition(callbacks)
+        else {
+          // Keep every final in order. A newer transcript supersedes any
+          // interim still waiting for a decision, even if the request started.
+          let pending = Promise.resolve()
+          let generation = 0
+          const decide = (text: string, confirmed: boolean) => {
+            const current = ++generation
+            const obsolete = () => signal.aborted || (!confirmed && current !== generation)
+            pending = pending
+              .then(async () => {
+                if (obsolete()) return
+                const result = await api<SpeechDecision>(
+                  '/sessions/' + sessionId + '/speech',
+                  { text, partial: !confirmed },
+                  'POST',
+                  AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+                )
+                if (obsolete()) return
+                callbacks.decision?.(result.mode, result.kind)
+                handleText(text, confirmed)
+                // A browser decision belongs to one transcript only. The next
+                // acoustic onset uses the live projection, including policy edits.
+                serverMode = serverKind = undefined
+              })
+              .catch((reason) => {
+                if (!obsolete()) fail(reason.message)
+              })
+          }
+          browserRecognition({
+            ...callbacks,
+            partial: (text) => decide(text, false),
+            final: (text) => decide(text, true),
+          })
+        }
+        const detector = new SpeechGate(config)
+        gate = (volume) => {
+          const event = detector.sample(volume, performance.now())
+          if (event === 'start') callbacks.overlap(true)
+          else if (event === 'submit') callbacks.overlap(false)
+        }
+      } else {
+        await rustCapture(context, stream, sessionId, callbacks)
+      }
+      if (signal.aborted) return
+      const meter = window.setInterval(() => {
+        analyser.getFloatTimeDomainData(samples)
+        const volume = rms(samples)
+        level.current = Math.min(1, volume * 7.5)
+        gate?.(volume)
+      }, 20)
+      signal.addEventListener('abort', () => clearInterval(meter), { once: true })
+      clearTimeout(startup)
+      setOpening('')
+      setListening(true)
+    } catch (reason) {
+      if (reason instanceof DOMException && reason.name === 'NotAllowedError')
+        fail('麦克风权限被拒绝，请允许浏览器访问麦克风')
+      else if (reason instanceof DOMException && reason.name === 'NotFoundError')
+        fail('未找到麦克风，请连接录音设备')
+      else if (reason instanceof DOMException && reason.name === 'NotReadableError')
+        fail('麦克风不可用，请检查设备是否被占用后重试')
+      else fail(reason instanceof Error ? reason.message : '麦克风启动失败')
+    }
+  }, [asr?.id, asr?.baseUrl, asr?.model, sessionId, status, silence, mute, clearError])
+
+  return {
+    latest,
+    opening,
+    recognizing,
+    listening,
+    speaking,
+    interim,
+    error: error || playbackError,
+    captureError: !!error,
+    clearError,
+    level,
+    start,
+    mute,
+    stop,
+    speak,
+    silence,
+  }
+}

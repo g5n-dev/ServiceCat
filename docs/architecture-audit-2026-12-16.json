@@ -1,0 +1,3327 @@
+{
+  "date": "2026-12-16",
+  "sourceInventoryHash": "7f0f01b0decda4488a8f293d56844c6787e08dabd46901ce59eda480acbb7765",
+  "before": {
+    "modules": {
+      "shared": 35,
+      "web": 151,
+      "server": 58,
+      "sdk": 4,
+      "public": 1
+    },
+    "references": {
+      "static": 721,
+      "type": 282,
+      "lazy": 21,
+      "worker": 1
+    },
+    "size": {
+      "lines": 77082,
+      "thousandLineModules": [
+        {
+          "file": "web/Studio.tsx",
+          "lines": 1628
+        },
+        {
+          "file": "web/Operations.tsx",
+          "lines": 1625
+        },
+        {
+          "file": "web/EvidenceImport.tsx",
+          "lines": 1396
+        },
+        {
+          "file": "web/Admin.tsx",
+          "lines": 1353
+        },
+        {
+          "file": "web/Sessions.tsx",
+          "lines": 1236
+        },
+        {
+          "file": "web/CardDesigner.tsx",
+          "lines": 1219
+        },
+        {
+          "file": "web/Knowledge.tsx",
+          "lines": 1187
+        },
+        {
+          "file": "web/Models.tsx",
+          "lines": 1146
+        },
+        {
+          "file": "web/EvidenceRules.tsx",
+          "lines": 1143
+        },
+        {
+          "file": "web/Capabilities.tsx",
+          "lines": 1121
+        },
+        {
+          "file": "web/EvidenceOntology.tsx",
+          "lines": 1099
+        },
+        {
+          "file": "web/EvidenceCases.tsx",
+          "lines": 1004
+        },
+        {
+          "file": "server/knowledge.ts",
+          "lines": 1003
+        }
+      ]
+    },
+    "mostImported": {
+      "static": [
+        {
+          "file": "web/i18n.ts",
+          "count": 85
+        },
+        {
+          "file": "web/ui.tsx",
+          "count": 78
+        },
+        {
+          "file": "web/navigation.ts",
+          "count": 48
+        },
+        {
+          "file": "turns.ts",
+          "count": 13
+        },
+        {
+          "file": "routing.ts",
+          "count": 12
+        },
+        {
+          "file": "speech.ts",
+          "count": 11
+        },
+        {
+          "file": "evidenceOntology.ts",
+          "count": 11
+        },
+        {
+          "file": "web/CatMark.tsx",
+          "count": 10
+        }
+      ],
+      "includingTypes": [
+        {
+          "file": "web/i18n.ts",
+          "count": 85
+        },
+        {
+          "file": "shared.ts",
+          "count": 84
+        },
+        {
+          "file": "web/ui.tsx",
+          "count": 78
+        },
+        {
+          "file": "web/navigation.ts",
+          "count": 48
+        },
+        {
+          "file": "evidence.ts",
+          "count": 36
+        },
+        {
+          "file": "ontology.ts",
+          "count": 21
+        },
+        {
+          "file": "evidenceOntology.ts",
+          "count": 18
+        },
+        {
+          "file": "turns.ts",
+          "count": 18
+        }
+      ]
+    },
+    "violations": [
+      "server/config.ts:10 [static] ../web/flowRules.ts — forbidden dependency server → web",
+      "web/Access.tsx:35 [type] ../server/auth — forbidden dependency web → server",
+      "web/AccountManager.tsx:5 [type] ../server/auth — forbidden dependency web → server",
+      "web/Workspace.tsx:5 [type] ../server/auth — forbidden dependency web → server",
+      "web/Workspace.tsx:6 [type] ../server/store — forbidden dependency web → server",
+      "web/ui.tsx:21 [type] ../server/auth — forbidden dependency web → server"
+    ],
+    "staticCycles": [],
+    "cyclesWithLazyImports": [],
+    "cyclesIncludingTypesAndWorkers": [
+      [
+        "web/Access.tsx",
+        "web/Customer.tsx",
+        "web/Workspace.tsx"
+      ],
+      [
+        "web/pcm.ts",
+        "web/useVoice.ts"
+      ],
+      [
+        "server/app.ts",
+        "server/tenants.ts"
+      ],
+      [
+        "server/intent.ts",
+        "server/intentOrder.ts",
+        "server/topic.ts"
+      ],
+      [
+        "server/evidenceDecisions.ts",
+        "server/evidenceTrace.ts"
+      ],
+      [
+        "badcases.ts",
+        "cards.ts",
+        "intentDiscovery.ts",
+        "models.ts",
+        "quality.ts",
+        "qualityConfig.ts",
+        "release.ts",
+        "routing.ts",
+        "sandbox.ts",
+        "shared.ts",
+        "usage.ts"
+      ]
+    ]
+  },
+  "after": {
+    "modules": {
+      "shared": 46,
+      "web": 166,
+      "server": 65,
+      "sdk": 5,
+      "public": 1
+    },
+    "references": {
+      "static": 792,
+      "type": 330,
+      "lazy": 23,
+      "worker": 1
+    },
+    "size": {
+      "lines": 82183,
+      "thousandLineModules": [
+        {
+          "file": "web/Studio.tsx",
+          "lines": 1693
+        },
+        {
+          "file": "web/Operations.tsx",
+          "lines": 1622
+        },
+        {
+          "file": "web/EvidenceImport.tsx",
+          "lines": 1498
+        },
+        {
+          "file": "web/Admin.tsx",
+          "lines": 1353
+        },
+        {
+          "file": "web/Sessions.tsx",
+          "lines": 1237
+        },
+        {
+          "file": "web/CardDesigner.tsx",
+          "lines": 1219
+        },
+        {
+          "file": "web/Knowledge.tsx",
+          "lines": 1187
+        },
+        {
+          "file": "web/Models.tsx",
+          "lines": 1146
+        },
+        {
+          "file": "web/EvidenceRules.tsx",
+          "lines": 1143
+        },
+        {
+          "file": "web/Capabilities.tsx",
+          "lines": 1121
+        },
+        {
+          "file": "web/EvidenceOntology.tsx",
+          "lines": 1099
+        },
+        {
+          "file": "web/EvidenceCases.tsx",
+          "lines": 1004
+        },
+        {
+          "file": "server/knowledge.ts",
+          "lines": 1003
+        }
+      ]
+    },
+    "mostImported": {
+      "static": [
+        {
+          "file": "web/i18n.ts",
+          "count": 93
+        },
+        {
+          "file": "web/ui.tsx",
+          "count": 83
+        },
+        {
+          "file": "web/navigation.ts",
+          "count": 54
+        },
+        {
+          "file": "turns.ts",
+          "count": 13
+        },
+        {
+          "file": "routing.ts",
+          "count": 12
+        },
+        {
+          "file": "speech.ts",
+          "count": 11
+        },
+        {
+          "file": "evidenceOntology.ts",
+          "count": 11
+        },
+        {
+          "file": "web/CatMark.tsx",
+          "count": 10
+        }
+      ],
+      "includingTypes": [
+        {
+          "file": "web/i18n.ts",
+          "count": 93
+        },
+        {
+          "file": "web/ui.tsx",
+          "count": 85
+        },
+        {
+          "file": "shared.ts",
+          "count": 84
+        },
+        {
+          "file": "web/navigation.ts",
+          "count": 54
+        },
+        {
+          "file": "evidence.ts",
+          "count": 37
+        },
+        {
+          "file": "ontology.ts",
+          "count": 21
+        },
+        {
+          "file": "routing.ts",
+          "count": 19
+        },
+        {
+          "file": "quality.ts",
+          "count": 18
+        }
+      ]
+    },
+    "violations": [],
+    "staticCycles": [],
+    "cyclesWithLazyImports": [],
+    "cyclesIncludingTypesAndWorkers": []
+  },
+  "files": {
+    "product": [
+      361,
+      110687
+    ],
+    "tests": [
+      292,
+      61646
+    ],
+    "tooling": [
+      43,
+      6656
+    ],
+    "total": [
+      696,
+      178989
+    ]
+  },
+  "verification": {
+    "node": {
+      "tests": 770,
+      "pass": 770,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "chrome": {
+      "cases": 425,
+      "actions": 5038,
+      "assertions": 5899,
+      "httpRoutes": 185,
+      "unknownRoutes": 0,
+      "skipped": 0,
+      "retries": 0,
+      "failed": 0
+    },
+    "rust": {
+      "CPU": [
+        113,
+        20
+      ],
+      "Metal": [
+        113,
+        20
+      ]
+    }
+  },
+  "benchmarks": {
+    "loadAveragesAtStart": [
+      124.95,
+      87.38,
+      55.53
+    ],
+    "schemaResolution100Calls": {
+      "afterDirect": [
+        {
+          "compile": 0,
+          "ms": 0.217
+        },
+        {
+          "compile": 0,
+          "ms": 0.137
+        },
+        {
+          "compile": 0,
+          "ms": 23.729
+        },
+        {
+          "compile": 0,
+          "ms": 0.702
+        },
+        {
+          "compile": 0,
+          "ms": 0.463
+        },
+        {
+          "compile": 0,
+          "ms": 0.127
+        },
+        {
+          "compile": 0,
+          "ms": 0.13
+        },
+        {
+          "compile": 0,
+          "ms": 0.119
+        },
+        {
+          "compile": 0,
+          "ms": 0.187
+        }
+      ],
+      "beforeDirect": [
+        {
+          "compile": 0,
+          "ms": 0.26
+        },
+        {
+          "compile": 0,
+          "ms": 0.132
+        },
+        {
+          "compile": 0,
+          "ms": 0.119
+        },
+        {
+          "compile": 0,
+          "ms": 1.588
+        },
+        {
+          "compile": 0,
+          "ms": 0.107
+        },
+        {
+          "compile": 0,
+          "ms": 0.187
+        },
+        {
+          "compile": 0,
+          "ms": 0.121
+        },
+        {
+          "compile": 0,
+          "ms": 0.498
+        },
+        {
+          "compile": 0,
+          "ms": 0.305
+        }
+      ],
+      "afterBound": [
+        {
+          "compile": 0,
+          "ms": 0.571
+        },
+        {
+          "compile": 0,
+          "ms": 0.46
+        },
+        {
+          "compile": 0,
+          "ms": 0.405
+        },
+        {
+          "compile": 0,
+          "ms": 1.939
+        },
+        {
+          "compile": 0,
+          "ms": 0.949
+        },
+        {
+          "compile": 0,
+          "ms": 1.268
+        },
+        {
+          "compile": 0,
+          "ms": 0.435
+        },
+        {
+          "compile": 0,
+          "ms": 0.392
+        },
+        {
+          "compile": 0,
+          "ms": 0.578
+        }
+      ],
+      "beforeBound": [
+        {
+          "compile": 100,
+          "ms": 208.241
+        },
+        {
+          "compile": 100,
+          "ms": 212.708
+        },
+        {
+          "compile": 100,
+          "ms": 119.974
+        },
+        {
+          "compile": 100,
+          "ms": 94.028
+        },
+        {
+          "compile": 100,
+          "ms": 49.503
+        },
+        {
+          "compile": 100,
+          "ms": 40.984
+        },
+        {
+          "compile": 100,
+          "ms": 182.251
+        },
+        {
+          "compile": 100,
+          "ms": 266.246
+        },
+        {
+          "compile": 100,
+          "ms": 51.017
+        }
+      ]
+    },
+    "splitProcessHTTP": {
+      "16": [
+        {
+          "node": "v25.8.0",
+          "processor": "Apple M2 Pro",
+          "client": "child process",
+          "concurrency": 16,
+          "calls": 400,
+          "workers": 16,
+          "warmup": 30,
+          "measurement": "Loopback HTTP including JSON encode/decode. Per-stage wall time and nearest-rank latency per request. Excludes login, preview warm-up and result verification.",
+          "serverMeasurement": "Paired monotonic timestamps. clientSetup: start to undici sendHeaders. dispatchWait: sendHeaders to Node HTTP request event. fromDispatch: request event to client JSON decode. server: request event to response finish (overlapping). Tail shares use summed durations of the slowest 5% of requests.",
+          "create": {
+            "requests": 400,
+            "elapsedMs": 516.26,
+            "requestsPerSecond": 775,
+            "n": 400,
+            "p50Ms": 9.66,
+            "p95Ms": 110.03,
+            "p99Ms": 182.68,
+            "maxMs": 208.49,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.32,
+              "p95Ms": 2.14,
+              "p99Ms": 4.5,
+              "maxMs": 7.46
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.08,
+              "p95Ms": 5.6,
+              "p99Ms": 104.95,
+              "maxMs": 109.47
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 3.42,
+              "p95Ms": 23,
+              "p99Ms": 51.92,
+              "maxMs": 101.57
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 3.95,
+              "p95Ms": 95.53,
+              "p99Ms": 112.01,
+              "maxMs": 115.22
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 19.89,
+              "dispatchWaitPercent": 5.52,
+              "fromDispatchPercent": 74.59
+            }
+          },
+          "partial": {
+            "requests": 400,
+            "elapsedMs": 624.5,
+            "requestsPerSecond": 641,
+            "n": 400,
+            "p50Ms": 10.92,
+            "p95Ms": 94.76,
+            "p99Ms": 113.03,
+            "maxMs": 129.19,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.46,
+              "p95Ms": 1.61,
+              "p99Ms": 3.2,
+              "maxMs": 98.05
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.07,
+              "p95Ms": 0.44,
+              "p99Ms": 2.26,
+              "maxMs": 78.58
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 7.87,
+              "p95Ms": 21.53,
+              "p99Ms": 53.16,
+              "maxMs": 54.13
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 1.13,
+              "p95Ms": 82.48,
+              "p99Ms": 96.71,
+              "maxMs": 128.97
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 6.03,
+              "dispatchWaitPercent": 11.35,
+              "fromDispatchPercent": 82.62
+            }
+          },
+          "messages": {
+            "requests": 400,
+            "elapsedMs": 1264.45,
+            "requestsPerSecond": 316,
+            "n": 400,
+            "p50Ms": 27.05,
+            "p95Ms": 205.66,
+            "p99Ms": 233.51,
+            "maxMs": 253.76,
+            "server": {
+              "n": 400,
+              "p50Ms": 1.45,
+              "p95Ms": 4.12,
+              "p99Ms": 14.4,
+              "maxMs": 197.8
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.12,
+              "p95Ms": 1.86,
+              "p99Ms": 3.58,
+              "maxMs": 12.91
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 22.15,
+              "p95Ms": 203.61,
+              "p99Ms": 231.49,
+              "maxMs": 250.86
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 2.42,
+              "p95Ms": 18.1,
+              "p99Ms": 27.2,
+              "maxMs": 198.37
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.09,
+              "dispatchWaitPercent": 94.06,
+              "fromDispatchPercent": 5.85
+            }
+          },
+          "verified": 400
+        },
+        {
+          "node": "v25.8.0",
+          "processor": "Apple M2 Pro",
+          "client": "child process",
+          "concurrency": 16,
+          "calls": 400,
+          "workers": 16,
+          "warmup": 30,
+          "measurement": "Loopback HTTP including JSON encode/decode. Per-stage wall time and nearest-rank latency per request. Excludes login, preview warm-up and result verification.",
+          "serverMeasurement": "Paired monotonic timestamps. clientSetup: start to undici sendHeaders. dispatchWait: sendHeaders to Node HTTP request event. fromDispatch: request event to client JSON decode. server: request event to response finish (overlapping). Tail shares use summed durations of the slowest 5% of requests.",
+          "create": {
+            "requests": 400,
+            "elapsedMs": 577.86,
+            "requestsPerSecond": 692,
+            "n": 400,
+            "p50Ms": 11.8,
+            "p95Ms": 70.13,
+            "p99Ms": 91.1,
+            "maxMs": 149.49,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.37,
+              "p95Ms": 1.86,
+              "p99Ms": 4.01,
+              "maxMs": 33.55
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.1,
+              "p95Ms": 2.1,
+              "p99Ms": 7.01,
+              "maxMs": 37.49
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 4.75,
+              "p95Ms": 46.75,
+              "p99Ms": 83.89,
+              "maxMs": 90.85
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 3.47,
+              "p95Ms": 61.84,
+              "p99Ms": 64.26,
+              "maxMs": 65.98
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 4.6,
+              "dispatchWaitPercent": 47.01,
+              "fromDispatchPercent": 48.39
+            }
+          },
+          "partial": {
+            "requests": 400,
+            "elapsedMs": 710.27,
+            "requestsPerSecond": 563,
+            "n": 400,
+            "p50Ms": 11.7,
+            "p95Ms": 134.57,
+            "p99Ms": 147.34,
+            "maxMs": 164.97,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.56,
+              "p95Ms": 1.59,
+              "p99Ms": 4.53,
+              "maxMs": 134.75
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.08,
+              "p95Ms": 0.52,
+              "p99Ms": 4.21,
+              "maxMs": 41.73
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 8.85,
+              "p95Ms": 77.18,
+              "p99Ms": 142.17,
+              "maxMs": 149.35
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 1.36,
+              "p95Ms": 41.33,
+              "p99Ms": 55.48,
+              "maxMs": 136.66
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.08,
+              "dispatchWaitPercent": 87.65,
+              "fromDispatchPercent": 12.27
+            }
+          },
+          "messages": {
+            "requests": 400,
+            "elapsedMs": 993.62,
+            "requestsPerSecond": 403,
+            "n": 400,
+            "p50Ms": 27.94,
+            "p95Ms": 113.13,
+            "p99Ms": 137.02,
+            "maxMs": 158.91,
+            "server": {
+              "n": 400,
+              "p50Ms": 1.44,
+              "p95Ms": 3.87,
+              "p99Ms": 34.33,
+              "maxMs": 91.76
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.12,
+              "p95Ms": 1.32,
+              "p99Ms": 2.25,
+              "maxMs": 6.26
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 21.38,
+              "p95Ms": 110.11,
+              "p99Ms": 126.13,
+              "maxMs": 137.25
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 2.63,
+              "p95Ms": 26.23,
+              "p99Ms": 30.65,
+              "maxMs": 92.25
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.14,
+              "dispatchWaitPercent": 89.27,
+              "fromDispatchPercent": 10.59
+            }
+          },
+          "verified": 400
+        },
+        {
+          "node": "v25.8.0",
+          "processor": "Apple M2 Pro",
+          "client": "child process",
+          "concurrency": 16,
+          "calls": 400,
+          "workers": 16,
+          "warmup": 30,
+          "measurement": "Loopback HTTP including JSON encode/decode. Per-stage wall time and nearest-rank latency per request. Excludes login, preview warm-up and result verification.",
+          "serverMeasurement": "Paired monotonic timestamps. clientSetup: start to undici sendHeaders. dispatchWait: sendHeaders to Node HTTP request event. fromDispatch: request event to client JSON decode. server: request event to response finish (overlapping). Tail shares use summed durations of the slowest 5% of requests.",
+          "create": {
+            "requests": 400,
+            "elapsedMs": 430.65,
+            "requestsPerSecond": 929,
+            "n": 400,
+            "p50Ms": 9.41,
+            "p95Ms": 69.76,
+            "p99Ms": 105.4,
+            "maxMs": 106.25,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.28,
+              "p95Ms": 1.23,
+              "p99Ms": 4.27,
+              "maxMs": 18.11
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.08,
+              "p95Ms": 10.26,
+              "p99Ms": 14.5,
+              "maxMs": 69.59
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 2.2,
+              "p95Ms": 15.47,
+              "p99Ms": 43.92,
+              "maxMs": 46.4
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 4.35,
+              "p95Ms": 49.36,
+              "p99Ms": 66.52,
+              "maxMs": 69.56
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 15.82,
+              "dispatchWaitPercent": 30.99,
+              "fromDispatchPercent": 53.19
+            }
+          },
+          "partial": {
+            "requests": 400,
+            "elapsedMs": 410.91,
+            "requestsPerSecond": 973,
+            "n": 400,
+            "p50Ms": 13.28,
+            "p95Ms": 50.23,
+            "p99Ms": 67.15,
+            "maxMs": 77.4,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.45,
+              "p95Ms": 1.46,
+              "p99Ms": 2.79,
+              "maxMs": 40.35
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.07,
+              "p95Ms": 0.64,
+              "p99Ms": 2.67,
+              "maxMs": 11.56
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 6.55,
+              "p95Ms": 17.29,
+              "p99Ms": 47.78,
+              "maxMs": 50.27
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 2.48,
+              "p95Ms": 33.12,
+              "p99Ms": 59.47,
+              "maxMs": 61.98
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.2,
+              "dispatchWaitPercent": 32.93,
+              "fromDispatchPercent": 66.86
+            }
+          },
+          "messages": {
+            "requests": 400,
+            "elapsedMs": 1373.41,
+            "requestsPerSecond": 291,
+            "n": 400,
+            "p50Ms": 48.53,
+            "p95Ms": 130.5,
+            "p99Ms": 170.38,
+            "maxMs": 180.95,
+            "server": {
+              "n": 400,
+              "p50Ms": 1.88,
+              "p95Ms": 7.64,
+              "p99Ms": 14.02,
+              "maxMs": 146.21
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.13,
+              "p95Ms": 0.76,
+              "p99Ms": 3.17,
+              "maxMs": 10.23
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 40.57,
+              "p95Ms": 105.62,
+              "p99Ms": 160.36,
+              "maxMs": 165.84
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 3.53,
+              "p95Ms": 38.37,
+              "p99Ms": 59.83,
+              "maxMs": 148.36
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.47,
+              "dispatchWaitPercent": 78.67,
+              "fromDispatchPercent": 20.86
+            }
+          },
+          "verified": 400
+        }
+      ],
+      "64": [
+        {
+          "node": "v25.8.0",
+          "processor": "Apple M2 Pro",
+          "client": "child process",
+          "concurrency": 64,
+          "calls": 400,
+          "workers": 64,
+          "warmup": 30,
+          "measurement": "Loopback HTTP including JSON encode/decode. Per-stage wall time and nearest-rank latency per request. Excludes login, preview warm-up and result verification.",
+          "serverMeasurement": "Paired monotonic timestamps. clientSetup: start to undici sendHeaders. dispatchWait: sendHeaders to Node HTTP request event. fromDispatch: request event to client JSON decode. server: request event to response finish (overlapping). Tail shares use summed durations of the slowest 5% of requests.",
+          "create": {
+            "requests": 400,
+            "elapsedMs": 677.04,
+            "requestsPerSecond": 591,
+            "n": 400,
+            "p50Ms": 58.98,
+            "p95Ms": 465.64,
+            "p99Ms": 491.59,
+            "maxMs": 523.67,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.34,
+              "p95Ms": 2.86,
+              "p99Ms": 10.98,
+              "maxMs": 99.16
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.21,
+              "p95Ms": 50,
+              "p99Ms": 106.41,
+              "maxMs": 107.97
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 39.46,
+              "p95Ms": 376.24,
+              "p99Ms": 380.53,
+              "maxMs": 381.72
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 3.73,
+              "p95Ms": 93.01,
+              "p99Ms": 121.83,
+              "maxMs": 158.48
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 6.79,
+              "dispatchWaitPercent": 77.81,
+              "fromDispatchPercent": 15.4
+            }
+          },
+          "partial": {
+            "requests": 400,
+            "elapsedMs": 451.12,
+            "requestsPerSecond": 887,
+            "n": 400,
+            "p50Ms": 40.94,
+            "p95Ms": 193.83,
+            "p99Ms": 224.05,
+            "maxMs": 227.9,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.47,
+              "p95Ms": 1.27,
+              "p99Ms": 2.18,
+              "maxMs": 6.23
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.1,
+              "p95Ms": 1.74,
+              "p99Ms": 2.14,
+              "maxMs": 30.07
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 36.49,
+              "p95Ms": 50.38,
+              "p99Ms": 90.18,
+              "maxMs": 91.84
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 3.21,
+              "p95Ms": 148.63,
+              "p99Ms": 155.53,
+              "maxMs": 156.67
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.06,
+              "dispatchWaitPercent": 30.23,
+              "fromDispatchPercent": 69.71
+            }
+          },
+          "messages": {
+            "requests": 400,
+            "elapsedMs": 1197.13,
+            "requestsPerSecond": 334,
+            "n": 400,
+            "p50Ms": 159.03,
+            "p95Ms": 372.14,
+            "p99Ms": 470.95,
+            "maxMs": 473.9,
+            "server": {
+              "n": 400,
+              "p50Ms": 1.52,
+              "p95Ms": 5.27,
+              "p99Ms": 12.78,
+              "maxMs": 153.52
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.17,
+              "p95Ms": 2.61,
+              "p99Ms": 3.12,
+              "maxMs": 7.07
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 137.14,
+              "p95Ms": 370.12,
+              "p99Ms": 466.21,
+              "maxMs": 469.1
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 2.48,
+              "p95Ms": 32.13,
+              "p99Ms": 74.28,
+              "maxMs": 155.74
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.16,
+              "dispatchWaitPercent": 99.34,
+              "fromDispatchPercent": 0.5
+            }
+          },
+          "verified": 400
+        },
+        {
+          "node": "v25.8.0",
+          "processor": "Apple M2 Pro",
+          "client": "child process",
+          "concurrency": 64,
+          "calls": 400,
+          "workers": 64,
+          "warmup": 30,
+          "measurement": "Loopback HTTP including JSON encode/decode. Per-stage wall time and nearest-rank latency per request. Excludes login, preview warm-up and result verification.",
+          "serverMeasurement": "Paired monotonic timestamps. clientSetup: start to undici sendHeaders. dispatchWait: sendHeaders to Node HTTP request event. fromDispatch: request event to client JSON decode. server: request event to response finish (overlapping). Tail shares use summed durations of the slowest 5% of requests.",
+          "create": {
+            "requests": 400,
+            "elapsedMs": 458.54,
+            "requestsPerSecond": 872,
+            "n": 400,
+            "p50Ms": 60.04,
+            "p95Ms": 136.96,
+            "p99Ms": 167.83,
+            "maxMs": 167.96,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.31,
+              "p95Ms": 1.1,
+              "p99Ms": 2.68,
+              "maxMs": 35.34
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.13,
+              "p95Ms": 26.48,
+              "p99Ms": 26.99,
+              "maxMs": 40.51
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 18.05,
+              "p95Ms": 69.06,
+              "p99Ms": 75.52,
+              "maxMs": 76.46
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 28.95,
+              "p95Ms": 102.48,
+              "p99Ms": 108.39,
+              "maxMs": 113.38
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.05,
+              "dispatchWaitPercent": 35.87,
+              "fromDispatchPercent": 64.08
+            }
+          },
+          "partial": {
+            "requests": 400,
+            "elapsedMs": 276.18,
+            "requestsPerSecond": 1448,
+            "n": 400,
+            "p50Ms": 36.02,
+            "p95Ms": 68.15,
+            "p99Ms": 77.31,
+            "maxMs": 101.91,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.4,
+              "p95Ms": 1.69,
+              "p99Ms": 3.62,
+              "maxMs": 4.07
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.09,
+              "p95Ms": 4.37,
+              "p99Ms": 4.85,
+              "maxMs": 4.97
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 30.54,
+              "p95Ms": 64.34,
+              "p99Ms": 76.62,
+              "maxMs": 86.88
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 1.37,
+              "p95Ms": 15.95,
+              "p99Ms": 21.25,
+              "maxMs": 21.68
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.22,
+              "dispatchWaitPercent": 83.09,
+              "fromDispatchPercent": 16.69
+            }
+          },
+          "messages": {
+            "requests": 400,
+            "elapsedMs": 1458.95,
+            "requestsPerSecond": 274,
+            "n": 400,
+            "p50Ms": 206.79,
+            "p95Ms": 374.17,
+            "p99Ms": 406.87,
+            "maxMs": 491.24,
+            "server": {
+              "n": 400,
+              "p50Ms": 1.38,
+              "p95Ms": 4.83,
+              "p99Ms": 35.33,
+              "maxMs": 173.13
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.12,
+              "p95Ms": 3.63,
+              "p99Ms": 4.04,
+              "maxMs": 61.69
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 175.52,
+              "p95Ms": 346.58,
+              "p99Ms": 404.98,
+              "maxMs": 489.37
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 2.13,
+              "p95Ms": 210.37,
+              "p99Ms": 242.04,
+              "maxMs": 249.63
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.2,
+              "dispatchWaitPercent": 92.72,
+              "fromDispatchPercent": 7.08
+            }
+          },
+          "verified": 400
+        },
+        {
+          "node": "v25.8.0",
+          "processor": "Apple M2 Pro",
+          "client": "child process",
+          "concurrency": 64,
+          "calls": 400,
+          "workers": 64,
+          "warmup": 30,
+          "measurement": "Loopback HTTP including JSON encode/decode. Per-stage wall time and nearest-rank latency per request. Excludes login, preview warm-up and result verification.",
+          "serverMeasurement": "Paired monotonic timestamps. clientSetup: start to undici sendHeaders. dispatchWait: sendHeaders to Node HTTP request event. fromDispatch: request event to client JSON decode. server: request event to response finish (overlapping). Tail shares use summed durations of the slowest 5% of requests.",
+          "create": {
+            "requests": 400,
+            "elapsedMs": 298.28,
+            "requestsPerSecond": 1341,
+            "n": 400,
+            "p50Ms": 35.68,
+            "p95Ms": 135.14,
+            "p99Ms": 140.53,
+            "maxMs": 163.52,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.33,
+              "p95Ms": 1.18,
+              "p99Ms": 3.94,
+              "maxMs": 5.53
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.11,
+              "p95Ms": 22.08,
+              "p99Ms": 29.23,
+              "maxMs": 30.62
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 18.43,
+              "p95Ms": 65.63,
+              "p99Ms": 72.96,
+              "maxMs": 103.38
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 5.89,
+              "p95Ms": 66.17,
+              "p99Ms": 73.13,
+              "maxMs": 74.27
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 7.08,
+              "dispatchWaitPercent": 51.46,
+              "fromDispatchPercent": 41.45
+            }
+          },
+          "partial": {
+            "requests": 400,
+            "elapsedMs": 626.46,
+            "requestsPerSecond": 639,
+            "n": 400,
+            "p50Ms": 77.78,
+            "p95Ms": 239.69,
+            "p99Ms": 256.19,
+            "maxMs": 257.84,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.43,
+              "p95Ms": 1.41,
+              "p99Ms": 4.92,
+              "maxMs": 136.59
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.08,
+              "p95Ms": 25.11,
+              "p99Ms": 26.33,
+              "maxMs": 45.67
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 42.51,
+              "p95Ms": 116.92,
+              "p99Ms": 131.96,
+              "maxMs": 156.04
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 2.79,
+              "p95Ms": 199.06,
+              "p99Ms": 200.6,
+              "maxMs": 201.79
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.05,
+              "dispatchWaitPercent": 19.6,
+              "fromDispatchPercent": 80.35
+            }
+          },
+          "messages": {
+            "requests": 400,
+            "elapsedMs": 1128.74,
+            "requestsPerSecond": 354,
+            "n": 400,
+            "p50Ms": 155.58,
+            "p95Ms": 310.56,
+            "p99Ms": 339.24,
+            "maxMs": 340.31,
+            "server": {
+              "n": 400,
+              "p50Ms": 1.82,
+              "p95Ms": 5.45,
+              "p99Ms": 12.96,
+              "maxMs": 44.96
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.14,
+              "p95Ms": 86.49,
+              "p99Ms": 88.84,
+              "maxMs": 90.42
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 132.66,
+              "p95Ms": 249.81,
+              "p99Ms": 277.31,
+              "maxMs": 332.58
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 4.29,
+              "p95Ms": 68.56,
+              "p99Ms": 79.73,
+              "maxMs": 86.77
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 22.87,
+              "dispatchWaitPercent": 74.88,
+              "fromDispatchPercent": 2.25
+            }
+          },
+          "verified": 400
+        }
+      ]
+    },
+    "browser": {
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.59",
+      "rounds": 25,
+      "pairs": 4,
+      "warmup": 3,
+      "automatic": {
+        "operations": 100,
+        "elapsedMs": 7563,
+        "actionsPerSecond": 13.22,
+        "results": {
+          "order": {
+            "visible": {
+              "n": 100,
+              "p50Ms": 47.1,
+              "p95Ms": 160.9,
+              "p99Ms": 168.9,
+              "maxMs": 179.2
+            },
+            "http": {
+              "n": 100,
+              "p50Ms": 9.2,
+              "p95Ms": 41.2,
+              "p99Ms": 110.2,
+              "maxMs": 134.6
+            }
+          }
+        }
+      },
+      "human": {
+        "operations": 200,
+        "elapsedMs": 15772,
+        "actionsPerSecond": 12.68,
+        "results": {
+          "toDesk": {
+            "visible": {
+              "n": 100,
+              "p50Ms": 62.3,
+              "p95Ms": 172.6,
+              "p99Ms": 208.9,
+              "maxMs": 239.9
+            },
+            "http": {
+              "n": 100,
+              "p50Ms": 5.1,
+              "p95Ms": 60.5,
+              "p99Ms": 164.1,
+              "maxMs": 167.3
+            }
+          },
+          "toCustomer": {
+            "visible": {
+              "n": 100,
+              "p50Ms": 54,
+              "p95Ms": 174.1,
+              "p99Ms": 224,
+              "maxMs": 226.3
+            },
+            "http": {
+              "n": 100,
+              "p50Ms": 5.1,
+              "p95Ms": 36.3,
+              "p99Ms": 89.2,
+              "maxMs": 91.3
+            }
+          }
+        }
+      },
+      "verified": {
+        "sessions": 4,
+        "tasks": 116,
+        "messages": 456
+      }
+    }
+  },
+  "earlierRunBeforeDirectoryAndHistory": {
+    "schemaResolution100Calls": {
+      "afterDirect": [
+        {
+          "compile": 0,
+          "ms": 0.221
+        },
+        {
+          "compile": 0,
+          "ms": 0.128
+        },
+        {
+          "compile": 0,
+          "ms": 0.116
+        },
+        {
+          "compile": 0,
+          "ms": 0.112
+        },
+        {
+          "compile": 0,
+          "ms": 0.111
+        },
+        {
+          "compile": 0,
+          "ms": 0.142
+        },
+        {
+          "compile": 0,
+          "ms": 0.13
+        },
+        {
+          "compile": 0,
+          "ms": 0.104
+        },
+        {
+          "compile": 0,
+          "ms": 0.1
+        }
+      ],
+      "beforeDirect": [
+        {
+          "compile": 0,
+          "ms": 0.197
+        },
+        {
+          "compile": 0,
+          "ms": 0.134
+        },
+        {
+          "compile": 0,
+          "ms": 0.115
+        },
+        {
+          "compile": 0,
+          "ms": 0.104
+        },
+        {
+          "compile": 0,
+          "ms": 0.107
+        },
+        {
+          "compile": 0,
+          "ms": 0.13
+        },
+        {
+          "compile": 0,
+          "ms": 0.131
+        },
+        {
+          "compile": 0,
+          "ms": 0.099
+        },
+        {
+          "compile": 0,
+          "ms": 0.099
+        }
+      ],
+      "afterBound": [
+        {
+          "compile": 0,
+          "ms": 1.068
+        },
+        {
+          "compile": 0,
+          "ms": 0.431
+        },
+        {
+          "compile": 0,
+          "ms": 0.608
+        },
+        {
+          "compile": 0,
+          "ms": 0.391
+        },
+        {
+          "compile": 0,
+          "ms": 0.344
+        },
+        {
+          "compile": 0,
+          "ms": 0.437
+        },
+        {
+          "compile": 0,
+          "ms": 0.397
+        },
+        {
+          "compile": 0,
+          "ms": 0.365
+        },
+        {
+          "compile": 0,
+          "ms": 0.339
+        }
+      ],
+      "beforeBound": [
+        {
+          "compile": 100,
+          "ms": 18.141
+        },
+        {
+          "compile": 100,
+          "ms": 16.494
+        },
+        {
+          "compile": 100,
+          "ms": 17.282
+        },
+        {
+          "compile": 100,
+          "ms": 16.578
+        },
+        {
+          "compile": 100,
+          "ms": 16.01
+        },
+        {
+          "compile": 100,
+          "ms": 16.517
+        },
+        {
+          "compile": 100,
+          "ms": 15.067
+        },
+        {
+          "compile": 100,
+          "ms": 14.686
+        },
+        {
+          "compile": 100,
+          "ms": 15.371
+        }
+      ]
+    },
+    "splitProcessHTTP": {
+      "16": [
+        {
+          "node": "v25.8.0",
+          "processor": "Apple M2 Pro",
+          "client": "child process",
+          "concurrency": 16,
+          "calls": 400,
+          "workers": 16,
+          "warmup": 30,
+          "measurement": "Loopback HTTP including JSON encode/decode. Per-stage wall time and nearest-rank latency per request. Excludes login, preview warm-up and result verification.",
+          "serverMeasurement": "Paired monotonic timestamps. clientSetup: start to undici sendHeaders. dispatchWait: sendHeaders to Node HTTP request event. fromDispatch: request event to client JSON decode. server: request event to response finish (overlapping). Tail shares use summed durations of the slowest 5% of requests.",
+          "create": {
+            "requests": 400,
+            "elapsedMs": 87.26,
+            "requestsPerSecond": 4584,
+            "n": 400,
+            "p50Ms": 2.61,
+            "p95Ms": 6.04,
+            "p99Ms": 23.81,
+            "maxMs": 31.89,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.17,
+              "p95Ms": 0.27,
+              "p99Ms": 0.51,
+              "maxMs": 1.51
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.05,
+              "p95Ms": 0.13,
+              "p99Ms": 2.37,
+              "maxMs": 2.39
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 2.14,
+              "p95Ms": 5.25,
+              "p99Ms": 21.76,
+              "maxMs": 30.57
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.31,
+              "p95Ms": 0.74,
+              "p99Ms": 0.87,
+              "maxMs": 1.74
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 10.6,
+              "dispatchWaitPercent": 86.46,
+              "fromDispatchPercent": 2.94
+            }
+          },
+          "partial": {
+            "requests": 400,
+            "elapsedMs": 99.46,
+            "requestsPerSecond": 4022,
+            "n": 400,
+            "p50Ms": 3.4,
+            "p95Ms": 7.6,
+            "p99Ms": 8.29,
+            "maxMs": 10.44,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.21,
+              "p95Ms": 0.33,
+              "p99Ms": 0.77,
+              "maxMs": 1.22
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.03,
+              "p95Ms": 0.26,
+              "p99Ms": 1.43,
+              "maxMs": 1.87
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 3.03,
+              "p95Ms": 6.67,
+              "p99Ms": 7.47,
+              "maxMs": 8.6
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.26,
+              "p95Ms": 1.53,
+              "p99Ms": 4.22,
+              "maxMs": 4.71
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.8,
+              "dispatchWaitPercent": 66.01,
+              "fromDispatchPercent": 33.19
+            }
+          },
+          "messages": {
+            "requests": 400,
+            "elapsedMs": 248.81,
+            "requestsPerSecond": 1608,
+            "n": 400,
+            "p50Ms": 8.71,
+            "p95Ms": 17.55,
+            "p99Ms": 19.23,
+            "maxMs": 20.52,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.55,
+              "p95Ms": 0.77,
+              "p99Ms": 1.51,
+              "maxMs": 4.15
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.03,
+              "p95Ms": 0.08,
+              "p99Ms": 0.32,
+              "maxMs": 0.48
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 7.99,
+              "p95Ms": 16.79,
+              "p99Ms": 18.53,
+              "maxMs": 19.84
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.63,
+              "p95Ms": 0.92,
+              "p99Ms": 1.59,
+              "maxMs": 4.3
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.21,
+              "dispatchWaitPercent": 95.93,
+              "fromDispatchPercent": 3.86
+            }
+          },
+          "verified": 400
+        },
+        {
+          "node": "v25.8.0",
+          "processor": "Apple M2 Pro",
+          "client": "child process",
+          "concurrency": 16,
+          "calls": 400,
+          "workers": 16,
+          "warmup": 30,
+          "measurement": "Loopback HTTP including JSON encode/decode. Per-stage wall time and nearest-rank latency per request. Excludes login, preview warm-up and result verification.",
+          "serverMeasurement": "Paired monotonic timestamps. clientSetup: start to undici sendHeaders. dispatchWait: sendHeaders to Node HTTP request event. fromDispatch: request event to client JSON decode. server: request event to response finish (overlapping). Tail shares use summed durations of the slowest 5% of requests.",
+          "create": {
+            "requests": 400,
+            "elapsedMs": 85.69,
+            "requestsPerSecond": 4668,
+            "n": 400,
+            "p50Ms": 2.62,
+            "p95Ms": 6.08,
+            "p99Ms": 22.47,
+            "maxMs": 30.86,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.17,
+              "p95Ms": 0.28,
+              "p99Ms": 0.43,
+              "maxMs": 1.26
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.05,
+              "p95Ms": 0.51,
+              "p99Ms": 2.47,
+              "maxMs": 2.49
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 2.19,
+              "p95Ms": 5.36,
+              "p99Ms": 19.52,
+              "maxMs": 29.54
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.34,
+              "p95Ms": 0.82,
+              "p99Ms": 0.93,
+              "maxMs": 1.94
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 10.11,
+              "dispatchWaitPercent": 86.22,
+              "fromDispatchPercent": 3.67
+            }
+          },
+          "partial": {
+            "requests": 400,
+            "elapsedMs": 198.47,
+            "requestsPerSecond": 2015,
+            "n": 400,
+            "p50Ms": 3.35,
+            "p95Ms": 7.73,
+            "p99Ms": 106.56,
+            "maxMs": 110.04,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.21,
+              "p95Ms": 0.32,
+              "p99Ms": 0.75,
+              "maxMs": 102.31
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.03,
+              "p95Ms": 0.1,
+              "p99Ms": 0.39,
+              "maxMs": 0.48
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 3.03,
+              "p95Ms": 7.06,
+              "p99Ms": 106.21,
+              "maxMs": 109.71
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.26,
+              "p95Ms": 1.1,
+              "p99Ms": 1.98,
+              "maxMs": 102.54
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.04,
+              "dispatchWaitPercent": 93.68,
+              "fromDispatchPercent": 6.27
+            }
+          },
+          "messages": {
+            "requests": 400,
+            "elapsedMs": 247.92,
+            "requestsPerSecond": 1613,
+            "n": 400,
+            "p50Ms": 8.53,
+            "p95Ms": 17.55,
+            "p99Ms": 19.65,
+            "maxMs": 20.79,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.55,
+              "p95Ms": 0.79,
+              "p99Ms": 1.59,
+              "maxMs": 3.67
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.03,
+              "p95Ms": 0.08,
+              "p99Ms": 0.25,
+              "maxMs": 0.37
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 7.86,
+              "p95Ms": 16.89,
+              "p99Ms": 18.36,
+              "maxMs": 20.09
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.63,
+              "p95Ms": 0.91,
+              "p99Ms": 1.68,
+              "maxMs": 3.77
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.18,
+              "dispatchWaitPercent": 96.18,
+              "fromDispatchPercent": 3.64
+            }
+          },
+          "verified": 400
+        },
+        {
+          "node": "v25.8.0",
+          "processor": "Apple M2 Pro",
+          "client": "child process",
+          "concurrency": 16,
+          "calls": 400,
+          "workers": 16,
+          "warmup": 30,
+          "measurement": "Loopback HTTP including JSON encode/decode. Per-stage wall time and nearest-rank latency per request. Excludes login, preview warm-up and result verification.",
+          "serverMeasurement": "Paired monotonic timestamps. clientSetup: start to undici sendHeaders. dispatchWait: sendHeaders to Node HTTP request event. fromDispatch: request event to client JSON decode. server: request event to response finish (overlapping). Tail shares use summed durations of the slowest 5% of requests.",
+          "create": {
+            "requests": 400,
+            "elapsedMs": 96.52,
+            "requestsPerSecond": 4144,
+            "n": 400,
+            "p50Ms": 3.05,
+            "p95Ms": 7.08,
+            "p99Ms": 25.92,
+            "maxMs": 31.9,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.19,
+              "p95Ms": 0.33,
+              "p99Ms": 0.5,
+              "maxMs": 1.39
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.06,
+              "p95Ms": 0.77,
+              "p99Ms": 2.07,
+              "maxMs": 2.09
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 2.5,
+              "p95Ms": 6.65,
+              "p99Ms": 23.47,
+              "maxMs": 30.91
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.33,
+              "p95Ms": 1,
+              "p99Ms": 1.23,
+              "maxMs": 1.62
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 7.72,
+              "dispatchWaitPercent": 89.47,
+              "fromDispatchPercent": 2.81
+            }
+          },
+          "partial": {
+            "requests": 400,
+            "elapsedMs": 104.23,
+            "requestsPerSecond": 3838,
+            "n": 400,
+            "p50Ms": 3.61,
+            "p95Ms": 7.6,
+            "p99Ms": 8.78,
+            "maxMs": 9.88,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.21,
+              "p95Ms": 0.36,
+              "p99Ms": 0.8,
+              "maxMs": 1.44
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.03,
+              "p95Ms": 0.1,
+              "p99Ms": 0.43,
+              "maxMs": 0.82
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 3.25,
+              "p95Ms": 7.11,
+              "p99Ms": 8.11,
+              "maxMs": 8.65
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.28,
+              "p95Ms": 1.1,
+              "p99Ms": 1.87,
+              "maxMs": 2.18
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 1.04,
+              "dispatchWaitPercent": 89.05,
+              "fromDispatchPercent": 9.92
+            }
+          },
+          "messages": {
+            "requests": 400,
+            "elapsedMs": 332.94,
+            "requestsPerSecond": 1201,
+            "n": 400,
+            "p50Ms": 11.37,
+            "p95Ms": 26.53,
+            "p99Ms": 31.2,
+            "maxMs": 38.58,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.63,
+              "p95Ms": 1.65,
+              "p99Ms": 2.63,
+              "maxMs": 6.22
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.07,
+              "p95Ms": 0.26,
+              "p99Ms": 0.78,
+              "maxMs": 1.51
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 10.15,
+              "p95Ms": 24.45,
+              "p99Ms": 30.02,
+              "maxMs": 37
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.93,
+              "p95Ms": 2.9,
+              "p99Ms": 5.3,
+              "maxMs": 6.6
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.68,
+              "dispatchWaitPercent": 92.8,
+              "fromDispatchPercent": 6.53
+            }
+          },
+          "verified": 400
+        }
+      ],
+      "64": [
+        {
+          "node": "v25.8.0",
+          "processor": "Apple M2 Pro",
+          "client": "child process",
+          "concurrency": 64,
+          "calls": 400,
+          "workers": 64,
+          "warmup": 30,
+          "measurement": "Loopback HTTP including JSON encode/decode. Per-stage wall time and nearest-rank latency per request. Excludes login, preview warm-up and result verification.",
+          "serverMeasurement": "Paired monotonic timestamps. clientSetup: start to undici sendHeaders. dispatchWait: sendHeaders to Node HTTP request event. fromDispatch: request event to client JSON decode. server: request event to response finish (overlapping). Tail shares use summed durations of the slowest 5% of requests.",
+          "create": {
+            "requests": 400,
+            "elapsedMs": 93.25,
+            "requestsPerSecond": 4289,
+            "n": 400,
+            "p50Ms": 3.98,
+            "p95Ms": 85.7,
+            "p99Ms": 87.67,
+            "maxMs": 88.11,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.17,
+              "p95Ms": 0.27,
+              "p99Ms": 0.53,
+              "maxMs": 2.58
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.06,
+              "p95Ms": 6.54,
+              "p99Ms": 6.66,
+              "maxMs": 6.72
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 3.6,
+              "p95Ms": 79.36,
+              "p99Ms": 81.07,
+              "maxMs": 81.55
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.29,
+              "p95Ms": 1.86,
+              "p99Ms": 2.6,
+              "maxMs": 2.89
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 7.53,
+              "dispatchWaitPercent": 92.24,
+              "fromDispatchPercent": 0.23
+            }
+          },
+          "partial": {
+            "requests": 400,
+            "elapsedMs": 101.89,
+            "requestsPerSecond": 3926,
+            "n": 400,
+            "p50Ms": 14.73,
+            "p95Ms": 18.51,
+            "p99Ms": 29.43,
+            "maxMs": 33.89,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.21,
+              "p95Ms": 0.37,
+              "p99Ms": 0.83,
+              "maxMs": 1.1
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.03,
+              "p95Ms": 1.25,
+              "p99Ms": 1.57,
+              "maxMs": 1.69
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 14.26,
+              "p95Ms": 18.21,
+              "p99Ms": 28.44,
+              "maxMs": 33.57
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.26,
+              "p95Ms": 0.94,
+              "p99Ms": 1.61,
+              "maxMs": 2.33
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.24,
+              "dispatchWaitPercent": 98.13,
+              "fromDispatchPercent": 1.64
+            }
+          },
+          "messages": {
+            "requests": 400,
+            "elapsedMs": 250.39,
+            "requestsPerSecond": 1598,
+            "n": 400,
+            "p50Ms": 38.09,
+            "p95Ms": 41.46,
+            "p99Ms": 77.53,
+            "maxMs": 79.68,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.56,
+              "p95Ms": 0.92,
+              "p99Ms": 1.49,
+              "maxMs": 3.71
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.04,
+              "p95Ms": 0.84,
+              "p99Ms": 1.05,
+              "maxMs": 1.17
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 37.41,
+              "p95Ms": 40.73,
+              "p99Ms": 76.84,
+              "maxMs": 78.98
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.63,
+              "p95Ms": 1.04,
+              "p99Ms": 1.56,
+              "maxMs": 3.82
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.17,
+              "dispatchWaitPercent": 98.68,
+              "fromDispatchPercent": 1.15
+            }
+          },
+          "verified": 400
+        },
+        {
+          "node": "v25.8.0",
+          "processor": "Apple M2 Pro",
+          "client": "child process",
+          "concurrency": 64,
+          "calls": 400,
+          "workers": 64,
+          "warmup": 30,
+          "measurement": "Loopback HTTP including JSON encode/decode. Per-stage wall time and nearest-rank latency per request. Excludes login, preview warm-up and result verification.",
+          "serverMeasurement": "Paired monotonic timestamps. clientSetup: start to undici sendHeaders. dispatchWait: sendHeaders to Node HTTP request event. fromDispatch: request event to client JSON decode. server: request event to response finish (overlapping). Tail shares use summed durations of the slowest 5% of requests.",
+          "create": {
+            "requests": 400,
+            "elapsedMs": 106.86,
+            "requestsPerSecond": 3743,
+            "n": 400,
+            "p50Ms": 5.37,
+            "p95Ms": 95.78,
+            "p99Ms": 98.73,
+            "maxMs": 99.4,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.2,
+              "p95Ms": 0.33,
+              "p99Ms": 0.78,
+              "maxMs": 3.38
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.06,
+              "p95Ms": 6.06,
+              "p99Ms": 6.13,
+              "maxMs": 6.19
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 3.57,
+              "p95Ms": 90.06,
+              "p99Ms": 92.66,
+              "maxMs": 93.36
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.37,
+              "p95Ms": 5.2,
+              "p99Ms": 5.46,
+              "maxMs": 5.76
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 5.86,
+              "dispatchWaitPercent": 93.76,
+              "fromDispatchPercent": 0.37
+            }
+          },
+          "partial": {
+            "requests": 400,
+            "elapsedMs": 122.31,
+            "requestsPerSecond": 3270,
+            "n": 400,
+            "p50Ms": 18.2,
+            "p95Ms": 25.52,
+            "p99Ms": 34.67,
+            "maxMs": 45.66,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.24,
+              "p95Ms": 0.47,
+              "p99Ms": 1.02,
+              "maxMs": 3.42
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.04,
+              "p95Ms": 1.41,
+              "p99Ms": 1.72,
+              "maxMs": 1.9
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 17.83,
+              "p95Ms": 23.13,
+              "p99Ms": 34.33,
+              "maxMs": 45.28
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.33,
+              "p95Ms": 1.35,
+              "p99Ms": 5.7,
+              "maxMs": 6.27
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.65,
+              "dispatchWaitPercent": 95.22,
+              "fromDispatchPercent": 4.13
+            }
+          },
+          "messages": {
+            "requests": 400,
+            "elapsedMs": 270.79,
+            "requestsPerSecond": 1477,
+            "n": 400,
+            "p50Ms": 41.19,
+            "p95Ms": 44.72,
+            "p99Ms": 82.85,
+            "maxMs": 87.52,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.58,
+              "p95Ms": 1.16,
+              "p99Ms": 1.77,
+              "maxMs": 5.03
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.04,
+              "p95Ms": 0.87,
+              "p99Ms": 1.08,
+              "maxMs": 1.21
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 40.45,
+              "p95Ms": 44.02,
+              "p99Ms": 82.13,
+              "maxMs": 85.62
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.66,
+              "p95Ms": 1.25,
+              "p99Ms": 1.85,
+              "maxMs": 5.15
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.2,
+              "dispatchWaitPercent": 98.69,
+              "fromDispatchPercent": 1.11
+            }
+          },
+          "verified": 400
+        },
+        {
+          "node": "v25.8.0",
+          "processor": "Apple M2 Pro",
+          "client": "child process",
+          "concurrency": 64,
+          "calls": 400,
+          "workers": 64,
+          "warmup": 30,
+          "measurement": "Loopback HTTP including JSON encode/decode. Per-stage wall time and nearest-rank latency per request. Excludes login, preview warm-up and result verification.",
+          "serverMeasurement": "Paired monotonic timestamps. clientSetup: start to undici sendHeaders. dispatchWait: sendHeaders to Node HTTP request event. fromDispatch: request event to client JSON decode. server: request event to response finish (overlapping). Tail shares use summed durations of the slowest 5% of requests.",
+          "create": {
+            "requests": 400,
+            "elapsedMs": 92.85,
+            "requestsPerSecond": 4308,
+            "n": 400,
+            "p50Ms": 4.29,
+            "p95Ms": 85.1,
+            "p99Ms": 87.22,
+            "maxMs": 87.7,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.18,
+              "p95Ms": 0.3,
+              "p99Ms": 0.47,
+              "maxMs": 1.34
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.05,
+              "p95Ms": 6.29,
+              "p99Ms": 6.73,
+              "maxMs": 6.75
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 3.83,
+              "p95Ms": 78.63,
+              "p99Ms": 80.35,
+              "maxMs": 80.96
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.28,
+              "p95Ms": 1.71,
+              "p99Ms": 2.75,
+              "maxMs": 3.22
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 7.72,
+              "dispatchWaitPercent": 92.02,
+              "fromDispatchPercent": 0.26
+            }
+          },
+          "partial": {
+            "requests": 400,
+            "elapsedMs": 102.34,
+            "requestsPerSecond": 3908,
+            "n": 400,
+            "p50Ms": 15.06,
+            "p95Ms": 18,
+            "p99Ms": 29.47,
+            "maxMs": 34.08,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.22,
+              "p95Ms": 0.32,
+              "p99Ms": 0.76,
+              "maxMs": 1.5
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.04,
+              "p95Ms": 1.27,
+              "p99Ms": 1.56,
+              "maxMs": 1.71
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 14.67,
+              "p95Ms": 17.32,
+              "p99Ms": 29.19,
+              "maxMs": 33.75
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.28,
+              "p95Ms": 0.85,
+              "p99Ms": 1.5,
+              "maxMs": 2.11
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.46,
+              "dispatchWaitPercent": 98.5,
+              "fromDispatchPercent": 1.05
+            }
+          },
+          "messages": {
+            "requests": 400,
+            "elapsedMs": 377.64,
+            "requestsPerSecond": 1059,
+            "n": 400,
+            "p50Ms": 38.36,
+            "p95Ms": 166.17,
+            "p99Ms": 168.18,
+            "maxMs": 207.04,
+            "server": {
+              "n": 400,
+              "p50Ms": 0.56,
+              "p95Ms": 1.21,
+              "p99Ms": 2.18,
+              "maxMs": 114.48
+            },
+            "clientSetup": {
+              "n": 400,
+              "p50Ms": 0.04,
+              "p95Ms": 0.85,
+              "p99Ms": 1.06,
+              "maxMs": 1.18
+            },
+            "dispatchWait": {
+              "n": 400,
+              "p50Ms": 37.65,
+              "p95Ms": 165.36,
+              "p99Ms": 167.4,
+              "maxMs": 206.41
+            },
+            "fromDispatch": {
+              "n": 400,
+              "p50Ms": 0.63,
+              "p95Ms": 1.28,
+              "p99Ms": 2.27,
+              "maxMs": 114.79
+            },
+            "slowest5Percent": {
+              "n": 20,
+              "clientSetupPercent": 0.02,
+              "dispatchWaitPercent": 99.53,
+              "fromDispatchPercent": 0.45
+            }
+          },
+          "verified": 400
+        }
+      ]
+    },
+    "browser": {
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.59",
+      "rounds": 25,
+      "pairs": 4,
+      "warmup": 3,
+      "automatic": {
+        "operations": 100,
+        "elapsedMs": 2102,
+        "actionsPerSecond": 47.57,
+        "results": {
+          "order": {
+            "visible": {
+              "n": 100,
+              "p50Ms": 47.3,
+              "p95Ms": 48.8,
+              "p99Ms": 49,
+              "maxMs": 49
+            },
+            "http": {
+              "n": 100,
+              "p50Ms": 2.3,
+              "p95Ms": 3.5,
+              "p99Ms": 3.8,
+              "maxMs": 4
+            }
+          }
+        }
+      },
+      "human": {
+        "operations": 200,
+        "elapsedMs": 4928,
+        "actionsPerSecond": 40.58,
+        "results": {
+          "toDesk": {
+            "visible": {
+              "n": 100,
+              "p50Ms": 42.3,
+              "p95Ms": 58.3,
+              "p99Ms": 63.1,
+              "maxMs": 64.8
+            },
+            "http": {
+              "n": 100,
+              "p50Ms": 1.3,
+              "p95Ms": 1.9,
+              "p99Ms": 11.1,
+              "maxMs": 11.8
+            }
+          },
+          "toCustomer": {
+            "visible": {
+              "n": 100,
+              "p50Ms": 42.6,
+              "p95Ms": 57.4,
+              "p99Ms": 58.1,
+              "maxMs": 58.3
+            },
+            "http": {
+              "n": 100,
+              "p50Ms": 1.8,
+              "p95Ms": 3.2,
+              "p99Ms": 4.1,
+              "maxMs": 4.9
+            }
+          }
+        }
+      },
+      "verified": {
+        "sessions": 4,
+        "tasks": 116,
+        "messages": 456
+      }
+    }
+  },
+  "dashboardAddendum": {
+    "sourceInventoryHash": "b691dd923a5d0aa795b51366f851b4e1f860fd755316aa7ebcee481f068e9be2",
+    "files": {
+      "product": [
+        368,
+        111933
+      ],
+      "tests": [
+        296,
+        62232
+      ],
+      "tools": [
+        43,
+        6656
+      ],
+      "total": [
+        707,
+        180821
+      ]
+    },
+    "graph": {
+      "modules": {
+        "shared": 47,
+        "web": 170,
+        "server": 65,
+        "sdk": 5,
+        "public": 1
+      },
+      "references": {
+        "static": 807,
+        "type": 332,
+        "lazy": 24,
+        "worker": 1
+      },
+      "size": {
+        "lines": 83106,
+        "thousandLineModules": [
+          {
+            "file": "web/Studio.tsx",
+            "lines": 1693
+          },
+          {
+            "file": "web/Operations.tsx",
+            "lines": 1622
+          },
+          {
+            "file": "web/EvidenceImport.tsx",
+            "lines": 1498
+          },
+          {
+            "file": "web/Admin.tsx",
+            "lines": 1311
+          },
+          {
+            "file": "web/Sessions.tsx",
+            "lines": 1237
+          },
+          {
+            "file": "web/CardDesigner.tsx",
+            "lines": 1219
+          },
+          {
+            "file": "web/Knowledge.tsx",
+            "lines": 1187
+          },
+          {
+            "file": "web/Models.tsx",
+            "lines": 1146
+          },
+          {
+            "file": "web/EvidenceRules.tsx",
+            "lines": 1143
+          },
+          {
+            "file": "web/Capabilities.tsx",
+            "lines": 1121
+          },
+          {
+            "file": "web/EvidenceOntology.tsx",
+            "lines": 1099
+          },
+          {
+            "file": "web/EvidenceCases.tsx",
+            "lines": 1004
+          },
+          {
+            "file": "server/knowledge.ts",
+            "lines": 1003
+          }
+        ]
+      },
+      "mostImported": {
+        "static": [
+          {
+            "file": "web/i18n.ts",
+            "count": 95
+          },
+          {
+            "file": "web/ui.tsx",
+            "count": 85
+          },
+          {
+            "file": "web/navigation.ts",
+            "count": 55
+          },
+          {
+            "file": "turns.ts",
+            "count": 13
+          },
+          {
+            "file": "routing.ts",
+            "count": 12
+          },
+          {
+            "file": "speech.ts",
+            "count": 11
+          },
+          {
+            "file": "evidenceOntology.ts",
+            "count": 11
+          },
+          {
+            "file": "web/CatMark.tsx",
+            "count": 10
+          }
+        ],
+        "includingTypes": [
+          {
+            "file": "web/i18n.ts",
+            "count": 95
+          },
+          {
+            "file": "web/ui.tsx",
+            "count": 87
+          },
+          {
+            "file": "shared.ts",
+            "count": 86
+          },
+          {
+            "file": "web/navigation.ts",
+            "count": 55
+          },
+          {
+            "file": "evidence.ts",
+            "count": 37
+          },
+          {
+            "file": "ontology.ts",
+            "count": 21
+          },
+          {
+            "file": "routing.ts",
+            "count": 19
+          },
+          {
+            "file": "quality.ts",
+            "count": 18
+          }
+        ]
+      },
+      "violations": [],
+      "staticCycles": [],
+      "cyclesWithLazyImports": [],
+      "cyclesIncludingTypesAndWorkers": []
+    },
+    "node": {
+      "tests": 57,
+      "pass": 57,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "browser": {
+      "cases": 43,
+      "additionalRoutes": {
+        "GET /auth/dashboard": [
+          "copilot.spec.ts",
+          "dashboard.spec.ts",
+          "directory-setup.spec.ts"
+        ],
+        "PUT /auth/dashboard": [
+          "dashboard.spec.ts"
+        ]
+      },
+      "tests": [
+        [
+          "admin.spec.ts:50",
+          "单价和预算更新并重新加载，最后恢复测试工作空间",
+          false,
+          5,
+          3,
+          5
+        ],
+        [
+          "admin.spec.ts:72",
+          "声学参数与语义词表支持场景验证、冲突拦截、持久化和恢复默认",
+          false,
+          8,
+          7,
+          4
+        ],
+        [
+          "admin.spec.ts:36",
+          "洞察可以查看示例来源、按归因筛选并打开空白规则草稿",
+          false,
+          5,
+          3,
+          3
+        ],
+        [
+          "admin.spec.ts:5",
+          "管理员创建坐席、校验密码一致性、停用和启用账户",
+          false,
+          16,
+          6,
+          6
+        ],
+        [
+          "copilot.spec.ts:413",
+          "前次剪贴板授权迟到，不隐藏当前配对的手动复制指令",
+          false,
+          6,
+          2,
+          6
+        ],
+        [
+          "copilot.spec.ts:367",
+          "取消失败后收起再打开不接收旧建议，取消回执丢失可再次确认撤销",
+          false,
+          8,
+          17,
+          5
+        ],
+        [
+          "copilot.spec.ts:224",
+          "取消配对后迟到的建议不可填入草稿，原始需求可用于下一次配对",
+          false,
+          4,
+          12,
+          5
+        ],
+        [
+          "copilot.spec.ts:113",
+          "模型接入引导到运营助手，不传递套餐密钥，剪贴板写入失败可手动复制",
+          false,
+          6,
+          7,
+          6
+        ],
+        [
+          "copilot.spec.ts:272",
+          "生成回执中断后手动重试保留需求，新指令替换旧授权，异处重新配对后可恢复编辑",
+          false,
+          4,
+          8,
+          5
+        ],
+        [
+          "copilot.spec.ts:79",
+          "窄屏配对可取消，配对码不可复用，管理员确认后只填入上线门禁草稿",
+          false,
+          11,
+          26,
+          6
+        ],
+        [
+          "copilot.spec.ts:320",
+          "轮询暂时中断后收到只读指引，修改需求再填入建议，前进后退互不覆盖同页未保存草稿",
+          false,
+          11,
+          30,
+          7
+        ],
+        [
+          "copilot.spec.ts:190",
+          "运营可接收建议但不能填入管理员门禁，坐席和客户看不到运营助手",
+          false,
+          4,
+          17,
+          8
+        ],
+        [
+          "copilot.spec.ts:148",
+          "通知、候选策略和质检建议分别进入目标编辑器，不自动保存或试发",
+          false,
+          14,
+          40,
+          8
+        ],
+        [
+          "dashboard.spec.ts:4",
+          "普通登录显示监控大盘，助手本地预览、微调、保存、重新登录和跨标签冲突",
+          false,
+          12,
+          19,
+          5
+        ],
+        [
+          "dashboard.spec.ts:60",
+          "运营大盘不提供预算或发布管理卡片，支持从模型页通过助手切换至个人大盘",
+          false,
+          10,
+          9,
+          6
+        ],
+        [
+          "desk-continuity.spec.ts:121",
+          "坐席发送中切换客户再返回，发送锁不会丢失，失败后可原样重试",
+          false,
+          23,
+          27,
+          12
+        ],
+        [
+          "desk-continuity.spec.ts:165",
+          "坐席暂停操作晚返回时不会把正在接待的另一位客户切走",
+          false,
+          16,
+          14,
+          13
+        ],
+        [
+          "desk-continuity.spec.ts:308",
+          "按键搜索不会抢焦点，手机坐席来回切换后附件与多行草稿按客户隔离",
+          false,
+          23,
+          22,
+          12
+        ],
+        [
+          "desk-continuity.spec.ts:192",
+          "服务端已收消息但响应丢失，双方重试仅落一条，主动再发同文仍算新消息",
+          false,
+          21,
+          17,
+          12
+        ],
+        [
+          "desk-continuity.spec.ts:246",
+          "访客发送等待中可切换咨询，旧响应不能清空新输入，暂停并恢复后仍可发送",
+          false,
+          23,
+          19,
+          13
+        ],
+        [
+          "desk-continuity.spec.ts:287",
+          "访客消息已送达但确认丢失，坐席结束会话后重试不会跨会话重复发送",
+          false,
+          14,
+          11,
+          12
+        ],
+        [
+          "desk-continuity.spec.ts:82",
+          "访客转人工待确认时阻止重复开单，回到历史会话后恢复对应草稿和附件",
+          false,
+          20,
+          18,
+          10
+        ],
+        [
+          "desk-continuity.spec.ts:226",
+          "访客首次建会话响应丢失后重试沿用原请求，发新消息不重复建单",
+          false,
+          10,
+          8,
+          10
+        ],
+        [
+          "desk-monitor.spec.ts:35",
+          "坐席概览只统计非沙盒会话，连续留言按首条等待排序，阅读不清零，回复与新消息实时更新",
+          false,
+          9,
+          20,
+          5
+        ],
+        [
+          "desk-monitor.spec.ts:110",
+          "窄屏坐席可从分配的挑战直链切回会话，在英文界面按最长等待接待",
+          false,
+          7,
+          12,
+          5
+        ],
+        [
+          "desk.spec.ts:5",
+          "同一浏览器的访客与坐席独立登录，接管后可双向回复并暂停、恢复、结束",
+          false,
+          18,
+          10,
+          16
+        ],
+        [
+          "directory-setup.spec.ts:3",
+          "用用户管理搜索直达企业目录，专属地址与只读验证，停用后旧令牌不可重用",
+          false,
+          9,
+          11,
+          8
+        ],
+        [
+          "interaction-config-revision.spec.ts:21",
+          "另一页改为全部审批后，旧超时草稿不能覆盖审批，重置再改可正常发布",
+          false,
+          7,
+          3,
+          4
+        ],
+        [
+          "interaction-config-revision.spec.ts:40",
+          "智能体旧简介草稿不能覆盖另一页撤销的能力授权",
+          false,
+          12,
+          4,
+          4
+        ],
+        [
+          "interaction-config-revision.spec.ts:40",
+          "智能体旧简介草稿不能覆盖已发布的提示词",
+          false,
+          11,
+          3,
+          7
+        ],
+        [
+          "interaction-config-revision.spec.ts:82",
+          "筛选会话但地址没有会话编号，侧栏 APM 仍定位正在阅读的客户",
+          false,
+          3,
+          3,
+          3
+        ],
+        [
+          "workspace-history.spec.ts:85",
+          "工作区回滚记录直达目标与操作前备份，英文窄屏可交换对比并识别相同配置",
+          false,
+          9,
+          11,
+          3
+        ],
+        [
+          "workspace-history.spec.ts:25",
+          "工作区版本可对比已验证快照与 A/B 上线，查看实验和操作前备份再返回保留筛选",
+          false,
+          8,
+          22,
+          5
+        ],
+        [
+          "workspace-menu.spec.ts:211",
+          "从通话记录打开文本任务异常，清除旧筛选且能返回原列表",
+          false,
+          3,
+          13,
+          3
+        ],
+        [
+          "workspace-menu.spec.ts:20",
+          "分组折叠和预览不丢草稿，原有跨页链接、搜索和返回使用共同的归属",
+          false,
+          16,
+          45,
+          4
+        ],
+        [
+          "workspace-menu.spec.ts:359",
+          "垫词别名直达同一场景，运营菜单和编辑器切换后按智能体共享草稿，回退不复活旧内容",
+          false,
+          19,
+          61,
+          5
+        ],
+        [
+          "workspace-menu.spec.ts:144",
+          "意图超出八项仍能直达当前项，合法的 all 名称不混入全部意图",
+          false,
+          4,
+          14,
+          3
+        ],
+        [
+          "workspace-menu.spec.ts:235",
+          "数据管理收拢会话，策略中的打断和虚拟形象设置可直达并保留返回路径",
+          false,
+          7,
+          32,
+          3
+        ],
+        [
+          "workspace-menu.spec.ts:183",
+          "电话和形象会话高亮正确，APM 绑定所选会话，其他会话新事件不切换对象",
+          false,
+          2,
+          19,
+          3
+        ],
+        [
+          "workspace-menu.spec.ts:107",
+          "租户和运营的子菜单、快捷搜索及直接链接使用相同权限",
+          false,
+          7,
+          30,
+          4
+        ],
+        [
+          "workspace-menu.spec.ts:68",
+          "窄侧栏可直接选择子页，浮层支持键盘、焦点回退、外部关闭与窗口底部定位",
+          false,
+          14,
+          23,
+          3
+        ],
+        [
+          "workspace-menu.spec.ts:256",
+          "虚拟形象按智能体保存并同步两端，预览不触发收音、建会或播报请求，过期草稿不可覆盖",
+          false,
+          9,
+          20,
+          4
+        ],
+        [
+          "workspace-menu.spec.ts:319",
+          "运营直接编辑卡片、话术，质检和开发单独导航，搜索与旧链接可往返",
+          false,
+          11,
+          34,
+          7
+        ]
+      ]
+    }
+  },
+  "latestCheck": {
+    "sourceInventoryHash": "5b4a45278489e3d85a40b9d35aab7cca356ca35c07e35807d69924b2a0ccb76b",
+    "files": {
+      "product": [
+        368,
+        111946
+      ],
+      "tests": [
+        296,
+        62309
+      ],
+      "tooling": [
+        43,
+        6656
+      ],
+      "total": [
+        707,
+        180911
+      ]
+    },
+    "changed": [
+      "tests/dashboard.spec.ts",
+      "web/Admin.tsx",
+      "web/dashboard.css",
+      "web/locales/dashboard.ts"
+    ],
+    "graph": {
+      "modules": {
+        "shared": 47,
+        "web": 170,
+        "server": 65,
+        "sdk": 5,
+        "public": 1
+      },
+      "references": {
+        "static": 807,
+        "type": 332,
+        "lazy": 24,
+        "worker": 1
+      },
+      "size": {
+        "lines": 83113,
+        "thousandLineModules": [
+          {
+            "file": "web/Studio.tsx",
+            "lines": 1693
+          },
+          {
+            "file": "web/Operations.tsx",
+            "lines": 1622
+          },
+          {
+            "file": "web/EvidenceImport.tsx",
+            "lines": 1498
+          },
+          {
+            "file": "web/Admin.tsx",
+            "lines": 1316
+          },
+          {
+            "file": "web/Sessions.tsx",
+            "lines": 1237
+          },
+          {
+            "file": "web/CardDesigner.tsx",
+            "lines": 1219
+          },
+          {
+            "file": "web/Knowledge.tsx",
+            "lines": 1187
+          },
+          {
+            "file": "web/Models.tsx",
+            "lines": 1146
+          },
+          {
+            "file": "web/EvidenceRules.tsx",
+            "lines": 1143
+          },
+          {
+            "file": "web/Capabilities.tsx",
+            "lines": 1121
+          },
+          {
+            "file": "web/EvidenceOntology.tsx",
+            "lines": 1099
+          },
+          {
+            "file": "web/EvidenceCases.tsx",
+            "lines": 1004
+          },
+          {
+            "file": "server/knowledge.ts",
+            "lines": 1003
+          }
+        ]
+      },
+      "mostImported": {
+        "static": [
+          {
+            "file": "web/i18n.ts",
+            "count": 95
+          },
+          {
+            "file": "web/ui.tsx",
+            "count": 85
+          },
+          {
+            "file": "web/navigation.ts",
+            "count": 55
+          },
+          {
+            "file": "turns.ts",
+            "count": 13
+          },
+          {
+            "file": "routing.ts",
+            "count": 12
+          },
+          {
+            "file": "speech.ts",
+            "count": 11
+          },
+          {
+            "file": "evidenceOntology.ts",
+            "count": 11
+          },
+          {
+            "file": "web/CatMark.tsx",
+            "count": 10
+          }
+        ],
+        "includingTypes": [
+          {
+            "file": "web/i18n.ts",
+            "count": 95
+          },
+          {
+            "file": "web/ui.tsx",
+            "count": 87
+          },
+          {
+            "file": "shared.ts",
+            "count": 86
+          },
+          {
+            "file": "web/navigation.ts",
+            "count": 55
+          },
+          {
+            "file": "evidence.ts",
+            "count": 37
+          },
+          {
+            "file": "ontology.ts",
+            "count": 21
+          },
+          {
+            "file": "routing.ts",
+            "count": 19
+          },
+          {
+            "file": "quality.ts",
+            "count": 18
+          }
+        ]
+      },
+      "violations": [],
+      "staticCycles": [],
+      "cyclesWithLazyImports": [],
+      "cyclesIncludingTypesAndWorkers": []
+    },
+    "chrome": [
+      [
+        "dashboard.spec.ts:62",
+        "运营大盘不提供预算或发布管理卡片，支持从模型页通过助手切换至个人大盘",
+        false,
+        10,
+        10,
+        6
+      ],
+      [
+        "dashboard.spec.ts:108",
+        "工作台模型建议先预览，保存后按真实记录展示 Token，管理大盘和会话样本分别统计",
+        false,
+        6,
+        6,
+        6
+      ],
+      [
+        "dashboard.spec.ts:6",
+        "普通登录显示监控大盘，助手本地预览、微调、保存、刷新和跨标签冲突",
+        false,
+        12,
+        19,
+        5
+      ]
+    ]
+  }
+}

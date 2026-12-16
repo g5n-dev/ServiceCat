@@ -1,0 +1,57 @@
+.voice-stage:has(.voice-execution) header {
+  padding-bottom: 8px;
+}
+.voice-execution {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-align: center;
+  padding: 0 14px 5px;
+}
+.voice-execution button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--panel);
+  color: var(--secondary);
+  padding: 4px 10px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.voice-execution button.isolated,
+.voice-execution button:hover {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+.voice-history strong {
+  color: var(--accent);
+}
+.voice-settings {
+  grid-template-columns: minmax(0, 1fr);
+}
+.voice-settings .foot {
+  flex-wrap: wrap;
+}
+@media (max-height: 500px) and (min-width: 500px) {
+  .voice-execution {
+    padding-block: 0;
+    font-size: 10.5px;
+  }
+  .voice-execution button {
+    padding-block: 2px;
+  }
+}
+@media (max-height: 350px) and (min-width: 500px) {
+  .voice-stage:has(.voice-execution) header {
+    padding-block: 2px;
+  }
+  .voice-stage:has(.voice-execution) .voice-center .sound-field {
+    width: min(100%, clamp(66px, calc(100dvh - 267px), 78px));
+  }
+}

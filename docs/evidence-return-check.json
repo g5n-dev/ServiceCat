@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-15",
+  "os": "macOS 26.3 arm64",
+  "scope": "Local synthetic report, one loopback backend, alternating before/after builds. Measures the existing continuous review save path independently from source-turn navigation.",
+  "node": "v25.8.0",
+  "cpu": "Apple M2 Pro",
+  "chrome": "159.0.8154.59",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "rounds": 8,
+  "warmup": 1,
+  "timing": "Event to first matching frame. Gap is the largest interval through two matching frames. index is a reopen on the same report.",
+  "saveTiming": "Chrome Resource Timing startTime to responseEnd. Per trial: before + POST + refresh GET + between - overlap + after = saveAndReturn. After is signed from last response to ready frame. Feedback is click to first visible summary, possibly during refresh. Medians are independent.",
+  "heap": "Forced GC at fresh report (A), after cold close (B), after warm review close (C). coldHeapDelta = B-A, heapDelta = C-B, totalHeapDelta = C-A.",
+  "samplesPerSide": 2000,
+  "tagsPerSample": 12,
+  "results": [
+    {
+      "name": "before",
+      "indexHash": "8654dd97b20d",
+      "median": {
+        "coldIndexMs": 83.8,
+        "coldIndexGapMs": 18.5,
+        "indexMs": 81.45,
+        "indexGapMs": 17.65,
+        "searchMs": 5.4,
+        "openReviewMs": 30.9,
+        "saveAndReturnMs": 94.2,
+        "saveBeforeRequestsMs": 0.3,
+        "savePostMs": 27.9,
+        "saveRefreshMs": 50.15,
+        "saveBetweenRequestsMs": 4.8,
+        "saveOverlapMs": 0,
+        "saveAfterRequestsMs": 10.55,
+        "saveFeedbackMs": 43.9,
+        "closeMs": 13.95,
+        "maxFrameGapMs": 18.15,
+        "heapAfterBytes": 9428776,
+        "coldHeapDeltaBytes": 79082,
+        "heapDeltaBytes": 49114,
+        "totalHeapDeltaBytes": 125776
+      },
+      "worstGapMs": {
+        "coldIndex": 27.80000001192093,
+        "index": 19,
+        "warmFlow": 19
+      },
+      "heapAfterEach": [
+        9062500,
+        9228836,
+        9289828,
+        9402772,
+        9454780,
+        9556160,
+        9603488,
+        9665812
+      ]
+    },
+    {
+      "name": "after",
+      "indexHash": "478d65c78c93",
+      "median": {
+        "coldIndexMs": 83,
+        "coldIndexGapMs": 18.5,
+        "indexMs": 81.35,
+        "indexGapMs": 17.5,
+        "searchMs": 5.4,
+        "openReviewMs": 30.55,
+        "saveAndReturnMs": 92.35,
+        "saveBeforeRequestsMs": 0.45,
+        "savePostMs": 28.75,
+        "saveRefreshMs": 50.2,
+        "saveBetweenRequestsMs": 4.75,
+        "saveOverlapMs": 0,
+        "saveAfterRequestsMs": 8.75,
+        "saveFeedbackMs": 41.75,
+        "closeMs": 14,
+        "maxFrameGapMs": 18,
+        "heapAfterBytes": 9425364,
+        "coldHeapDeltaBytes": 79100,
+        "heapDeltaBytes": 52420,
+        "totalHeapDeltaBytes": 124208
+      },
+      "worstGapMs": {
+        "coldIndex": 30.899999976158142,
+        "index": 20.600000023841858,
+        "warmFlow": 20.600000023841858
+      },
+      "heapAfterEach": [
+        9060928,
+        9212468,
+        9289520,
+        9400668,
+        9450060,
+        9547876,
+        9599972,
+        9654828
+      ]
+    }
+  ]
+}

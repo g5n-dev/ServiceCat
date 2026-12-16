@@ -1,0 +1,46 @@
+diff --git a/server/store.ts b/server/store.ts
+--- a/server/store.ts
++++ b/server/store.ts
+@@ -89,10 +89,6 @@
+     attachDemoCard(state)
+   }
+   const put = db.prepare('INSERT OR REPLACE INTO workspace VALUES (1,?)')
+-  // Task completion can change the shared order book. A read, a sandbox
+-  // write or a connector response need not rewrite all tenant configuration.
+-  // Keep a value snapshot because built-in writes mutate orders in place.
+-  let committedOrders = JSON.stringify(state.orders)
+   const persist = (table: string) =>
+     db.prepare('INSERT INTO ' + table + ' VALUES (?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body')
+   const saveSession = persist('sessions'),
+@@ -179,11 +175,9 @@
+   function save(all = false, reviewed?: Session, experiment?: Comparison | PolicyReport) {
+     if (closed) return
+     const full = all || (!pending.length && !reviewed)
+-    const config = full || pending.some((e) => !e.sessionId || e.type.startsWith('config.'))
+-    const orders =
+-      config || pending.some((e) => e.type === 'execution.completed')
+-        ? JSON.stringify(state.orders)
+-        : committedOrders
++    const config =
++      full ||
++      pending.some((e) => !e.sessionId || e.type.startsWith('config.') || e.type === 'execution.completed')
+     const sessions = new Set<Session>(full ? [...state.sessions].reverse() : []),
+       tasks = new Set<Task>(full ? [...state.tasks].reverse() : [])
+     if (full) index()
+@@ -205,7 +199,7 @@
+     let usage = state.modelUsage
+     db.exec('BEGIN IMMEDIATE')
+     try {
+-      if (config || orders !== committedOrders) {
++      if (config) {
+         const { events, sessions, tasks, modelUsage, ...other } = state
+         put.run(JSON.stringify(other))
+       }
+@@ -224,7 +218,6 @@
+       }
+       if (pending.some((e) => e.type === 'model.completed')) usage = meter.read()
+       db.exec('COMMIT')
+-      committedOrders = orders
+     } catch (err) {
+       db.exec('ROLLBACK')
+       throw err

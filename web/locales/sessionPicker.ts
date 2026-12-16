@@ -1,0 +1,17 @@
+export default {
+  选择对比会话: 'Choose conversations to compare',
+  已选会话: 'Selected',
+  '已选满，移除后可更换。': 'Limit reached. Remove one to select another.',
+  '选择 2 至 4 个会话，按勾选顺序排列。': 'Choose 2–4 conversations in the order you want them displayed.',
+  首列: 'First',
+  移除会话: 'Remove conversation',
+  搜索对比会话: 'Search conversations to compare',
+  '姓名、会话号或消息原文': 'Name, conversation ID or message',
+  可选会话: 'Available conversations',
+  暂无消息: 'No messages yet',
+  加载更多: 'Load more',
+  没有符合条件的会话: 'No conversations match your filters',
+  暂无可供对比的会话: 'No conversations available for comparison',
+  搜索结果: 'Results',
+  开始对比: 'Start comparison',
+} satisfies Record<string, string>

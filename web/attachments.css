@@ -1,0 +1,170 @@
+.portal form button.af-picker,
+.sc-reply .af-picker {
+  background: transparent;
+  color: var(--secondary);
+  border-radius: 9px;
+  flex-shrink: 0;
+}
+.portal form button.af-picker:hover,
+.sc-reply .af-picker:hover {
+  background: var(--tint);
+  color: var(--accent);
+}
+.af-drafts,
+.af-sent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  max-width: 100%;
+  min-width: 0;
+}
+.af-drafts {
+  margin: 0 0 10px;
+  max-height: min(168px, 25dvh);
+  overflow: auto;
+}
+.af-sent {
+  width: 240px;
+  flex-direction: column;
+}
+.portal-turn > div,
+.sc-line > div,
+.af-name {
+  min-width: 0;
+}
+.portal-turn p + .af-sent {
+  margin-top: 6px;
+}
+.af-file,
+.af-open,
+.af-icon,
+.af-file .af-action,
+.af-preview > div,
+.af-name {
+  display: flex;
+  align-items: center;
+}
+.af-file {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 5px;
+  min-width: 0;
+  max-width: 100%;
+  box-shadow: 0 1px 2px #162c3e06;
+  text-align: left;
+}
+.af-file:hover,
+.af-file:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 54%, var(--line));
+}
+.af-drafts .af-file {
+  max-width: min(225px, 100%);
+  background: var(--bg);
+}
+.af-file .af-open {
+  gap: 9px;
+  min-width: 0;
+  text-align: left;
+  flex: 1;
+  padding: 2px;
+  overflow: hidden;
+  border-radius: 7px;
+}
+.af-open img,
+.af-icon {
+  width: 35px;
+  height: 35px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.af-icon {
+  color: var(--accent);
+  background: var(--tint);
+  justify-content: center;
+}
+.af-name {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.af-name > span + span {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.af-file .af-action {
+  flex-shrink: 0;
+  color: var(--secondary);
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  margin-left: 5px;
+  border-radius: 7px;
+}
+.af-file .af-action:hover,
+.af-open:hover {
+  color: var(--accent);
+}
+.af-file .af-action:hover {
+  background: var(--tint);
+}
+.af-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.af-preview > div {
+  gap: 12px;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.af-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 62dvh;
+  margin: auto;
+  border-radius: 8px;
+}
+.af-preview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 56dvh;
+  background: var(--soft);
+  border-radius: 9px;
+  padding: 14px;
+  font-size: 12px;
+}
+.sc-reply > .between {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.sc-reply > .between > .row {
+  gap: 5px;
+}
+@media (max-width: 550px) {
+  .af-drafts {
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+  }
+  .af-drafts .af-file {
+    flex: 0 0 auto;
+    max-width: min(224px, 90%);
+  }
+  .portal .portal-tools {
+    flex-wrap: wrap;
+  }
+  .portal form:has(.af-picker) {
+    gap: 4px;
+    padding-left: 7px;
+  }
+  .portal form:has(.af-picker) input:not([type='file']) {
+    padding-inline: 6px;
+  }
+}

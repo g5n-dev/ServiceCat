@@ -1,0 +1,821 @@
+{
+  "schema": 1,
+  "environment": {
+    "browser": "Chrome",
+    "runtime": "Playwright",
+    "origin": "HTTP loopback",
+    "unit": "ms",
+    "p95": "nearest-rank",
+    "workers": 1
+  },
+  "navigationProbe": {
+    "document": "minimal static HTML",
+    "iterationsPerPair": 24,
+    "freshContexts": true,
+    "pairs": [
+      {
+        "launchArgument": "--proxy-bypass-list=localhost;127.0.0.1;[::1]",
+        "baseline": {
+          "durationMs": {
+            "n": 24,
+            "median": 394.5,
+            "p95": 3347,
+            "maximum": 3367,
+            "over1s": 4
+          },
+          "proxyMs": {
+            "n": 24,
+            "median": 381.095,
+            "p95": 3334.049,
+            "maximum": 3346.234,
+            "over1s": 4
+          },
+          "samples": [
+            {
+              "total": 2844,
+              "proxy": 2825.776
+            },
+            {
+              "total": 431,
+              "proxy": 414.108
+            },
+            {
+              "total": 388,
+              "proxy": 377.89
+            },
+            {
+              "total": 393,
+              "proxy": 379.562
+            },
+            {
+              "total": 354,
+              "proxy": 343.27700000000004
+            },
+            {
+              "total": 365,
+              "proxy": 348.442
+            },
+            {
+              "total": 365,
+              "proxy": 351.797
+            },
+            {
+              "total": 3347,
+              "proxy": 3334.049
+            },
+            {
+              "total": 433,
+              "proxy": 419.397
+            },
+            {
+              "total": 344,
+              "proxy": 331.034
+            },
+            {
+              "total": 438,
+              "proxy": 414.039
+            },
+            {
+              "total": 383,
+              "proxy": 374.051
+            },
+            {
+              "total": 500,
+              "proxy": 485.78400000000005
+            },
+            {
+              "total": 359,
+              "proxy": 337.99600000000004
+            },
+            {
+              "total": 367,
+              "proxy": 355.011
+            },
+            {
+              "total": 378,
+              "proxy": 365.673
+            },
+            {
+              "total": 390,
+              "proxy": 377.78799999999995
+            },
+            {
+              "total": 3345,
+              "proxy": 3323.327
+            },
+            {
+              "total": 3367,
+              "proxy": 3346.234
+            },
+            {
+              "total": 447,
+              "proxy": 435.067
+            },
+            {
+              "total": 348,
+              "proxy": 334.68399999999997
+            },
+            {
+              "total": 403,
+              "proxy": 385.106
+            },
+            {
+              "total": 396,
+              "proxy": 382.62800000000004
+            },
+            {
+              "total": 470,
+              "proxy": 440.75199999999995
+            }
+          ]
+        },
+        "variant": {
+          "durationMs": {
+            "n": 24,
+            "median": 411,
+            "p95": 3359,
+            "maximum": 3380,
+            "over1s": 5
+          },
+          "proxyMs": {
+            "n": 24,
+            "median": 392.87800000000004,
+            "p95": 3341.727,
+            "maximum": 3370.012,
+            "over1s": 5
+          },
+          "samples": [
+            {
+              "total": 3085,
+              "proxy": 3074.503
+            },
+            {
+              "total": 410,
+              "proxy": 390.997
+            },
+            {
+              "total": 422,
+              "proxy": 412.404
+            },
+            {
+              "total": 363,
+              "proxy": 354.938
+            },
+            {
+              "total": 361,
+              "proxy": 344.118
+            },
+            {
+              "total": 345,
+              "proxy": 335.179
+            },
+            {
+              "total": 373,
+              "proxy": 351.93899999999996
+            },
+            {
+              "total": 3351,
+              "proxy": 3338.057
+            },
+            {
+              "total": 422,
+              "proxy": 410.11
+            },
+            {
+              "total": 351,
+              "proxy": 341.381
+            },
+            {
+              "total": 412,
+              "proxy": 394.759
+            },
+            {
+              "total": 464,
+              "proxy": 449.127
+            },
+            {
+              "total": 533,
+              "proxy": 519.26
+            },
+            {
+              "total": 343,
+              "proxy": 333.147
+            },
+            {
+              "total": 371,
+              "proxy": 358.179
+            },
+            {
+              "total": 367,
+              "proxy": 357.562
+            },
+            {
+              "total": 389,
+              "proxy": 377.33
+            },
+            {
+              "total": 3352,
+              "proxy": 3329.909
+            },
+            {
+              "total": 3359,
+              "proxy": 3341.727
+            },
+            {
+              "total": 435,
+              "proxy": 425.51
+            },
+            {
+              "total": 3380,
+              "proxy": 3370.012
+            },
+            {
+              "total": 400,
+              "proxy": 379.192
+            },
+            {
+              "total": 380,
+              "proxy": 364.697
+            },
+            {
+              "total": 525,
+              "proxy": 493.19100000000003
+            }
+          ]
+        }
+      },
+      {
+        "launchArgument": "--no-proxy-server",
+        "baseline": {
+          "durationMs": {
+            "n": 24,
+            "median": 393,
+            "p95": 3134,
+            "maximum": 3358,
+            "over1s": 3
+          },
+          "proxyMs": {
+            "n": 24,
+            "median": 383.81050000000005,
+            "p95": 3124.356,
+            "maximum": 3346.073,
+            "over1s": 3
+          },
+          "samples": [
+            {
+              "total": 2273,
+              "proxy": 2262.5860000000002
+            },
+            {
+              "total": 364,
+              "proxy": 352.852
+            },
+            {
+              "total": 400,
+              "proxy": 389.656
+            },
+            {
+              "total": 702,
+              "proxy": 693.609
+            },
+            {
+              "total": 378,
+              "proxy": 366.253
+            },
+            {
+              "total": 424,
+              "proxy": 415.863
+            },
+            {
+              "total": 353,
+              "proxy": 344.285
+            },
+            {
+              "total": 368,
+              "proxy": 356.336
+            },
+            {
+              "total": 386,
+              "proxy": 377.96500000000003
+            },
+            {
+              "total": 425,
+              "proxy": 417.611
+            },
+            {
+              "total": 355,
+              "proxy": 346.62800000000004
+            },
+            {
+              "total": 379,
+              "proxy": 367.012
+            },
+            {
+              "total": 406,
+              "proxy": 397.662
+            },
+            {
+              "total": 444,
+              "proxy": 434.75
+            },
+            {
+              "total": 3134,
+              "proxy": 3124.356
+            },
+            {
+              "total": 357,
+              "proxy": 347.451
+            },
+            {
+              "total": 361,
+              "proxy": 349.102
+            },
+            {
+              "total": 3358,
+              "proxy": 3346.073
+            },
+            {
+              "total": 450,
+              "proxy": 439.32800000000003
+            },
+            {
+              "total": 453,
+              "proxy": 439.948
+            },
+            {
+              "total": 356,
+              "proxy": 343.863
+            },
+            {
+              "total": 366,
+              "proxy": 358.43800000000005
+            },
+            {
+              "total": 341,
+              "proxy": 330.86400000000003
+            },
+            {
+              "total": 459,
+              "proxy": 445.086
+            }
+          ]
+        },
+        "variant": {
+          "durationMs": {
+            "n": 24,
+            "median": 13,
+            "p95": 28,
+            "maximum": 33,
+            "over1s": 0
+          },
+          "proxyMs": {
+            "n": 24,
+            "median": 0,
+            "p95": 0,
+            "maximum": 0,
+            "over1s": 0
+          },
+          "samples": [
+            {
+              "total": 15,
+              "proxy": 0
+            },
+            {
+              "total": 13,
+              "proxy": 0
+            },
+            {
+              "total": 12,
+              "proxy": 0
+            },
+            {
+              "total": 22,
+              "proxy": 0
+            },
+            {
+              "total": 15,
+              "proxy": 0
+            },
+            {
+              "total": 13,
+              "proxy": 0
+            },
+            {
+              "total": 12,
+              "proxy": 0
+            },
+            {
+              "total": 16,
+              "proxy": 0
+            },
+            {
+              "total": 12,
+              "proxy": 0
+            },
+            {
+              "total": 13,
+              "proxy": 0
+            },
+            {
+              "total": 17,
+              "proxy": 0
+            },
+            {
+              "total": 18,
+              "proxy": 0
+            },
+            {
+              "total": 33,
+              "proxy": 0
+            },
+            {
+              "total": 13,
+              "proxy": 0
+            },
+            {
+              "total": 12,
+              "proxy": 0
+            },
+            {
+              "total": 13,
+              "proxy": 0
+            },
+            {
+              "total": 10,
+              "proxy": 0
+            },
+            {
+              "total": 17,
+              "proxy": 0
+            },
+            {
+              "total": 13,
+              "proxy": 0
+            },
+            {
+              "total": 12,
+              "proxy": 0
+            },
+            {
+              "total": 24,
+              "proxy": 0
+            },
+            {
+              "total": 28,
+              "proxy": 0
+            },
+            {
+              "total": 22,
+              "proxy": 0
+            },
+            {
+              "total": 12,
+              "proxy": 0
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "studio": {
+    "scenario": "OpenAPI import, intent mapping and preview",
+    "traceTiming": true,
+    "launchArgument": "--no-proxy-server",
+    "baselineColdBrowser": {
+      "passed": 12,
+      "testMs": {
+        "n": 12,
+        "median": 2257.5,
+        "p95": 2792,
+        "maximum": 2792,
+        "over1s": 12
+      },
+      "firstNavigationMs": {
+        "n": 12,
+        "median": 422.5,
+        "p95": 535,
+        "maximum": 535,
+        "over1s": 0
+      },
+      "previewHttpMs": {
+        "n": 12,
+        "median": 1.322,
+        "p95": 2.826,
+        "maximum": 2.826,
+        "over1s": 0
+      },
+      "tests": [
+        {
+          "durationMs": 2243,
+          "firstNavigationMs": 420
+        },
+        {
+          "durationMs": 2741,
+          "firstNavigationMs": 476
+        },
+        {
+          "durationMs": 2202,
+          "firstNavigationMs": 425
+        },
+        {
+          "durationMs": 2192,
+          "firstNavigationMs": 396
+        },
+        {
+          "durationMs": 2161,
+          "firstNavigationMs": 387
+        },
+        {
+          "durationMs": 2240,
+          "firstNavigationMs": 465
+        },
+        {
+          "durationMs": 2679,
+          "firstNavigationMs": 385
+        },
+        {
+          "durationMs": 2145,
+          "firstNavigationMs": 377
+        },
+        {
+          "durationMs": 2272,
+          "firstNavigationMs": 411
+        },
+        {
+          "durationMs": 2792,
+          "firstNavigationMs": 535
+        },
+        {
+          "durationMs": 2282,
+          "firstNavigationMs": 475
+        },
+        {
+          "durationMs": 2696,
+          "firstNavigationMs": 436
+        }
+      ]
+    },
+    "baselineSameBrowser": {
+      "passed": 20,
+      "testMs": {
+        "n": 20,
+        "median": 2626.5,
+        "p95": 5501,
+        "maximum": 5509,
+        "over1s": 20
+      },
+      "firstNavigationMs": {
+        "n": 20,
+        "median": 454,
+        "p95": 3367,
+        "maximum": 3386,
+        "over1s": 7
+      },
+      "previewHttpMs": {
+        "n": 20,
+        "median": 1.4045,
+        "p95": 2.656,
+        "maximum": 5.17,
+        "over1s": 0
+      },
+      "tests": [
+        {
+          "durationMs": 2552,
+          "firstNavigationMs": 559
+        },
+        {
+          "durationMs": 2181,
+          "firstNavigationMs": 455
+        },
+        {
+          "durationMs": 4639,
+          "firstNavigationMs": 2908
+        },
+        {
+          "durationMs": 2631,
+          "firstNavigationMs": 453
+        },
+        {
+          "durationMs": 2534,
+          "firstNavigationMs": 386
+        },
+        {
+          "durationMs": 5509,
+          "firstNavigationMs": 3367
+        },
+        {
+          "durationMs": 2588,
+          "firstNavigationMs": 414
+        },
+        {
+          "durationMs": 2493,
+          "firstNavigationMs": 389
+        },
+        {
+          "durationMs": 2622,
+          "firstNavigationMs": 435
+        },
+        {
+          "durationMs": 2676,
+          "firstNavigationMs": 438
+        },
+        {
+          "durationMs": 2240,
+          "firstNavigationMs": 438
+        },
+        {
+          "durationMs": 5019,
+          "firstNavigationMs": 3386
+        },
+        {
+          "durationMs": 2481,
+          "firstNavigationMs": 441
+        },
+        {
+          "durationMs": 5022,
+          "firstNavigationMs": 2850
+        },
+        {
+          "durationMs": 2609,
+          "firstNavigationMs": 377
+        },
+        {
+          "durationMs": 4292,
+          "firstNavigationMs": 2547
+        },
+        {
+          "durationMs": 2669,
+          "firstNavigationMs": 466
+        },
+        {
+          "durationMs": 2618,
+          "firstNavigationMs": 396
+        },
+        {
+          "durationMs": 5501,
+          "firstNavigationMs": 3339
+        },
+        {
+          "durationMs": 4266,
+          "firstNavigationMs": 2449
+        }
+      ]
+    },
+    "variantSameBrowser": {
+      "passed": 20,
+      "testMs": {
+        "n": 20,
+        "median": 1966.5,
+        "p95": 2261,
+        "maximum": 2369,
+        "over1s": 20
+      },
+      "firstNavigationMs": {
+        "n": 20,
+        "median": 50,
+        "p95": 62,
+        "maximum": 84,
+        "over1s": 0
+      },
+      "previewHttpMs": {
+        "n": 20,
+        "median": 1.3075,
+        "p95": 1.868,
+        "maximum": 2.8019999999999996,
+        "over1s": 0
+      },
+      "tests": [
+        {
+          "durationMs": 2369,
+          "firstNavigationMs": 48
+        },
+        {
+          "durationMs": 2244,
+          "firstNavigationMs": 46
+        },
+        {
+          "durationMs": 1844,
+          "firstNavigationMs": 51
+        },
+        {
+          "durationMs": 2146,
+          "firstNavigationMs": 43
+        },
+        {
+          "durationMs": 1853,
+          "firstNavigationMs": 52
+        },
+        {
+          "durationMs": 1834,
+          "firstNavigationMs": 48
+        },
+        {
+          "durationMs": 2252,
+          "firstNavigationMs": 44
+        },
+        {
+          "durationMs": 1792,
+          "firstNavigationMs": 45
+        },
+        {
+          "durationMs": 1825,
+          "firstNavigationMs": 62
+        },
+        {
+          "durationMs": 1923,
+          "firstNavigationMs": 50
+        },
+        {
+          "durationMs": 2149,
+          "firstNavigationMs": 45
+        },
+        {
+          "durationMs": 2168,
+          "firstNavigationMs": 43
+        },
+        {
+          "durationMs": 2214,
+          "firstNavigationMs": 52
+        },
+        {
+          "durationMs": 1775,
+          "firstNavigationMs": 44
+        },
+        {
+          "durationMs": 1769,
+          "firstNavigationMs": 55
+        },
+        {
+          "durationMs": 2010,
+          "firstNavigationMs": 50
+        },
+        {
+          "durationMs": 1892,
+          "firstNavigationMs": 84
+        },
+        {
+          "durationMs": 2261,
+          "firstNavigationMs": 52
+        },
+        {
+          "durationMs": 1794,
+          "firstNavigationMs": 56
+        },
+        {
+          "durationMs": 2215,
+          "firstNavigationMs": 51
+        }
+      ]
+    },
+    "variantFullStudioRegression": {
+      "passed": 6,
+      "testMs": {
+        "n": 6,
+        "median": 2100.5,
+        "p95": 5566,
+        "maximum": 5566,
+        "over1s": 6
+      },
+      "firstNavigationMs": {
+        "n": 6,
+        "median": 48.5,
+        "p95": 63,
+        "maximum": 63,
+        "over1s": 0
+      },
+      "previewHttpMs": {
+        "n": 4,
+        "median": 1.627,
+        "p95": 6.001,
+        "maximum": 6.001,
+        "over1s": 0
+      },
+      "tests": [
+        {
+          "durationMs": 5566,
+          "firstNavigationMs": 63
+        },
+        {
+          "durationMs": 2368,
+          "firstNavigationMs": 53
+        },
+        {
+          "durationMs": 1398,
+          "firstNavigationMs": 42
+        },
+        {
+          "durationMs": 2907,
+          "firstNavigationMs": 46
+        },
+        {
+          "durationMs": 1833,
+          "firstNavigationMs": 51
+        },
+        {
+          "durationMs": 1388,
+          "firstNavigationMs": 43
+        }
+      ]
+    }
+  }
+}

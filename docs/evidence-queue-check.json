@@ -1,0 +1,146 @@
+{
+  "command": "node --experimental-transform-types scripts/verify-evidence-queue.ts",
+  "environment": {
+    "node": "v25.8.0",
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "requests": 78,
+  "samplesPerTaggedRun": 2000,
+  "labelsPerSample": 12,
+  "untaggedControl": 2,
+  "uncompressedUtf8JsonBytes": {
+    "unreviewed": {
+      "confirmed": 120,
+      "withQueue": 372130,
+      "extra": 372010,
+      "rows": 4000,
+      "totals": {
+        "unreviewed": 48000,
+        "stale": 0,
+        "confirmed": 0,
+        "ignored": 0
+      }
+    },
+    "untagged": {
+      "confirmed": 65,
+      "withQueue": 76,
+      "extra": 11,
+      "rows": 0,
+      "totals": {
+        "unreviewed": 0,
+        "stale": 0,
+        "confirmed": 0,
+        "ignored": 0
+      }
+    },
+    "reviewed": {
+      "confirmed": 234354,
+      "withQueue": 602364,
+      "extra": 368010,
+      "rows": 4000,
+      "totals": {
+        "unreviewed": 15999,
+        "stale": 0,
+        "confirmed": 18001,
+        "ignored": 14000
+      }
+    },
+    "incremental": {
+      "confirmed": 117354,
+      "withQueue": 485364,
+      "extra": 368010,
+      "rows": 4000,
+      "totals": {
+        "unreviewed": 15999,
+        "stale": 16001,
+        "confirmed": 9002,
+        "ignored": 6998
+      }
+    },
+    "accepted": {
+      "confirmed": 117432,
+      "withQueue": 485442,
+      "extra": 368010,
+      "rows": 4000,
+      "totals": {
+        "unreviewed": 15999,
+        "stale": 15997,
+        "confirmed": 9005,
+        "ignored": 6999
+      }
+    },
+    "entityChanged": {
+      "confirmed": 78310,
+      "withQueue": 446320,
+      "extra": 368010,
+      "rows": 4000,
+      "totals": {
+        "unreviewed": 15999,
+        "stale": 17997,
+        "confirmed": 7005,
+        "ignored": 6999
+      }
+    },
+    "restartBA": {
+      "confirmed": 78310,
+      "withQueue": 446320,
+      "extra": 368010,
+      "rows": 4000,
+      "totals": {
+        "unreviewed": 15999,
+        "stale": 17997,
+        "confirmed": 7005,
+        "ignored": 6999
+      }
+    },
+    "singleA": {
+      "confirmed": 39216,
+      "withQueue": 223226,
+      "extra": 184010,
+      "rows": 2000,
+      "totals": {
+        "unreviewed": 7999,
+        "stale": 9998,
+        "confirmed": 3003,
+        "ignored": 3000
+      }
+    },
+    "singleB": {
+      "confirmed": 39216,
+      "withQueue": 223226,
+      "extra": 184010,
+      "rows": 2000,
+      "totals": {
+        "unreviewed": 8000,
+        "stale": 7999,
+        "confirmed": 4002,
+        "ignored": 3999
+      }
+    },
+    "AandUntagged": {
+      "confirmed": 39271,
+      "withQueue": 223281,
+      "extra": 184010,
+      "rows": 2000,
+      "totals": {
+        "unreviewed": 7999,
+        "stale": 9998,
+        "confirmed": 3003,
+        "ignored": 3000
+      }
+    },
+    "mixed": {
+      "confirmed": 65,
+      "withQueue": 167,
+      "extra": 102,
+      "rows": 1,
+      "totals": {
+        "unreviewed": 1,
+        "stale": 0,
+        "confirmed": 0,
+        "ignored": 0
+      }
+    }
+  }
+}

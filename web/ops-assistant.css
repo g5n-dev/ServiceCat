@@ -1,0 +1,263 @@
+.ops-panel {
+  position: fixed;
+  z-index: 21;
+  right: max(18px, env(safe-area-inset-right));
+  top: 64px;
+  color: var(--text);
+  background: var(--panel);
+  box-shadow:
+    0 8px 30px #1936461a,
+    0 2px 6px #12334412;
+  border: 1px solid var(--line);
+}
+.ops-launch {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border: 1px solid;
+  border-radius: 50%;
+  background: linear-gradient(160deg, var(--panel), var(--tint));
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
+}
+.ops-launch:hover,
+.ops-launch.ready {
+  border-color: var(--accent);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.ops-launch img {
+  width: 27px;
+}
+.ops-launch > svg {
+  position: absolute;
+  bottom: -5px;
+  left: -5px;
+  background: var(--accent);
+  border-radius: 50%;
+  color: var(--panel);
+  width: 16px;
+  height: 16px;
+  padding: 3px;
+  border: 1px solid var(--panel);
+}
+.ops-panel {
+  width: min(366px, calc(100vw - 24px));
+  max-height: min(660px, calc(100dvh - 80px));
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow:
+    0 12px 56px #09202a26,
+    0 1px 12px #09202a0d;
+}
+.ops-panel:focus {
+  outline: none;
+}
+.ops-panel > header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 14px;
+  font-size: 15px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(115deg, var(--tint), var(--panel));
+}
+.ops-panel > header img {
+  width: 26px;
+}
+.ops-panel > header b {
+  flex-shrink: 0;
+}
+.ops-panel > header small {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ops-panel > header button {
+  margin-left: auto;
+  flex: none;
+}
+.ops-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.ops-body > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.ops-panel small {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--secondary);
+}
+.ops-heading,
+.ops-actions,
+.ops-body dd,
+.ops-body dl div,
+.ops-examples button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ops-heading {
+  color: var(--accent);
+  font-weight: 700;
+}
+.ops-heading time {
+  margin-left: auto;
+  font: 12px var(--mono);
+}
+.ops-panel textarea,
+.ops-panel select {
+  width: 100%;
+  font-size: 13px;
+}
+.ops-panel textarea {
+  resize: vertical;
+  min-height: 68px;
+  max-height: 180px;
+  padding: 10px 12px;
+}
+.ops-panel ol {
+  padding-left: 20px;
+  margin: 0;
+  line-height: 1.8;
+}
+.ops-panel li + li {
+  margin-top: 10px;
+}
+.ops-panel code {
+  display: block;
+  margin-top: 6px;
+  padding: 8px;
+  background: var(--soft);
+  border-radius: 7px;
+  user-select: all;
+  font: 11px/1.65 var(--mono);
+}
+.ops-actions .primary {
+  flex: auto;
+}
+.ops-body .btn {
+  height: auto;
+  min-height: 36px;
+  white-space: normal;
+}
+.ops-prompt {
+  align-self: flex-end;
+  white-space: pre-wrap;
+  max-height: 124px;
+  overflow: auto;
+  max-width: 95%;
+  padding: 9px 12px;
+  background: var(--tint);
+  border-radius: 12px 12px 2px 12px;
+}
+.ops-summary {
+  white-space: pre-wrap;
+}
+.ops-body dl {
+  margin: 0;
+  padding: 2px 12px;
+  background: var(--soft);
+  border-radius: 10px;
+}
+.ops-body dl div {
+  justify-content: space-between;
+  color: var(--secondary);
+  padding: 9px 0;
+}
+.ops-body dl div + div,
+.ops-examples button + button {
+  border-top: 1px solid var(--line);
+}
+.ops-body dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ops-body dd strong {
+  color: var(--accent);
+}
+.ops-body dd svg,
+.ops-examples svg {
+  flex: none;
+  color: var(--muted);
+}
+.ops-examples {
+  margin-top: -6px;
+}
+.ops-examples button {
+  width: 100%;
+  text-align: left;
+  color: var(--secondary);
+  justify-content: space-between;
+  padding: 9px 1px;
+  line-height: 1.55;
+}
+.ops-examples button:hover,
+.ops-examples button:hover svg {
+  color: var(--accent);
+}
+.ops-warn {
+  color: var(--orange);
+}
+.ops-spin {
+  animation: ops-rotate 1.3s linear infinite;
+}
+@keyframes ops-rotate {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ops-spin {
+    animation: none;
+  }
+}
+@media (max-width: 640px) {
+  .ops-panel {
+    right: 12px;
+    top: 59px;
+  }
+  .ops-launch {
+    width: 30px;
+    height: 30px;
+  }
+  .ops-launch img {
+    width: 24px;
+  }
+  .ops-body {
+    gap: 10px;
+    padding: 12px;
+  }
+  .ops-panel > header {
+    padding: 8px 12px;
+  }
+  .ops-panel {
+    max-height: calc(100dvh - 72px - env(safe-area-inset-bottom));
+  }
+}
+.ops-setup {
+  color: var(--secondary);
+  font-size: 12px;
+  margin-top: -6px;
+}
+.ops-setup summary {
+  color: var(--accent);
+  cursor: pointer;
+  width: fit-content;
+}
+.ops-setup p {
+  margin-top: 6px;
+}
+.ops-revise button {
+  flex: 1;
+}

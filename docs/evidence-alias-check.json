@@ -1,0 +1,494 @@
+{
+  "date": "2026-12-15",
+  "os": "macOS 26.3 arm64",
+  "scope": "Local synthetic 4000-sample reports, no cloud or production traffic. CPU benchmarks run separately from browser tests. The paired test alternates bundles against the same updated API and sample IDs. The separate runs each use their own backend and independently generated equivalent reports. Only the paired browser comparison isolates client changes.",
+  "paired": {
+    "node": "v25.8.0",
+    "cpu": "Apple M2 Pro",
+    "chrome": "159.0.8154.59",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "rounds": 8,
+    "warmup": 1,
+    "timing": "Event to first matching frame. Gap is the largest interval through two matching frames. index is a reopen on the same report.",
+    "saveTiming": "Chrome Resource Timing startTime to responseEnd. Per trial: before + POST + refresh GET + between - overlap + after = saveAndReturn. After is signed from last response to ready frame. Feedback is click to first visible summary, possibly during refresh. Medians are independent.",
+    "heap": "Forced GC at fresh report (A), after cold close (B), after warm review close (C). coldHeapDelta = B-A, heapDelta = C-B, totalHeapDelta = C-A.",
+    "samplesPerSide": 2000,
+    "tagsPerSample": 12,
+    "results": [
+      {
+        "name": "before",
+        "indexHash": "c11fdaa12447",
+        "median": {
+          "coldIndexMs": 64.65,
+          "coldIndexGapMs": 24.55,
+          "indexMs": 49.8,
+          "indexGapMs": 18,
+          "searchMs": 5.4,
+          "openReviewMs": 30.65,
+          "saveAndReturnMs": 59.8,
+          "saveBeforeRequestsMs": 0.45,
+          "savePostMs": 8.05,
+          "saveRefreshMs": 30.05,
+          "saveBetweenRequestsMs": 6.5,
+          "saveOverlapMs": 0,
+          "saveAfterRequestsMs": 14.7,
+          "saveFeedbackMs": 26.8,
+          "closeMs": 13.8,
+          "maxFrameGapMs": 18.2,
+          "heapAfterBytes": 9447338,
+          "coldHeapDeltaBytes": 81090,
+          "heapDeltaBytes": 46330,
+          "totalHeapDeltaBytes": 124854
+        },
+        "worstGapMs": {
+          "coldIndex": 25.700000047683716,
+          "index": 19.299999952316284,
+          "warmFlow": 19.299999952316284
+        },
+        "heapAfterEach": [9077564, 9233328, 9308048, 9420472, 9474204, 9558004, 9606908, 9676264]
+      },
+      {
+        "name": "after",
+        "indexHash": "1abcff8a2f30",
+        "median": {
+          "coldIndexMs": 49.7,
+          "coldIndexGapMs": 18.3,
+          "indexMs": 49.8,
+          "indexGapMs": 18.1,
+          "searchMs": 5.35,
+          "openReviewMs": 30.8,
+          "saveAndReturnMs": 59.15,
+          "saveBeforeRequestsMs": 0.4,
+          "savePostMs": 7.7,
+          "saveRefreshMs": 30.6,
+          "saveBetweenRequestsMs": 6.2,
+          "saveOverlapMs": 0,
+          "saveAfterRequestsMs": 13.1,
+          "saveFeedbackMs": 26.25,
+          "closeMs": 13.85,
+          "maxFrameGapMs": 18.45,
+          "heapAfterBytes": 9452510,
+          "coldHeapDeltaBytes": 81922,
+          "heapDeltaBytes": 45894,
+          "totalHeapDeltaBytes": 122416
+        },
+        "worstGapMs": {
+          "coldIndex": 18.80000001192093,
+          "index": 19.899999976158142,
+          "warmFlow": 19.899999976158142
+        },
+        "heapAfterEach": [9078968, 9234812, 9311832, 9427956, 9477064, 9556276, 9611680, 9682116]
+      }
+    ]
+  },
+  "separate": {
+    "node": "v25.8.0",
+    "cpu": "Apple M2 Pro",
+    "chrome": "159.0.8154.59",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "rounds": 8,
+    "warmup": 1,
+    "timing": "Event to first matching frame. Gap is the largest interval through two matching frames. index is a reopen on the same report.",
+    "saveTiming": "Chrome Resource Timing startTime to responseEnd. Per trial: before + POST + refresh GET + between - overlap + after = saveAndReturn. After is signed from last response to ready frame. Feedback is click to first visible summary, possibly during refresh. Medians are independent.",
+    "heap": "Forced GC at fresh report (A), after cold close (B), after warm review close (C). coldHeapDelta = B-A, heapDelta = C-B, totalHeapDelta = C-A.",
+    "samplesPerSide": 2000,
+    "tagsPerSample": 12,
+    "results": [
+      {
+        "name": "before",
+        "indexHash": "c11fdaa12447",
+        "median": {
+          "coldIndexMs": 64.5,
+          "coldIndexGapMs": 25.75,
+          "indexMs": 64.3,
+          "indexGapMs": 17.55,
+          "searchMs": 5.3,
+          "openReviewMs": 30.45,
+          "saveAndReturnMs": 60.3,
+          "saveBeforeRequestsMs": 0.45,
+          "savePostMs": 8.1,
+          "saveRefreshMs": 30.45,
+          "saveBetweenRequestsMs": 7,
+          "saveOverlapMs": 0,
+          "saveAfterRequestsMs": 14.45,
+          "saveFeedbackMs": 27.1,
+          "closeMs": 13.7,
+          "maxFrameGapMs": 18.1,
+          "heapAfterBytes": 9444444,
+          "coldHeapDeltaBytes": 79860,
+          "heapDeltaBytes": 45082,
+          "totalHeapDeltaBytes": 123236
+        },
+        "worstGapMs": {
+          "coldIndex": 27.19999998807907,
+          "index": 19.099999964237213,
+          "warmFlow": 19.099999964237213
+        },
+        "heapAfterEach": [9079008, 9236860, 9306332, 9418292, 9470596, 9572364, 9619676, 9674500]
+      },
+      {
+        "name": "after",
+        "indexHash": "1abcff8a2f30",
+        "median": {
+          "coldIndexMs": 63.35,
+          "coldIndexGapMs": 18.85,
+          "indexMs": 64.25,
+          "indexGapMs": 17.9,
+          "searchMs": 5.4,
+          "openReviewMs": 31.1,
+          "saveAndReturnMs": 60.7,
+          "saveBeforeRequestsMs": 0.4,
+          "savePostMs": 8.5,
+          "saveRefreshMs": 29.95,
+          "saveBetweenRequestsMs": 6.55,
+          "saveOverlapMs": 0,
+          "saveAfterRequestsMs": 14.75,
+          "saveFeedbackMs": 26.35,
+          "closeMs": 13.65,
+          "maxFrameGapMs": 18.3,
+          "heapAfterBytes": 9463666,
+          "coldHeapDeltaBytes": 82574,
+          "heapDeltaBytes": 45996,
+          "totalHeapDeltaBytes": 121704
+        },
+        "worstGapMs": {
+          "coldIndex": 19.30000001192093,
+          "index": 18.69999998807907,
+          "warmFlow": 19.100000023841858
+        },
+        "heapAfterEach": [9093092, 9249660, 9325688, 9437176, 9490156, 9574868, 9628820, 9698760]
+      }
+    ]
+  },
+  "tags": {
+    "environment": {
+      "node": "v25.8.0",
+      "v8": "14.1.146.11-node.20",
+      "icu": "78.2",
+      "os": "darwin",
+      "release": "25.3.0",
+      "arch": "arm64",
+      "cpu": "Apple M2 Pro"
+    },
+    "rows": 4000,
+    "tagsPerInput": 12,
+    "warmups": 3,
+    "rounds": 8,
+    "clock": "threadCpuUsage, user + system for one batch. Visit includes the same key/label sink in both methods. Fixture and output checks excluded.",
+    "before": {
+      "results": [
+        {
+          "name": "common",
+          "emitted": 48000,
+          "medianCpuMs": {
+            "count": 4.826,
+            "splitCount": 15.576,
+            "visit": 5.047,
+            "splitVisit": 17.529
+          }
+        },
+        {
+          "name": "acronyms",
+          "emitted": 48000,
+          "medianCpuMs": {
+            "count": 6.563,
+            "splitCount": 16.002,
+            "visit": 6.679,
+            "splitVisit": 18.269
+          }
+        },
+        {
+          "name": "oneEmoji",
+          "emitted": 48000,
+          "medianCpuMs": {
+            "count": 17.196,
+            "splitCount": 15.589,
+            "visit": 17.57,
+            "splitVisit": 17.415
+          }
+        },
+        {
+          "name": "multilingual",
+          "emitted": 48000,
+          "medianCpuMs": {
+            "count": 17.66,
+            "splitCount": 18.855,
+            "visit": 17.91,
+            "splitVisit": 21.012
+          }
+        },
+        {
+          "name": "aliases",
+          "emitted": 32000,
+          "medianCpuMs": {
+            "count": 5.992,
+            "splitCount": 14.823,
+            "visit": 6.079,
+            "splitVisit": 16.114
+          }
+        },
+        {
+          "name": "unicodeAliases",
+          "emitted": 28000,
+          "medianCpuMs": {
+            "count": 13.751,
+            "splitCount": 13.588,
+            "visit": 13.689,
+            "splitVisit": 14.716
+          }
+        }
+      ]
+    },
+    "after": {
+      "results": [
+        {
+          "name": "common",
+          "emitted": 48000,
+          "medianCpuMs": {
+            "count": 4.891,
+            "splitCount": 15.733,
+            "visit": 5.006,
+            "splitVisit": 17.563
+          }
+        },
+        {
+          "name": "acronyms",
+          "emitted": 48000,
+          "medianCpuMs": {
+            "count": 5.424,
+            "splitCount": 15.646,
+            "visit": 6.742,
+            "splitVisit": 17.794
+          }
+        },
+        {
+          "name": "oneEmoji",
+          "emitted": 48000,
+          "medianCpuMs": {
+            "count": 9.055,
+            "splitCount": 15.687,
+            "visit": 9.317,
+            "splitVisit": 17.715
+          }
+        },
+        {
+          "name": "multilingual",
+          "emitted": 48000,
+          "medianCpuMs": {
+            "count": 9.131,
+            "splitCount": 17.824,
+            "visit": 9.337,
+            "splitVisit": 20.06
+          }
+        },
+        {
+          "name": "aliases",
+          "emitted": 32000,
+          "medianCpuMs": {
+            "count": 5.306,
+            "splitCount": 14.794,
+            "visit": 6.11,
+            "splitVisit": 16.078
+          }
+        },
+        {
+          "name": "unicodeAliases",
+          "emitted": 28000,
+          "medianCpuMs": {
+            "count": 7.658,
+            "splitCount": 13.577,
+            "visit": 7.722,
+            "splitVisit": 14.929
+          }
+        }
+      ]
+    }
+  },
+  "decode": {
+    "environment": {
+      "node": "v25.8.0",
+      "v8": "14.1.146.11-node.20",
+      "platform": "darwin",
+      "release": "25.3.0",
+      "arch": "arm64",
+      "cpu": "Apple M2 Pro"
+    },
+    "clock": "threadCpuUsage",
+    "perSide": 2000,
+    "tagsPerSample": 12,
+    "warmups": 6,
+    "rounds": 32,
+    "repetitions": 2,
+    "before": {
+      "sparse": {
+        "decidedSamples": 200,
+        "entityRefs": 200,
+        "jsonBytes": {
+          "original": 381575,
+          "compact": 8038
+        },
+        "medianCpuMs": {
+          "original": 1.5,
+          "compactCold": 8.261,
+          "compactRefresh": 0.429
+        }
+      },
+      "full": {
+        "decidedSamples": 4000,
+        "entityRefs": 8000,
+        "jsonBytes": {
+          "original": 681975,
+          "compact": 166095
+        },
+        "medianCpuMs": {
+          "original": 1.91,
+          "compactCold": 10.892,
+          "compactRefresh": 2.882
+        }
+      }
+    },
+    "after": {
+      "sparse": {
+        "decidedSamples": 200,
+        "entityRefs": 200,
+        "jsonBytes": {
+          "original": 381575,
+          "compact": 8038
+        },
+        "medianCpuMs": {
+          "original": 1.553,
+          "compactCold": 7.053,
+          "compactRefresh": 0.398
+        }
+      },
+      "full": {
+        "decidedSamples": 4000,
+        "entityRefs": 8000,
+        "jsonBytes": {
+          "original": 681975,
+          "compact": 166095
+        },
+        "medianCpuMs": {
+          "original": 1.956,
+          "compactCold": 9.509,
+          "compactRefresh": 2.864
+        }
+      }
+    }
+  },
+  "refresh": {
+    "environment": {
+      "node": "v25.8.0",
+      "v8": "14.1.146.11-node.20",
+      "os": "darwin",
+      "release": "25.3.0",
+      "arch": "arm64",
+      "cpu": "Apple M2 Pro"
+    },
+    "perSide": 2000,
+    "tagsPerSample": 12,
+    "warmups": 1,
+    "rounds": 8,
+    "repeats": 3,
+    "clock": "Worker fetch through complete uncompressed body. Server threadCpuUsage from HTTP request to response finish. No writes or JSON validation timed.",
+    "cold": "First GET after reopening the workspace, same VM, OS cache and loopback server.",
+    "before": {
+      "medianByStage": {
+        "cold": {
+          "n": 8,
+          "httpMs": 28.259,
+          "cpuMs": 27.67,
+          "bytes": 120269
+        },
+        "hot": {
+          "n": 8,
+          "httpMs": 28.141,
+          "cpuMs": 27.548,
+          "bytes": 120269
+        },
+        "afterRevision": {
+          "n": 8,
+          "httpMs": 28.126,
+          "cpuMs": 27.432,
+          "bytes": 120258
+        },
+        "afterIgnore": {
+          "n": 8,
+          "httpMs": 27.965,
+          "cpuMs": 27.394,
+          "bytes": 120258
+        },
+        "reuse": {
+          "n": 24,
+          "httpMs": 28.117,
+          "cpuMs": 27.48,
+          "bytes": 120258
+        },
+        "afterReset": {
+          "n": 8,
+          "httpMs": 28.042,
+          "cpuMs": 27.418,
+          "bytes": 120258
+        },
+        "afterAccept": {
+          "n": 8,
+          "httpMs": 27.944,
+          "cpuMs": 27.363,
+          "bytes": 120269
+        }
+      }
+    },
+    "after": {
+      "medianByStage": {
+        "cold": {
+          "n": 8,
+          "httpMs": 28.411,
+          "cpuMs": 27.793,
+          "bytes": 120269
+        },
+        "hot": {
+          "n": 8,
+          "httpMs": 28.303,
+          "cpuMs": 27.68,
+          "bytes": 120269
+        },
+        "afterRevision": {
+          "n": 8,
+          "httpMs": 28.094,
+          "cpuMs": 27.432,
+          "bytes": 120258
+        },
+        "afterIgnore": {
+          "n": 8,
+          "httpMs": 27.95,
+          "cpuMs": 27.312,
+          "bytes": 120258
+        },
+        "reuse": {
+          "n": 24,
+          "httpMs": 28.007,
+          "cpuMs": 27.345,
+          "bytes": 120258
+        },
+        "afterReset": {
+          "n": 8,
+          "httpMs": 27.976,
+          "cpuMs": 27.431,
+          "bytes": 120258
+        },
+        "afterAccept": {
+          "n": 8,
+          "httpMs": 28.259,
+          "cpuMs": 27.601,
+          "bytes": 120269
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,315 @@
+import { Ajv, type ValidateFunction } from 'ajv'
+import addFormats from 'ajv-formats'
+import { overridesMethod } from '../capabilityRules.ts'
+import type { Capability, Connection } from '../shared.ts'
+import { agentCard, a2aRequest, a2aResponse } from './a2a.ts'
+import { checkPath, checkTarget, schemaKey, serviceUrl, ToolError } from './connections.ts'
+
+export { ToolError }
+
+type Values = Record<string, unknown>
+const validators = new WeakMap<object, { source: string; validate: ValidateFunction }>()
+const ajv = addFormats(
+  new Ajv({ strict: false, validateFormats: true, logger: false, ownProperties: true, addUsedSchema: false }),
+)
+function validator(cap: Capability, source: string) {
+  const key = schemaKey(cap)
+  const cached = validators.get(key)
+  if (cached?.source === source) return cached.validate
+  const schema = JSON.parse(source)
+  if (schema.$async) throw new ToolError('输入 Schema 不支持异步校验')
+  const validate = ajv.compile(schema)
+  // Hold validators only while their owning capability is registered.
+  ajv.removeSchema(schema)
+  validators.set(key, { source, validate })
+  return validate
+}
+export function interpolate(template: string, values: Values, url = false) {
+  return template.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_match, key: string) => {
+    const v = Object.hasOwn(values, key) ? values[key] : undefined
+    if (v == null) throw new ToolError('缺少参数 · ' + key)
+    const result = typeof v === 'string' ? v : JSON.stringify(v)
+    return url ? encodeURIComponent(result) : result
+  })
+}
+
+function validateUrl(template: string, values: Values, bound = false) {
+  if (!/^https?:\/\/[^\s/{?#]+(?:[/?#]|$)/i.test(template)) throw new ToolError('请使用完整、固定的服务地址')
+  const address = interpolate(template, values, true)
+  if (bound) {
+    const path = address.split('?', 1)[0].replace(/^https?:\/\/[^/]+/i, '')
+    try {
+      checkPath(decodeURIComponent(path))
+    } catch {
+      throw new ToolError('请求路径超出连接范围或编码无效')
+    }
+  }
+  return serviceUrl(address)
+}
+
+function parameters(cap: Capability, input: Values): Values {
+  let payload: unknown
+  try {
+    // Substitute string leaves after parsing to prevent user input changing JSON structure.
+    const template = cap.body?.trim() || (cap.kind === 'a2a' ? '{"text":"{{text}}"}' : '')
+    payload = template
+      ? JSON.parse(template, (_key, value) => (typeof value === 'string' ? interpolate(value, input) : value))
+      : input
+  } catch (error) {
+    if (error instanceof ToolError) throw error
+    throw new ToolError('请求模板不是合法 JSON')
+  }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload))
+    throw new ToolError('请求参数必须为 JSON 对象')
+  if (cap.schema?.trim()) {
+    try {
+      const validate = validator(cap, cap.schema)
+      if (!validate(payload))
+        throw new ToolError('输入未通过 Schema 校验 · ' + ajv.errorsText(validate.errors))
+    } catch (error) {
+      if (error instanceof ToolError) throw error
+      throw new ToolError('输入 Schema 定义无效')
+    }
+  }
+  return payload as Values
+}
+
+export function prepare(cap: Capability, input: Values) {
+  const payload = parameters(cap, input)
+  const url = validateUrl(cap.url || '', input, !!cap.connectionId && cap.kind === 'http')
+  if (cap.kind === 'a2a' && (typeof payload.text !== 'string' || !payload.text.trim()))
+    throw new ToolError('A2A 消息必须包含非空 text 字段')
+  if (cap.kind === 'mcp' && !cap.tool) throw new ToolError('MCP 工具名未填写')
+  if (cap.kind === 'http' && cap.method === 'GET') {
+    for (const [key, value] of Object.entries(payload)) {
+      if (!url.searchParams.has(key))
+        url.searchParams.set(key, typeof value === 'string' ? value : JSON.stringify(value))
+    }
+  }
+  return { url, payload }
+}
+
+function credentials(token: string, connection?: Connection) {
+  const mode = connection?.auth ?? (token ? 'bearer' : 'none')
+  const headers = new Headers()
+  const secrets: string[] = []
+  if (mode === 'none') return { headers, secrets }
+  if (!token || /[\x00-\x1f\x7f]/.test(token) || (mode !== 'basic' && token.trim() !== token))
+    throw new ToolError('请检查能力凭据格式')
+  try {
+    if (mode === 'basic') {
+      const encoded = Buffer.from(connection!.username + ':' + token).toString('base64')
+      headers.set('Authorization', 'Basic ' + encoded)
+      secrets.push(encoded)
+    } else if (mode === 'header') headers.set(connection!.header!, token)
+    else headers.set('Authorization', 'Bearer ' + token)
+    secrets.push(token)
+    return { headers, secrets }
+  } catch {
+    // Some fetch implementations include the rejected value in the error.
+    throw new ToolError('请检查能力凭据格式')
+  }
+}
+
+async function remote(url: URL, options: RequestInit) {
+  try {
+    const response = await fetch(url, { ...options, redirect: 'error' })
+    if (!response.ok) {
+      await response.body?.cancel()
+      throw new ToolError(
+        '接口返回 HTTP ' + response.status,
+        response.status >= 500,
+        response.status >= 500 || response.status === 429,
+      )
+    }
+    return response
+  } catch (error) {
+    if (error instanceof ToolError) throw error
+    throw new ToolError('调用失败，请检查网络或服务地址', true, true)
+  }
+}
+
+async function read(response: Response, secrets: string[], rpcId?: number, evidence = false) {
+  if (!response.body) return null
+  const decoder = new TextDecoder()
+  const clean = (s: string) => secrets.reduce((text, secret) => text.replaceAll(secret, '[已隐藏]'), s)
+  // Decode JSON escapes before redacting echoed credentials. A token in a
+  // string must not alter the RPC envelope or unrelated numeric fields.
+  const parse = (raw: string) => {
+    if (!secrets.length) return JSON.parse(raw)
+    return JSON.parse(raw, (_key, value) => {
+      if (typeof value === 'string') return clean(value)
+      if (
+        value &&
+        typeof value === 'object' &&
+        !Array.isArray(value) &&
+        Object.keys(value).some((key) => secrets.some((secret) => key.includes(secret)))
+      ) {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [clean(key), item]))
+      }
+      return value
+    })
+  }
+  const isSSE = response.headers.get('content-type')?.includes('text/event-stream')
+  let text = '',
+    length = 0
+  try {
+    for await (const bytes of response.body) {
+      length += bytes.byteLength
+      if (length > 262144) throw new ToolError('接口响应超过 256 KiB', true)
+      text += decoder.decode(bytes, { stream: true })
+      if (isSSE && rpcId !== undefined) {
+        const frames = text.split(/\r?\n\r?\n/)
+        text = frames.pop()!
+        for (const frame of frames) {
+          const data = frame
+            .split(/\r?\n/)
+            .filter((l) => l.startsWith('data:'))
+            .map((l) => l.slice(5))
+            .join('\n')
+          if (!data) continue
+          const item = parse(data)
+          if (item.id === rpcId) return item
+        }
+      }
+    }
+    text = (text + decoder.decode()).trim()
+    const mime = response.headers.get('content-type') ?? ''
+    // Evidence exports may be a stream of JSON lines, not a single JSON envelope.
+    if (evidence && /ndjson|jsonl|json-lines/i.test(mime)) return clean(text)
+    if (rpcId !== undefined || mime.includes('json')) return parse(text)
+    return clean(text)
+  } catch (error) {
+    if (error instanceof ToolError) throw error
+    throw new ToolError('响应内容不完整或格式无效', true, true)
+  }
+}
+
+export async function discoverA2A(address: string, token = '', connection?: Connection) {
+  const url = validateUrl(address, {})
+  if (connection) checkTarget(connection, 'a2a', url)
+  if (url.pathname.endsWith('/')) url.pathname += '.well-known/agent-card.json'
+  const { headers: h, secrets } = credentials(token, connection)
+  h.set('Accept', 'application/json')
+  const response = await remote(url, { method: 'GET', headers: h, signal: AbortSignal.timeout(15000) })
+  const card = agentCard(await read(response, secrets))
+  const target = validateUrl(card.url, {})
+  // Discovery never contacts the advertised endpoint. A client retaining
+  // credentials must deliberately connect a different origin separately.
+  if (token && target.origin !== url.origin) throw new ToolError('A2A 服务地址与卡片不同源，请勿转发凭据')
+  return { ...card, url: target.href }
+}
+
+async function mcp(url: URL, token: string, signal: AbortSignal, connection?: Connection) {
+  const { headers: common, secrets } = credentials(token, connection)
+  common.set('Content-Type', 'application/json')
+  common.set('Accept', 'application/json, text/event-stream')
+  let seq = 0
+  async function rpc(method: string, params?: Values, notify = false, key?: string) {
+    const id = notify ? undefined : ++seq
+    const h = new Headers(common)
+    if (key) h.set('Idempotency-Key', key)
+    const response = await remote(url, {
+      method: 'POST',
+      signal,
+      headers: h,
+      body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
+    })
+    if (notify) {
+      await response.body?.cancel()
+      return
+    }
+    const session = response.headers.get('mcp-session-id')
+    if (session) common.set('MCP-Session-Id', session)
+    const msg = await read(response, secrets, id)
+    if (msg?.id !== id || msg?.jsonrpc !== '2.0') throw new ToolError('MCP 响应不匹配', true)
+    if (msg.error || !msg.result || msg.result.isError) throw new ToolError('MCP 调用失败 · ' + method)
+    return msg.result
+  }
+  const hello = await rpc('initialize', {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'ServiceCat', version: '1.0' },
+  })
+  if (hello.protocolVersion) common.set('MCP-Protocol-Version', hello.protocolVersion)
+  await rpc('notifications/initialized', undefined, true)
+  return rpc
+}
+
+export async function discoverMCP(url: string, token = '', connection?: Connection) {
+  const target = validateUrl(url, {})
+  if (connection) checkTarget(connection, 'mcp', target)
+  const rpc = await mcp(target, token, AbortSignal.timeout(15000), connection)
+  const tools: { name: string; description?: string; inputSchema?: unknown }[] = []
+  let cursor: string | undefined
+  for (let page = 0; page < 8; page++) {
+    const res = await rpc('tools/list', cursor ? { cursor } : {})
+    if (!Array.isArray(res.tools)) throw new ToolError('MCP 服务没有返回工具列表')
+    for (const tool of res.tools) {
+      if (typeof tool?.name === 'string')
+        tools.push({
+          name: tool.name,
+          description: typeof tool.description === 'string' ? tool.description : '',
+          inputSchema: tool.inputSchema,
+        })
+    }
+    if (!res.nextCursor) break
+    cursor = res.nextCursor
+  }
+  return tools
+}
+
+export async function callTool(
+  cap: Capability,
+  input: Values,
+  key: string,
+  token: string,
+  signal: AbortSignal,
+  connection?: Connection,
+  purpose?: 'evidence',
+) {
+  if (purpose === 'evidence' && (cap.kind !== 'http' || cap.method !== 'GET'))
+    throw new ToolError('请选择可用的低风险只读 HTTP GET 能力')
+  if (cap.connectionId !== undefined && cap.connectionId !== connection?.id)
+    throw new ToolError('绑定的连接不可用')
+  const { url, payload } = prepare(cap, input)
+  if (purpose === 'evidence' && [...url.searchParams.keys()].some(overridesMethod))
+    throw new ToolError('请选择可用的低风险只读 HTTP GET 能力')
+  if (connection) checkTarget(connection, cap.kind, url)
+  if (cap.kind === 'mcp') {
+    const rpc = await mcp(url, token, signal, connection)
+    const res = await rpc('tools/call', { name: cap.tool, arguments: payload }, false, key)
+    return res.structuredContent ?? res.content
+  }
+  const { headers: h, secrets } = credentials(token, connection)
+  if (cap.kind === 'a2a') {
+    const version = cap.a2aVersion ?? '1.0'
+    h.set('Content-Type', 'application/json')
+    h.set('Accept', 'application/json')
+    h.set('A2A-Version', version)
+    h.set('Idempotency-Key', key)
+    const body = a2aRequest(version, key, payload.text as string)
+    const response = await remote(url, { method: 'POST', headers: h, signal, body: JSON.stringify(body) })
+    const result = a2aResponse(version, await read(response, secrets, body.id))
+    if ('error' in result) throw new ToolError(result.error, result.uncertain)
+    return result
+  }
+  const method = cap.method || 'POST'
+  h.set('Idempotency-Key', key)
+  if (method !== 'GET') h.set('Content-Type', 'application/json')
+  const response = await remote(url, {
+    method,
+    signal,
+    headers: h,
+    body: method === 'GET' ? undefined : JSON.stringify(payload),
+  })
+  const result = await read(response, secrets, undefined, purpose === 'evidence')
+  if (purpose === 'evidence' && result == null) throw new ToolError('接口未返回有效的评测数据')
+  return httpResult(result, response.status)
+}
+
+export function httpResult(result: unknown, status = 200) {
+  const value = result as { success?: unknown; ok?: unknown; error?: unknown } | null
+  if (value?.success === false || value?.ok === false || value?.error) throw new ToolError('接口返回业务失败')
+  return result ?? { status }
+}

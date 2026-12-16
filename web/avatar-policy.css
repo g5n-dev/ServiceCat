@@ -1,0 +1,119 @@
+.avatar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.avatar-columns {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: 18px;
+  max-width: 1160px;
+}
+.avatar-options,
+.avatar-preview {
+  min-width: 0;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.avatar-options select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.avatar-options fieldset {
+  display: grid;
+  gap: 7px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.avatar-options legend {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 10px;
+}
+.avatar-options p,
+.avatar-preview p {
+  font-size: 12.5px;
+  line-height: 1.65;
+  margin: 0;
+}
+.avatar-options [role='alert'] {
+  color: var(--red);
+}
+.avatar-choice {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border-radius: 9px;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  cursor: pointer;
+}
+.avatar-choice input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.avatar-choice:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.avatar-choice:has(input:checked),
+.avatar-preview button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.avatar-choice svg {
+  margin-left: auto;
+}
+.avatar-options fieldset:disabled .avatar-choice {
+  opacity: 0.65;
+}
+.avatar-preview {
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  background: radial-gradient(ellipse at center, var(--tint), transparent 65%), var(--panel);
+}
+.avatar-preview .sound-field {
+  width: min(100%, 330px);
+  min-width: 0;
+  margin: -10px 0;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.avatar-preview strong {
+  font-size: 15px;
+  max-width: 100%;
+}
+.avatar-preview strong img {
+  vertical-align: middle;
+  margin-right: 8px;
+}
+@media (max-width: 780px) {
+  .avatar-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .avatar-options,
+  .avatar-preview {
+    padding: 15px;
+    gap: 12px;
+  }
+  .avatar-preview .sound-field {
+    width: min(100%, 225px);
+  }
+}

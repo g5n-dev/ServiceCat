@@ -1,0 +1,1237 @@
+import { SessionPicker } from './SessionPicker'
+import { TopicDiagnosis } from './TopicControl'
+import { useWaitingReply } from './delivery'
+import { postWithDeadline, useDelivery } from './delivery'
+import { useVisitState, useVisibleSession, visit, navigateHash } from './navigation'
+import { useT } from './i18n'
+import { IntentMeteors, EffectSwitch, useIntentEffect } from './IntentMeteors'
+import { ResultCard } from './ResultCard'
+import { AttachmentDraft, AttachmentPicker, encodeFiles } from './Attachments'
+import { getSessionMemory, draftKey, threadKey, type SessionMemory } from './sessionMemory'
+import { useEffect, useLayoutEffect, useSyncExternalStore, useRef, useState, type PointerEvent } from 'react'
+import {
+  Activity,
+  ArrowLeft,
+  ArrowUpRight,
+  AudioLines,
+  Ban,
+  Box,
+  Check,
+  ChevronRight,
+  ClipboardList,
+  Columns2,
+  Ellipsis,
+  ExternalLink,
+  Headset,
+  MessageCircle,
+  MessageSquareText,
+  Mic,
+  PanelRight,
+  ArrowDown,
+  Pause,
+  Play,
+  Plus,
+  Radio,
+  Search,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Square,
+  Target,
+  UserRoundCheck,
+  Workflow,
+  Wrench,
+  X,
+  Zap,
+} from 'lucide-react'
+import type { EventRecord, Session, Task } from '../shared'
+import {
+  action,
+  api,
+  Avatar,
+  ChannelIcon,
+  channels,
+  Empty,
+  format,
+  failed,
+  Json,
+  Modal,
+  stamp,
+  Status,
+  statuses,
+  tenantPrefix,
+  type PageProps,
+} from './ui'
+import './sessions.css'
+
+export function EventDetails({ event, onClose }: { event: EventRecord; onClose: () => void }) {
+  const tr = useT()
+  return (
+    <Modal title={tr('事件详情')} onClose={onClose} width={570}>
+      <div className="form">
+        <div className="between">
+          <code>{event.type}</code>
+          <span className="muted">{format(event.time)}</span>
+        </div>
+        <Json value={event} />
+      </div>
+    </Modal>
+  )
+}
+const stages: Record<string, [string, typeof Activity, string]> = {
+  'session.started': ['建立会话', Radio, 'blue'],
+  'message.received': ['收到消息', MessageSquareText, 'blue'],
+  'asr.partial.received': ['语音片段', AudioLines, 'blue'],
+  'intent.hypothesis.updated': ['意图预测', Sparkles, 'violet'],
+  'intent.recognized': ['意图识别', Target, 'violet'],
+  'policy.evaluated': ['策略校验', ShieldCheck, 'accent'],
+  'capability.matched': ['能力匹配', Box, 'orange'],
+  'execution.dispatched': ['发起调用', Zap, 'blue'],
+  'execution.completed': ['执行成功', Check, 'accent'],
+  'execution.waiting_approval': ['等待审批', ClipboardList, 'orange'],
+  'execution.failed': ['执行失败', Ban, 'red'],
+  'model.started': ['模型调用', Sparkles, 'violet'],
+  'model.completed': ['模型生成', Sparkles, 'violet'],
+  'response.generated': ['生成回复', MessageCircle, 'accent'],
+  'runtime.interrupted': ['中断生成', Square, 'red'],
+}
+export function Timeline({ state, session, go }: { session: Session } & Pick<PageProps, 'state' | 'go'>) {
+  const tr = useT()
+  const [detail, set] = useState<EventRecord>()
+  const events = state.events.filter((e) => e.sessionId === session.id)
+  const latest = events.at(-1)?.traceId
+  const current = events.filter((e) => e.traceId === latest)
+  const start = current[0]?.time || 0
+  return (
+    <section className="mini-trace">
+      <div className="between">
+        <h3>
+          <Activity size={17} /> {tr('执行链路')}
+        </h3>
+        <button
+          className="subtle-link"
+          aria-label={tr('会话 APM')}
+          onClick={() => navigateHash('trace/' + encodeURIComponent(session.id) + '?view=apm')}
+        >
+          APM
+        </button>
+        <button className="subtle-link" onClick={() => go('trace', session.id)}>
+          {tr('查看全部')} <ArrowUpRight size={14} />
+        </button>
+      </div>
+      {current.slice(-9).map((e) => {
+        const [name, Icon, color] = stages[e.type] || ['状态更新', Activity, 'muted']
+        return (
+          <button className="stage" key={e.id} onClick={() => set(e)}>
+            <span className="ico" style={{ color: 'var(--' + color + ')' }}>
+              <Icon size={14} />
+            </span>
+            <span>
+              <strong>{tr(name)}</strong>
+              <code className="ellipsis">{e.type}</code>
+            </span>
+            <time>{e.time - start} ms</time>
+          </button>
+        )
+      })}
+      {!current.length && <Empty>{tr('等待交互事件')}</Empty>}
+      {detail && <EventDetails event={detail} onClose={() => set(undefined)} />}
+    </section>
+  )
+}
+export function IntentInfo({ session, state, go }: Pick<PageProps, 'go' | 'state'> & { session: Session }) {
+  const tr = useT()
+  const [selected, choose] = useState('')
+  const last = session.intents.findLast((i) => i.status !== 'cancelled' || !!i.messageId)
+  const group = last?.messageId ? session.intents.filter((i) => i.messageId === last.messageId) : []
+  const current = group.find((i) => i.id === selected) || group[0] || last
+  const rate = Math.round((current?.confidence || 0) * 100)
+  const [expanded, expand] = useState(false)
+  return (
+    <section className="intent">
+      <div className="between">
+        <h3>
+          <Target size={17} /> {tr('当前意图')}
+        </h3>
+        {current && <Status value={current.status} />}
+      </div>
+      {current ? (
+        <>
+          {group.length > 1 && (
+            <div className="intent-list">
+              {group.map((intent, index) => (
+                <button
+                  key={intent.id}
+                  aria-pressed={intent.id === current.id}
+                  onClick={() => choose(intent.id)}
+                >
+                  <b>{intent.rank || index + 1}</b>
+                  <span className="ellipsis">
+                    {intent.parentIntentId ? '↳ ' : ''}
+                    {state.rules.find((r) => r.type === intent.type)?.name || intent.type}
+                  </span>
+                  <Status value={intent.status} />
+                </button>
+              ))}
+              <button onClick={() => go('quality', current.messageId, 'metrics')}>
+                {tr('查看轮次')}
+                <ChevronRight size={13} />
+              </button>
+            </div>
+          )}
+          <button className="intent-title" onClick={() => expand(true)}>
+            {state.rules.find((r) => r.type === current.type)?.name || tr('未知意图')}{' '}
+            <code>{current.type}</code>
+            <ChevronRight size={14} />
+          </button>
+          <div className="between metric">
+            <span title={tr('由匹配规则与订单信息计算')}>{tr('置信度')}</span>
+            <b>{rate}%</b>
+          </div>
+          <div className="confidence">
+            <i style={{ width: rate + '%' }} />
+          </div>
+          <TopicDiagnosis live intent={current} rules={state.rules} />
+          {Object.entries(current.entities).length > 0 && (
+            <div className="parameters">
+              <p>{tr('识别参数')}</p>
+              {Object.entries(current.entities).map(([k, v]) => (
+                <span key={k}>
+                  <span>
+                    {{
+                      orderId: tr('订单号'),
+                      address: tr('地址'),
+                      order_time: tr('时间'),
+                      shipping_status: tr('发货状态'),
+                    }[k] || k}
+                  </span>
+                  <code>{v}</code>
+                </span>
+              ))}
+            </div>
+          )}
+          {current.reason && <p className="reason">{current.reason}</p>}
+          {expanded && (
+            <Modal title={tr('意图详情')} onClose={() => expand(false)}>
+              <Json value={current} />
+            </Modal>
+          )}
+        </>
+      ) : (
+        <Empty>{tr('等待客户输入')}</Empty>
+      )}
+    </section>
+  )
+}
+function Inspector({
+  session: s,
+  state,
+  go,
+  memory,
+}: { session: Session; memory: SessionMemory } & PageProps) {
+  const tr = useT()
+  const [tab, select] = useState(memory.inspectorTab)
+  const panel = useRef<HTMLDivElement>(null)
+  const key = threadKey(s) + ':inspector:' + tab
+  useLayoutEffect(() => {
+    if (panel.current) panel.current.scrollTop = memory.positions.get(key) || 0
+    memory.inspectorTab = tab
+  }, [key, memory, tab])
+  const a = state.agents.find((a) => a.id === s.agentId)
+  const model = state.models.find((m) => (a?.modelId ? m.id === a.modelId : m.active && m.kind === 'chat'))
+  const jobs = state.tasks.filter((t) => t.sessionId === s.id)
+  return (
+    <>
+      <div className="ins-tabs">
+        {[tr('运行状态'), tr('会话信息')].map((name, i) => (
+          <button key={i} onClick={() => select(i)} className={i === tab ? 'chosen' : ''}>
+            {name}
+          </button>
+        ))}
+      </div>
+      <div
+        className="ins-scroll"
+        ref={panel}
+        onScroll={(e) => memory.positions.set(key, e.currentTarget.scrollTop)}
+      >
+        {tab === 0 ? (
+          <>
+            <IntentInfo session={s} state={state} go={go} />
+            <Timeline state={state} session={s} go={go} />
+          </>
+        ) : (
+          <>
+            <section>
+              <h3>
+                <Headset size={16} /> {tr('接待详情')}
+              </h3>
+              {Object.entries({
+                客户: s.name,
+                会话编号: s.id,
+                接入渠道: tr(channels[s.channel]),
+                创建时间: format(s.createdAt),
+                接待方式: tr(statuses[s.status]),
+                智能体: a?.name,
+                配置模型: model?.model || tr('本地规则'),
+                数据来源: s.demo
+                  ? tr('示例会话')
+                  : s.simulation?.sandbox
+                    ? tr('沙盒')
+                    : s.simulation
+                      ? tr('仿真会话')
+                      : tr('本地工作空间'),
+              }).map(([k, v]) => (
+                <div className="kv" key={k}>
+                  <span>{tr(k)}</span>
+                  {v}
+                </div>
+              ))}
+              <button className="btn sm" onClick={() => go('agents', s.agentId)}>
+                {tr('查看智能体')} <ArrowUpRight size={13} />
+              </button>
+            </section>
+            <section>
+              <h3>
+                <Workflow size={16} /> {tr('意图历史')}
+              </h3>
+              {[...s.intents].reverse().map((i) => (
+                <div key={i.id} className="kv">
+                  <code>{i.type}</code>
+                  <Status value={i.status} />
+                </div>
+              ))}
+              {!s.intents.length && <Empty>{tr('暂无记录')}</Empty>}
+            </section>
+            <section>
+              <h3>
+                <ClipboardList size={16} /> {tr('关联任务')}
+              </h3>
+              {jobs.map((job) => (
+                <button className="kv" key={job.id} onClick={() => go('executions', job.id)}>
+                  {state.capabilities.find((c) => c.id === job.capabilityId)?.name}
+                  <Status value={job.status} />
+                </button>
+              ))}
+              {!jobs.length && <Empty>{tr('暂无任务')}</Empty>}
+            </section>
+          </>
+        )}
+      </div>
+    </>
+  )
+}
+function Conversation({
+  s,
+  props,
+  toggle,
+  back,
+  memory,
+  compare,
+}: {
+  compare: () => void
+  memory: SessionMemory
+  s: Session
+  props: PageProps
+  toggle: () => void
+  back: () => void
+}) {
+  const tr = useT()
+  const { state, go } = props
+  const effects = useIntentEffect(props.user?.id)
+  const [menu, show] = useState('')
+  const deliver = useDelivery(state.sessions)
+  const key = draftKey(s)
+  const messageId = props.messageId
+  const position = threadKey(s) + (messageId ? ':' + messageId : '')
+  const target = useRef<HTMLDivElement>(null)
+  const entry = memory.drafts.get(key) || { text: '', files: [], pending: false }
+  const { text: draft, files, pending } = entry
+  const [dialog, view] = useState<Task>()
+  const [ending, askEnd] = useState(false)
+  const [changing, statusPending] = useState('')
+  const [away, setAway] = useState(memory.positions.has(position))
+  const scroll = useRef<HTMLDivElement>(null),
+    input = useRef<HTMLTextAreaElement>(null)
+  const edited = useRef(false)
+  function write(text: string) {
+    edited.current = true
+    memory.set(key, { text, files, pending: false })
+  }
+  function bottom() {
+    if (messageId) {
+      memory.positions.delete(threadKey(s))
+      navigateHash('sessions/' + encodeURIComponent(s.id), true)
+    }
+    memory.positions.delete(position)
+    setAway(false)
+    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight
+  }
+  const list = s.messages,
+    assistant = state.agents.find((a) => a.id === s.agentId),
+    human = s.status === 'human'
+  const generating = pending || list.some((m) => m.streaming)
+  const waitingText = useWaitingReply(s)
+  const jobs = state.tasks.filter((t) => t.sessionId === s.id)
+  const last = list.at(-1)
+  const call = async (route: string) => {
+    if (changing) return
+    show('')
+    statusPending(route)
+    try {
+      const response = await postWithDeadline('/sessions/' + s.id + '/' + route, {}).catch(failed)
+      if (response && route === 'end') askEnd(false)
+    } finally {
+      statusPending('')
+    }
+  }
+  useLayoutEffect(() => {
+    const el = scroll.current
+    if (!el) return
+    const restore = () => {
+      if (!el.clientHeight) return
+      if (target.current && !memory.positions.has(position)) {
+        const node = target.current.getBoundingClientRect()
+        const viewport = el.getBoundingClientRect()
+        el.scrollTop += node.top - viewport.top - Math.max(0, (viewport.height - node.height) / 2)
+        memory.positions.set(position, el.scrollTop)
+      } else el.scrollTop = memory.positions.get(position) ?? el.scrollHeight
+    }
+    restore()
+    const observer = new ResizeObserver(restore)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [position, memory])
+  useLayoutEffect(() => {
+    if (!memory.positions.has(position) && scroll.current)
+      scroll.current.scrollTop = scroll.current.scrollHeight
+  }, [list.length, last?.text, memory, position])
+  useEffect(() => {
+    if (s.unread) void action('/sessions/' + s.id + '/read')
+  }, [s.id, s.unread])
+  useEffect(() => {
+    if (!edited.current || human || s.status !== 'active' || generating || !draft) return
+    const timer = setTimeout(() => void action('/sessions/' + s.id + '/partial', { text: draft }), 260)
+    return () => clearTimeout(timer)
+  }, [draft, s.id, s.status, generating])
+  async function send(value = draft) {
+    const msg = value.trim()
+    if (memory.closed || memory.drafts.get(key)?.pending || (!msg && !files.length)) return
+    const clientMessageId = entry.clientMessageId || crypto.randomUUID()
+    const outgoing = { clientMessageId, files, text: value, pending: true }
+    memory.set(key, outgoing)
+    edited.current = false
+    show('')
+    bottom()
+    try {
+      const attachments = await encodeFiles(files, tr)
+      if (memory.closed || memory.drafts.get(key) !== outgoing) return
+      await deliver(s.id, {
+        text: msg,
+        attachments,
+        expectedStatus: s.status,
+        clientMessageId,
+      })
+      if (memory.drafts.get(key) === outgoing) memory.set(key, { text: '', pending: false, files: [] })
+    } catch (error) {
+      if (memory.drafts.get(key) === outgoing) {
+        memory.set(key, {
+          ...outgoing,
+          pending: false,
+          error:
+            error instanceof TypeError
+              ? '发送未确认，请重试'
+              : (error as Error).message || '发送未确认，请重试',
+        })
+      }
+    }
+  }
+  const snippet = human
+    ? ['您好，我来帮您处理。', '请稍等，我正在核实。', '感谢您的耐心等待。']
+    : ['帮我查一下昨天的订单', '查询 SC20260519 的物流', '如果昨天的订单没发货，就帮我取消', '帮我转人工']
+  return (
+    <div className="conversation">
+      <div className="conversation-head">
+        <button className="icon-btn back-btn" onClick={back} aria-label={tr('会话列表')}>
+          <ArrowLeft size={18} />
+        </button>
+        <div className="visitor">
+          <div>
+            <h2 className="ellipsis">{s.name}</h2>
+            {s.simulation?.sandbox && <span className="tag orange">{tr('沙盒')}</span>}
+            <span className="live-status">
+              <i className={'dot ' + s.status} />
+              {tr(statuses[s.status])}
+            </span>
+          </div>
+          <p>
+            <ChannelIcon channel={s.channel} />
+            {tr(channels[s.channel])}
+            <span>·</span>
+            {s.id}
+            {s.demo ? tr(' · 示例') : ''}
+          </p>
+        </div>
+        <div className="space" />
+        {s.status !== 'ended' && (
+          <button
+            className="btn sm takeover"
+            disabled={!!changing}
+            onClick={() => call(s.status === 'active' ? 'takeover' : 'resume')}
+          >
+            {s.status === 'active' ? <UserRoundCheck size={15} /> : <Play size={15} />}
+            {s.status === 'active' ? tr('人工接管') : tr('恢复 AI')}
+          </button>
+        )}
+        <button
+          className="icon-btn"
+          aria-label={tr('会话操作')}
+          disabled={!!changing}
+          onClick={() => show(menu ? '' : 'actions')}
+        >
+          <Ellipsis size={19} />
+        </button>
+        <button className="icon-btn ins-toggle" aria-label={tr('运行状态')} onClick={toggle}>
+          <PanelRight size={17} />
+        </button>
+        {menu === 'actions' && (
+          <div className="popover head-menu">
+            <EffectSwitch {...effects} />
+            <button
+              onClick={() => {
+                show('')
+                compare()
+              }}
+            >
+              <Columns2 size={15} />
+              {tr('对比会话')}
+            </button>
+            {s.status !== 'ended' && (
+              <button onClick={() => go('voice', s.id)}>
+                <AudioLines size={15} />
+                {tr('打开语音交互')}
+              </button>
+            )}
+            <button onClick={() => navigateHash('trace/' + encodeURIComponent(s.id) + '?view=apm')}>
+              <Activity size={15} />
+              {tr('会话 APM')}
+            </button>
+            <button onClick={() => go('trace', s.id)}>
+              <Activity size={15} />
+              {tr('链路与回放')}
+            </button>
+            {s.status === 'active' && (
+              <button onClick={() => call('pause')}>
+                <Pause size={15} />
+                {tr('暂停接待')}
+              </button>
+            )}
+            {s.status !== 'ended' && (
+              <button
+                className="danger"
+                onClick={() => {
+                  show('')
+                  askEnd(true)
+                }}
+              >
+                <Square size={15} />
+                {tr('结束会话')}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {messageId && (
+        <div className="session-context">
+          <span>{list.some((m) => m.id === messageId) ? tr('定位到搜索结果') : tr('未找到此消息')}</span>
+          <button onClick={bottom}>{tr('查看完整会话')}</button>
+        </div>
+      )}
+      {effects.enabled && <IntentMeteors compact session={s} state={state} />}
+      <div
+        className="transcript"
+        ref={scroll}
+        onClick={() => show('')}
+        onLoadCapture={() => {
+          if (!memory.positions.has(position) && scroll.current)
+            scroll.current.scrollTop = scroll.current.scrollHeight
+        }}
+        onScroll={(e) => {
+          const el = e.currentTarget
+          if (!el.clientHeight) return
+          const reading = el.scrollHeight - el.clientHeight - el.scrollTop > 20
+          if (reading) memory.positions.set(position, el.scrollTop)
+          else memory.positions.delete(position)
+          setAway(reading)
+        }}
+      >
+        <div className="since">
+          <span>
+            {new Date(s.createdAt).toDateString() === new Date().toDateString()
+              ? tr('今天 ') + stamp(s.createdAt)
+              : format(s.createdAt)}
+          </span>
+        </div>
+        {!list.length && (
+          <div className="welcome">
+            <Avatar size={48} />
+            <h3>
+              {assistant?.name} {tr('已就绪')}
+            </h3>
+            <p>{tr('输入客户消息，查看识别出的意图和触发的业务操作。')}</p>
+          </div>
+        )}
+        {list.map((m, n) => {
+          if (m.role === 'system' && !m.card && !m.source)
+            return (
+              <div
+                className="system-line"
+                key={m.id}
+                ref={messageId === m.id ? target : undefined}
+                data-match={messageId === m.id || undefined}
+              >
+                {m.text}
+              </div>
+            )
+          const user = m.role === 'user'
+          const prev = list[n - 1]
+          const related = user
+            ? []
+            : jobs
+                .filter((t) => prev && prev.createdAt <= t.createdAt && t.createdAt <= m.createdAt)
+                .reverse()
+          const task = related.find((t) => t.status === 'completed' && t.updatedAt <= m.createdAt)
+          const design = task && state.cards?.find((c) => c.published?.capabilityId === task.capabilityId)
+          return (
+            <div
+              className="turn"
+              key={m.id}
+              ref={messageId === m.id ? target : undefined}
+              data-match={messageId === m.id || undefined}
+            >
+              {related.map((job) => (
+                <div key={job.id} className="tool-call">
+                  <button onClick={() => view(job)}>
+                    <Wrench size={13} />{' '}
+                    {state.capabilities.find((c) => c.id === job.capabilityId)?.name || job.capabilityId}{' '}
+                    <span>·</span> {tr(statuses[job.status])}
+                    {job.status === 'completed' && ' ' + (job.updatedAt - job.createdAt) + ' ms'}
+                    <ChevronRight size={13} />
+                  </button>
+                </div>
+              ))}
+              <div className={'message ' + (user ? 'incoming' : 'outgoing')}>
+                {m.role === 'operator' ? (
+                  <img className="avatar" src="/avatars/26.jpg" width={32} height={32} alt="" />
+                ) : (
+                  <Avatar s={user ? s : undefined} size={32} />
+                )}
+                <div className="msg-content">
+                  <div className="who">
+                    {user ? s.name : m.role === 'operator' ? state.settings.operator : assistant?.name}
+                    {m.role === 'assistant' && <em>AI</em>}
+                    <time>{stamp(m.createdAt)}</time>
+                    {user && (
+                      <span className="turn-links">
+                        <button onClick={() => go('quality', m.id, 'metrics')}>{tr('查看轮次')}</button>
+                        <button onClick={() => go('quality', 'm:' + s.id + ':' + m.id, 'cases')}>
+                          {tr('收录 Badcase')}
+                        </button>
+                      </span>
+                    )}
+                  </div>
+                  <div className="bubble" title={m.model}>
+                    {m.text || (m.streaming ? waitingText || tr('正在生成…') : '')}
+                    {m.streaming && <i className="cursor" />}
+                    {m.attachments?.map((f, i) => (
+                      <a key={i} download={f.name} href={f.url}>
+                        {f.mime.startsWith('image/') ? (
+                          <img src={f.url} alt={f.name} loading="lazy" decoding="async" />
+                        ) : (
+                          f.name
+                        )}
+                      </a>
+                    ))}
+                  </div>
+                  {m.card && (
+                    <ResultCard
+                      card={m.card}
+                      onSend={
+                        s.status === 'active' && !generating && !files.length && !draft
+                          ? (value) => void send(value)
+                          : undefined
+                      }
+                    />
+                  )}
+                  {m.card && (
+                    <div className="session-related">
+                      {task && (
+                        <button onClick={() => go('executions', task.id)}>
+                          {tr('查看任务')} <ArrowUpRight size={12} />
+                        </button>
+                      )}
+                      {design && (
+                        <button onClick={() => go('cards', design.id)}>
+                          {tr('当前模板')} <ArrowUpRight size={12} />
+                        </button>
+                      )}
+                      <button onClick={() => go('trace', s.id)}>
+                        {tr('执行链路')} <ArrowUpRight size={12} />
+                      </button>
+                    </div>
+                  )}
+                  {m.source && (
+                    <small className="knowledge-source">
+                      {m.source.scope === 'tenant' ? tr('租户知识') : tr('平台知识')} · {m.source.title}
+                    </small>
+                  )}
+                </div>
+              </div>
+            </div>
+          )
+        })}
+        {(generating || waitingText) && !last?.streaming && last?.role === 'user' && (
+          <div className="system-line">{waitingText || tr('正在处理请求…')}</div>
+        )}
+      </div>
+      {away && (
+        <div className="session-bottom">
+          <button className="btn sm" onClick={bottom}>
+            <ArrowDown size={13} />
+            {tr('回到最新')}
+          </button>
+        </div>
+      )}
+      {jobs
+        .filter((t) => t.status === 'waiting_approval')
+        .map((t) => (
+          <div className="approve" key={t.id}>
+            <ShieldCheck size={16} />
+            {state.capabilities.find((c) => c.id === t.capabilityId)?.name} {tr('需要审批')}
+            <button className="btn sm" onClick={() => go('executions', t.id)}>
+              {tr('查看任务')}
+            </button>
+          </div>
+        ))}
+      {s.status === 'active' || human ? (
+        <div className="composer">
+          {entry.error && (
+            <div role="alert" className="session-context send-error">
+              <span>{tr(entry.error)}</span>
+              <button onClick={() => void send()} disabled={generating}>
+                {tr('重试发送')}
+              </button>
+            </div>
+          )}
+          <AttachmentDraft
+            files={files}
+            change={(files) => memory.set(key, { text: draft, files, pending: false })}
+            disabled={pending}
+          />
+          <textarea
+            ref={input}
+            readOnly={pending}
+            rows={2}
+            maxLength={12000}
+            value={draft}
+            onChange={(e) => {
+              write(e.target.value)
+              if (!e.target.value && !human) void action('/sessions/' + s.id + '/partial', { text: '' })
+            }}
+            placeholder={human ? tr('输入人工回复…') : tr('模拟客户发送消息…')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                void send()
+              }
+            }}
+          />
+          <div className="compose-bar">
+            <AttachmentPicker
+              files={files}
+              change={(files) => memory.set(key, { text: draft, files, pending: false })}
+              disabled={pending}
+            />
+            <button
+              className="icon-btn"
+              title={tr('常用语')}
+              disabled={pending}
+              onClick={() => show(menu ? '' : 'texts')}
+            >
+              <MessageSquareText size={17} />
+            </button>
+            <button className="icon-btn" title={tr('进入语音交互')} onClick={() => go('voice', s.id)}>
+              <Mic size={17} />
+            </button>
+            <div className="space" />
+            {pending && !last?.streaming && !list.some((m) => m.clientMessageId === entry.clientMessageId) ? (
+              <span className="muted">{tr('正在发送…')}</span>
+            ) : generating ? (
+              <button className="btn sm" onClick={() => call('interrupt')}>
+                <Square size={13} />
+                {tr('停止生成')}
+              </button>
+            ) : (
+              <>
+                <span className="shortcut">{tr('↵ 发送')}</span>
+                <button
+                  className="btn primary send"
+                  onClick={() => void send()}
+                  disabled={!draft.trim() && !files.length}
+                >
+                  <Send size={15} />
+                  {tr('发送')}
+                </button>
+              </>
+            )}
+          </div>
+          {menu === 'texts' && (
+            <div className="popover snippets">
+              {snippet.map((line) => (
+                <button
+                  key={line}
+                  onClick={() => {
+                    write((draft + line).slice(0, 12000))
+                    show('')
+                    input.current?.focus()
+                  }}
+                >
+                  {line}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="inactive">
+          {s.status === 'ended' ? tr('会话已结束') : tr('接待已暂停')}
+          <button
+            className="btn sm"
+            onClick={() => (s.status === 'ended' ? go('trace', s.id) : call('resume'))}
+          >
+            {s.status === 'ended' ? tr('查看回放') : tr('继续接待')}
+          </button>
+        </div>
+      )}
+      {ending && s.status !== 'ended' && (
+        <Modal
+          title={tr('结束会话')}
+          onClose={() => {
+            if (!changing) askEnd(false)
+          }}
+          width={430}
+        >
+          <div className="form">
+            <p>
+              <strong>{s.name}</strong> · {s.id}
+            </p>
+            <p className="muted">{tr('结束后无法继续回复本次会话。已提交的任务仍会保留。')}</p>
+            <div className="foot">
+              <button className="btn" disabled={!!changing} onClick={() => askEnd(false)}>
+                {tr('取消')}
+              </button>
+              <button className="btn danger" disabled={!!changing} onClick={() => void call('end')}>
+                {tr('确认结束')}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {dialog && (
+        <Modal title={tr('能力调用')} onClose={() => view(undefined)}>
+          <div className="form">
+            <Json value={{ input: dialog.input, result: dialog.result, error: dialog.error }} />
+            <button className="btn" onClick={() => go('executions', dialog.id)}>
+              {tr('查看业务操作')} <ExternalLink size={14} />
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+function NewSession({ state, go, onClose }: PageProps & { onClose: () => void }) {
+  const tr = useT()
+  const [name, setName] = useState(''),
+    [agentId, choose] = useState(state.agents.find((a) => a.enabled)?.id || ''),
+    [channel, setChannel] = useState('chat')
+  const [pending, wait] = useState(false)
+  const [error, warn] = useState('')
+  const active = useRef(false)
+  const attempt = useRef<{ signature: string; id: string } | undefined>(undefined)
+  const enabled = state.agents.some((a) => a.enabled && a.id === agentId)
+  const close = () => {
+    if (!pending) onClose()
+  }
+  return (
+    <Modal title={tr('新建会话')} onClose={close}>
+      <form
+        className="form"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (active.current || !enabled) return
+          active.current = true
+          wait(true)
+          warn('')
+          const origin = visit()?.key
+          const signature = JSON.stringify([agentId, name, channel])
+          if (attempt.current?.signature !== signature)
+            attempt.current = { signature, id: crypto.randomUUID() }
+          try {
+            const s = await api<Session>(
+              '/sessions',
+              { agentId, name, channel, clientSessionId: attempt.current.id },
+              'POST',
+              AbortSignal.timeout(12000),
+            )
+            if (visit()?.key !== origin) return
+            onClose()
+            go(channel === 'chat' ? 'sessions' : 'voice', s.id)
+          } catch (error) {
+            warn(
+              error instanceof TypeError || (error as Error).name === 'TimeoutError'
+                ? '创建失败，请重试'
+                : (error as Error).message,
+            )
+          } finally {
+            active.current = false
+            wait(false)
+          }
+        }}
+      >
+        <label className="field">
+          {tr('访客名称')}
+          <input
+            data-initial-focus
+            disabled={pending}
+            maxLength={60}
+            placeholder={tr('留空自动生成')}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          {tr('接待智能体')}
+          <select disabled={pending} value={agentId} onChange={(e) => choose(e.target.value)}>
+            {state.agents.map((a) => (
+              <option key={a.id} value={a.id} disabled={!a.enabled}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          {tr('交互方式')}
+          <select disabled={pending} value={channel} onChange={(e) => setChannel(e.target.value)}>
+            <option value="chat">{tr('网页聊天')}</option>
+            <option value="voice">{tr('实时语音')}</option>
+            <option value="phone">{tr('电话仿真')}</option>
+            <option value="avatar">{tr('数字人仿真')}</option>
+          </select>
+        </label>
+        {error && (
+          <div role="alert" className="danger">
+            {tr(error)}
+          </div>
+        )}
+        {!enabled && (
+          <div className="session-context">
+            {tr('未启用任何智能体')}
+            <button type="button" onClick={() => go('agents')}>
+              {tr('配置智能体')}
+            </button>
+          </div>
+        )}
+        <div className="foot">
+          <button type="button" className="btn" disabled={pending} onClick={close}>
+            {tr('取消')}
+          </button>
+          <button className="btn primary" disabled={pending || !enabled}>
+            {pending ? tr('正在创建…') : tr('开始会话')}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+function Divider({ side }: { side: 'left' | 'right' }) {
+  function resize(e: PointerEvent<HTMLDivElement>) {
+    const parent = e.currentTarget.parentElement!,
+      rect = parent.getBoundingClientRect()
+    function move(ev: globalThis.PointerEvent) {
+      const x = side === 'left' ? ev.clientX - rect.left : rect.right - ev.clientX
+      parent.style.setProperty('--' + side, Math.min(400, Math.max(225, x)) + 'px')
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', () => window.removeEventListener('pointermove', move), {
+      once: true,
+    })
+  }
+  return (
+    <div
+      className={'separator ' + side}
+      onPointerDown={resize}
+      onDoubleClick={(e) => e.currentTarget.parentElement?.style.removeProperty('--' + side)}
+    />
+  )
+}
+export function Sessions(props: PageProps) {
+  const tr = useT()
+  const { state, go, id } = props
+  const [compact, setCompact] = useState(() => matchMedia('(max-width:700px)').matches)
+  useEffect(() => {
+    const query = matchMedia('(max-width:700px)')
+    const resize = () => setCompact(query.matches)
+    query.addEventListener('change', resize)
+    return () => query.removeEventListener('change', resize)
+  }, [])
+  const [compare, pick] = useState<string[]>()
+  const sorted = [...state.sessions].sort((a, b) => b.updatedAt - a.updatedAt)
+  const memory = getSessionMemory(tenantPrefix + '|' + props.user?.id)
+  useSyncExternalStore(memory.subscribe, memory.snapshot)
+  const inbox = useRef<HTMLDivElement>(null)
+  const [first] = useVisitState('inbox.first', memory.first || sorted[0]?.id)
+  const initial = state.sessions.find((s) => s.id === (id || first))
+  const tab = ['active', 'human', 'ended'].includes(props.sub || '') ? props.sub! : ''
+  const [q, search] = useVisitState('inbox.q', memory.q),
+    [ins, toggle] = useState(memory.inspectorOpen),
+    [create, show] = useState(false),
+    [channel, filter] = useVisitState('inbox.channel', memory.channel)
+  const term = q.trim().toLowerCase()
+  const list = sorted.filter(
+    (s) =>
+      (!channel || s.channel === channel) &&
+      (!tab || (tab === 'active' ? ['active', 'paused'].includes(s.status) : s.status === tab)) &&
+      (!term ||
+        s.name.toLowerCase().includes(term) ||
+        s.id.toLowerCase().includes(term) ||
+        s.messages.some(
+          (m) =>
+            m.text.toLowerCase().includes(term) ||
+            m.attachments?.some((f) => f.name.toLowerCase().includes(term)),
+        )),
+  )
+  // The compact inbox has no open conversation. Mounting a hidden default
+  // conversation would acknowledge messages before the user opens them.
+  const s = id ? initial : compact ? undefined : initial && list.includes(initial) ? initial : list[0]
+  useVisibleSession(props.visibleSession, s?.id)
+  useEffect(() => {
+    if (!ins || !s) return
+    const dismiss = (event: KeyboardEvent) => {
+      if (
+        event.key !== 'Escape' ||
+        !matchMedia('(max-width:1110px)').matches ||
+        document.querySelector('dialog[open]')
+      )
+        return
+      toggle(false)
+      document.querySelector<HTMLButtonElement>('.conversation .ins-toggle')?.focus()
+    }
+    window.addEventListener('keydown', dismiss)
+    return () => window.removeEventListener('keydown', dismiss)
+  }, [ins, s?.id])
+  useLayoutEffect(() => {
+    memory.channel = channel
+    memory.q = q
+    memory.inspectorOpen = ins
+    if (!id && s) memory.first = s.id
+  }, [memory, q, tab, ins, channel, id, s?.id])
+  useLayoutEffect(() => {
+    if (inbox.current) inbox.current.scrollTop = memory.inboxTop
+  }, [memory, id])
+  function clearFilters() {
+    search('')
+    filter('')
+    memory.channel = memory.q = ''
+    if (tab) navigateHash('sessions' + (id ? '/' + encodeURIComponent(id) : ''), true)
+  }
+  function backToList() {
+    const previous = visit()?.previous || ''
+    if (/^#sessions(?:[?]|$)/.test(previous) || /^#sessions\/[^?]+\?tab=compare$/.test(previous))
+      history.back()
+    else go('sessions', undefined, props.sub)
+  }
+  return (
+    <div className={'sessions' + (id ? ' opened' : '') + (ins ? ' flipped' : '')}>
+      <section className="inbox">
+        <div className="inbox-head">
+          <div className="between">
+            <h2>
+              {tr('会话列表')}{' '}
+              <span>
+                {list.length}
+                {list.length !== sorted.length && ' / ' + sorted.length}
+              </span>
+            </h2>
+            <div className="row">
+              <button
+                className="btn sm inbox-compare"
+                aria-label={tr('对比会话')}
+                title={tr('对比会话')}
+                onClick={() => pick(s ? [s.id] : [])}
+              >
+                <Columns2 size={15} />
+                <span>{tr('对比')}</span>
+              </button>
+              <button
+                className="icon-btn new"
+                aria-label={tr('新建会话')}
+                title={tr('新建会话')}
+                onClick={() => show(true)}
+              >
+                <Plus size={17} />
+              </button>
+            </div>
+          </div>
+          <div className="lookup-row">
+            <div className="lookup">
+              <Search size={15} />
+              <input
+                type="search"
+                aria-label={tr('搜索会话')}
+                placeholder={tr('搜索会话')}
+                value={q}
+                onChange={(e) => search(e.target.value)}
+              />
+            </div>
+            <select
+              className={channel ? 'filtered' : ''}
+              value={channel}
+              aria-label={tr('筛选渠道')}
+              onChange={(e) => filter(e.target.value)}
+            >
+              <option value="">{tr('所有渠道')}</option>
+              {Object.entries(channels).map(([key, name]) => (
+                <option key={key} value={key}>
+                  {tr(name)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="filters">
+            {Object.entries({
+              '': tr('全部'),
+              active: tr('AI 接待'),
+              human: tr('人工'),
+              ended: tr('已结束'),
+            }).map(([key, label]) => (
+              <button
+                key={key}
+                className={key === tab ? 'chosen' : ''}
+                onClick={() => {
+                  props.onSub?.(key || 'all')
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div
+          className="session-list"
+          ref={inbox}
+          onScroll={(e) => {
+            if (e.currentTarget.clientHeight) memory.inboxTop = e.currentTarget.scrollTop
+          }}
+        >
+          {s && !list.includes(s) && (
+            <div className="session-context">
+              <span>{tr('当前会话不在筛选结果中')}</span>
+              <button onClick={clearFilters}>{tr('清除筛选')}</button>
+            </div>
+          )}
+          {list.map((item) => (
+            <button
+              className={'session-item' + (item.id === s?.id ? ' selected' : '')}
+              key={item.id}
+              onClick={() => {
+                toggle(false)
+                go('sessions', item.id)
+              }}
+            >
+              <span className="face">
+                <Avatar s={item} size={38} />
+                <i className={'dot ' + item.status} />
+              </span>
+              <span className="item-copy">
+                <span className="between">
+                  <b className="ellipsis">{item.name}</b>
+                  {memory.drafts.has(draftKey(item)) && (
+                    <span className="session-draft">
+                      {memory.drafts.get(draftKey(item))?.pending ? tr('发送中') : tr('草稿')}
+                    </span>
+                  )}
+                  <time>{stamp(item.updatedAt)}</time>
+                </span>
+                <span className="preview ellipsis">{item.messages.at(-1)?.text || tr('等待输入…')}</span>
+                <span className="source">
+                  <ChannelIcon channel={item.channel} />
+                  {tr(channels[item.channel])}
+                  {item.simulation?.sandbox && <span className="tag orange">{tr('沙盒')}</span>}
+                  {item.status === 'human' && <span className="tag orange">{tr('人工')}</span>}
+                  <span className="space" />
+                  {!!item.unread && <em>{item.unread}</em>}
+                </span>
+              </span>
+            </button>
+          ))}
+          {!list.length && (
+            <div className="session-recovery">
+              {sorted.length ? tr('没有匹配的会话') : tr('暂无会话')}
+              {sorted.length > 0 && !s && (
+                <button className="btn sm" onClick={clearFilters}>
+                  {tr('清除筛选')}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+      <Divider side="left" />
+      {s ? (
+        <>
+          <Conversation
+            key={draftKey(s)}
+            memory={memory}
+            s={s}
+            props={props}
+            back={backToList}
+            compare={() => pick([s.id])}
+            toggle={() => toggle(!ins)}
+          />
+          <Divider side="right" />
+          <aside className="inspector">
+            <button
+              className="icon-btn ins-close"
+              aria-label={tr('关闭运行状态')}
+              onClick={() => toggle(false)}
+            >
+              <X size={16} />
+            </button>
+            <Inspector {...props} memory={memory} session={s} />
+          </aside>
+        </>
+      ) : (
+        <div className="session-recovery session-missing">
+          {id ? tr('未找到此会话') : tr('暂无会话')}
+          {id && (
+            <button className="btn sm" onClick={backToList}>
+              {tr('返回会话列表')}
+            </button>
+          )}
+        </div>
+      )}
+      {compare && (
+        <SessionPicker
+          state={state}
+          initial={compare}
+          onClose={() => pick(undefined)}
+          onApply={(ids) => {
+            pick(undefined)
+            go('sessions', ids.join(','), 'compare')
+          }}
+        />
+      )}
+      {create && <NewSession {...props} onClose={() => show(false)} />}
+    </div>
+  )
+}

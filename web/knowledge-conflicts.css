@@ -1,0 +1,235 @@
+.kc-open .kc-count {
+  color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 10%, transparent);
+  min-width: 20px;
+  padding: 1px 5px;
+  font-size: 12px;
+  border-radius: 5px;
+  text-align: center;
+}
+.kc,
+.kc * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kc p,
+.kc-context,
+.kc-empty {
+  font-size: 12px;
+  color: var(--secondary);
+  line-height: 1.65;
+}
+.kc p {
+  margin: 0 0 17px;
+}
+.kc-body {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 22px;
+}
+.kc-body aside {
+  padding-right: 17px;
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.kc-body aside label {
+  position: relative;
+}
+.kc-body aside label svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.kc-body aside input {
+  width: 100%;
+  padding-left: 30px;
+}
+.kc-list {
+  max-height: min(54dvh, 468px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kc-list button {
+  text-align: left;
+  color: var(--text);
+  padding: 10px 11px;
+  border-radius: 8px;
+  display: grid;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.kc-list button:hover {
+  background: var(--soft);
+}
+.kc-list span {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.kc-list [aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.kc h3 {
+  margin: 4px 0;
+  font-size: 16px;
+}
+.kc-context {
+  margin-bottom: 14px;
+}
+.kc-row,
+.kc-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.kc-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.kc-doc {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.kc-doc select {
+  width: 100%;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+.kc-title {
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.kc-doc code {
+  min-height: 33px;
+  display: flex;
+  align-items: center;
+  font: 12px var(--mono);
+  color: var(--secondary);
+  word-break: break-all;
+}
+.kc-quote {
+  padding: 13px 14px;
+  background: var(--soft);
+  border-radius: 8px;
+  flex: 1;
+}
+.kc-quote strong {
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.kc-quote blockquote {
+  margin: 7px 0 0;
+  line-height: 1.8;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.kc-quote mark {
+  color: var(--accent);
+  background: var(--active);
+  font-weight: 650;
+  border-radius: 3px;
+}
+.kc-doc dl {
+  display: grid;
+  gap: 7px;
+  margin: 3px 0;
+  font-size: 12px;
+}
+.kc-doc dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.kc-doc dt {
+  color: var(--secondary);
+}
+.kc-doc dd {
+  text-align: right;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.kc-doc small {
+  color: var(--orange);
+  font-size: 12px;
+}
+.kc-actions {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.kc-empty {
+  padding: 46px 12px;
+  text-align: center;
+  background: var(--soft);
+  border-radius: 10px;
+}
+@media (max-width: 960px) {
+  .kc-body {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+  .kc-body aside {
+    border: 0;
+    padding: 0;
+    gap: 7px;
+  }
+  .kc-list {
+    max-height: 116px;
+  }
+}
+@media (max-width: 680px) {
+  .kc-pair {
+    grid-template-columns: 1fr;
+  }
+  .kc-doc {
+    padding: 12px;
+  }
+  .kc-doc dl > div {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .kc-doc dd {
+    margin-left: auto;
+  }
+}
+.kc-quote small {
+  display: block;
+  margin-top: 8px;
+}
+.kc-usage {
+  min-height: 24px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.kc-issues {
+  border-radius: 6px;
+  font-weight: 600;
+  padding: 4px 7px;
+  color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 9%, transparent);
+}
+.kc-issues:hover {
+  text-decoration: underline;
+}
+.kc p.kc-note {
+  margin: 12px 0 0;
+}

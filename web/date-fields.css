@@ -1,0 +1,291 @@
+/* Keep the select and the date inputs native so touch, keyboard and operating
+   system date pickers retain their familiar interactions. */
+.df-period {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.df-period > svg {
+  pointer-events: none;
+  position: absolute;
+  inset-inline-start: 11px;
+  color: var(--muted);
+  z-index: 1;
+}
+.df-period:focus-within > svg {
+  color: var(--accent);
+}
+label.df-period select {
+  width: 100%;
+  max-width: 100%;
+  padding-inline-start: 34px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.exp-search > .df-period,
+.exp-search > select:has(+ .df-period) {
+  flex: 1 1 168px;
+}
+.tm-filter > .df-period,
+.an-tools > .df-period {
+  flex-shrink: 0;
+}
+.df-range {
+  display: flex;
+  gap: 10px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 12px 0;
+  padding: 12px 14px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.df-field,
+.df-help {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+.df-field {
+  flex: 0 1 232px;
+  justify-content: space-between;
+  white-space: nowrap;
+  color: var(--secondary);
+}
+.df-help {
+  flex: 1 1 254px;
+  justify-content: space-between;
+}
+.df-help small {
+  font-size: 12px;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+.df-help .btn {
+  flex: none;
+}
+.df-range .df-help [role='alert'] {
+  color: var(--red);
+}
+input:is([type='date'], [type='time'], [type='datetime-local'], [type='month'], [type='week']) {
+  accent-color: var(--accent);
+  color-scheme: inherit;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 38px;
+  color: var(--text);
+  padding-block: 5px;
+  padding-inline: 10px 6px;
+}
+.df-range input[type='date'] {
+  width: 156px;
+  background-color: var(--panel);
+}
+.df-range input[type='date'][aria-invalid='true'] {
+  border-color: var(--red);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 13%, transparent);
+}
+input:is(
+    [type='date'],
+    [type='time'],
+    [type='datetime-local'],
+    [type='month'],
+    [type='week']
+  )::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 5px;
+  margin-inline-start: 2px;
+}
+input:is(
+    [type='date'],
+    [type='time'],
+    [type='datetime-local'],
+    [type='month'],
+    [type='week']
+  )::-webkit-calendar-picker-indicator:hover {
+  background-color: var(--tint);
+}
+@media (max-width: 780px) {
+  .tm-filter > .df-period {
+    flex: 1 1 160px;
+  }
+  .tm-filter .df-period select {
+    max-width: 100%;
+  }
+  .df-field {
+    flex-grow: 1;
+  }
+}
+@media (max-width: 540px) {
+  .df-range {
+    padding: 10px;
+  }
+  .df-range input[type='date'] {
+    min-height: 40px;
+  }
+  .ad .ad-filters label.df-period {
+    flex: 1 1 100%;
+  }
+  .ad .ad-filters label.df-period select {
+    max-width: 100%;
+    padding-inline-start: 34px;
+  }
+  .ad .ad-filters label.df-period svg {
+    display: block;
+  }
+}
+@container annotations (max-width: 480px) {
+  .an-tools > .df-period,
+  .an-tools > .df-period + select {
+    grid-column: 1 / -1;
+  }
+}
+.df-input {
+  position: relative;
+  min-width: 0;
+}
+.df-trigger {
+  display: none;
+}
+@supports selector(:popover-open) and selector(input::-webkit-calendar-picker-indicator) {
+  @media (pointer: fine) {
+    .df-input input[type='date']::-webkit-calendar-picker-indicator {
+      display: none;
+    }
+    .df-input input[type='date'] {
+      padding-inline-end: 34px;
+    }
+    .df-trigger {
+      position: absolute;
+      display: grid;
+      place-items: center;
+      top: 50%;
+      right: 4px;
+      transform: translateY(-50%);
+      width: 29px;
+      height: 29px;
+      color: var(--secondary);
+      border-radius: 6px;
+    }
+    .df-trigger:hover,
+    .df-trigger[aria-expanded='true'] {
+      background: var(--tint);
+      color: var(--accent);
+    }
+    .df-input:has(.df-trigger[aria-expanded='true']) input {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--tint);
+    }
+  }
+}
+.df-calendar {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 10px;
+  width: min(294px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overscroll-behavior: contain;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow:
+    var(--shadow),
+    0 10px 36px color-mix(in srgb, var(--text) 9%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.df-month,
+.df-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.df-month strong {
+  font-size: 14px;
+}
+.df-calendar button {
+  min-height: 32px;
+  min-width: 32px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+}
+.df-calendar button:enabled:hover {
+  background: var(--active);
+  color: var(--accent);
+}
+.df-calendar button:focus-visible {
+  outline-offset: -1px;
+}
+.df-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 2px;
+  margin: 5px 0 9px;
+}
+.df-days span {
+  color: var(--secondary);
+  font-size: 12px;
+  text-align: center;
+  line-height: 26px;
+}
+.df-days .df-between {
+  background: var(--tint);
+  color: var(--accent);
+}
+.df-days .df-between:not([data-left]) {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+.df-days .df-between:not([data-right]) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.df-days [aria-current='date'] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 700;
+}
+.df-calendar .df-days button[aria-pressed='true'] {
+  color: var(--panel);
+  background: var(--accent);
+  font-weight: 700;
+  outline-offset: 1px;
+}
+.df-actions {
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.df-actions button {
+  padding-inline: 9px;
+  color: var(--secondary);
+}
+.df-actions .df-today {
+  color: var(--accent);
+  font-weight: 650;
+}
+@media (max-height: 380px) {
+  .df-calendar {
+    padding: 6px;
+  }
+  .df-days {
+    margin: 2px 0 4px;
+    row-gap: 1px;
+  }
+  .df-days span {
+    line-height: 21px;
+  }
+  .df-calendar button {
+    min-height: 26px;
+  }
+  .df-actions {
+    padding-top: 3px;
+  }
+}

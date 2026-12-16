@@ -1,0 +1,32 @@
+.account-manager {
+  container-type: inline-size;
+}
+.account-manager .ad-account {
+  grid-template-columns: minmax(0, 2fr) minmax(55px, 1fr) minmax(70px, 1fr) 256px;
+}
+.account-manager .ad-account-name {
+  flex-wrap: wrap;
+  gap: 4px 9px;
+}
+.account-protection {
+  grid-column: 1 / -1;
+  margin-top: -7px;
+}
+.account-change {
+  overflow-wrap: anywhere;
+}
+@container (max-width: 616px) {
+  .account-manager .ad-account {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+  }
+  .account-manager .ad-account .ad-bottom {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .account-manager .ad-account .btn.sm {
+    padding: 0 8px;
+  }
+}

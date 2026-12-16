@@ -1,0 +1,201 @@
+.entry-settings,
+.entry-overview,
+.entry-key,
+.entry-docs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.entry-overview,
+.entry-key {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.entry-status,
+.entry-line,
+.entry-setup,
+.entry-warning,
+.entry-copy {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-width: 0;
+}
+.entry-status,
+.entry-setup {
+  flex-wrap: wrap;
+}
+.entry-status svg,
+.entry-key h4,
+.entry-copy small,
+.entry-notice {
+  color: var(--accent);
+}
+.entry-status small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.entry-overview .mono {
+  color: var(--muted);
+}
+.entry-setup {
+  align-items: flex-end;
+}
+.entry-setup label {
+  flex: 1 1 180px;
+}
+.entry-warning {
+  color: var(--orange);
+  align-items: flex-start;
+  gap: 6px;
+}
+.entry-warning svg {
+  margin-top: 3px;
+}
+.entry-key {
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+}
+.entry-key > .btn {
+  justify-self: end;
+}
+.entry-docs {
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+  gap: 10px;
+}
+.entry-docs .st-tabs button {
+  flex: 1;
+}
+.entry-line > b {
+  width: 80px;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 550;
+}
+.entry-copy {
+  flex: 1;
+  background: var(--soft);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 4px 5px 4px 11px;
+  position: relative;
+}
+.entry-key .entry-copy {
+  background: var(--panel);
+  border-color: var(--line);
+}
+.entry-copy code {
+  flex: 1;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: all;
+  min-width: 0;
+  font-size: 12px;
+}
+.entry-copy .icon-btn {
+  flex: none;
+}
+.entry-copy small {
+  position: absolute;
+  right: 5px;
+  bottom: calc(100% - 3px);
+  padding: 3px 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  box-shadow: var(--st-shadow);
+  pointer-events: none;
+}
+.entry-sample {
+  align-items: flex-start;
+  padding-block: 8px;
+}
+.entry-sample code {
+  padding-block: 4px;
+  font-size: 11.5px;
+}
+.entry-confirm {
+  overflow-wrap: anywhere;
+}
+
+.entry-quota {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.entry-quota label {
+  display: grid;
+  gap: 5px;
+}
+.entry-quota label span,
+.entry-quota > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.entry-quota label span {
+  flex-wrap: wrap;
+}
+.entry-quota b {
+  font: 11.5px var(--mono);
+  white-space: nowrap;
+}
+.entry-quota progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+  min-width: 0;
+}
+.entry-quota > div {
+  grid-column: 1/-1;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.entry-quota > div button {
+  flex: none;
+}
+@media (max-width: 600px) {
+  .entry-overview,
+  .entry-key {
+    padding: 11px;
+  }
+  .entry-status {
+    gap: 6px;
+  }
+  .entry-status small {
+    flex-basis: 100%;
+  }
+  .entry-setup .field {
+    flex-basis: 100%;
+  }
+  .entry-setup button {
+    flex: 1;
+  }
+  .entry-line {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+  .entry-docs .st-tabs button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  .entry-sample code {
+    font-size: 11px;
+  }
+  .entry-setup button,
+  .entry-confirm .btn {
+    padding-inline: 9px;
+  }
+}

@@ -1,0 +1,42 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { audit } from '../scripts/architecture.ts'
+
+test('架构检查区分真正的静态循环、延迟加载和类型关联', async () => {
+  const result = await audit(
+    new Map([
+      ['web/a.ts', "import {type B} from './b'; export const load = () => import('./c')"],
+      ['web/b.ts', "export * from './a'"],
+      ['web/c.ts', "import './a'"],
+      ['server/start.ts', "import './end.ts'; new Worker(new URL('./task.mjs', import.meta.url))"],
+      ['server/end.ts', "export {start} from './start.ts'"],
+      ['server/task.mjs', ''],
+    ]),
+  )
+  assert.deepEqual(result.violations, [])
+  assert.deepEqual(result.references, { static: 4, type: 1, lazy: 1, worker: 1 })
+  assert.deepEqual(result.staticCycles, [['server/end.ts', 'server/start.ts']])
+  assert.ok(result.cyclesWithLazyImports.some((c) => c.join() === 'web/a.ts,web/c.ts'))
+  assert.ok(result.cyclesIncludingTypesAndWorkers.some((c) => c.join() === 'web/a.ts,web/b.ts,web/c.ts'))
+})
+
+test('架构检查拦截反向依赖、转导出、浏览器 Node 模块与遗漏的生产文件', async () => {
+  const result = await audit(
+    new Map([
+      ['server/a.ts', "import '../web/b'; export type {C} from '../contracts.ts'"],
+      [
+        'web/b.tsx',
+        "type A=import('../server/a').A; import {type B} from '../server/a'; import 'node:fs'; import('./missing')",
+      ],
+      [
+        'contracts.ts',
+        "export type {A} from './server/a'; import('./web/b'); import './tests/mock'; import 'react/jsx-runtime'; import 'express'",
+      ],
+      ['sdk/tool.mjs', "require('../server/a'); import('node:fs')"],
+    ]),
+  )
+  assert.equal(result.violations.length, 11)
+  assert.equal(result.violations.filter((v) => v.includes('[type]')).length, 3)
+  assert.equal(result.violations.filter((v) => v.includes('unresolved')).length, 2)
+  assert.deepEqual(result.staticCycles, [])
+})

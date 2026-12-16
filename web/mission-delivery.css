@@ -1,0 +1,345 @@
+.md-body,
+.md-stack,
+.md-empty,
+.md-options,
+.md-form,
+.md-aside,
+.md-preview,
+.md-rule,
+.md-log,
+.md-reviewers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+fieldset.md-body {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  gap: 16px;
+}
+.md-toolbar,
+.md-line,
+.md-actions,
+.md-check,
+.md-tabs,
+.md-time,
+.md-error,
+.md-enable,
+.md-line strong,
+.md-preview strong,
+.md-preview small,
+.md-preview span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.md-line,
+.md-toolbar,
+.md-actions,
+.md-time,
+.md-error {
+  flex-wrap: wrap;
+}
+.md-toolbar,
+.md-time {
+  justify-content: space-between;
+}
+.md-line > strong:first-child,
+.md-line > small:first-child,
+.md-line > span:first-child,
+.md-toolbar > .md-tabs {
+  margin-right: auto;
+}
+.md-body small,
+.md-options span,
+.md-empty p {
+  font-size: 12px;
+  color: var(--secondary);
+  line-height: 1.6;
+}
+.md-body small.md-warn,
+.md-options .md-warn {
+  color: var(--orange);
+}
+.md-body .md-error {
+  color: var(--red);
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  padding-block: 8px;
+  z-index: 2;
+}
+.md-error .btn {
+  margin-left: auto;
+}
+.md-tabs {
+  padding: 3px;
+  gap: 3px;
+  background: var(--soft);
+  border-radius: 9px;
+  border: 1px solid var(--line);
+}
+.md-tabs button {
+  border-radius: 6px;
+  min-height: 30px;
+  color: var(--secondary);
+  padding: 4px 10px;
+  line-height: 1.4;
+}
+.md-tabs button[aria-pressed='true'] {
+  background: var(--panel);
+  color: var(--accent);
+  box-shadow: var(--shadow);
+  font-weight: 650;
+}
+.md-tabs b {
+  margin-inline-start: 3px;
+  color: var(--red);
+}
+.md-empty {
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 34px 12px;
+  background: var(--soft);
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+.md-empty > svg {
+  color: var(--accent);
+}
+.md-empty h3 {
+  font-size: 16px;
+}
+.md-empty p {
+  max-width: 360px;
+  margin: 0 0 8px;
+}
+.md-rule,
+.md-options {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  gap: 8px;
+}
+.md-options {
+  background: var(--soft);
+  padding: 10px 12px;
+}
+.md-options .md-line strong {
+  margin: 0;
+}
+.md-options .md-line span {
+  margin-right: auto;
+}
+.md-options .md-check {
+  flex-wrap: wrap;
+}
+.md-check {
+  cursor: pointer;
+  line-height: 1.5;
+}
+.md-check input {
+  flex: none;
+  margin: 0;
+}
+.md-log {
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--line);
+  gap: 6px;
+}
+.md-log .dsp-link {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.md-chip {
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--secondary);
+  font-weight: 600;
+}
+.md-chip.on,
+.md-chip.sent {
+  background: var(--tint);
+  color: var(--accent);
+}
+.md-chip.failed {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 10%, var(--panel));
+}
+.md-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 18px 26px;
+  align-items: start;
+}
+.md-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.md-form .field {
+  font-weight: 600;
+}
+.md-form :is(input:not([type='checkbox'], [type='radio']), select, textarea),
+.md-aside select {
+  font-weight: 500;
+  max-width: 100%;
+  width: 100%;
+}
+.md-form :is(input[readonly], select:disabled) {
+  color: var(--secondary);
+  background: var(--soft);
+}
+.md-form .field + small {
+  margin-top: -7px;
+}
+.md-form section {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  gap: 10px;
+}
+.md-form .md-time input[type='number'] {
+  width: 100px;
+}
+.md-reviewers {
+  max-height: 136px;
+  overflow: auto;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.md-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.md-events label {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 9px;
+  gap: 6px;
+}
+.md-events label:has(:checked) {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  background: var(--tint);
+  color: var(--accent);
+}
+.md-aside {
+  position: sticky;
+  top: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 16px;
+  background: var(--soft);
+}
+.md-preview {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  gap: 0;
+}
+.md-preview strong {
+  padding: 11px 14px;
+  background: var(--tint);
+  color: var(--accent);
+}
+.md-preview > div {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+}
+.md-preview p {
+  white-space: pre-wrap;
+  color: var(--secondary);
+  margin: 4px 0 0;
+}
+.md-preview > span {
+  padding: 10px 14px;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  color: var(--accent);
+  font-weight: 600;
+}
+.md-enable {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-weight: 650;
+}
+.md-actions {
+  grid-column: 1/-1;
+  justify-content: flex-end;
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0 14px;
+  margin-bottom: -12px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  z-index: 1;
+}
+@media (max-width: 740px), (max-height: 540px) {
+  .md-aside {
+    position: static;
+  }
+}
+@media (max-width: 740px) {
+  .md-edit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dialog > div:has(> .md-body) {
+    padding: 16px;
+  }
+}
+@media (max-width: 500px) {
+  .md-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .md-aside,
+  .md-rule {
+    padding: 11px;
+  }
+  .md-tabs button {
+    font-size: 12px;
+    padding: 4px 6px;
+  }
+  .md-toolbar {
+    gap: 6px;
+  }
+  .md-rule .md-line > small {
+    width: 100%;
+  }
+  .md-rule .btn.sm {
+    padding-inline: 8px;
+  }
+  .md-options .md-line span {
+    flex: 1 1 85px;
+  }
+}
+.dialog:has(.md-edit) {
+  scroll-padding-block-end: 92px;
+}
+.md-form textarea {
+  scroll-margin-bottom: 8px;
+}
+@media (min-width: 741px) and (min-height: 760px) {
+  .md-form {
+    gap: 9px;
+  }
+  .md-form section {
+    gap: 8px;
+    padding-top: 10px;
+  }
+  .md-form .field {
+    gap: 5px;
+  }
+}

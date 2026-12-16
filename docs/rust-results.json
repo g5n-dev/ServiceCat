@@ -1,0 +1,356 @@
+{
+  "date": "2026-12-16",
+  "package": "servicecat-voice",
+  "host": {
+    "cpu": "Apple M2 Pro",
+    "os": "macOS",
+    "arch": "arm64",
+    "rustc": "1.98.0"
+  },
+  "integration": {
+    "entrypoint": "voice/tests/stream.rs",
+    "process": "CARGO_BIN_EXE_servicecat-voice",
+    "transport": ["HTTP", "WebSocket"],
+    "loopback": true
+  },
+  "release": {
+    "command": "npm run rust:verify",
+    "format": "passed",
+    "includeIgnored": true,
+    "clippyDenyWarnings": true,
+    "targets": {
+      "CPU": {
+        "features": [],
+        "clippy": "passed",
+        "unit": {
+          "passed": 113,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filteredOut": 0,
+          "durationSeconds": 2.18
+        },
+        "integration": {
+          "passed": 20,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filteredOut": 0,
+          "durationSeconds": 0.53
+        },
+        "passed": 133,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filteredOut": 0
+      },
+      "Metal": {
+        "features": ["metal"],
+        "clippy": "passed",
+        "unit": {
+          "passed": 113,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filteredOut": 0,
+          "durationSeconds": 2.08
+        },
+        "integration": {
+          "passed": 20,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filteredOut": 0,
+          "durationSeconds": 1.03
+        },
+        "passed": 133,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filteredOut": 0
+      }
+    },
+    "passedOnBothTargets": {
+      "unit": [
+        "analyze::boundary_tests::all_pcm_widths_measure_the_same_waveform_and_detect_both_rails",
+        "analyze::boundary_tests::exact_onset_and_join_limits_keep_separate_agent_replies_unpaired",
+        "analyze::boundary_tests::extensible_pcm_uses_valid_sample_width_and_rejects_unsupported_precision",
+        "analyze::boundary_tests::float_waveform_preserves_levels_but_rejects_nonfinite_or_truncated_frames",
+        "analyze::boundary_tests::fractional_window_boundaries_do_not_drift_or_pad_tail",
+        "analyze::boundary_tests::invalid_channel_with_chunked_trailer_keeps_next_recording_on_same_connection",
+        "analyze::boundary_tests::invalid_raw_request_shapes_never_consume_future_capacity",
+        "analyze::boundary_tests::only_positive_durations_valid_sample_rates_and_mono_or_stereo_are_measured",
+        "analyze::boundary_tests::padded_metadata_and_extended_fact_never_contribute_samples",
+        "analyze::boundary_tests::rejected_chunked_upload_stops_at_first_byte_over_its_cumulative_limit",
+        "analyze::boundary_tests::saturated_drain_does_not_poll_or_queue_and_frees_capacity_on_drop_and_timeout",
+        "analyze::boundary_tests::stalled_or_cancelled_upload_releases_capacity",
+        "analyze::handoff_tests::isolated_click_does_not_split_a_playing_reply_or_create_a_second_pair",
+        "analyze::handoff_tests::negative_gap_ends_at_the_last_sample_not_the_next_window",
+        "analyze::handoff_tests::opposite_polarity_tracks_do_not_cancel_or_double_clipping",
+        "analyze::handoff_tests::partial_last_window_cannot_start_a_turn",
+        "analyze::handoff_tests::reply_in_a_pause_is_a_handoff_even_if_user_immediately_interrupts",
+        "analyze::handoff_tests::short_back_and_forth_keeps_each_response_with_its_own_user_turn",
+        "analyze::handoff_tests::short_reply_at_eof_is_overlap_but_not_a_handoff",
+        "analyze::recording_tests::ancillary_chunks_and_odd_final_sample_are_not_extra_audio",
+        "analyze::recording_tests::cancelling_one_of_two_busy_uploads_allows_only_one_replacement",
+        "analyze::recording_tests::chunked_upload_without_content_length_enforces_the_actual_route_limit",
+        "analyze::recording_tests::compressed_duration_limit_rejects_instead_of_returning_a_truncated_analysis",
+        "analyze::recording_tests::damaged_flac_and_unsupported_track_counts_reject_without_blocking_retry",
+        "analyze::recording_tests::declared_riff_extent_must_match_the_complete_upload",
+        "analyze::recording_tests::real_lossless_decode_matches_native_timing_levels_and_role_assignment",
+        "analyze::recording_tests::seekable_upload_decodes_m4a_when_the_index_follows_the_audio",
+        "analyze::recording_tests::short_data_size_does_not_silently_drop_the_second_half_of_a_recording",
+        "analyze::recording_tests::stereo_frame_width_cannot_leave_a_stray_byte_between_channels",
+        "analyze::recording_tests::upload_error_after_valid_pcm_does_not_publish_a_partial_analysis",
+        "analyze::tests::admission_is_bounded_before_body_read_and_releases_on_error",
+        "analyze::tests::assigned_tracks_preserve_negative_gaps_and_never_pair_mixed_audio",
+        "analyze::tests::clicks_do_not_start_turns_and_short_pauses_are_merged",
+        "analyze::tests::compressed_audio_preserves_track_count_and_refuses_playlists",
+        "analyze::tests::raw_http_body_works_without_speech_models",
+        "analyze::tests::reject_corrupt_audio_and_duration_above_limit",
+        "analyze::tests::saturated_endpoint_preserves_429_during_large_uploads",
+        "analyze::tests::silence_peak_and_clipping_use_the_actual_sample_count",
+        "audio::stream_tests::adaptive_floor_has_a_ceiling_and_recovers_after_the_room_goes_quiet",
+        "audio::stream_tests::adjacent_turns_do_not_reuse_audio_or_require_a_packet_gap",
+        "audio::stream_tests::downsampling_rejects_out_of_band_energy_before_vad",
+        "audio::stream_tests::equal_energy_frames_do_not_trigger_or_sustain_speech_in_either_order",
+        "audio::stream_tests::extreme_valid_gate_keeps_only_two_hundred_ms_of_preroll",
+        "audio::stream_tests::first_pause_level_after_a_split_matches_fresh_input_at_every_rate",
+        "audio::stream_tests::fragmented_noise_matches_direct_convolution_on_the_output_clock",
+        "audio::stream_tests::hard_split_preserves_short_and_soft_continuations_through_a_pause",
+        "audio::stream_tests::hard_splits_preserve_full_scale_samples_and_never_duplicate_prefix",
+        "audio::stream_tests::inactive_stream_memory_is_bounded_and_rejects_invalid_formats",
+        "audio::stream_tests::interrupted_onset_and_short_pauses_do_not_split_a_turn",
+        "audio::stream_tests::invalid_live_config_is_atomic_at_mid_onset",
+        "audio::stream_tests::live_edits_keep_the_partial_frame_preroll_and_preview_clock",
+        "audio::stream_tests::live_sustain_edits_keep_true_silence_at_the_longest_endpoint",
+        "audio::stream_tests::lowering_sustain_keeps_only_contiguous_quiet_frames_without_losing_partial_pcm",
+        "audio::stream_tests::lowering_sustain_rechecks_the_pending_pause_across_wav_boundaries",
+        "audio::stream_tests::lowering_sustain_respects_the_adaptive_floor_and_can_revive_a_soft_tail",
+        "audio::stream_tests::outgoing_pcm_matches_reference_writer_at_preview_and_endpoint_boundaries",
+        "audio::stream_tests::packet_boundaries_preserve_every_sample_and_fractional_phase",
+        "audio::stream_tests::preview_is_cumulative_and_suppressed_until_speech_resumes",
+        "audio::stream_tests::real_soft_continuation_preserves_the_unbroken_filter_waveform",
+        "audio::stream_tests::resampler_ring_out_cannot_interrupt_after_a_long_tone_ends",
+        "audio::stream_tests::shorter_endpoint_rechecks_soft_tail_after_limit_before_any_new_speech",
+        "audio::stream_tests::shorter_live_endpoint_separates_resumed_speech_even_mid_packet",
+        "audio::stream_tests::silence_across_a_hard_split_never_triggers_an_empty_turn_or_an_interrupt",
+        "audio::stream_tests::strict_and_adaptive_gates_diverge_only_after_learning_noise",
+        "audio::tests::bounded_utterances",
+        "audio::tests::gate_changes_at_frame_boundary",
+        "audio::tests::invalid_sustain_cannot_partially_mutate_the_gate",
+        "audio::tests::live_gate_counts_only_frames_matching_the_new_onset",
+        "audio::tests::perf",
+        "audio::tests::reject_noise_and_short_clicks",
+        "audio::tests::segments_at_all_supported_rates",
+        "audio::tests::shorter_live_attack_trims_old_audio_but_preserves_an_active_turn",
+        "audio::tests::soft_tail_can_recover_without_opening_a_new_utterance",
+        "providers::provider_tests::asr_sixty_second_limit_rejects_one_extra_sample",
+        "providers::provider_tests::bad_requests_do_not_lock_out_a_subsequent_recording",
+        "providers::provider_tests::cancelled_pipeline_terminates_the_child_while_input_is_backpressured",
+        "providers::provider_tests::compressed_audio_duration_limit_applies_after_decoding",
+        "providers::provider_tests::contradictory_wave_metadata_is_never_transcribed_as_a_valid_prefix",
+        "providers::provider_tests::damaged_final_flac_frame_cannot_return_a_partial_utterance",
+        "providers::provider_tests::damaged_pcm_never_falls_back_to_partial_recognition",
+        "providers::provider_tests::disconnect_after_dispatch_keeps_capacity_reserved_until_native_work_exits",
+        "providers::provider_tests::duplex_pipe_drains_large_output_and_survives_failed_children",
+        "providers::provider_tests::encoder_success_with_empty_stdout_returns_503_and_releases_the_synthesis_slot",
+        "providers::provider_tests::ffmpeg_downmixes_and_resamples_stereo_at_correct_duration",
+        "providers::provider_tests::g711_telephone_wave_uses_converter_after_invalid_upload_and_preserves_polarity",
+        "providers::provider_tests::incomplete_or_oversized_speech_cannot_escape_as_a_successful_wav_or_reach_the_encoder",
+        "providers::provider_tests::m4a_with_trailing_index_decodes_complete_audio_and_recovers_after_damage",
+        "providers::provider_tests::macos_local_speech_returns_real_wav_and_mp3_and_releases_slots",
+        "providers::provider_tests::multipart_file_limit_does_not_consume_framing_budget",
+        "providers::provider_tests::native_pcm_decodes_every_sample_from_data_and_ignores_extended_fact_payload",
+        "providers::provider_tests::neither_empty_nor_overlong_samples_can_bypass_the_inference_boundary_as_silence",
+        "providers::provider_tests::output_cap_stops_a_live_producer_and_next_command_can_complete",
+        "providers::provider_tests::output_size_changes_between_stat_and_read_cannot_return_a_partial_or_appended_wav",
+        "providers::provider_tests::quiet_or_short_recordings_bypass_busy_decoder_and_cancelled_waiters_never_run",
+        "providers::provider_tests::reject_nonfinite_samples_before_inference",
+        "providers::provider_tests::subprocess_timeout_abandons_blocked_writer",
+        "providers::provider_tests::successful_converter_must_supply_complete_little_endian_samples",
+        "providers::provider_tests::tts_validates_parameters_and_rejects_saturation_without_spawning",
+        "providers::provider_tests::unavailable_converter_is_a_retryable_service_error_not_a_corrupt_recording",
+        "providers::provider_tests::whisper_transcribes_synthesized_order_and_does_not_repeat_it_on_silence",
+        "providers::tests::pcm16_scales_without_clipping",
+        "providers::tests::stalled_uploads_release_every_slot_before_new_audio_arrives",
+        "socket_tests::audio_extends_the_lease_but_heartbeats_and_config_edits_do_not",
+        "socket_tests::backlogged_config_acks_cannot_keep_an_idle_stream_alive",
+        "socket_tests::broken_config_ack_stops_before_the_next_turn",
+        "socket_tests::broken_preview_marker_never_sends_unlabelled_audio",
+        "socket_tests::late_audio_does_not_revive_an_expired_reader_on_the_same_poll",
+        "socket_tests::stalled_preview_wav_releases_stream_at_write_deadline",
+        "tests::write_deadline_bounds_stalled_peers_and_detects_closed_ones",
+        "wave::tests::ambiguous_audio_order_or_trailing_chunk_corruption_rejects_the_whole_recording",
+        "wave::tests::extended_format_padding_cannot_be_reinterpreted_as_an_audio_chunk",
+        "wave::tests::tail_padding_or_metadata_cannot_complete_a_partial_stereo_frame",
+        "wave::tests::valid_bits_alone_cannot_select_the_packed_pcm_decoder"
+      ],
+      "integration": [
+        "hard_split_keeps_soft_continuation_and_never_opens_a_silence_only_segment",
+        "invalid_streams_close_individually_and_next_connection_recovers",
+        "live_gate_edit_after_a_resampled_split_cannot_reopen_the_previous_wav",
+        "live_gate_ping_and_preview_preserve_binary_order",
+        "lowering_sustain_during_a_soft_tail_keeps_one_complete_turn",
+        "parallel_streams_keep_private_gate_history_and_audio",
+        "recordings::live_wav_is_directly_accepted_by_offline_analysis_without_fabricated_tracks",
+        "recordings::missing_converter_reports_unavailable_but_native_pcm_and_streams_still_work",
+        "recordings::recording_only_listener_keeps_health_and_analysis_private_and_has_no_model_routes",
+        "recordings::saturated_transcription_leaves_realtime_and_analysis_available",
+        "recordings::stalled_recordings_do_not_block_streaming_and_cancelled_uploads_return_capacity",
+        "recordings::track_assignment_changes_direction_not_levels_and_rejects_invalid_roles",
+        "shorter_live_endpoint_delivers_pending_wav_before_next_start_on_one_packet",
+        "sustain_is_live_and_omitting_the_option_restores_legacy_behavior",
+        "transport::every_input_clock_produces_one_normalized_turn_under_uneven_chunking",
+        "transport::fragmented_pcm_reassembles_before_validation_and_limits_apply_per_message",
+        "transport::full_stream_pool_returns_busy_then_recovers_after_a_dropped_caller",
+        "transport::handshake_checks_source_and_rejects_ambiguous_formats",
+        "transport::hard_limit_preserves_pcm_and_preview_sequence_across_turns",
+        "transport::invalid_payloads_end_with_an_explicit_code_and_no_partial_audio"
+      ]
+    }
+  },
+  "coverage": {
+    "command": "npm run rust:coverage:check",
+    "target": "CPU",
+    "profile": "test",
+    "optimized": false,
+    "includeIgnored": true,
+    "tests": {
+      "unit": {
+        "passed": 113,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filteredOut": 0,
+        "durationSeconds": 16.38
+      },
+      "integration": {
+        "passed": 20,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filteredOut": 0,
+        "durationSeconds": 0.91
+      },
+      "passed": 133,
+      "failed": 0,
+      "ignored": 0,
+      "measured": 0,
+      "filteredOut": 0
+    },
+    "scope": "voice/src",
+    "metric": "distinctExecutableSourceLines",
+    "denominator": "serviceBinary",
+    "inlineTestsIncluded": false,
+    "testFilesIncluded": false,
+    "dependenciesIncluded": false,
+    "branchCoverageMeasured": false,
+    "metalCoverageMeasured": false,
+    "loopbackChildHits": 792,
+    "additionalUnitHits": 354,
+    "hits": 1146,
+    "lines": 1146,
+    "percent": 100.0,
+    "files": {
+      "voice/src/analyze.rs": {
+        "hits": 321,
+        "lines": 321,
+        "percent": 100.0,
+        "missed": []
+      },
+      "voice/src/audio.rs": {
+        "hits": 232,
+        "lines": 232,
+        "percent": 100.0,
+        "missed": []
+      },
+      "voice/src/main.rs": {
+        "hits": 124,
+        "lines": 124,
+        "percent": 100.0,
+        "missed": []
+      },
+      "voice/src/providers.rs": {
+        "hits": 399,
+        "lines": 399,
+        "percent": 100.0,
+        "missed": []
+      },
+      "voice/src/wave.rs": {
+        "hits": 70,
+        "lines": 70,
+        "percent": 100.0,
+        "missed": []
+      }
+    },
+    "lcov": "voice/target/coverage/lcov.info",
+    "gate": {
+      "maxMissedLines": 0,
+      "passed": true
+    },
+    "baseline": {
+      "command": "npm run rust:coverage -- --include-ignored",
+      "tests": {
+        "unit": {
+          "passed": 80,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filteredOut": 0,
+          "durationSeconds": 5.03
+        },
+        "integration": {
+          "passed": 16,
+          "failed": 0,
+          "ignored": 0,
+          "measured": 0,
+          "filteredOut": 0,
+          "durationSeconds": 1.59
+        },
+        "passed": 96,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filteredOut": 0
+      },
+      "loopbackChildHits": 714,
+      "additionalUnitHits": 309,
+      "hits": 1023,
+      "lines": 1038,
+      "percent": 98.55,
+      "files": {
+        "voice/src/analyze.rs": {
+          "hits": 313,
+          "lines": 317,
+          "percent": 98.74,
+          "missed": [102, 117, 120, 318]
+        },
+        "voice/src/audio.rs": {
+          "hits": 169,
+          "lines": 169,
+          "percent": 100.0,
+          "missed": []
+        },
+        "voice/src/main.rs": {
+          "hits": 119,
+          "lines": 123,
+          "percent": 96.75,
+          "missed": [86, 109, 126, 132]
+        },
+        "voice/src/providers.rs": {
+          "hits": 382,
+          "lines": 388,
+          "percent": 98.45,
+          "missed": [287, 291, 308, 373, 429, 505]
+        },
+        "voice/src/wave.rs": {
+          "hits": 40,
+          "lines": 41,
+          "percent": 97.56,
+          "missed": [40]
+        }
+      }
+    }
+  }
+}

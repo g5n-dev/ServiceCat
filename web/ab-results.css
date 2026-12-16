@@ -1,0 +1,133 @@
+.abr-results {
+  min-width: 0;
+  container-type: inline-size;
+  padding: clamp(10px, 1.5vw, 18px);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.abr-results > header,
+.abr-results > footer,
+.abr-results h2,
+.abr-filter,
+.abr-filter label,
+.abr-sample > div,
+.abr-sample button {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+}
+.abr-results > header {
+  justify-content: space-between;
+}
+.abr-results h2 svg,
+.abr-sample strong,
+.abr-sample button {
+  color: var(--accent);
+}
+.abr-note,
+.abr-sample > div,
+.abr-filter,
+.abr-results > footer {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.abr-note {
+  margin: 8px 0;
+}
+.abr-metrics {
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.abr-metrics th,
+.abr-metrics td {
+  text-align: right;
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.abr-metrics th:first-child {
+  text-align: left;
+  width: 31%;
+}
+.abr-metrics th {
+  font-weight: 500;
+  color: var(--secondary);
+}
+.abr-metrics thead {
+  background: var(--soft);
+}
+.abr-metrics [data-metric='passed'] {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 700;
+}
+.abr-metrics [data-decline='true'] {
+  background: color-mix(in srgb, var(--red) 6%, var(--panel));
+  color: var(--red);
+}
+.abr-filter {
+  padding: 5px 0 10px;
+}
+.abr-filter select {
+  max-width: 100%;
+  width: auto;
+  font-size: 12px;
+}
+.abr-filter label {
+  cursor: pointer;
+  gap: 5px;
+}
+.abr-filter small {
+  margin-left: auto;
+  font-size: inherit;
+}
+.abr-sample {
+  border-top: 1px solid var(--line);
+  padding: 12px 0 7px;
+  display: grid;
+  gap: 5px;
+}
+.abr-sample strong {
+  background: var(--tint);
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+.abr-sample code {
+  font-family: var(--mono);
+  color: var(--text);
+}
+.abr-sample p {
+  white-space: pre-wrap;
+}
+.abr-sample button {
+  gap: 3px;
+  min-height: 27px;
+}
+.abr-sample button:hover {
+  text-decoration: underline;
+}
+.abr-results > footer {
+  justify-content: center;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+@container (max-width:390px) {
+  .abr-metrics {
+    font-size: 11px;
+  }
+  .abr-metrics th,
+  .abr-metrics td {
+    padding: 6px 1px;
+  }
+  .abr-metrics th:first-child {
+    width: 29%;
+  }
+  .abr-metrics th:last-child {
+    width: 26%;
+  }
+  .abr-filter {
+    gap: 6px;
+  }
+}

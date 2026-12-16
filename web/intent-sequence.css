@@ -1,0 +1,47 @@
+.intent-sequence {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  align-self: start;
+}
+.intent-sequence > div {
+  display: flex;
+  min-width: 0;
+  align-items: flex-end;
+  gap: 5px;
+}
+.intent-sequence .field {
+  flex: 1;
+  min-width: 0;
+}
+.intent-sequence .field select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.intent-sequence .sequence-add {
+  background: transparent;
+  border: 0;
+  padding: 3px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  justify-self: start;
+  color: var(--primary);
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+}
+.intent-sequence .sequence-add:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.intent-sequence small {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.op-trial code {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}

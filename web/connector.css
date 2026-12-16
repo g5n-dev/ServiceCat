@@ -1,0 +1,254 @@
+.connector-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.connector-shortcuts .panel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 15px;
+  min-width: 0;
+  color: var(--text);
+  line-height: 1.45;
+}
+.connector-shortcuts .st-icon {
+  flex: none;
+  color: var(--accent);
+  background: var(--tint);
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+.connector-shortcuts .panel > svg {
+  color: var(--muted);
+  margin-left: auto;
+}
+.connector-shortcuts b {
+  font-size: 13px;
+  font-weight: 650;
+  display: block;
+}
+.connector-shortcuts small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.connector-shortcuts .panel:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.connector-shortcuts .panel:hover > svg {
+  color: var(--accent);
+}
+.connector-next,
+.connector-discovery {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.connector-next {
+  position: relative;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  background: var(--tint);
+}
+.connector-next > div {
+  min-width: 200px;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.connector-next p,
+.connector-discovery p {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.connector-next select {
+  width: auto;
+  max-width: min(100%, 215px);
+  font-size: 12px;
+}
+.connector-discovery {
+  margin-top: -6px;
+}
+.connector-discovery p {
+  flex: 1;
+  min-width: 180px;
+}
+.connector-card,
+.connector-target {
+  padding: 13px;
+  border-radius: 10px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+.connector-card h4,
+.connector-result h4 {
+  color: var(--accent);
+  flex-wrap: wrap;
+}
+.connector-card h4 small,
+.connector-result h4 small {
+  color: var(--secondary);
+  margin-left: auto;
+  font-weight: 500;
+}
+.connector-card code,
+.connector-target code {
+  margin-top: 6px;
+}
+.connector-card > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.connector-card .tag {
+  background: var(--panel);
+  white-space: normal;
+}
+.connector-result pre {
+  max-height: 32dvh;
+  margin: 8px 0 0;
+}
+.connector-trial .connector-warning {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 8px;
+  padding: 12px;
+  font-size: 12px;
+  border-radius: 10px;
+  color: var(--secondary);
+  background: color-mix(in srgb, var(--orange) 7%, var(--panel));
+}
+.connector-warning svg,
+.connector-caution {
+  color: var(--orange);
+}
+.connector-trial .connector-warning label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13px;
+  grid-column: 2;
+}
+.connector-warning input {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.connector-editor .st-error,
+.connector-trial .st-error {
+  overflow-wrap: anywhere;
+}
+.connector-binding {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.connector-binding > .btn {
+  min-height: 36px;
+}
+.connector-editor .connector-hint {
+  margin-top: -10px;
+}
+.connector-page .st-cap > .connector-off {
+  color: var(--orange);
+  white-space: normal;
+}
+@media (max-width: 1240px) {
+  .connector-shortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .connector-shortcuts {
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .connector-shortcuts .panel {
+    padding: 10px;
+    gap: 7px;
+  }
+  .connector-shortcuts .panel > svg {
+    display: none;
+  }
+  .connector-shortcuts .st-icon {
+    width: 28px;
+    height: 28px;
+  }
+  .connector-shortcuts b {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .connector-next > div {
+    flex-basis: 100%;
+    padding-right: 23px;
+    min-width: 0;
+  }
+  .connector-next .icon-btn {
+    position: absolute;
+    right: 7px;
+    top: 7px;
+  }
+  .connector-next select {
+    width: 100%;
+    max-width: none;
+  }
+  .connector-next .btn {
+    flex: 1;
+  }
+  .connector-editor .st-endpoint {
+    flex-wrap: wrap;
+  }
+  .connector-editor .st-endpoint > label:has(select) {
+    max-width: none;
+  }
+  .connector-editor .st-endpoint > label:first-child:has(select) {
+    min-width: 76px;
+  }
+  .connector-editor .st-endpoint > label:last-child {
+    min-width: 120px;
+  }
+  .connector-editor .st-tabs button {
+    padding-inline: 5px;
+    gap: 4px;
+  }
+}
+@media (max-width: 480px) {
+  .connector-shortcuts small {
+    display: none;
+  }
+  .connector-page .st-tabs {
+    flex-wrap: wrap;
+  }
+  .connector-page .st-tabs button {
+    padding-inline: 5px;
+    gap: 4px;
+  }
+  .connector-editor .st-submit,
+  .connector-trial .st-submit {
+    gap: 6px;
+  }
+  .connector-editor .st-submit .btn,
+  .connector-trial .st-submit .btn {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .connector-page .st-cap {
+    grid-template-columns: minmax(0, 1fr) auto auto 14px;
+    gap: 6px;
+  }
+  .connector-page .st-cap > span:nth-child(5) {
+    white-space: nowrap;
+  }
+  .connector-page .st-cap > span:nth-child(3) {
+    display: none;
+  }
+}

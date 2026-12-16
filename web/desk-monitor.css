@@ -1,0 +1,151 @@
+.sc-desk .sc-inbox h2 {
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 16px 16px 10px;
+}
+.sc-inbox h2 .sc-monitor-note,
+.sc-inbox h2 .sc-monitor-offline {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 500;
+}
+.sc-inbox h2 .sc-monitor-offline {
+  color: var(--orange);
+}
+.sc-monitor {
+  flex: none;
+  margin: 0 16px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--panel);
+  box-shadow: 0 2px 5px #15294b04;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.sc-monitor button:focus-visible {
+  outline-offset: -2px;
+}
+.sc-monitor-queues {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 4px;
+}
+.sc-monitor-queues button {
+  min-height: 48px;
+  border-radius: 7px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.sc-monitor-queues button + button:not([aria-pressed='true']) {
+  box-shadow: -6px 0 0 -5px var(--line);
+}
+.sc-monitor-queues strong,
+.sc-monitor-oldest,
+.sc-monitor-clear {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.sc-monitor-queues strong {
+  justify-content: center;
+  color: var(--text);
+  font-size: 18px;
+}
+.sc-monitor-queues svg {
+  color: var(--muted);
+}
+.sc-monitor-queues button:nth-child(1) svg,
+.sc-monitor-oldest time {
+  color: var(--orange);
+}
+.sc-monitor-queues button:nth-child(2) svg {
+  color: var(--accent);
+}
+.sc-monitor-queues button:hover,
+.sc-monitor-oldest:hover {
+  background: var(--soft);
+}
+.sc-monitor-queues button[aria-pressed='true'] {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+.sc-monitor-oldest,
+.sc-monitor-clear {
+  width: 100%;
+  padding: 6px 9px;
+  min-height: 33px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 10px 10px;
+  font-size: 11.5px;
+}
+.sc-monitor-oldest {
+  color: var(--secondary);
+  background: color-mix(in srgb, var(--orange) 4%, var(--panel));
+}
+.sc-monitor-oldest span {
+  flex: 1;
+  text-align: start;
+  color: var(--text);
+  font-weight: 650;
+}
+.sc-monitor-oldest svg,
+.sc-monitor-oldest time {
+  flex: none;
+}
+.sc-monitor-clear {
+  justify-content: center;
+}
+.sc-monitor-clear svg {
+  color: var(--accent);
+}
+@media (max-height: 500px) {
+  .sc-desk .sc-inbox h2 {
+    padding-block: 6px;
+    font-size: 14px;
+  }
+  .sc-inbox .sc-monitor {
+    margin-bottom: 6px;
+  }
+  .sc-monitor-queues button {
+    min-height: 40px;
+  }
+  .sc-monitor-queues strong {
+    font-size: 15px;
+  }
+  .sc-monitor-oldest,
+  .sc-monitor-clear {
+    min-height: 29px;
+    padding-block: 4px;
+  }
+  .sc-desk .sc-inbox nav {
+    margin-block: 2px;
+  }
+  .sc-desk .sc-inbox nav button {
+    height: 29px;
+  }
+}
+@media (max-height: 500px) and (min-width: 540px) and (max-width: 760px) {
+  .sc-monitor {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .sc-monitor-oldest,
+  .sc-monitor-clear {
+    border-top: none;
+    border-left: 1px solid var(--line);
+    border-radius: 0 10px 10px 0;
+  }
+}
+@media (max-height: 360px) {
+  .sc-desk .sc-inbox {
+    overflow: auto;
+  }
+  .sc-desk .sc-inbox > div {
+    overflow: visible;
+    flex: none;
+  }
+}

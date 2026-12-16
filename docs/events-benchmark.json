@@ -1,0 +1,164 @@
+{
+  "date": "2026-12-14",
+  "environment": {
+    "cpu": "Apple M2 Pro",
+    "os": "macOS 26.3",
+    "arch": "arm64",
+    "node": "v25.8.0"
+  },
+  "measurement": "UTF-8 bytes of the JSON body of one SSE event. Excludes headers, framing and separate downloads.",
+  "command": "node --import tsx scripts/bench-events.ts",
+  "scriptSha256": "bee3d70abc97c6b4dcf1c33b86d40d76d9d88a778f330cbcd94b416c65d8f7cf",
+  "trials": [
+    {
+      "before": {
+        "node": "v25.8.0",
+        "sessionCount": 60,
+        "attachmentBytes": 49152,
+        "initial": {
+          "event": "snapshot",
+          "jsonBytes": 4354642,
+          "threshold": 0.012
+        },
+        "message": {
+          "event": "patch",
+          "jsonBytes": 73003
+        },
+        "config": {
+          "event": "snapshot",
+          "jsonBytes": 4360719,
+          "threshold": 0.05
+        },
+        "verified": {
+          "attachments": 60,
+          "messages": 122,
+          "threshold": 0.05
+        }
+      },
+      "after": {
+        "node": "v25.8.0",
+        "sessionCount": 60,
+        "attachmentBytes": 49152,
+        "initial": {
+          "event": "snapshot",
+          "jsonBytes": 426202,
+          "threshold": 0.012
+        },
+        "message": {
+          "event": "patch",
+          "jsonBytes": 7529
+        },
+        "config": {
+          "event": "patch",
+          "jsonBytes": 773,
+          "threshold": 0.05
+        },
+        "verified": {
+          "attachments": 60,
+          "messages": 122,
+          "threshold": 0.05
+        }
+      }
+    },
+    {
+      "before": {
+        "node": "v25.8.0",
+        "sessionCount": 60,
+        "attachmentBytes": 49152,
+        "initial": {
+          "event": "snapshot",
+          "jsonBytes": 4354642,
+          "threshold": 0.012
+        },
+        "message": {
+          "event": "patch",
+          "jsonBytes": 73003
+        },
+        "config": {
+          "event": "snapshot",
+          "jsonBytes": 4360719,
+          "threshold": 0.05
+        },
+        "verified": {
+          "attachments": 60,
+          "messages": 122,
+          "threshold": 0.05
+        }
+      },
+      "after": {
+        "node": "v25.8.0",
+        "sessionCount": 60,
+        "attachmentBytes": 49152,
+        "initial": {
+          "event": "snapshot",
+          "jsonBytes": 426202,
+          "threshold": 0.012
+        },
+        "message": {
+          "event": "patch",
+          "jsonBytes": 7529
+        },
+        "config": {
+          "event": "patch",
+          "jsonBytes": 773,
+          "threshold": 0.05
+        },
+        "verified": {
+          "attachments": 60,
+          "messages": 122,
+          "threshold": 0.05
+        }
+      }
+    },
+    {
+      "before": {
+        "node": "v25.8.0",
+        "sessionCount": 60,
+        "attachmentBytes": 49152,
+        "initial": {
+          "event": "snapshot",
+          "jsonBytes": 4354642,
+          "threshold": 0.012
+        },
+        "message": {
+          "event": "patch",
+          "jsonBytes": 73003
+        },
+        "config": {
+          "event": "snapshot",
+          "jsonBytes": 4360719,
+          "threshold": 0.05
+        },
+        "verified": {
+          "attachments": 60,
+          "messages": 122,
+          "threshold": 0.05
+        }
+      },
+      "after": {
+        "node": "v25.8.0",
+        "sessionCount": 60,
+        "attachmentBytes": 49152,
+        "initial": {
+          "event": "snapshot",
+          "jsonBytes": 426202,
+          "threshold": 0.012
+        },
+        "message": {
+          "event": "patch",
+          "jsonBytes": 7529
+        },
+        "config": {
+          "event": "patch",
+          "jsonBytes": 773,
+          "threshold": 0.05
+        },
+        "verified": {
+          "attachments": 60,
+          "messages": 122,
+          "threshold": 0.05
+        }
+      }
+    }
+  ]
+}

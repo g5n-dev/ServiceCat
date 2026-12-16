@@ -1,0 +1,86 @@
+import type { Intent, Session, State } from '../shared.ts'
+import type { Plan } from './intentPlan.ts'
+import { keywordScore } from '../intentTerms.ts'
+
+// The session journal is authoritative after a restart. Keep every unanswered
+// request, newest turn first and highest-ranked item first within each turn.
+export function openRequests(session?: Session) {
+  const rows: Intent[] = []
+  if (!session) return rows
+  for (let n = session.intents.length - 1; n >= 0; n--) {
+    const i = session.intents[n]
+    if (i.contextClosed) break
+    if (i.status === 'missing') rows.push(i)
+  }
+  return rows.sort((a, b) => (a.messageId === b.messageId ? (a.rank ?? 0) - (b.rank ?? 0) : 0))
+}
+
+// A dependency exists only between two explicit matches in this turn. A
+// priority setting must never manufacture a second (possibly write) action.
+export function arrange(state: State, plans: Plan[], open: Intent[], text: string) {
+  const rules = new Map(state.rules.map((r) => [r.id, r]))
+  const children = new Map<Plan, Plan[]>()
+  const roots: Plan[] = []
+  const score = new Map<Plan, number>()
+  const lower = text.toLowerCase()
+  for (const plan of plans) {
+    const i = plan.intent
+    const rule = (i.ruleId && rules.get(i.ruleId)) || undefined
+    i.priority = rule?.priority ?? 0
+    score.set(plan, rule ? keywordScore(lower, rule.keywords) : 0)
+    const parent =
+      rule?.parentId &&
+      plans.find(
+        (p) =>
+          p.intent.ruleId === rule.parentId &&
+          (!i.entities.orderId ||
+            !p.intent.entities.orderId ||
+            i.entities.orderId === p.intent.entities.orderId),
+      )
+    if (parent) {
+      i.parentIntentId = parent.intent.id
+      const list = children.get(parent) || []
+      list.push(plan)
+      children.set(parent, list)
+    } else roots.push(plan)
+    const prior = open.find(
+      (p) =>
+        p.type === i.type &&
+        (!p.ruleId || p.ruleId === i.ruleId) &&
+        (!p.entities.orderId || !i.entities.orderId || p.entities.orderId === i.entities.orderId),
+    )
+    if (prior) i.resumesId = prior.id
+  }
+  const ordered: Plan[] = []
+  function visit(group: Plan[], parent?: Plan) {
+    group.sort((a, b) => b.intent.priority! - a.intent.priority! || score.get(b)! - score.get(a)!)
+    for (const plan of group) {
+      const i = plan.intent
+      i.rank = ordered.length + 1
+      if (plans.length > 1)
+        plan.steps.unshift(
+          '顺序 ' + i.rank + ' · 优先级 ' + i.priority + (parent ? ' · 前置 ' + parent.intent.type : ''),
+        )
+      if (parent) {
+        // A model or a text reply is not a verified result. Only task chains
+        // have durable completion signals that a dependent action can await.
+        const incomplete = parent.intent.status === 'missing'
+        if (!parent.calls.length || (!plan.calls.length && i.status === 'matched')) {
+          i.status = incomplete ? 'missing' : 'blocked'
+          i.reason = incomplete ? '请先补充前置业务所需信息。' : '前置业务未通过或缺少可验证的执行步骤。'
+          plan.calls = []
+          plan.waitMs = 0
+          plan.handoff = plan.reply = plan.model = undefined
+          plan.steps.push(i.reason)
+        }
+      }
+      ordered.push(plan)
+      visit(children.get(plan) || [], plan)
+    }
+  }
+  visit(roots)
+  if (ordered.length !== plans.length) throw new Error('意图不能循环嵌套')
+  if (open.length && ordered[0].intent.type !== 'unknown' && !ordered.some((p) => p.intent.resumesId))
+    ordered[0].intent.interruptedId = open[0].id
+  return ordered
+}

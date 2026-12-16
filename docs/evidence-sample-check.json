@@ -1,0 +1,33 @@
+{
+  "command": "node --experimental-transform-types scripts/verify-evidence-sample.ts",
+  "environment": {
+    "node": "v25.8.0",
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "requests": 80,
+  "samplesPerRun": 2000,
+  "sharedLabels": 12,
+  "updatedPerRun": 1000,
+  "uncompressedGetBytesWithReportLoaded": {
+    "A": {
+      "full": 1338530,
+      "reviewed": 402231,
+      "sample": 13170
+    },
+    "B": {
+      "full": 1338534,
+      "reviewed": 402235,
+      "sample": 12574
+    },
+    "AB": {
+      "full": 2667557,
+      "reviewed": 794959,
+      "twoSampleRequests": 25744
+    }
+  },
+  "acceptResponseJsonBytes": {
+    "samplePost": 241,
+    "fullGroupFromGet": 117184
+  }
+}

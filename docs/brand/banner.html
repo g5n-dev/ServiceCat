@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>ServiceCat · Repository banner</title>
+<style>
+  @font-face {
+    font-family: Manrope;
+    src: url(../../node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2) format('woff2');
+    font-weight: 200 800;
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; width: 1280px; font-family: Manrope, sans-serif }
+  main { width: 1280px; height: 268px; border-radius: 26px; overflow: hidden; position: relative;
+    background: radial-gradient(ellipse at 80% 88%, #acffe84f, transparent 44%),
+      linear-gradient(108deg, #f1fbf9 5%, #f2fcfb 40%, #d7f9f2 70%, #cfe8ff);
+    box-shadow: inset 0 0 0 1px #01675914; }
+  .grid { position:absolute; inset: 0; background-image: radial-gradient(circle, #136a7340 1px, transparent 1.5px);
+    background-size: 23px 23px; mask-image: linear-gradient(100deg, transparent 40%, black 76%); }
+  h1 { display: flex; align-items:center; margin: 43px 0 0 63px; gap: 18px; color: #0d2c38;
+    font-size: 88px; font-weight: 800; letter-spacing: -3.6px; line-height: 126px }
+  h1 img { width: 111px; height: 111px; margin-top: 3px }
+  p { color: #28606a; font-size: 26px; font-weight: 590; margin: 3px 0 0 71px; letter-spacing: 0.15px }
+  svg { position: absolute; inset: 0; width: 100%; height: 100% }
+  .node { filter: drop-shadow(0 7px 10px #10516c24); stroke-width: 3.8; stroke-linecap: round; stroke-linejoin: round; fill: none }
+</style>
+<main>
+  <div class="grid"></div>
+  <h1><img src="../../public/cat.svg" alt="">ServiceCat</h1>
+  <p>Voice and chat agents for customer support</p>
+  <svg viewBox="0 0 1280 268" aria-hidden="true">
+    <defs>
+      <linearGradient id="teal">
+        <stop stop-color="#0eb398" stop-opacity="0"/>
+        <stop offset=".23" stop-color="#04b595"/>
+        <stop offset=".53" stop-color="#16a8b8"/>
+        <stop offset="1" stop-color="#307ae0"/>
+      </linearGradient>
+    </defs>
+    <g id="signal" fill="none" stroke="url(#teal)" stroke-width="1.25" opacity=".52"></g>
+    <g class="node" transform="translate(779,108)" stroke="#087c6d">
+      <circle r="40" fill="white" stroke="none"/>
+      <path d="M-18 -3v6m9 -14v22M0 -19v38M9 -9V9M18 -4v8"/>
+    </g>
+    <g class="node" transform="translate(967,155)" stroke="white">
+      <circle r="55" fill="#087f74" stroke="none"/>
+      <path d="M-18 -2V-13a6 6 0 0 1 6-6h6M7-18h5a6 6 0 0 1 6 6v6M18 6v6a6 6 0 0 1-6 6H-10"/>
+      <rect x="-7" y="-25" width="14" height="14" rx="4"/>
+      <circle cx="18" cy="0" r="7"/>
+      <path d="M-18 -1l8 8-8 8-8-8Z" transform="translate(0,11)"/>
+    </g>
+    <g class="node" transform="translate(1164,94)" stroke="#16679e">
+      <circle r="41" fill="white" stroke="none"/>
+      <path d="M0-20q7 5 17 7v10c0 12-7 19-17 23C-10 16-17 9-17-3v-10q10-2 17-7Z"/>
+      <path d="M-7 0l5 5L8-6"/>
+    </g>
+  </svg>
+</main>
+<script>
+  const signal = document.getElementById('signal')
+  for (let i = 0; i <= 35; i++) {
+    const u = i/35, v = u - .5
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path')
+    path.setAttribute('d',
+      'M652 ' + (150 - 110*v) +
+      ' C724 ' + (150-98*v) + ' 723 ' + (34+197*v) + ' 779 108' +
+      ' C845 ' + (201+332*v) + ' 875 ' + (242-256*v) + ' 967 155' +
+      ' C1045 ' + (75-286*v) + ' 1099 ' + (32+232*v) + ' 1164 94' +
+      ' C1220 ' + (158-130*v) + ' 1290 ' + (212+171*v) + ' 1340 108')
+    signal.append(path)
+  }
+</script>
+</html>

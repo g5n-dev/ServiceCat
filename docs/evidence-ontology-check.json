@@ -1,0 +1,142 @@
+{
+  "command": "node --experimental-transform-types scripts/verify-evidence-ontology.ts",
+  "controlFlag": "--baseline",
+  "control": {
+    "environment": {
+      "node": "v25.8.0",
+      "platform": "darwin",
+      "arch": "arm64"
+    },
+    "mode": "baseline",
+    "requests": 26,
+    "runs": 2,
+    "samplesPerRun": 2000,
+    "tagsPerSample": 12,
+    "counts": {
+      "single": {
+        "基础件": [1333],
+        "优先件": [400],
+        "特殊件": [0]
+      },
+      "paired": {
+        "基础件": [1333, 1000],
+        "优先件": [400, 286],
+        "特殊件": [0, 0]
+      },
+      "restart": {
+        "基础件": [1333, 1000],
+        "优先件": [400, 286],
+        "特殊件": [0, 0]
+      }
+    },
+    "uncompressedUtf8JsonBytes": {}
+  },
+  "sampleDecisions": {
+    "environment": {
+      "node": "v25.8.0",
+      "platform": "darwin",
+      "arch": "arm64"
+    },
+    "mode": "overrides",
+    "requests": 98,
+    "runs": 2,
+    "samplesPerRun": 2000,
+    "tagsPerSample": 12,
+    "increment": {
+      "updatedA": 5,
+      "核验配送": 4,
+      "核验物流": 1,
+      "核验优先": 1,
+      "newSampleProbePending": 3
+    },
+    "counts": {
+      "single": {
+        "基础件": [1333],
+        "优先件": [400],
+        "特殊件": [0]
+      },
+      "paired": {
+        "基础件": [1333, 1000],
+        "优先件": [400, 286],
+        "特殊件": [0, 0]
+      },
+      "overrides": {
+        "基础件": [1331, 999],
+        "优先件": [399, 285],
+        "特殊件": [2, 1]
+      },
+      "reset": {
+        "基础件": [1331, 999],
+        "优先件": [400, 285],
+        "特殊件": [2, 1]
+      },
+      "restart": {
+        "基础件": [1331, 999],
+        "优先件": [400, 285],
+        "特殊件": [2, 1]
+      },
+      "stale": {
+        "基础件": [1331, 999],
+        "优先件": [400, 285],
+        "特殊件": [0, 0]
+      },
+      "restored": {
+        "基础件": [1332, 999],
+        "优先件": [400, 285],
+        "特殊件": [0, 0]
+      },
+      "incremental": {
+        "基础件": [1327, 999],
+        "优先件": [400, 285],
+        "特殊件": [0, 0]
+      },
+      "incrementalRestart": {
+        "基础件": [1327, 999],
+        "优先件": [400, 285],
+        "特殊件": [0, 0]
+      },
+      "reconfirmed": {
+        "基础件": [1328, 999],
+        "优先件": [401, 285],
+        "特殊件": [0, 0]
+      },
+      "exceptionReleased": {
+        "基础件": [1329, 999],
+        "优先件": [401, 285],
+        "特殊件": [0, 0]
+      }
+    },
+    "uncompressedUtf8JsonBytes": {
+      "single": {
+        "full": 3087617,
+        "reviewed": 10312,
+        "confirmed": 67871
+      },
+      "restart": {
+        "full": 6226216,
+        "reviewed": 11773,
+        "confirmed": 118151
+      },
+      "stale": {
+        "full": 6226213,
+        "reviewed": 11770,
+        "confirmed": 117924
+      },
+      "incremental": {
+        "full": 6226657,
+        "reviewed": 12214,
+        "confirmed": 117768
+      },
+      "incrementalRestart": {
+        "full": 6226657,
+        "reviewed": 12214,
+        "confirmed": 117768
+      },
+      "reconfirmed": {
+        "full": 6226629,
+        "reviewed": 12186,
+        "confirmed": 117846
+      }
+    }
+  }
+}

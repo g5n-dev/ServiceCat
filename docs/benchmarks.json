@@ -1,0 +1,382 @@
+{
+  "date": "2026-12-14",
+  "concurrency": 16,
+  "sessionsPerTrial": 400,
+  "httpOrderQueries": [
+    {
+      "wholeDocument": {
+        "node": "v25.8.0",
+        "processor": "Apple M2 Pro",
+        "concurrency": 16,
+        "calls": 400,
+        "create": {
+          "requestsPerSecond": 1581,
+          "p50Ms": 9.39,
+          "p95Ms": 11.55,
+          "p99Ms": 38.14
+        },
+        "partial": {
+          "requestsPerSecond": 791,
+          "p50Ms": 19.23,
+          "p95Ms": 30.01,
+          "p99Ms": 32.8
+        },
+        "messages": {
+          "requestsPerSecond": 66,
+          "p50Ms": 251.87,
+          "p95Ms": 338.01,
+          "p99Ms": 343
+        },
+        "verified": 400
+      },
+      "incrementalWorkspace": {
+        "node": "v25.8.0",
+        "processor": "Apple M2 Pro",
+        "concurrency": 16,
+        "calls": 400,
+        "create": {
+          "requestsPerSecond": 2114,
+          "p50Ms": 6.79,
+          "p95Ms": 11.71,
+          "p99Ms": 31.46
+        },
+        "partial": {
+          "requestsPerSecond": 2629,
+          "p50Ms": 5.51,
+          "p95Ms": 10.41,
+          "p99Ms": 12.51
+        },
+        "messages": {
+          "requestsPerSecond": 1353,
+          "p50Ms": 11.49,
+          "p95Ms": 14.27,
+          "p99Ms": 15.33
+        },
+        "verified": 400
+      }
+    },
+    {
+      "wholeDocument": {
+        "node": "v25.8.0",
+        "processor": "Apple M2 Pro",
+        "concurrency": 16,
+        "calls": 400,
+        "create": {
+          "requestsPerSecond": 1516,
+          "p50Ms": 9.44,
+          "p95Ms": 12.76,
+          "p99Ms": 44.85
+        },
+        "partial": {
+          "requestsPerSecond": 752,
+          "p50Ms": 20.22,
+          "p95Ms": 33.83,
+          "p99Ms": 50.27
+        },
+        "messages": {
+          "requestsPerSecond": 66,
+          "p50Ms": 244.97,
+          "p95Ms": 338.34,
+          "p99Ms": 359.74
+        },
+        "verified": 400
+      },
+      "incrementalWorkspace": {
+        "node": "v25.8.0",
+        "processor": "Apple M2 Pro",
+        "concurrency": 16,
+        "calls": 400,
+        "create": {
+          "requestsPerSecond": 2324,
+          "p50Ms": 6.18,
+          "p95Ms": 9.05,
+          "p99Ms": 29.59
+        },
+        "partial": {
+          "requestsPerSecond": 2409,
+          "p50Ms": 5.91,
+          "p95Ms": 11.52,
+          "p99Ms": 14.3
+        },
+        "messages": {
+          "requestsPerSecond": 1336,
+          "p50Ms": 11.58,
+          "p95Ms": 14.9,
+          "p99Ms": 15.51
+        },
+        "verified": 400
+      }
+    },
+    {
+      "wholeDocument": {
+        "node": "v25.8.0",
+        "processor": "Apple M2 Pro",
+        "concurrency": 16,
+        "calls": 400,
+        "create": {
+          "requestsPerSecond": 1630,
+          "p50Ms": 8.75,
+          "p95Ms": 20.53,
+          "p99Ms": 32.38
+        },
+        "partial": {
+          "requestsPerSecond": 798,
+          "p50Ms": 19.96,
+          "p95Ms": 28.16,
+          "p99Ms": 28.91
+        },
+        "messages": {
+          "requestsPerSecond": 66,
+          "p50Ms": 235.57,
+          "p95Ms": 338.09,
+          "p99Ms": 353.38
+        },
+        "verified": 400
+      },
+      "incrementalWorkspace": {
+        "node": "v25.8.0",
+        "processor": "Apple M2 Pro",
+        "concurrency": 16,
+        "calls": 400,
+        "create": {
+          "requestsPerSecond": 2301,
+          "p50Ms": 6.27,
+          "p95Ms": 8.73,
+          "p99Ms": 30.73
+        },
+        "partial": {
+          "requestsPerSecond": 2028,
+          "p50Ms": 7.28,
+          "p95Ms": 12.98,
+          "p99Ms": 15.74
+        },
+        "messages": {
+          "requestsPerSecond": 923,
+          "p50Ms": 15.25,
+          "p95Ms": 23.6,
+          "p99Ms": 64.62
+        },
+        "verified": 400
+      }
+    }
+  ],
+  "rustSignalProcessing": "20ms mono PCM per packet, 48 kHz -> 16 kHz, n=20000, CPU time/packet (ns): median=2916 p95=3625 p99=21208 events=420",
+  "rustConfigChange": {
+    "polling": {
+      "verified": 24,
+      "p50Ms": 138.89,
+      "p95Ms": 235.49,
+      "maxMs": 244.96,
+      "samplesMs": [
+        244.96,
+        177.65,
+        109.73,
+        43.14,
+        188.79,
+        120.73,
+        66.48,
+        195.78,
+        129.92,
+        61.08,
+        208.56,
+        138.89,
+        72.29,
+        218.62,
+        150.25,
+        82.31,
+        228.89,
+        159.99,
+        100.8,
+        235.49,
+        170.6,
+        103.87,
+        34.06,
+        181.22
+      ]
+    },
+    "onCommit": {
+      "verified": 24,
+      "p50Ms": 2.67,
+      "p95Ms": 6.2,
+      "maxMs": 6.39,
+      "samplesMs": [
+        6.2,
+        3.66,
+        3.23,
+        4.13,
+        3.39,
+        3.7,
+        3.74,
+        2.64,
+        2.67,
+        2.57,
+        2.23,
+        2.21,
+        2.55,
+        2.67,
+        2.47,
+        2.32,
+        2.4,
+        3.08,
+        4.51,
+        2.55,
+        2.07,
+        4.62,
+        3.94,
+        6.39
+      ]
+    }
+  },
+  "localTranscription": {
+    "cpu": "Apple M2 Pro",
+    "model": "whisper-base",
+    "source": "Tingting · 16 kHz mono PCM16",
+    "url": "http://127.0.0.1:4321/v1/audio/transcriptions",
+    "concurrency": 1,
+    "phrases": [
+      "你好，请帮我查询一下昨天的订单。",
+      "如果没发货就帮我取消。",
+      "不是这个订单，请转人工。"
+    ],
+    "verified": 15,
+    "warmupMs": 167,
+    "minMs": 104,
+    "medianMs": 110,
+    "maxMs": 128,
+    "samplesMs": [
+      125,
+      104,
+      111,
+      126,
+      110,
+      118,
+      128,
+      108,
+      105,
+      121,
+      108,
+      106,
+      122,
+      107,
+      109
+    ]
+  },
+  "syntheticBrowserMic": [
+    {
+      "service": "http://127.0.0.1:4321/v1",
+      "customer": false,
+      "rustSocket": true,
+      "sample": "你好，请你帮我查询一下昨天的订单，看看有没有发货。",
+      "query": "你好,请你帮我查询一下昨天的订单,看看有没有发货。",
+      "answer": "订单 SC20260518 当前状态为「未发货」。",
+      "partials": 5,
+      "revisions": 5,
+      "completed": 1,
+      "synthesized": 1
+    },
+    {
+      "service": "http://127.0.0.1:4321/v1",
+      "customer": true,
+      "rustSocket": true,
+      "sample": "你好，请你帮我查询一下昨天的订单，看看有没有发货。",
+      "query": "你好,请你帮我查询一下昨天的订单,看看有没有发货。",
+      "answer": "订单 SC20260518 当前状态为「未发货」。",
+      "partials": 5,
+      "revisions": 5,
+      "completed": 1,
+      "synthesized": 1
+    }
+  ],
+  "nestedIntentTrials": [
+    {
+      "node": "v25.8.0",
+      "processor": "Apple M2 Pro",
+      "concurrency": 16,
+      "calls": 400,
+      "create": {
+        "requestsPerSecond": 1961,
+        "p50Ms": 7.03,
+        "p95Ms": 11.95,
+        "p99Ms": 33.24
+      },
+      "partial": {
+        "requestsPerSecond": 1924,
+        "p50Ms": 8.25,
+        "p95Ms": 11.09,
+        "p99Ms": 13.73
+      },
+      "messages": {
+        "requestsPerSecond": 510,
+        "p50Ms": 28.62,
+        "p95Ms": 48.68,
+        "p99Ms": 49.93
+      },
+      "nested": {
+        "turns": 400,
+        "completed": 800,
+        "waitingApproval": 400
+      },
+      "verified": 1200
+    },
+    {
+      "node": "v25.8.0",
+      "processor": "Apple M2 Pro",
+      "concurrency": 16,
+      "calls": 400,
+      "create": {
+        "requestsPerSecond": 1766,
+        "p50Ms": 7.46,
+        "p95Ms": 14.6,
+        "p99Ms": 41.14
+      },
+      "partial": {
+        "requestsPerSecond": 2098,
+        "p50Ms": 6.98,
+        "p95Ms": 11.5,
+        "p99Ms": 18.8
+      },
+      "messages": {
+        "requestsPerSecond": 625,
+        "p50Ms": 24.02,
+        "p95Ms": 32.37,
+        "p99Ms": 40.56
+      },
+      "nested": {
+        "turns": 400,
+        "completed": 800,
+        "waitingApproval": 400
+      },
+      "verified": 1200
+    },
+    {
+      "node": "v25.8.0",
+      "processor": "Apple M2 Pro",
+      "concurrency": 16,
+      "calls": 400,
+      "create": {
+        "requestsPerSecond": 2315,
+        "p50Ms": 6.1,
+        "p95Ms": 10.07,
+        "p99Ms": 29.32
+      },
+      "partial": {
+        "requestsPerSecond": 2665,
+        "p50Ms": 5.61,
+        "p95Ms": 8.23,
+        "p99Ms": 9.85
+      },
+      "messages": {
+        "requestsPerSecond": 601,
+        "p50Ms": 26.27,
+        "p95Ms": 30.6,
+        "p99Ms": 31.26
+      },
+      "nested": {
+        "turns": 400,
+        "completed": 800,
+        "waitingApproval": 400
+      },
+      "verified": 1200
+    }
+  ]
+}

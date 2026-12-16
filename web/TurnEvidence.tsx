@@ -1,0 +1,295 @@
+import { useRef } from 'react'
+import { ArrowUpRight, ChevronRight, CornerDownRight, GitBranch, ListFilter, Route, X } from 'lucide-react'
+import type { Intent, EventRecord } from '../shared'
+import type { Turn } from '../turns'
+import { eventLabels } from './eventLabels'
+import { useT } from './i18n'
+import { useVisitState, navigateHash } from './navigation'
+import { type PageProps, Status } from './ui'
+import { duration, intentName, ordered, stage } from './turnView'
+import { TopicDiagnosis } from './TopicControl'
+
+type Props = { turn: Turn; related: Turn[]; move: (to: Turn) => void } & Pick<PageProps, 'go' | 'state'>
+
+// Preserve all failures and manual decisions. Repeated speech fragments and
+// intermediate scheduling steps are available in the full timeline.
+const keyEvent = (e: EventRecord) =>
+  /^(message\.|interaction\.|runtime\.|audio\.speech\.started|asr\.completed|intent\.(recognized|corrected|stopped)|execution\.(dispatched|completed|cancelled|waiting_approval|approved|paused|uncertain)|model\.first_token|response\.|tts\.completed)/.test(
+    e.type,
+  ) ||
+  e.type.endsWith('.failed') ||
+  e.data.status === 'blocked'
+
+export function TurnEvidence({ turn, related, state, go, move }: Props) {
+  const tr = useT()
+  const timeline = useRef<HTMLDivElement>(null)
+  const [scoped, scope] = useVisitState('turn.scope.' + turn.input.id, '')
+  const [all, toggle] = useVisitState('turn.allEvents', false)
+  const items = ordered(turn)
+  const positions = new Map(items.map((i, n) => [i.id, i.rank ?? n + 1]))
+  const local = new Map(items.map((i) => [i.id, i]))
+  const depth = new Map<string, number>()
+  const origins = new Map<string, { intent: Intent; target: Turn }>()
+  const followups = new Map<string, { label: string; target: Turn; intent: Intent }[]>()
+  for (const intent of items)
+    depth.set(intent.id, intent.parentIntentId ? 1 + (depth.get(intent.parentIntentId) ?? 0) : 0)
+  for (const target of related) {
+    for (const intent of target.intents) {
+      origins.set(intent.id, { intent, target })
+      for (const [id, label] of [
+        [intent.resumesId, '在后续轮次恢复'],
+        [intent.interruptedId, '后续插入诉求'],
+      ] as const) {
+        if (!id || !local.has(id)) continue
+        const list = followups.get(id) ?? []
+        list.push({ label, target, intent })
+        followups.set(id, list)
+      }
+    }
+  }
+  function relation(label: string, id?: string) {
+    if (!id) return null
+    const ref = origins.get(id)
+    if (!ref || ref.target === turn)
+      return (
+        <small>
+          {tr(label)} · {tr('关联轮次未保留')}
+        </small>
+      )
+    return (
+      <button className="tm-related" onClick={() => move(ref.target)}>
+        {tr(label)} · {tr('轮次')} {ref.target.ordinal} · {intentName(state, ref.intent)}
+        <ArrowUpRight size={13} />
+      </button>
+    )
+  }
+  const focus = local.get(scoped)
+  const start =
+    turn.events.find((e) => ['message.received', 'message.user', 'interaction.backchannel'].includes(e.type))
+      ?.time ?? turn.input.createdAt
+  const tasks = new Map(turn.jobs.map((j) => [j.id, j.intentId]))
+  const owner = (e: EventRecord) => e.intentId || (e.taskId && tasks.get(e.taskId))
+  const events = turn.events.filter((e) => !focus || owner(e) === focus.id)
+  const key = events.filter(keyEvent)
+  const displayed = all || !key.length ? events : key
+  function select(id: string) {
+    scope(id)
+    requestAnimationFrame(() => timeline.current?.scrollIntoView({ block: 'center' }))
+  }
+  return (
+    <>
+      {!!items.length && (
+        <section className="tm-sequence">
+          <div className="td-heading">
+            <h3>
+              <GitBranch size={16} />
+              {tr('意图计划顺序')}
+              <span>{items.length}</span>
+            </h3>
+            <small>
+              {items.some((i) => !i.rank) ? tr('该轮未保存顺序，按记录显示。') : tr('点击意图筛选事件')}
+            </small>
+          </div>
+          <ol>
+            {items.map((intent) => {
+              const parent = intent.parentIntentId && local.get(intent.parentIntentId)
+              const jobs = turn.jobs
+                .filter((j) => j.intentId === intent.id)
+                .toSorted((a, b) => a.createdAt - b.createdAt)
+              const name = intentName(state, intent)
+              return (
+                <li
+                  key={intent.id}
+                  id={'tm-intent-' + intent.id}
+                  className="tm-node"
+                  tabIndex={-1}
+                  data-child={parent ? Math.min(3, depth.get(intent.id)!) : undefined}
+                  data-active={focus === intent}
+                >
+                  <span className="tm-rank">{positions.get(intent.id)}</span>
+                  <div className="tm-node-content">
+                    {parent ? (
+                      <button
+                        className="tm-parent"
+                        onClick={() => document.getElementById('tm-intent-' + parent.id)?.focus()}
+                      >
+                        <CornerDownRight size={12} />
+                        {tr('父意图')} #{positions.get(parent.id)} · {intentName(state, parent)}
+                      </button>
+                    ) : intent.parentIntentId ? (
+                      <small>{tr('父意图未保留')}</small>
+                    ) : null}
+                    <div className="td-node-head">
+                      <button
+                        className="td-select"
+                        aria-pressed={focus === intent}
+                        onClick={() => select(focus === intent ? '' : intent.id)}
+                        title={tr('点击意图筛选事件')}
+                      >
+                        <b>{name}</b>
+                        {name !== intent.type && <code>{intent.type}</code>}
+                        <ListFilter size={13} />
+                      </button>
+                      {jobs.length !== 1 && <Status value={intent.status} />}
+                      {jobs.length === 1 && jobButton(jobs[0], false)}
+                    </div>
+                    <div className="tm-meta">
+                      <span>
+                        {tr('优先级')} <b>{intent.priority ?? '—'}</b>
+                      </span>
+                      <span>
+                        {tr('置信度')} <b>{Math.round(intent.confidence * 100)}%</b>
+                      </span>
+                      {intent.ruleId && state.rules.some((r) => r.id === intent.ruleId) && (
+                        <button
+                          data-anchor={intent.id}
+                          className="tm-related"
+                          onClick={() => go('intents', intent.ruleId)}
+                        >
+                          {tr('查看意图规则')}
+                          <ArrowUpRight size={12} />
+                        </button>
+                      )}
+                    </div>
+                    <TopicDiagnosis intent={intent} rules={state.rules} />
+                    {intent.reason && (
+                      <p className="tm-reason">{intent.reason.split(' · ').map(tr).join(' · ')}</p>
+                    )}
+                    {relation('恢复先前诉求', intent.resumesId)}
+                    {relation('暂挂先前诉求', intent.interruptedId)}
+                    {followups.get(intent.id)?.map(({ label, target, intent: i }) => (
+                      <button key={label + i.id} className="tm-related" onClick={() => move(target)}>
+                        {tr(label)} · {tr('轮次')} {target.ordinal} · {intentName(state, i)}
+                        <ArrowUpRight size={13} />
+                      </button>
+                    ))}
+                    {jobs.length > 1 && jobs.map((job) => jobButton(job, true))}
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        </section>
+      )}
+      <section className="td-trace">
+        <div className="td-heading" ref={timeline}>
+          <h3>
+            <Route size={16} />
+            {tr('轮次时间线')}
+            <span>{displayed.length}</span>
+          </h3>
+          {key.length > 0 && key.length < events.length && (
+            <div className="td-toggle">
+              <button aria-pressed={!all} onClick={() => toggle(false)}>
+                {tr('关键事件')}
+              </button>
+              <button aria-pressed={all} onClick={() => toggle(true)}>
+                {tr('全部事件')} {events.length}
+              </button>
+            </div>
+          )}
+        </div>
+        {focus && (
+          <button className="td-scope" onClick={() => scope('')}>
+            <ListFilter size={13} />
+            {intentName(state, focus)} · {tr('清除筛选')} <X size={13} />
+          </button>
+        )}
+        <div className="tm-timeline">
+          {displayed.map((e) => {
+            const delta = e.time - start
+            const time = e.data.durationMs ?? e.data.latencyMs
+            const item = local.get(owner(e) || '')
+            const label =
+              typeof e.data.capabilityId === 'string'
+                ? e.data.capabilityId
+                : e.type === 'intent.recognized'
+                  ? String(e.data.type || '')
+                  : item && items.length > 1
+                    ? intentName(state, item)
+                    : ''
+            return (
+              <button
+                key={e.id}
+                className="tm-step"
+                data-anchor={e.id}
+                data-stage={stage(e.type)}
+                data-warning={
+                  e.type.endsWith('.failed') ||
+                  e.type === 'execution.uncertain' ||
+                  e.data.status === 'blocked'
+                }
+                onClick={() => go('trace', e.id)}
+              >
+                <code>
+                  {delta > 0 ? '+' : ''}
+                  {delta} ms
+                </code>
+                <i />
+                <span>
+                  {tr(eventLabels[e.type] || e.type)}{' '}
+                  {label && (
+                    <small>
+                      {item && items.length > 1 ? '#' + positions.get(item.id) + ' · ' : ''}
+                      {label}
+                    </small>
+                  )}
+                </span>
+                <small>{typeof time === 'number' ? duration(time) : ''}</small>
+                <ChevronRight size={13} />
+              </button>
+            )
+          })}
+          {!displayed.length && (
+            <p>
+              {tr(
+                focus
+                  ? '该意图没有保留事件，可清除筛选查看其他阶段。'
+                  : '未保留该轮的事件明细，仍可查看原话。',
+              )}
+            </p>
+          )}
+        </div>
+        <div className="td-trace-note">
+          <small>{tr('以收到用户消息为零点，点击事件查看详情')}</small>
+          <button
+            className="tm-related"
+            onClick={() =>
+              navigateHash(
+                'trace/' +
+                  encodeURIComponent(turn.session.id) +
+                  '?view=apm&turn=' +
+                  encodeURIComponent(turn.input.id),
+              )
+            }
+          >
+            {tr('会话 APM')}
+            <ArrowUpRight size={12} />
+          </button>
+          {turn.traceId && (
+            <button className="tm-related" data-anchor="trace" onClick={() => go('trace', turn.traceId)}>
+              {tr('查看链路')}
+              <ArrowUpRight size={13} />
+            </button>
+          )}
+        </div>
+      </section>
+    </>
+  )
+  function jobButton(job: Turn['jobs'][number], showName: boolean) {
+    const caption = state.capabilities.find((c) => c.id === job.capabilityId)?.name || job.capabilityId
+    return (
+      <button
+        key={job.id}
+        data-anchor={job.id}
+        className="tm-job"
+        title={tr('执行任务') + ' · ' + caption}
+        onClick={() => go('executions', job.id)}
+      >
+        <span className="ellipsis">{showName ? caption : tr('任务详情')}</span>
+        <Status value={job.status} />
+        <ChevronRight size={13} />
+      </button>
+    )
+  }
+}

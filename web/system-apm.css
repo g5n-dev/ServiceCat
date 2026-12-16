@@ -1,0 +1,213 @@
+.sap-local {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sap-page > :not(.page-head) + .sap-local {
+  margin-top: 22px;
+}
+.sap-bar,
+.sap-bar h2,
+.sap-filters,
+.sap-identity > div,
+.sap-list footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sap-bar {
+  justify-content: space-between;
+}
+.sap-bar h2 svg {
+  color: var(--accent);
+}
+.sap-filters {
+  max-width: 100%;
+}
+.sap-filters select {
+  width: auto;
+  min-width: 0;
+  max-width: min(220px, 100%);
+  text-overflow: ellipsis;
+}
+.sap-note,
+.sap-local small,
+.sap-call {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.sap-empty {
+  padding: 42px 16px;
+  text-align: center;
+}
+.sap-empty p {
+  margin-top: 6px;
+  color: var(--secondary);
+}
+.sap-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+}
+.sap-stats > div {
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--secondary);
+}
+.sap-stats b {
+  font-size: 20px;
+  color: var(--text);
+}
+.sap-stats > div:first-child b {
+  color: var(--accent);
+}
+.sap-times,
+.sap-list {
+  padding: 14px 18px;
+}
+.sap-times table {
+  table-layout: fixed;
+  width: 100%;
+  text-align: right;
+  border-collapse: collapse;
+}
+.sap-times :is(th, td) {
+  padding: 7px 4px;
+}
+.sap-times th:first-child {
+  text-align: left;
+  width: 24%;
+}
+.sap-times th:nth-child(2) {
+  width: 14%;
+}
+.sap-times thead {
+  background: var(--soft);
+  color: var(--secondary);
+  font-size: 12px;
+}
+.sap-times tbody td:nth-child(4) {
+  color: var(--accent);
+  font-weight: 700;
+}
+.sap-times .sap-note {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 3px;
+}
+.sap-list > header {
+  padding-bottom: 12px;
+}
+.sap-call {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(160px, 1fr);
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+.sap-call > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.sap-call b {
+  color: var(--text);
+  font-size: 13px;
+}
+.sap-identity p {
+  color: var(--red);
+}
+.sap-actions {
+  justify-items: end;
+  text-align: right;
+}
+.sap-actions details {
+  max-width: 100%;
+}
+.sap-actions summary {
+  cursor: pointer;
+}
+.sap-actions code {
+  display: block;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.sap-list footer {
+  justify-content: center;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+@container (max-width:850px) {
+  .sap-stats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .sap-stats > div {
+    grid-column: span 2;
+    padding: 12px;
+  }
+  .sap-stats > div:nth-child(-n + 2) {
+    grid-column: span 3;
+    border-bottom: 1px solid var(--line);
+  }
+  .sap-call {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sap-identity,
+  .sap-actions {
+    grid-column: 1/-1;
+  }
+  .sap-call > .sap-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    text-align: left;
+  }
+}
+@container (max-width:480px) {
+  .sap-list,
+  .sap-times {
+    padding: 12px 10px;
+  }
+  .sap-times table,
+  .sap-times thead {
+    font-size: 11px;
+  }
+  .sap-times :is(th, td) {
+    padding: 6px 1px;
+  }
+  .sap-stats > div {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .sap-stats b {
+    font-size: 15px;
+  }
+  .sap-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .sap-filters select {
+    max-width: 100%;
+    width: 100%;
+  }
+  .sap-filters select:first-child {
+    grid-column: 1/-1;
+  }
+  .sap-filters button {
+    grid-column: 1/-1;
+  }
+  .sap-call {
+    gap: 8px;
+  }
+}

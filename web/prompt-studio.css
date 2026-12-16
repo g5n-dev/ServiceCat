@@ -1,0 +1,502 @@
+.ps-page {
+  container: prompts / inline-size;
+}
+.ps-actions,
+.ps-bar,
+.ps-status,
+.ps-section > header,
+.ps-section > header h2,
+.ps-link,
+.ps-scene-heading,
+.ps-fields,
+.ps-fields > span,
+.ps-preview-scene,
+.ps-sample > div,
+.ps-sample > div > span,
+.ps-tabs button,
+.ps-links button,
+.ps-version,
+.ps-alert,
+.ps-page summary,
+.ps-dialog summary,
+.ps-section > header > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ps-actions {
+  flex-wrap: wrap;
+}
+.ps-bar {
+  padding: 10px 16px;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.ps-bar > svg,
+.ps-section h2 > svg {
+  color: var(--accent);
+}
+.ps-bar select {
+  width: min(230px, 60%);
+  font-weight: 650;
+  padding: 6px 10px;
+}
+.ps-model {
+  font-size: 12px;
+  color: var(--muted);
+  max-width: min(35%, 240px);
+}
+.ps-status {
+  margin-left: auto;
+  color: var(--muted);
+  gap: 6px;
+}
+.ps-status > small {
+  font-size: 11.5px;
+}
+.ps-status .icon-btn {
+  width: 26px;
+  height: 26px;
+}
+.ps-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(330px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.ps-stack,
+.ps-section,
+.ps-results,
+.ps-probe,
+.ps-dialog,
+.ps-changes {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.ps-stack {
+  gap: 16px;
+}
+.ps-section {
+  padding: 20px;
+  gap: 12px;
+}
+.ps-section > header,
+.ps-scene-heading,
+.ps-preview-scene,
+.ps-version,
+.ps-page summary,
+.ps-dialog summary {
+  justify-content: space-between;
+}
+.ps-section > header h2 {
+  font-size: 15px;
+}
+.ps-section > header > span,
+.ps-fields,
+.ps-preview-scene,
+.ps-help,
+.ps-sample small,
+.ps-version p {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ps-section > header > span {
+  gap: 5px;
+}
+.ps-help {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.ps-section textarea {
+  width: 100%;
+  font-size: 13px;
+  line-height: 1.7;
+  padding: 10px 12px;
+}
+.ps-section textarea[aria-invalid='true'] {
+  border-color: var(--red);
+}
+.ps-section .ps-system {
+  height: clamp(115px, 14vh, 180px);
+  min-height: 82px;
+}
+.ps-section textarea:disabled {
+  opacity: 0.72;
+}
+.ps-link {
+  width: max-content;
+  max-width: 100%;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  gap: 5px;
+}
+.ps-link:enabled:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ps-scenes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+}
+.ps-scenes button {
+  padding: 7px 9px;
+  min-height: 34px;
+  position: relative;
+  font-size: 12.5px;
+  color: var(--secondary);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.ps-scenes button:hover,
+.ps-links button:hover {
+  background: var(--soft);
+}
+.ps-scenes button[aria-pressed='true'] {
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  color: var(--accent);
+  font-weight: 700;
+}
+.ps-scenes button i {
+  width: 5px;
+  height: 5px;
+  background: var(--accent);
+  border-radius: 50%;
+  position: absolute;
+  right: 5px;
+  top: 5px;
+}
+.ps-scenes button i.ps-bad {
+  background: var(--red);
+}
+.ps-scene-heading {
+  margin-top: 4px;
+}
+.ps-fields {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ps-fields > span {
+  gap: 4px;
+}
+.ps-fields button {
+  font: 500 11px var(--mono);
+  background: var(--soft);
+  color: var(--secondary);
+  border-radius: 5px;
+  padding: 4px 6px;
+}
+.ps-fields button:hover {
+  background: var(--tint);
+  color: var(--accent);
+}
+.ps-fields small {
+  font-size: 11.5px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.ps-aside {
+  position: sticky;
+  top: 0;
+}
+.ps-tabs {
+  background: var(--soft);
+  border-radius: 9px;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ps-tabs button {
+  justify-content: center;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  height: 32px;
+  border-radius: 6px;
+}
+.ps-tabs button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--panel);
+  box-shadow: 0 1px 3px #142d4118;
+}
+.ps-probe {
+  gap: 10px;
+}
+.ps-probe label {
+  font-weight: 650;
+}
+.ps-probe label textarea {
+  font-weight: 500;
+}
+.ps-results {
+  gap: 10px;
+}
+.ps-sample {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.ps-sample.is-draft {
+  background: color-mix(in srgb, var(--tint) 32%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 23%, var(--line));
+}
+.ps-sample > div {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.ps-sample > div > span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--secondary);
+  margin-right: auto;
+  gap: 6px;
+}
+.ps-sample.is-draft > div > span {
+  color: var(--accent);
+}
+.ps-sample p {
+  margin-top: 10px;
+  white-space: pre-wrap;
+  line-height: 1.75;
+  font-size: 13.5px;
+  max-height: 230px;
+  overflow: auto;
+}
+.ps-sample > small {
+  display: block;
+  margin-top: 10px;
+}
+.ps-page mark,
+.ps-dialog mark {
+  color: inherit;
+  background: color-mix(in srgb, var(--orange) 13%, transparent);
+  border-radius: 3px;
+}
+.ps-page .is-draft mark,
+.ps-dialog .ps-diff p:last-child mark,
+.ps-page .ps-diff p:last-child mark {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.ps-placeholder {
+  padding: 24px 8px;
+  text-align: center;
+  color: var(--muted);
+}
+.ps-page summary,
+.ps-dialog summary {
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--secondary);
+  padding: 6px 0;
+  list-style: none;
+}
+.ps-page summary::-webkit-details-marker,
+.ps-dialog summary::-webkit-details-marker {
+  display: none;
+}
+:is(.ps-page, .ps-dialog) details[open] > summary svg {
+  transform: rotate(180deg);
+}
+.ps-diff {
+  font: 12px/1.65 var(--mono);
+  border-radius: 8px;
+  max-height: 250px;
+  overflow: auto;
+}
+.ps-diff p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr);
+  padding: 10px 12px;
+  background: var(--soft);
+}
+.ps-diff p + p {
+  background: color-mix(in srgb, var(--tint) 60%, var(--panel));
+}
+.ps-diff p > span:first-child {
+  font-weight: bold;
+  color: var(--muted);
+}
+.ps-links {
+  padding: 6px;
+}
+.ps-links button {
+  padding: 11px 12px;
+  gap: 9px;
+  border-radius: 7px;
+  width: 100%;
+  font-size: 13px;
+  color: var(--secondary);
+  font-weight: 600;
+}
+.ps-links button > svg:first-child {
+  color: var(--accent);
+}
+.ps-links button > svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.ps-alert {
+  font-size: 12px;
+  padding: 9px 12px;
+  background: color-mix(in srgb, var(--red) 7%, var(--panel));
+  color: var(--red);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  text-align: left;
+}
+.ps-page > .ps-alert {
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.ps-page > .ps-alert .btn {
+  margin-left: auto;
+}
+.dialog:has(.ps-dialog .foot) {
+  scroll-padding-bottom: 72px;
+}
+.ps-dialog .foot {
+  flex-wrap: wrap;
+  margin-top: 0;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 10px 0;
+  margin-bottom: -10px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+@media (max-height: 400px) {
+  .ps-dialog .ps-changes {
+    max-height: none;
+    overflow: visible;
+  }
+  .ps-dialog .ps-diff {
+    max-height: 34dvh;
+  }
+}
+.ps-dialog p {
+  overflow-wrap: anywhere;
+}
+.ps-changes {
+  max-height: min(45dvh, 430px);
+  overflow: auto;
+  gap: 6px;
+}
+.ps-version {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 13px;
+  flex-wrap: wrap;
+}
+.ps-version strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ps-version p {
+  margin: 4px 0 0;
+}
+@container prompts (max-width:805px) {
+  .ps-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ps-aside {
+    position: static;
+  }
+  .ps-bar {
+    gap: 9px;
+  }
+  .ps-model {
+    max-width: 35%;
+  }
+  .ps-actions {
+    width: 100%;
+  }
+  .ps-actions > .btn:first-child {
+    margin-right: auto;
+  }
+}
+@container prompts (max-width:570px) {
+  .ps-scenes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container prompts (max-width:510px) {
+  .ps-grid,
+  .ps-stack {
+    gap: 12px;
+  }
+  .ps-section {
+    padding: 14px;
+    gap: 10px;
+  }
+  .ps-bar {
+    padding: 11px 13px;
+    margin-bottom: 12px;
+    gap: 7px;
+  }
+  .ps-bar select {
+    flex: 1;
+    width: auto;
+    max-width: calc(100% - 32px);
+  }
+  .ps-model {
+    order: 2;
+    max-width: 100%;
+    flex: 1 1 100%;
+    padding-left: 27px;
+  }
+  .ps-status {
+    order: 1;
+  }
+  .ps-status small {
+    display: none;
+  }
+  .ps-actions,
+  .ps-scenes {
+    gap: 5px;
+  }
+  .ps-actions > .btn {
+    font-size: 12px;
+    gap: 5px;
+    height: 33px;
+    padding: 0 10px;
+  }
+  .ps-scenes button {
+    padding: 6px 4px;
+    font-size: 12px;
+  }
+  .ps-section > header h2 {
+    font-size: 14px;
+  }
+  .ps-fields > span {
+    width: 100%;
+  }
+  .ps-tabs button {
+    gap: 5px;
+    font-size: 12px;
+  }
+}
+@container prompts (max-width:365px) {
+  .ps-actions .btn {
+    padding: 0 8px;
+  }
+  .ps-actions .btn svg {
+    display: none;
+  }
+  .ps-section > header > span svg,
+  .ps-tabs button svg {
+    display: none;
+  }
+}

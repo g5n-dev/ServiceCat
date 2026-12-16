@@ -1,0 +1,144 @@
+.app:has(.sg-bar) {
+  --guide-height: 45px;
+  grid-template-rows: calc(var(--shell-bar) + var(--guide-height)) minmax(0, 1fr);
+}
+.app .topbar:has(.sg-bar) {
+  height: calc(var(--shell-bar) + var(--guide-height));
+  position: relative;
+  padding-bottom: var(--guide-height);
+}
+.sg-bar {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--guide-height);
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  padding: 0 18px;
+  gap: 12px;
+  font-size: 12px;
+}
+.sg-track,
+.sg-settings,
+.sg-steps button,
+.sg-steps > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+.sg-bar button {
+  height: 30px;
+  border-radius: 6px;
+  padding: 0 7px;
+  color: var(--secondary);
+  font-weight: 550;
+}
+.sg-track span {
+  max-width: 128px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.sg-bar .sg-track {
+  color: var(--text);
+  font-weight: 650;
+}
+.sg-steps {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  align-items: center;
+  gap: 5px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.sg-steps > div > svg {
+  color: var(--dim);
+  display: block;
+}
+.sg-steps button span {
+  font-size: 10px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 17px;
+  height: 17px;
+  background: var(--soft);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.sg-bar button:hover {
+  background: var(--soft);
+  color: var(--accent);
+}
+.sg-steps button[aria-current],
+.sg-options button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  color: var(--accent);
+}
+.sg-steps button[aria-current] span {
+  color: white;
+  background: var(--accent);
+}
+.sg-dialog {
+  display: grid;
+  gap: 16px;
+  line-height: 1.6;
+}
+.sg-dialog p {
+  color: var(--secondary);
+  margin: 0;
+}
+.sg-dialog p[role='alert'] {
+  color: var(--red);
+}
+.sg-dialog footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.sg-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 8px;
+}
+.sg-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  cursor: pointer;
+}
+@media (max-width: 1100px) {
+  .sg-bar {
+    gap: 5px;
+    padding: 0 8px;
+  }
+  .sg-steps,
+  .sg-steps > div {
+    gap: 2px;
+  }
+  .sg-bar button {
+    padding: 0 5px;
+  }
+}
+@media (max-width: 600px), (max-height: 480px) {
+  .app:has(.sg-bar) {
+    --guide-height: 38px;
+  }
+  .sg-track span {
+    max-width: 76px;
+  }
+  .sg-bar {
+    padding: 0 5px;
+  }
+  .sg-steps button {
+    height: 26px;
+  }
+}

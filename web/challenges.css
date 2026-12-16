@@ -1,0 +1,431 @@
+.ch-page {
+  container: challenge / inline-size;
+}
+.ch-page small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ch-page h1,
+.ch-page .tag,
+.ch-confirm {
+  overflow-wrap: anywhere;
+}
+.ch-actions,
+.ch-filter,
+.ch-tabs,
+.ch-stats,
+.ch-people,
+.ch-run-head,
+.ch-line,
+.ch-expand,
+.ch-link,
+.ch-sample > button,
+.ch-sample > h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ch-actions,
+.ch-run-head,
+.ch-filter,
+.ch-people,
+.ch-confirm .foot {
+  flex-wrap: wrap;
+}
+.ch-level,
+.ch-run-head {
+  padding: 22px 26px;
+}
+.ch-level {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--tint) 72%, var(--panel)), var(--panel) 54%);
+}
+.ch-medal {
+  position: relative;
+  width: 62px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--accent);
+  background: var(--panel);
+  border-radius: 50%;
+  border: 3px solid var(--panel);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent),
+    inset 0 0 0 2px var(--active),
+    0 5px 13px var(--active);
+}
+.ch-medal:after,
+.ch-medal:before {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 9px;
+  height: 9px;
+  background: var(--orange);
+  clip-path: polygon(50% 0, 66% 34%, 100% 50%, 66% 66%, 50% 100%, 34% 66%, 0 50%, 34% 34%);
+}
+.ch-medal:before {
+  left: -4px;
+  top: 40px;
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+}
+.ch-level-main {
+  flex: 1;
+  max-width: 440px;
+  min-width: 0;
+}
+.ch-level-main b,
+.ch-link,
+.ch-my b,
+.ch-start-copy > svg {
+  color: var(--accent);
+}
+.ch-level-main b {
+  margin-inline-start: 4px;
+  font-size: 16px;
+}
+.ch-level-main span {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.ch-level-main .between {
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+.ch-page progress {
+  display: block;
+  margin: 8px 0;
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  border: none;
+  background: var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.ch-page progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.ch-page progress::-webkit-progress-value {
+  background: var(--accent2);
+  border-radius: inherit;
+}
+.ch-page progress::-moz-progress-bar {
+  background: var(--accent2);
+}
+.ch-stats {
+  justify-content: space-around;
+  flex: 1;
+  max-width: 520px;
+  margin-left: auto;
+  text-align: center;
+}
+.ch-stats > div {
+  min-width: 0;
+  flex: 1;
+}
+.ch-stats > div + div {
+  border-left: 1px solid var(--line);
+}
+.ch-stats b {
+  font-size: 21px;
+  display: block;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.ch-filter {
+  justify-content: space-between;
+  margin: 22px 0 12px;
+  gap: 12px;
+}
+.ch-tabs {
+  min-width: 0;
+  gap: 18px;
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.ch-tabs button {
+  font-weight: 650;
+  color: var(--secondary);
+  padding: 7px 0;
+  border-bottom: 2px solid transparent;
+}
+.ch-tabs button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.ch-tabs span {
+  font-size: 12px;
+  font-weight: 500;
+}
+.ch-page .ch-filter input[type='search'] {
+  padding-block: 6px;
+  max-width: 100%;
+}
+.ch-list > article + article,
+.ch-sample button,
+.ch-people {
+  border-top: 1px solid var(--line);
+}
+.ch-run {
+  display: grid;
+  align-items: center;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(70px, 0.44fr) minmax(120px, 1fr) minmax(84px, 0.55fr) minmax(
+      126px,
+      auto
+    );
+  padding: 18px 22px;
+}
+.ch-run:hover,
+.ch-sample button:hover,
+.ch-line:hover {
+  background: color-mix(in srgb, var(--soft) 50%, transparent);
+}
+.ch-run .btn {
+  justify-self: end;
+}
+.ch-run .tag {
+  justify-self: start;
+}
+.ch-title,
+.ch-expand {
+  text-align: left;
+  min-width: 0;
+}
+.ch-title b {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.ch-title svg {
+  margin-left: 5px;
+  color: var(--muted);
+}
+.ch-title:hover b,
+.ch-sample button:hover,
+.ch-link:hover,
+.ch-expand:hover b {
+  color: var(--accent2);
+}
+.ch-title small,
+.ch-pace small,
+.ch-expand small {
+  display: block;
+  margin-top: 3px;
+}
+.ch-pace small b {
+  color: var(--text);
+  float: right;
+}
+.ch-pace progress {
+  margin-bottom: 3px;
+}
+.ch-my b {
+  font-size: 12px;
+}
+.ch-start,
+.ch-evidence {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+}
+.ch-start {
+  margin-top: 18px;
+  align-items: center;
+  padding: clamp(20px, 4cqi, 54px);
+}
+.ch-start-copy p {
+  color: var(--secondary);
+  margin: 8px 0 22px;
+  max-width: 32em;
+}
+.ch-start-copy h2 {
+  font-size: 19px;
+  margin-top: 10px;
+}
+.ch-sample h3 {
+  padding-bottom: 14px;
+}
+.ch-sample button {
+  width: 100%;
+  text-align: left;
+  padding: 13px 0;
+}
+.ch-sample small {
+  margin-left: auto;
+  max-width: 33%;
+  flex: none;
+}
+.ch-run-head {
+  gap: 16px 28px;
+}
+.ch-run-head .ch-pace {
+  flex: 1;
+  min-width: min(220px, 100%);
+  max-width: 460px;
+}
+.ch-people {
+  width: 100%;
+  padding-top: 14px;
+}
+.ch-people .tag {
+  font-weight: 500;
+  white-space: normal;
+}
+.ch-people b {
+  white-space: nowrap;
+}
+.ch-line {
+  padding: 12px 20px;
+  gap: 18px;
+}
+.ch-line .ch-actions {
+  justify-content: flex-end;
+  min-width: 190px;
+}
+.ch-link {
+  font-size: 12px;
+  gap: 3px;
+  font-weight: 650;
+}
+.ch-expand {
+  flex: 1;
+}
+.ch-expand svg,
+.ch-n {
+  color: var(--muted);
+}
+.ch-expand[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.ch-n {
+  font: 12px var(--mono);
+}
+.ch-evidence {
+  padding: 18px 22px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  align-items: start;
+}
+.ch-snapshot,
+.ch-votes {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.ch-snapshot p,
+.ch-votes p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ch-snapshot > div {
+  padding: 12px;
+  background: var(--tint);
+  border-radius: 9px;
+}
+.ch-confirm {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ch-confirm .foot {
+  position: sticky;
+  bottom: -2px;
+  background: var(--panel);
+  padding: 10px 0;
+}
+@container challenge (max-width:800px) {
+  .ch-run {
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    position: relative;
+    padding: 15px;
+  }
+  .ch-run .tag {
+    justify-self: end;
+  }
+  .ch-run > .ch-pace {
+    grid-column: 1/-1;
+  }
+  .ch-level,
+  .ch-run-head {
+    padding: 16px;
+    gap: 14px;
+  }
+  .ch-level {
+    flex-wrap: wrap;
+  }
+  .ch-medal {
+    width: 48px;
+  }
+  .ch-level-main {
+    max-width: none;
+  }
+  .ch-stats {
+    flex-basis: 100%;
+    max-width: none;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .ch-stats b {
+    font-size: 17px;
+  }
+  .ch-start,
+  .ch-evidence {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .ch-line {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px;
+  }
+  .ch-line .ch-actions {
+    width: 100%;
+    min-width: 0;
+  }
+  .ch-line .tag {
+    max-width: 38%;
+  }
+  .ch-tabs {
+    gap: 4px 14px;
+  }
+  .ch-page .ch-filter input[type='search'] {
+    width: 100%;
+  }
+  .ch-evidence {
+    padding: 12px;
+  }
+  .ch-actions {
+    gap: 7px;
+  }
+  .ch-actions .btn {
+    padding-inline: 10px;
+  }
+}
+@container challenge (max-width:385px) {
+  .ch-medal {
+    display: none;
+  }
+  .ch-run .tag {
+    max-width: 100px;
+    white-space: normal;
+  }
+  .ch-stats small {
+    font-size: 11px;
+  }
+  .ch-people {
+    gap: 6px;
+  }
+  .ch-actions .btn {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+}

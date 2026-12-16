@@ -1,0 +1,83 @@
+.rc-editor,
+.rc-check,
+.rc-feed {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.rc-editor,
+.rc-check {
+  padding: 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+}
+.rc-editor {
+  margin-block: 10px;
+}
+.rc-check {
+  background: var(--bg);
+}
+.rc-check .ev-actions > input,
+.rc-check select {
+  flex: 1 1 142px;
+}
+.rc-check p {
+  white-space: pre-wrap;
+}
+.rc-check textarea {
+  resize: vertical;
+  min-width: 0;
+  width: 100%;
+}
+.rc-check label {
+  font-size: 12px;
+}
+.rc-feed {
+  padding: 16px 18px;
+}
+.rc-feed .ev-actions > * {
+  max-width: 100%;
+}
+.rc-feed .ev-actions details[open] {
+  width: 100%;
+}
+.rc-feed summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.rc-review {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-block: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rc-findings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rc-findings span {
+  font-size: 12px;
+  padding: 4px 8px;
+  background: var(--soft);
+  border-radius: 5px;
+}
+.rc-review [data-status='pass'],
+.rc-findings [data-status='pass'] {
+  color: var(--accent);
+}
+.rc-review [data-status='fail'],
+.rc-findings [data-status='fail'] {
+  color: var(--red);
+}
+.rc-review [data-status='unknown'],
+.rc-findings [data-status='unknown'] {
+  color: var(--orange);
+}
+.rc-history {
+  margin-block: 6px;
+  display: grid;
+  gap: 6px;
+}

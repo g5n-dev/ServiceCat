@@ -1,0 +1,52 @@
+.ab-summary {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.ab-summary p,
+.ab-history span {
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.ab-groups {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+}
+.ab-groups div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 16px;
+  background: var(--soft);
+}
+.ab-groups div + div,
+.ab-history button[aria-current] {
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+  color: var(--accent);
+}
+.ab-groups strong {
+  font-size: 20px;
+}
+.ab-history {
+  max-height: 300px;
+  overflow: auto;
+}
+.ab-history button {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border-top: 1px solid var(--line);
+  padding: 10px;
+}
+.ab-history button:hover {
+  color: var(--accent);
+  background: var(--soft);
+}
