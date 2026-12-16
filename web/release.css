@@ -150,6 +150,29 @@
   padding: 10px 12px;
   border-radius: 8px;
 }
+.rp-request-id {
+  font: 500 12px var(--mono);
+  color: var(--secondary);
+  white-space: nowrap;
+}
+.rp-experiment {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+.rp-experiment svg {
+  margin-top: 3px;
+  color: var(--accent);
+}
+.rp-experiment small {
+  font-family: var(--mono);
+  font-weight: 500;
+}
 .rp-timeline {
   list-style: none;
   padding: 0;
@@ -212,6 +235,7 @@
 .rp-list span:first-child {
   display: grid;
   min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .rp-list b {
   white-space: nowrap;

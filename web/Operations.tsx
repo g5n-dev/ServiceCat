@@ -1,7 +1,18 @@
+import { CopyButton } from './CopyButton'
 import { ApprovalDag } from './ApprovalDag'
 import { ExplorationCard, ExplorationSettings, explorationKey } from './Exploration'
+import { sessionTraces } from '../sessionApm'
+import { dashboardFilter, carryFilter, matchesSession, ranges, DashboardFilter } from './DashboardFilter'
 import { SessionApm } from './SessionApm'
-import { latestSession, seedVisitState, useVisibleSession, useVisitState, visit } from './navigation'
+import {
+  currentDraft,
+  openMessage,
+  latestSession,
+  seedVisitState,
+  useVisibleSession,
+  useVisitState,
+  visit,
+} from './navigation'
 import { routeResult, validSequence } from '../routing'
 import { IntentSequence } from './IntentSequence'
 import { SandboxEvaluationDialog } from './SandboxEvaluation'
@@ -107,21 +118,10 @@ function Tabs({
 function CopyKey({ value }: { value: string }) {
   const tr = useT()
   return (
-    <button
-      type="button"
-      title={tr('复制 ') + value}
-      aria-label={tr('复制 ') + value}
-      className="op-copy"
-      onClick={() =>
-        navigator.clipboard
-          .writeText(value)
-          .then(() => toast(tr('已复制')))
-          .catch(failed)
-      }
-    >
+    <CopyButton text={value} title={tr('复制 ') + value} aria-label={tr('复制 ') + value} className="op-copy">
       <code className="ellipsis">{value}</code>
       <Copy size={13} />
-    </button>
+    </CopyButton>
   )
 }
 function duration(ms: number) {
@@ -151,9 +151,9 @@ function DetailHeading({ children, link }: { children: ReactNode; link?: ReactNo
     </div>
   )
 }
-function OpenSession({ go, session }: { go: PageProps['go']; session: Session }) {
+function OpenSession({ open, session }: { open: () => void; session: Session }) {
   return (
-    <button className="op-link" onClick={() => go('sessions', session.id)}>
+    <button className="op-link" onClick={open}>
       <Avatar s={session} size={22} />
       <span className="ellipsis">{session.name}</span>
       <ArrowUpRight size={13} />
@@ -181,22 +181,15 @@ function useSubTab({ sub, onSub }: PageProps, allowed: string[]) {
     },
   ] as const
 }
-// Search can contain personal information. Keep it in memory, indexed by an
-// opaque visit ID. Only structured filters and IDs belong in shareable URLs.
-const terms = new Map<string, string>()
-let scope = ''
-function useOpRoute({ page, user }: PageProps) {
+// Search may contain customer data. Share the tab's draft lifetime so logout
+// clears every visit, including older browser entries for the same account.
+function useOpRoute({ page }: PageProps) {
   const [, redraw] = useState(0)
   const [path, query] = location.hash.slice(1).split('?')
   const [, id] = path.split('/')
   const params = new URLSearchParams(query)
-  const owner = JSON.stringify([location.pathname, user?.id, user?.role])
-  if (scope !== owner) {
-    terms.clear()
-    scope = owner
-  }
-  const saved = history.state?.ops
-  const q = terms.get(saved) || ''
+  const field = page + '.query'
+  const q = currentDraft<string>(field) ?? ''
   function change(
     target: string | undefined,
     filters: Record<string, string | undefined>,
@@ -206,12 +199,10 @@ function useOpRoute({ page, user }: PageProps) {
     const next = new URLSearchParams()
     for (const [name, value] of Object.entries(filters)) if (value) next.set(name, value)
     const hash = '#' + page + (target ? '/' + target : '') + (next.size ? '?' + next : '')
-    const entry = replace && saved ? saved : crypto.randomUUID()
-    if (search) terms.set(entry, search)
-    else terms.delete(entry)
-    if (terms.size > 100) terms.delete(terms.keys().next().value!)
+    const scope = dashboardFilter()
     if (hash !== location.hash) navigateHash(hash, replace)
-    history.replaceState({ ...history.state, ops: entry }, '', hash)
+    if (page === 'executions' && !replace) carryFilter(scope)
+    seedVisitState(field, search)
     redraw((n) => n + 1)
   }
   return { id, params, q, change }
@@ -219,21 +210,15 @@ function useOpRoute({ page, user }: PageProps) {
 function CopyDetail({ path }: { path: string }) {
   const tr = useT()
   return (
-    <button
+    <CopyButton
       className="icon-btn op-permalink"
       aria-label={tr('复制详情链接')}
       title={tr('复制详情链接')}
-      onClick={() => {
-        const url = new URL(location.href)
-        url.hash = path
-        navigator.clipboard
-          .writeText(url.href)
-          .then(() => toast(tr('详情链接已复制')))
-          .catch(failed)
-      }}
+      text={location.origin + location.pathname + '#' + path}
+      success={tr('详情链接已复制')}
     >
       <Link2 size={15} />
-    </button>
+    </CopyButton>
   )
 }
 
@@ -267,11 +252,28 @@ function Executions(props: PageProps) {
   useEffect(() => {
     if (id) revealRow(viewport.current)
   }, [id])
-  const reset = () => change(undefined, {}, '', true)
+  const scope = dashboardFilter()
+  const cutoff = scope ? Date.now() - ranges[scope.range] : 0
+  function reset(target?: string) {
+    seedVisitState('dashboard.filter', undefined)
+    change(target, {}, '', true)
+  }
   const sessions = new Map(state.sessions.map((s) => [s.id, s]))
   const names = new Map(state.capabilities.map((c) => [c.id, c.name]))
+  function inScope(t: Task) {
+    if (!scope) return true
+    const s = sessions.get(t.sessionId)
+    return (
+      s &&
+      s.updatedAt >= cutoff &&
+      t.updatedAt >= cutoff &&
+      matchesSession(s, scope) &&
+      (scope.metric !== 'failures' || t.status === 'failed')
+    )
+  }
   const filtered = state.tasks.filter(
     (t) =>
+      inScope(t) &&
       (!cap || t.capabilityId === cap) &&
       includes(
         [
@@ -345,6 +347,13 @@ function Executions(props: PageProps) {
       )}
       <div className="op-split">
         <section className="panel op-main">
+          {scope && (
+            <DashboardFilter
+              scope={scope}
+              agent={state.agents.find((a) => a.id === scope.agent)?.name}
+              clear={() => reset()}
+            />
+          )}
           <div className="op-tools">
             <SearchBox
               value={q}
@@ -373,7 +382,7 @@ function Executions(props: PageProps) {
               <span>
                 {tr('匹配')} {rows.length} {tr('条记录')}
               </span>
-              <button onClick={reset}>{tr('清除筛选')}</button>
+              <button onClick={() => reset()}>{tr('清除筛选')}</button>
             </div>
           )}
           <div className="op-rows" ref={viewport}>
@@ -444,7 +453,7 @@ function Executions(props: PageProps) {
               go(page, key)
             }}
             outside={!rows.includes(selected)}
-            showTask={() => change(selected.id, {}, '', true)}
+            showTask={() => reset(selected.id)}
             next={rows.length ? () => select(rows[0]) : undefined}
           />
         ) : (
@@ -452,7 +461,7 @@ function Executions(props: PageProps) {
             {id ? (
               <div className="op-recover" role="status">
                 <p>{tr('任务不存在或无法访问')}</p>
-                <button className="btn sm" onClick={reset}>
+                <button className="btn sm" onClick={() => reset()}>
                   {tr('返回全部操作')}
                 </button>
               </div>
@@ -618,7 +627,14 @@ function TaskDetail({
           <>
             <dt>{tr('来源会话')}</dt>
             <dd>
-              <OpenSession go={go} session={session} />
+              <OpenSession
+                session={session}
+                open={() => {
+                  if (!intent?.messageId) return go('sessions', session.id)
+                  pin()
+                  openMessage(session.id, intent.messageId)
+                }}
+              />
             </dd>
           </>
         )}
@@ -900,6 +916,11 @@ function Trace(props: PageProps) {
   }, [chosen, active, visible.at(-1)?.event.id])
   function linked(page: 'executions' | 'sessions', key?: string) {
     if (e && !active) update({ event: e.id }, q, true)
+    if (page === 'sessions' && session && e) {
+      const message = sessionTraces(state, session).find((g) => g.events.some((ev) => ev.id === e.id))?.turn
+        ?.input.id
+      if (message) return openMessage(session.id, message)
+    }
     go(page, key)
   }
   const isSession = chosen !== 'workspace' && session
@@ -1106,7 +1127,7 @@ function Trace(props: PageProps) {
                   <>
                     <dt>{tr('会话')}</dt>
                     <dd>
-                      <OpenSession session={isSession} go={(_, key) => linked('sessions', key)} />
+                      <OpenSession session={isSession} open={() => linked('sessions', isSession.id)} />
                     </dd>
                   </>
                 )}

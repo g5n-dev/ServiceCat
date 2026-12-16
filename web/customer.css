@@ -193,6 +193,36 @@
   color: var(--orange);
   margin-bottom: 8px;
 }
+.portal-recipient-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (max-width: 550px), (pointer: coarse) {
+  .portal-tools button,
+  .portal form button,
+  .portal-recipient-actions .btn {
+    min-height: 44px;
+  }
+  .portal form button {
+    width: 44px;
+  }
+  .portal-tools button {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+  .portal-recipient-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 6px;
+  }
+  .portal-recipient-actions .btn {
+    height: auto;
+    min-width: 0;
+    padding: 6px;
+    white-space: normal;
+  }
+}
 .portal footer {
   padding-bottom: max(16px, env(safe-area-inset-bottom));
   flex-shrink: 0;

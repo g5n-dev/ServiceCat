@@ -52,7 +52,17 @@ test('轮次筛选证据、试跑和下钻，返回恢复事件与阅读位置�
     await expect(dlg.locator('.tm-copy')).toHaveText('保修')
     await page.keyboard.press('ArrowRight')
     await expect(dlg.locator('.tm-copy')).toHaveText(text)
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.evaluate(() => {
+      let copied = ''
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (text: string) => {
+            copied = text
+          },
+          readText: async () => copied,
+        },
+      })
+    })
     await button('复制轮次链接').click()
     await expect(dlg.getByRole('status')).toContainText('页面链接已复制')
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link)

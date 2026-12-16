@@ -132,6 +132,18 @@ export default {
   朗读: 'Read aloud',
   '正在查询…': 'Looking it up…',
   已转人工: 'Transferred to a person',
+  '接待状态已变化，消息未发送。请确认接待方式后重试。':
+    'Your support connection changed. Check who is handling the chat before trying again.',
+  '已切回智能客服，草稿已保留。': 'AI is back. Your draft is still here.',
+  '本次咨询已结束，草稿已保留。': 'Chat ended. Your draft is still here.',
+  确认发送对象: 'Confirm recipient',
+  '继续将开启新咨询。': 'Continuing starts a new chat. ',
+  '重新转人工会保留草稿和附件。选择智能客服会立即发送消息和附件。':
+    'Switching to a person keeps your draft and attachments unsent. Sending to AI shares both immediately.',
+  '重新转人工会保留草稿。选择智能客服会立即发送消息。':
+    'Switching to a person keeps your draft unsent. Sending to AI shares your message immediately.',
+  发给智能客服: 'Send to AI',
+  重新转人工: 'Ask a person',
   转人工: 'Talk to a person',
   语音咨询: 'Voice chat',
   结束咨询: 'End chat',

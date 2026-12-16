@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Flag } from 'lucide-react'
+import { useLayoutEffect, useRef } from 'react'
+import { ArrowUpRight, ChevronLeft, ChevronRight, Flag } from 'lucide-react'
 import {
   isOriginalReply,
   trainingTurns,
@@ -32,12 +32,20 @@ export const outcomeNames: Record<Outcome, string> = {
 }
 const roles = { user: '客户', assistant: '智能体回复', operator: '坐席', system: '系统反馈' }
 
+export type TrajectoryCursor = {
+  index: number
+  select: (index: number) => void
+  source?: { ordinal: number; open: () => void }
+}
+
 export function TrajectoryReview({
   label,
   onChange,
+  cursor: { index, select, source },
 }: {
   label: TrajectoryLabel
   onChange: (label: TrajectoryLabel) => void
+  cursor: TrajectoryCursor
 }) {
   const tr = useT()
   const turns = trainingTurns(label.steps)
@@ -51,18 +59,22 @@ export function TrajectoryReview({
       pending.set(mark.turn, '待修改')
   }
   const completed = marks.filter((m) => !pending.has(m.turn))
-  const [selected, select] = useState(0)
   const list = useRef<HTMLDivElement>(null)
+  // Restore the selection in the inner list without moving the entire page.
+  useLayoutEffect(() => {
+    const box = list.current
+    const item = box?.children[index]
+    if (!box || !item) return
+    const bounds = box.getBoundingClientRect()
+    const row = item.getBoundingClientRect()
+    if (row.top < bounds.top) box.scrollTop += row.top - bounds.top
+    else if (row.bottom > bounds.bottom) box.scrollTop += row.bottom - bounds.bottom
+  }, [index, turns.length])
   if (!turns.length) return null
-  const index = Math.min(selected, turns.length - 1)
   const { turn, prompt, replies } = turns[index]
   const mark = marked.get(turn)
   const hasReply = replies.some((r) => (r.role === 'operator' || r.role === 'assistant') && r.text.trim())
   const ready = !!prompt.trim() && hasReply
-  function move(to: number) {
-    select(to)
-    list.current?.children[to]?.scrollIntoView({ block: 'nearest' })
-  }
   function update(next?: TrajectoryMark) {
     const rest = marks.filter((m) => m.turn !== turn)
     if (next) rest.push(next)
@@ -112,11 +124,9 @@ export function TrajectoryReview({
           </div>
           <section className="tr-current">
             <div className="tf-bar">
-              <b>
-                {tr('轮次')} {turn}
-              </b>
+              <b>{source ? tr('片段第 {n} 轮').replace('{n}', String(turn)) : tr('轮次') + ' ' + turn}</b>
               <div className="tf-tools">
-                <button type="button" className="btn sm" disabled={!index} onClick={() => move(index - 1)}>
+                <button type="button" className="btn sm" disabled={!index} onClick={() => select(index - 1)}>
                   <ChevronLeft size={14} />
                   {tr('上一轮')}
                 </button>
@@ -124,7 +134,7 @@ export function TrajectoryReview({
                   type="button"
                   className="btn sm"
                   disabled={index === turns.length - 1}
-                  onClick={() => move(index + 1)}
+                  onClick={() => select(index + 1)}
                 >
                   {tr('下一轮')}
                   <ChevronRight size={14} />
@@ -132,7 +142,15 @@ export function TrajectoryReview({
               </div>
             </div>
             <div key={turn} className="tr-transcript">
-              <small>{tr('客户原话')}</small>
+              <header className="tf-bar">
+                <small>{tr('客户原话')}</small>
+                {source && (
+                  <button type="button" className="tm-related" onClick={source.open}>
+                    {tr('原会话第 {n} 轮').replace('{n}', String(source.ordinal))}
+                    <ArrowUpRight size={13} />
+                  </button>
+                )}
+              </header>
               <p className="tf-read">{prompt || tr('未填原话')}</p>
               {replies.map((reply, i) => (
                 <div key={i}>

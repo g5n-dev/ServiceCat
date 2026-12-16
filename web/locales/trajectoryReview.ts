@@ -1,4 +1,6 @@
 export default {
+  '片段第 {n} 轮': 'Excerpt turn {n}',
+  '原会话第 {n} 轮': 'Original turn {n}',
   需改进: 'Needs improvement',
   无法判断: 'Unsure',
   上下文理解: 'Conversation context',

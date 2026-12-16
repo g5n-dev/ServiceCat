@@ -1,4 +1,5 @@
-import { Dashboard, durations, ranges } from './Dashboard'
+import { Dashboard } from './Dashboard'
+import { durations, ranges, sources, matchesSession, carryFilter, type ReportFilter } from './DashboardFilter'
 import { useT } from './i18n'
 import { PeriodSelect } from './DateFields'
 import { IntentDiscovery } from './IntentDiscovery'
@@ -13,7 +14,7 @@ import {
   modelVariant,
   usageLabels,
 } from './TokenUsage'
-import { navigateHash, useVisitState } from './navigation'
+import { navigateHash, useVisitState, currentDraft, openMessage, seedVisitState } from './navigation'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowUpRight,
@@ -60,7 +61,6 @@ import { AccountManager } from './AccountManager'
 import './admin.css'
 
 type Settings = State['settings']
-const sources = { all: '全部数据', production: '排除示例与沙盒', demo: '仅示例', sandbox: '仅沙盒' }
 type Range = keyof typeof ranges
 const palette = [
   'var(--accent)',
@@ -169,13 +169,19 @@ export function Admin(props: PageProps) {
   return <Reports {...props} />
 }
 
-function Reports({ state, go, page, id, user }: PageProps) {
+function Reports({ state, go, page, user }: PageProps) {
   const tr = useT()
 
   const overview = page === 'overview'
-  const [range, setRange] = useState<Range>('hour')
-  const [source, setSource] = useState<Source>('all')
-  const [agent, setAgent] = useState('')
+  const [filter, setFilter] = useVisitState<ReportFilter & { rangeChosen?: boolean }>('reports.filter', {
+    range: 'hour',
+    source: 'all',
+    agent: '',
+  })
+  const { range, source, agent } = filter
+  const setRange = (range: Range, initial = false) =>
+    setFilter((prev) => (initial && prev.rangeChosen ? prev : { ...prev, range, rangeChosen: true }))
+  const scopeKey = JSON.stringify([source, range, agent])
   const [time, update] = useState(Date.now)
   useEffect(() => {
     const timer = window.setInterval(() => update(Date.now()), 30000)
@@ -183,16 +189,7 @@ function Reports({ state, go, page, id, user }: PageProps) {
   }, [])
   const now = Math.max(time, state.sessions[0]?.updatedAt || 0)
   const cutoff = now - ranges[range]
-  const matching = state.sessions.filter(
-    (s) =>
-      (source === 'all' ||
-        (source === 'sandbox'
-          ? !!s.simulation?.sandbox
-          : source === 'demo'
-            ? s.demo
-            : !s.demo && !s.simulation?.sandbox)) &&
-      (!agent || s.agentId === agent),
-  )
+  const matching = state.sessions.filter((s) => matchesSession(s, filter))
   const sessions = matching.filter((s) => s.updatedAt >= cutoff).sort((a, b) => b.updatedAt - a.updatedAt)
   const rows = overview ? [] : intentRows(matching, cutoff)
   const demoCount = overview
@@ -213,7 +210,7 @@ function Reports({ state, go, page, id, user }: PageProps) {
             <select
               value={source}
               aria-label={tr('数据来源')}
-              onChange={(e) => setSource(e.target.value as Source)}
+              onChange={(e) => setFilter({ ...filter, source: e.target.value as Source })}
             >
               {Object.entries(sources).map(([key, label]) => (
                 <option key={key} value={key}>
@@ -224,7 +221,11 @@ function Reports({ state, go, page, id, user }: PageProps) {
           </label>
           <label>
             <Bot size={15} />
-            <select value={agent} aria-label={tr('智能体筛选')} onChange={(e) => setAgent(e.target.value)}>
+            <select
+              value={agent}
+              aria-label={tr('智能体筛选')}
+              onChange={(e) => setFilter({ ...filter, agent: e.target.value })}
+            >
               <option value="">{tr('全部智能体')}</option>
               {state.agents.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -256,11 +257,14 @@ function Reports({ state, go, page, id, user }: PageProps) {
           {...{ user, go, state, range, matching, now, tokenLabel }}
           all={source === 'all' && !agent}
           change={setRange}
+          filter={{ source, agent, range }}
         />
       )}
       {overview ? (
         <Overview
-          key={source + range + agent}
+          key={scopeKey}
+          scopeKey={scopeKey}
+          filter={{ source, range, agent }}
           admin={user?.role === 'admin'}
           sessions={sessions}
           cutoff={cutoff}
@@ -269,34 +273,41 @@ function Reports({ state, go, page, id, user }: PageProps) {
           go={go}
         />
       ) : (
-        <Insights key={source + range + agent + (id || '')} rows={rows} state={state} go={go} />
+        <Insights key={scopeKey} scopeKey={scopeKey} rows={rows} state={state} go={go} />
       )}
     </div>
   )
 }
 
-type ReportProps = Pick<PageProps, 'go' | 'state'> & { rows: ReturnType<typeof intentRows> }
+type ReportProps = Pick<PageProps, 'go' | 'state'> & { scopeKey: string; rows: ReturnType<typeof intentRows> }
 function Overview({
+  scopeKey,
+  filter,
   sessions,
   range,
   cutoff,
   state,
   go,
   admin,
-}: Omit<ReportProps, 'rows'> & { sessions: Session[]; range: Range; cutoff: number; admin: boolean }) {
+}: Omit<ReportProps, 'rows'> & {
+  filter: ReportFilter
+  sessions: Session[]
+  range: Range
+  cutoff: number
+  admin: boolean
+}) {
   const tr = useT()
 
-  const [channel, setChannel] = useState<Channel>()
-  const [slot, setSlot] = useState<number>()
+  const [channel, setChannel] = useVisitState<Channel | undefined>('overview.channel.' + scopeKey, undefined)
+  const [slot, setSlot] = useVisitState<number | undefined>('overview.slot.' + scopeKey, undefined)
   const [hover, setHover] = useState<number>()
-  const [page, setPage] = useState(0)
+  const [page, setPage] = useVisitState('overview.page.' + scopeKey, 0)
   const channelsList = grouped(sessions, (s) => s.channel)
   const scoped = channel ? sessions.filter((s) => s.channel === channel) : sessions
   const created = scoped.filter((s) => s.createdAt >= cutoff)
   const handed = sessions.filter((s) => s.status === 'human')
   const sessionIds = new Set(sessions.map((s) => s.id))
   const tasks = state.tasks.filter((t) => sessionIds.has(t.sessionId) && t.updatedAt >= cutoff)
-  const waiting = tasks.filter((t) => t.status === 'waiting_approval')
   const calls = state.events.filter(
     (e) =>
       sessionIds.has(e.sessionId) &&
@@ -317,6 +328,23 @@ function Overview({
   })
   const max = Math.max(1, ...segments.map((bin) => bin.amount))
   const visible = slot === undefined ? scoped : created.filter((s) => indexFor(s.createdAt) === slot)
+  function openRecent(id?: string) {
+    go('sessions', id)
+    const interval =
+      slot === undefined
+        ? undefined
+        : {
+            from: cutoff + slot * period,
+            to: cutoff + (slot + 1) * period,
+            name: segments[slot].start + ' – ' + segments[slot].end,
+          }
+    carryFilter({ ...filter, metric: 'recent', label: '最近会话', interval })
+    if (channel) seedVisitState('inbox.channel', channel)
+  }
+  function openCalls(label: string) {
+    go('trace', undefined, 'system')
+    carryFilter({ ...filter, metric: 'sessionCalls', label })
+  }
   const at = hover ?? slot
   const summary =
     at === undefined
@@ -435,13 +463,13 @@ function Overview({
                   {tr('清除筛选')}
                 </button>
               ) : (
-                <Link onClick={() => go('sessions')}>{tr('实时会话')}</Link>
+                <Link onClick={() => openRecent()}>{tr('实时会话')}</Link>
               )
             }
           />
           <div className="ad-records">
             {visible.slice(current * 6, current * 6 + 6).map((s) => (
-              <button className="ad-session" key={s.id} onClick={() => go('sessions', s.id)}>
+              <button className="ad-session" key={s.id} onClick={() => openRecent(s.id)}>
                 <span>
                   <Avatar s={s} size={30} />
                   <b className="ellipsis">{s.name}</b>
@@ -465,25 +493,32 @@ function Overview({
         <section className="panel ad-block">
           <Heading title={tr('服务质量')} aside={<Link onClick={() => go('trace')}>{tr('查看追踪')}</Link>} />
           <div className="ad-quality">
-            <button onClick={() => go('executions', waiting[0]?.id)}>
+            <button
+              onClick={() => {
+                go('executions')
+                carryFilter({ ...filter, metric: 'tasks', label: '任务成功率' })
+              }}
+            >
               {tr('任务成功率')}
               <strong>{tr(share(tasks.filter((t) => t.status === 'completed').length, tasks.length))}</strong>
             </button>
-            <button onClick={() => go('sessions', handed[0]?.id)}>
+            <button
+              onClick={() => {
+                go('sessions', handed[0]?.id, 'human')
+                carryFilter({ ...filter, metric: 'handoff', label: '人工接待占比' })
+              }}
+            >
               {tr('人工接待占比')}
               <strong>{tr(share(handed.length, sessions.length))}</strong>
             </button>
-            <button
-              disabled={!admin && !calls.length}
-              onClick={() => (admin ? go('billing') : go('trace', calls.at(-1)?.sessionId))}
-            >
+            <button onClick={() => openCalls('会话内成功调用')}>
               {tr('会话内成功调用')}
               <strong>
                 {count(calls.length)} {tr('次')}
               </strong>
             </button>
             {admin ? (
-              <button onClick={() => go('billing')}>
+              <button onClick={() => openCalls('会话内 Token 用量')}>
                 {tr('会话内 Token 用量')}
                 <strong>{calls.length ? tokenLabel(calls) : '—'}</strong>
               </button>
@@ -503,13 +538,16 @@ function Overview({
   )
 }
 
-function Insights({ state, rows, go }: ReportProps) {
+function Insights({ state, rows, go, scopeKey }: ReportProps) {
   const tr = useT()
 
-  const [filter, setFilter] = useState<Bucket | 'all'>('missed')
-  const [cause, setCause] = useState('')
-  const [q, setQ] = useState('')
-  const [page, setPage] = useState(0)
+  const [filter, setFilter] = useVisitState<Bucket | 'all'>(
+    'insights.bucket.' + scopeKey,
+    () => currentDraft<Bucket | 'all'>('insights.initial') ?? 'missed',
+  )
+  const [cause, setCause] = useVisitState('insights.cause.' + scopeKey, '')
+  const [q, setQ] = useVisitState('insights.search.' + scopeKey, '')
+  const [page, setPage] = useVisitState('insights.page.' + scopeKey, 0)
   const missed = rows.filter((r) => r.bucket === 'missed')
   const causes = grouped(missed, (r) => reasonFor(r.intent))
   const totals = buckets.map((key, i) => ({
@@ -653,9 +691,15 @@ function Insights({ state, rows, go }: ReportProps) {
         <div className="ad-records">
           {list.slice(current * 8, current * 8 + 8).map(({ intent, session }) => {
             const mapped = state.rules.find((r) => r.type === intent.type)
+            const message = session.messages.find((m) => m.id === intent.messageId)?.id
+            const openSource = () => (message ? openMessage(session.id, message) : go('sessions', session.id))
             return (
               <article key={intent.id} className="ad-intent">
-                <button className="ad-person" onClick={() => go('sessions', session.id)}>
+                <button
+                  className="ad-person"
+                  title={tr(message ? '定位原话' : '查看会话')}
+                  onClick={openSource}
+                >
                   <Avatar s={session} size={31} />
                   <span>
                     <b>
@@ -666,7 +710,11 @@ function Insights({ state, rows, go }: ReportProps) {
                     <small>{format(intent.createdAt)}</small>
                   </span>
                 </button>
-                <button className="ad-question" onClick={() => go('trace', session.id)}>
+                <button
+                  className="ad-question"
+                  title={tr(message ? '查看轮次' : '查看链路')}
+                  onClick={() => (message ? go('quality', message, 'metrics') : go('trace', session.id))}
+                >
                   <span>{question(session, intent) || tr('无文字输入')}</span>
                   <small>
                     {mapped?.name || intent.type} ·{' '}

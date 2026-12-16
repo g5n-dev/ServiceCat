@@ -37,7 +37,7 @@ import { tokenCounts, type TokenCounts } from '../usage'
 import { eventLabels } from './eventLabels'
 import { GraphZoom } from './GraphZoom'
 import { useT } from './i18n'
-import { navigateHash } from './navigation'
+import { navigateHash, openMessage } from './navigation'
 import { estimateNote, formatCount } from './tokenText'
 import { Empty, format, stamp, statuses, type PageProps } from './ui'
 import './session-apm.css'
@@ -398,6 +398,23 @@ export function SessionApm({
     move(group, node)
     requestAnimationFrame(() => document.querySelector('.apm-work')?.scrollIntoView({ block: 'nearest' }))
   }
+  // An explicit selection stays pinned across views. An unpinned live view
+  // and an expired link keep their existing session-level destinations.
+  const originalEvent = current?.events.find((e) => e.id === active)
+  const pinned = id ? current?.id === id : !!originalEvent
+  function openSession() {
+    if (!pinned || !current?.turn) return go('sessions', session.id)
+    openMessage(session.id, current.turn.input.id)
+  }
+  function openEvents() {
+    // A node can contain several events. Keep the exact incoming event,
+    // even when it is not the first event that supplied the node's ID.
+    const event = pinned ? (originalEvent?.id ?? selected?.id ?? current?.events.at(-1)?.id) : undefined
+    if (!event) return go('trace', session.id, voice ? 'voice' : '')
+    const query = new URLSearchParams({ event })
+    if (voice) query.set('tab', 'voice')
+    navigateHash('trace/' + encodeURIComponent(session.id) + '?' + query)
+  }
   const metric = (name: string, value: string, info: string) => (
     <div>
       <span>{tr(name)}</span>
@@ -431,11 +448,11 @@ export function SessionApm({
               </option>
             ))}
           </select>
-          <button className="btn" onClick={() => go('sessions', session.id)}>
+          <button className="btn" onClick={openSession}>
             <MessageCircle size={15} />
             {tr('查看会话')}
           </button>
-          <button className="btn" onClick={() => go('trace', session.id, voice ? 'voice' : '')}>
+          <button className="btn" onClick={openEvents}>
             <List size={15} />
             {tr('事件列表')}
           </button>

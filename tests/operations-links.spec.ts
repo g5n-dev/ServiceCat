@@ -118,3 +118,34 @@ test('事件 ID 和链路 ID 可直接访问，同一页面切换 URL 不会保�
     await request.post(path + '/end', { data: {} })
   }
 })
+
+test('退出后同账号重新登录，浏览器后退不恢复之前的业务搜索内容', async ({ page }) => {
+  const password = randomUUID()
+  const slug = 'op-search-' + password.slice(0, 8)
+  const prefix = '/t/' + slug
+  const result = await page.request.post('/api/tenants', { data: { slug, name: '业务搜索验证', password } })
+  expect(result.status()).toBe(201)
+  const login = async () => {
+    await page.getByLabel('账户名', { exact: true }).fill('admin')
+    await page.getByLabel('密码', { exact: true }).fill(password)
+    await page.getByRole('button', { name: '登录', exact: true }).click()
+    await expect(page.locator('.dm-monitor')).toBeVisible()
+  }
+  await page.goto(prefix + '/studio')
+  await login()
+  await page.getByRole('button', { name: '业务操作', exact: true }).click()
+  const search = page.getByLabel('搜索客户、订单号或任务 ID')
+  const privateTerm = '测试客户-' + randomUUID()
+  await search.fill(privateTerm)
+  const next = page.getByRole('button', { name: '模型接入', exact: true })
+  await next.click()
+  await page.goBack()
+  await expect(search).toHaveValue(privateTerm)
+  await next.click()
+  await page.locator('button.profile').click()
+  await page.getByRole('button', { name: '退出登录', exact: true }).click()
+  await login()
+  await page.goBack()
+  await expect(search).toBeVisible()
+  await expect(search).toHaveValue('', { timeout: 1500 })
+})

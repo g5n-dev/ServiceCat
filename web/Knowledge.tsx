@@ -1,3 +1,4 @@
+import { CopyButton } from './CopyButton'
 import { useT } from './i18n'
 import { useVisitState, visit } from './navigation'
 import { useState, useEffect, useRef } from 'react'
@@ -52,12 +53,6 @@ function label(row: DocumentEntry) {
   return !row.publishedAt ? '草稿' : row.modified ? '有新草稿' : '已发布'
 }
 
-function copy(value: string) {
-  navigator.clipboard
-    .writeText(value)
-    .then(() => toast('已复制'))
-    .catch(failed)
-}
 function Integration({ admin, view, refresh }: { admin: boolean; view: LibraryView; refresh: () => void }) {
   const tr = useT()
 
@@ -147,9 +142,9 @@ function Integration({ admin, view, refresh }: { admin: boolean; view: LibraryVi
         <p>{tr('使用当前租户的专用凭证，以 POST 方式推送。只允许写入租户草稿。')}</p>
         <span className="kb-endpoint">
           <code>{endpoint}</code>
-          <button className="icon-btn" onClick={() => copy(endpoint)} aria-label={tr('复制推送地址')}>
+          <CopyButton className="icon-btn" text={endpoint} aria-label={tr('复制推送地址')}>
             <Copy size={15} />
-          </button>
+          </CopyButton>
         </span>
         <p>
           <code>{tr('Authorization: Bearer <凭证>')}</code>
@@ -174,9 +169,9 @@ function Integration({ admin, view, refresh }: { admin: boolean; view: LibraryVi
             <span>{tr('凭证仅显示一次，请保存。')}</span>
             <code>{secret}</code>
             <div className="row">
-              <button className="btn sm" onClick={() => copy(secret)}>
+              <CopyButton className="btn sm" text={secret}>
                 {tr('复制凭证')}
-              </button>
+              </CopyButton>
               <button className="btn sm" onClick={() => show('')}>
                 {tr('我已保存')}
               </button>
@@ -190,10 +185,10 @@ function Integration({ admin, view, refresh }: { admin: boolean; view: LibraryVi
             <FileText size={18} />
             {tr('同步数据格式')}
           </h2>
-          <button className="btn sm" onClick={() => copy(JSON.stringify(example, null, 2))}>
+          <CopyButton className="btn sm" text={JSON.stringify(example, null, 2)}>
             <Copy size={13} />
             {tr('复制示例')}
-          </button>
+          </CopyButton>
         </div>
         <p>
           {tr('请求和响应使用 application/json。每批最多 100 篇，每篇正文最多 60,000 字。')}

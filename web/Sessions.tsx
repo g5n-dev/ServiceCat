@@ -1,14 +1,24 @@
+import { buildTurns, type Turn } from '../turns'
 import { SessionPicker } from './SessionPicker'
 import { TopicDiagnosis } from './TopicControl'
 import { useWaitingReply } from './delivery'
 import { postWithDeadline, useDelivery } from './delivery'
-import { useVisitState, useVisibleSession, visit, navigateHash } from './navigation'
+import { DashboardFilter, matchesSession, carryFilter, ranges, type Drilldown } from './DashboardFilter'
+import { seedVisitState, useVisitState, useVisibleSession, visit, navigateHash } from './navigation'
 import { useT } from './i18n'
 import { IntentMeteors, EffectSwitch, useIntentEffect } from './IntentMeteors'
 import { ResultCard } from './ResultCard'
 import { AttachmentDraft, AttachmentPicker, encodeFiles } from './Attachments'
 import { getSessionMemory, draftKey, threadKey, type SessionMemory } from './sessionMemory'
-import { useEffect, useLayoutEffect, useSyncExternalStore, useRef, useState, type PointerEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useSyncExternalStore,
+  useRef,
+  useState,
+  type PointerEvent,
+} from 'react'
 import {
   Activity,
   ArrowLeft,
@@ -95,12 +105,21 @@ const stages: Record<string, [string, typeof Activity, string]> = {
   'response.generated': ['生成回复', MessageCircle, 'accent'],
   'runtime.interrupted': ['中断生成', Square, 'red'],
 }
-export function Timeline({ state, session, go }: { session: Session } & Pick<PageProps, 'state' | 'go'>) {
+// undefined follows the live session. null means the requested message has no
+// retained turn, so its inspector must not borrow the latest customer's intent.
+type Inspection = { session: Session; focus?: Turn | null } & Pick<PageProps, 'state' | 'go'>
+export function Timeline({ state, session, go, focus }: Inspection) {
   const tr = useT()
   const [detail, set] = useState<EventRecord>()
-  const events = state.events.filter((e) => e.sessionId === session.id)
+  const events = focus === undefined ? state.events.filter((e) => e.sessionId === session.id) : []
   const latest = events.at(-1)?.traceId
-  const current = events.filter((e) => e.traceId === latest)
+  const current = focus === undefined ? events.filter((e) => e.traceId === latest) : (focus?.events ?? [])
+  const path = 'trace/' + encodeURIComponent(session.id)
+  function openEvents() {
+    const event = focus?.events.at(-1)
+    if (!event) return go('trace', session.id)
+    navigateHash(path + '?event=' + encodeURIComponent(event.id))
+  }
   const start = current[0]?.time || 0
   return (
     <section className="mini-trace">
@@ -111,11 +130,18 @@ export function Timeline({ state, session, go }: { session: Session } & Pick<Pag
         <button
           className="subtle-link"
           aria-label={tr('会话 APM')}
-          onClick={() => navigateHash('trace/' + encodeURIComponent(session.id) + '?view=apm')}
+          disabled={focus === null}
+          onClick={() =>
+            navigateHash(path + '?view=apm' + (focus ? '&turn=' + encodeURIComponent(focus.input.id) : ''))
+          }
         >
           APM
         </button>
-        <button className="subtle-link" onClick={() => go('trace', session.id)}>
+        <button
+          className="subtle-link"
+          disabled={focus !== undefined && !current.length}
+          onClick={openEvents}
+        >
           {tr('查看全部')} <ArrowUpRight size={14} />
         </button>
       </div>
@@ -134,16 +160,20 @@ export function Timeline({ state, session, go }: { session: Session } & Pick<Pag
           </button>
         )
       })}
-      {!current.length && <Empty>{tr('等待交互事件')}</Empty>}
+      {!current.length && <Empty>{tr(focus === undefined ? '等待交互事件' : '没有关联的轮次事件')}</Empty>}
       {detail && <EventDetails event={detail} onClose={() => set(undefined)} />}
     </section>
   )
 }
-export function IntentInfo({ session, state, go }: Pick<PageProps, 'go' | 'state'> & { session: Session }) {
+export function IntentInfo({ session, state, go, focus }: Inspection) {
   const tr = useT()
   const [selected, choose] = useState('')
-  const last = session.intents.findLast((i) => i.status !== 'cancelled' || !!i.messageId)
-  const group = last?.messageId ? session.intents.filter((i) => i.messageId === last.messageId) : []
+  const last =
+    focus === undefined
+      ? session.intents.findLast((i) => i.status !== 'cancelled' || !!i.messageId)
+      : undefined
+  const group =
+    focus?.intents ?? (last?.messageId ? session.intents.filter((i) => i.messageId === last.messageId) : [])
   const current = group.find((i) => i.id === selected) || group[0] || last
   const rate = Math.round((current?.confidence || 0) * 100)
   const [expanded, expand] = useState(false)
@@ -151,7 +181,8 @@ export function IntentInfo({ session, state, go }: Pick<PageProps, 'go' | 'state
     <section className="intent">
       <div className="between">
         <h3>
-          <Target size={17} /> {tr('当前意图')}
+          <Target size={17} />{' '}
+          {focus ? tr('第 {n} 轮意图').replace('{n}', String(focus.ordinal)) : tr('当前意图')}
         </h3>
         {current && <Status value={current.status} />}
       </div>
@@ -191,7 +222,7 @@ export function IntentInfo({ session, state, go }: Pick<PageProps, 'go' | 'state
           <div className="confidence">
             <i style={{ width: rate + '%' }} />
           </div>
-          <TopicDiagnosis live intent={current} rules={state.rules} />
+          <TopicDiagnosis live={focus === undefined} intent={current} rules={state.rules} />
           {Object.entries(current.entities).length > 0 && (
             <div className="parameters">
               <p>{tr('识别参数')}</p>
@@ -218,7 +249,7 @@ export function IntentInfo({ session, state, go }: Pick<PageProps, 'go' | 'state
           )}
         </>
       ) : (
-        <Empty>{tr('等待客户输入')}</Empty>
+        <Empty>{tr(focus === undefined ? '等待客户输入' : '没有关联的意图记录')}</Empty>
       )}
     </section>
   )
@@ -228,15 +259,20 @@ function Inspector({
   state,
   go,
   memory,
-}: { session: Session; memory: SessionMemory } & PageProps) {
+  focus,
+  messageId,
+}: Inspection & { memory: SessionMemory; messageId?: string }) {
   const tr = useT()
-  const [tab, select] = useState(memory.inspectorTab)
+  const [tab, select] = useVisitState(
+    messageId ? 'inspector.focus.tab' : 'inspector.tab',
+    messageId ? 0 : memory.inspectorTab,
+  )
   const panel = useRef<HTMLDivElement>(null)
-  const key = threadKey(s) + ':inspector:' + tab
+  const key = threadKey(s) + ':inspector:' + tab + (messageId ? ':' + messageId : '')
   useLayoutEffect(() => {
     if (panel.current) panel.current.scrollTop = memory.positions.get(key) || 0
-    memory.inspectorTab = tab
-  }, [key, memory, tab])
+    if (!messageId) memory.inspectorTab = tab
+  }, [key, memory, tab, messageId])
   const a = state.agents.find((a) => a.id === s.agentId)
   const model = state.models.find((m) => (a?.modelId ? m.id === a.modelId : m.active && m.kind === 'chat'))
   const jobs = state.tasks.filter((t) => t.sessionId === s.id)
@@ -256,8 +292,8 @@ function Inspector({
       >
         {tab === 0 ? (
           <>
-            <IntentInfo session={s} state={state} go={go} />
-            <Timeline state={state} session={s} go={go} />
+            <IntentInfo session={s} state={state} go={go} focus={focus} />
+            <Timeline state={state} session={s} go={go} focus={focus} />
           </>
         ) : (
           <>
@@ -322,6 +358,7 @@ function Inspector({
 }
 function Conversation({
   s,
+  ordinal,
   props,
   toggle,
   back,
@@ -329,6 +366,7 @@ function Conversation({
   compare,
 }: {
   compare: () => void
+  ordinal?: number
   memory: SessionMemory
   s: Session
   props: PageProps
@@ -542,7 +580,13 @@ function Conversation({
       </div>
       {messageId && (
         <div className="session-context">
-          <span>{list.some((m) => m.id === messageId) ? tr('定位到搜索结果') : tr('未找到此消息')}</span>
+          <span>
+            {ordinal
+              ? tr('已定位到第 {n} 轮').replace('{n}', String(ordinal))
+              : list.some((m) => m.id === messageId)
+                ? tr('定位到搜索结果')
+                : tr('未找到此消息')}
+          </span>
           <button onClick={bottom}>{tr('查看完整会话')}</button>
         </div>
       )}
@@ -989,16 +1033,24 @@ export function Sessions(props: PageProps) {
   const memory = getSessionMemory(tenantPrefix + '|' + props.user?.id)
   useSyncExternalStore(memory.subscribe, memory.snapshot)
   const inbox = useRef<HTMLDivElement>(null)
-  const [first] = useVisitState('inbox.first', memory.first || sorted[0]?.id)
+  const [scope, setScope] = useVisitState<Drilldown | undefined>('dashboard.filter', undefined)
+  const cutoff = scope ? Date.now() - ranges[scope.range] : 0
+  const [first] = useVisitState('inbox.first', (!scope && memory.first) || sorted[0]?.id)
   const initial = state.sessions.find((s) => s.id === (id || first))
   const tab = ['active', 'human', 'ended'].includes(props.sub || '') ? props.sub! : ''
-  const [q, search] = useVisitState('inbox.q', memory.q),
+  const [q, search] = useVisitState('inbox.q', scope ? '' : memory.q),
     [ins, toggle] = useState(memory.inspectorOpen),
     [create, show] = useState(false),
-    [channel, filter] = useVisitState('inbox.channel', memory.channel)
+    [channel, filter] = useVisitState('inbox.channel', scope ? '' : memory.channel)
   const term = q.trim().toLowerCase()
   const list = sorted.filter(
     (s) =>
+      (!scope ||
+        ((scope.interval
+          ? s.createdAt >= scope.interval.from && s.createdAt < scope.interval.to
+          : s.updatedAt >= cutoff) &&
+          matchesSession(s, scope) &&
+          (scope.metric !== 'active' || s.status !== 'ended'))) &&
       (!channel || s.channel === channel) &&
       (!tab || (tab === 'active' ? ['active', 'paused'].includes(s.status) : s.status === tab)) &&
       (!term ||
@@ -1013,6 +1065,16 @@ export function Sessions(props: PageProps) {
   // The compact inbox has no open conversation. Mounting a hidden default
   // conversation would acknowledge messages before the user opens them.
   const s = id ? initial : compact ? undefined : initial && list.includes(initial) ? initial : list[0]
+  const focus = useMemo(() => {
+    const message = props.messageId
+    if (!message || !s) return undefined
+    const turns = buildTurns({
+      sessions: [s],
+      tasks: state.tasks.filter((t) => t.sessionId === s.id),
+      events: state.events.filter((e) => e.sessionId === s.id),
+    })
+    return turns.find((t) => t.input.id === message || t.responses.some((m) => m.id === message)) ?? null
+  }, [props.messageId, s, state.tasks, state.events])
   useVisibleSession(props.visibleSession, s?.id)
   useEffect(() => {
     if (!ins || !s) return
@@ -1030,15 +1092,17 @@ export function Sessions(props: PageProps) {
     return () => window.removeEventListener('keydown', dismiss)
   }, [ins, s?.id])
   useLayoutEffect(() => {
+    memory.inspectorOpen = ins
+    if (scope) return
     memory.channel = channel
     memory.q = q
-    memory.inspectorOpen = ins
     if (!id && s) memory.first = s.id
-  }, [memory, q, tab, ins, channel, id, s?.id])
+  }, [memory, q, tab, ins, channel, id, s?.id, scope])
   useLayoutEffect(() => {
-    if (inbox.current) inbox.current.scrollTop = memory.inboxTop
-  }, [memory, id])
+    if (!scope && inbox.current) inbox.current.scrollTop = memory.inboxTop
+  }, [memory, id, scope])
   function clearFilters() {
+    setScope(undefined)
     search('')
     filter('')
     memory.channel = memory.q = ''
@@ -1119,18 +1183,26 @@ export function Sessions(props: PageProps) {
                 className={key === tab ? 'chosen' : ''}
                 onClick={() => {
                   props.onSub?.(key || 'all')
+                  carryFilter(scope)
                 }}
               >
                 {label}
               </button>
             ))}
           </div>
+          {scope && (
+            <DashboardFilter
+              scope={scope}
+              agent={state.agents.find((a) => a.id === scope.agent)?.name}
+              clear={() => setScope(undefined)}
+            />
+          )}
         </div>
         <div
           className="session-list"
           ref={inbox}
           onScroll={(e) => {
-            if (e.currentTarget.clientHeight) memory.inboxTop = e.currentTarget.scrollTop
+            if (!scope && e.currentTarget.clientHeight) memory.inboxTop = e.currentTarget.scrollTop
           }}
         >
           {s && !list.includes(s) && (
@@ -1146,6 +1218,11 @@ export function Sessions(props: PageProps) {
               onClick={() => {
                 toggle(false)
                 go('sessions', item.id)
+                if (scope) {
+                  carryFilter(scope)
+                  seedVisitState('inbox.q', q)
+                  seedVisitState('inbox.channel', channel)
+                }
               }}
             >
               <span className="face">
@@ -1191,6 +1268,7 @@ export function Sessions(props: PageProps) {
         <>
           <Conversation
             key={draftKey(s)}
+            ordinal={focus?.ordinal}
             memory={memory}
             s={s}
             props={props}
@@ -1207,7 +1285,7 @@ export function Sessions(props: PageProps) {
             >
               <X size={16} />
             </button>
-            <Inspector {...props} memory={memory} session={s} />
+            <Inspector key={props.messageId} {...props} memory={memory} session={s} focus={focus} />
           </aside>
         </>
       ) : (

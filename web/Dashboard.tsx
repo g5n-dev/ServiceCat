@@ -36,13 +36,12 @@ import { estimate } from '../usage'
 import type { Session } from '../shared'
 import { intentRows } from './adminData'
 import { api, ApiError, Modal, toast, type PageProps } from './ui'
-import { useVisitState } from './navigation'
+import { useVisitState, seedVisitState } from './navigation'
 import { useT } from './i18n'
 import './dashboard.css'
 
+import { durations, ranges, carryFilter, type ReportFilter } from './DashboardFilter'
 type Range = DashboardLayout['range']
-export const durations = { hour: '近 1 小时', day: '近 24 小时', week: '近 7 天', month: '近 30 天' }
-export const ranges = { hour: 3600000, day: 86400000, week: 7 * 86400000, month: 30 * 86400000 }
 const info: Record<MetricId, [string, LucideIcon, string]> = {
   active: ['活跃会话', Inbox, '时段内有活动且尚未结束的会话'],
   coverage: ['意图承接率', Target, '已承接意图数 / 有效意图数'],
@@ -63,7 +62,8 @@ type Props = Pick<PageProps, 'state' | 'go' | 'user'> & {
   matching: Session[]
   now: number
   range: Range
-  change: (v: Range) => void
+  change: (v: Range, initial?: boolean) => void
+  filter: ReportFilter
   all: boolean
   tokenLabel: (events: PageProps['state']['events']) => string
 }
@@ -115,7 +115,7 @@ function values({ state, matching, go, now, all, tokenLabel }: Props, range: Ran
       apm,
     ),
     latency: row(duration.n ? duration.p95 + ' ms' : '—', sample(duration.n), apm),
-    tokens: row(successes.length ? tokenLabel(successes) : '—', sample(successes.length), billing),
+    tokens: row(successes.length ? tokenLabel(successes) : '—', sample(successes.length), apm),
     budget: row(percent(cost, budget), budget ? '工作区累计估算' : '未设置预算限制', billing),
     releases: row(pending.length, '工作区当前', () => go('policies', pending[0]?.id, 'release')),
   }
@@ -149,7 +149,7 @@ export function Dashboard(props: Props) {
       .then((next) => {
         if (abort.signal.aborted) return
         set(next)
-        change(next.range)
+        change(next.range, attempt === 0)
         rebase(false)
         if (proposal) {
           const plan = dashboardDraft(next, proposal, role)
@@ -167,6 +167,20 @@ export function Dashboard(props: Props) {
     () => values(props, draft?.range ?? range),
     [props.state, props.matching, props.now, props.all, draft?.range, range],
   )
+  function drill(key: MetricId) {
+    data[key].open()
+    if (key === 'releases' || key === 'budget') return
+    const filter = props.filter
+    if (key === 'coverage' || key === 'missed' || key === 'completion') {
+      seedVisitState('reports.filter', filter)
+      seedVisitState(
+        'insights.initial',
+        key === 'coverage' ? 'all' : key === 'completion' ? 'completed' : 'missed',
+      )
+    } else {
+      carryFilter({ ...filter, metric: key, label: info[key][0] })
+    }
+  }
   const shown = base.metrics.filter((k) => allowed.includes(k))
   function move(index: number, offset: number) {
     if (!draft) return
@@ -250,9 +264,9 @@ export function Dashboard(props: Props) {
         <div className="ad-stats dm-stats" data-size={shown.length}>
           {shown.map((key) => {
             const [name, Icon, meaning] = info[key]
-            const { value, note, open } = data[key]
+            const { value, note } = data[key]
             return (
-              <button data-metric={key} key={key} onClick={open} title={tr(meaning)}>
+              <button data-metric={key} key={key} onClick={() => drill(key)} title={tr(meaning)}>
                 <span>
                   <Icon size={15} />
                   {tr(name)}

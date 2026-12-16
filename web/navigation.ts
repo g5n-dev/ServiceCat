@@ -82,6 +82,10 @@ export function navigateHash(hash: string, replace = false, newVisit = false) {
   window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: location.href }))
 }
 
+export function openMessage(sessionId: string, messageId: string) {
+  navigateHash('sessions/' + encodeURIComponent(sessionId) + '?message=' + encodeURIComponent(messageId))
+}
+
 export function useRestorePosition(key: string) {
   useLayoutEffect(() => {
     const { top, rail } = visit() ?? {}

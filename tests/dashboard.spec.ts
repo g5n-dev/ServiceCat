@@ -164,6 +164,16 @@ test('工作台模型建议先预览，保存后按真实记录展示 Token，�
     await expect(page.locator('.ad-quality button').filter({ hasText: '会话内 Token 用量' })).toContainText(
       '—',
     )
+    await page.locator('[data-metric=tokens]').click()
+    await expect(page.locator('.dm-scope')).toContainText('模型 Token 用量')
+    await expect(page.locator('.sap-call')).toHaveCount(1)
+    await expect(page.locator('.sap-volume b')).toHaveText('22 Token')
+    await page.goBack()
+    await page.locator('.ad-quality button').filter({ hasText: '会话内 Token 用量' }).click()
+    await expect(page.locator('.dm-scope')).toContainText('会话内 Token 用量')
+    await expect(page.locator('.sap-call')).toHaveCount(0)
+    await page.locator('.dm-scope button').click()
+    await expect(page.locator('.sap-volume b')).toHaveText('22 Token')
   } finally {
     server.closeAllConnections()
     server.close()

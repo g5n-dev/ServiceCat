@@ -21,7 +21,7 @@ import {
   Truck,
   Volume2,
 } from 'lucide-react'
-import { action, api, Avatar, failed, format, Modal, stamp } from './ui'
+import { action, api, ApiError, Avatar, failed, format, Modal, stamp } from './ui'
 import type { Identity } from './workspaceIdentity'
 import type { Session } from '../shared'
 import type { PublicVoice } from '../workspaceContracts'
@@ -30,7 +30,7 @@ import { SoundField } from './SoundField'
 import './customer.css'
 
 type CustomerProps = Identity<{ sessions: Session[]; voice: PublicVoice }>
-type Draft = { text: string; files: File[]; clientMessageId: string }
+type Draft = { text: string; files: File[]; clientMessageId: string; forHuman?: boolean }
 type Operation = { key: string; creating: boolean; kind: 'messages' | 'voice' | 'takeover' | 'end' }
 
 // Match the workspace navigation cache. Limit only disposable navigation
@@ -50,6 +50,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   // Drafts are local to this signed-in customer. The empty key holds the
   // composer before the first server conversation has been created.
   const [drafts, edit] = useState<Record<string, Draft>>({})
+  const [confirmDraft, setConfirmDraft] = useState<string>()
   const deliver = useDelivery(state.sessions)
   const draft = drafts[key]
   const text = draft?.text || ''
@@ -92,12 +93,25 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   const working = pending.some((op) => op.key === key && op.kind === 'messages')
   const navigating = leaving || joining || pending.some((op) => op.creating || op.kind === 'voice')
   const locked = navigating || pending.some((op) => op.key === key)
+  // A confirmed message only needs its original receipt, even after a handoff
+  // or closure. Never move it into a new conversation for a retry.
+  const delivered =
+    draft &&
+    s &&
+    (s.status === 'ended' || (draft.forHuman && s.status === 'active')) &&
+    s.messages.some((m) => m.role === 'user' && m.clientMessageId === draft.clientMessageId)
+  const changedRecipient =
+    draft?.forHuman && !delivered && !locked && (s?.status === 'active' || s?.status === 'ended')
+  useEffect(() => {
+    if (!changedRecipient) setConfirmDraft(undefined)
+  }, [changedRecipient])
   function write(text: string, files: File[]) {
     if (locked) return
     const clientMessageId = crypto.randomUUID()
     edit((old) => {
       const next = { ...old }
-      if (text || files.length) next[key] = { text, files, clientMessageId }
+      if (text || files.length)
+        next[key] = { text, files, clientMessageId, forHuman: old[key]?.forHuman || s?.status === 'human' }
       else delete next[key]
       return next
     })
@@ -131,12 +145,8 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
       )
     )
       return
-    // A lost acknowledgement may be followed by the agent closing the chat.
-    // Retry against the original receipt instead of sending to a new chat.
-    const delivered =
-      s?.status === 'ended' &&
-      draft &&
-      s.messages.some((m) => m.role === 'user' && m.clientMessageId === draft.clientMessageId)
+    // Bind the send to the recipient the customer saw, before any upload.
+    const expectedStatus = s?.status === 'human' ? 'human' : 'active'
     const op: Operation = { kind, key, creating: !active && !(delivered && outgoing === draft) }
     const originEntry = entry.current
     inflight.current.add(op)
@@ -184,6 +194,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
         const reading = positions.current.get(op.key)
         await deliver(op.key, {
           role: 'user',
+          expectedStatus,
           text: outgoing.text,
           clientMessageId: outgoing.clientMessageId,
           attachments,
@@ -198,11 +209,32 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
           delete next[origin]
           return next
         })
-      } else await postWithDeadline('/sessions/' + op.key + '/' + kind, {})
+      } else {
+        // The customer may type or attach files before choosing a person.
+        if (kind === 'takeover' && draft && !delivered)
+          edit((old) =>
+            old[op.key]?.clientMessageId === draft.clientMessageId
+              ? { ...old, [op.key]: { ...draft, forHuman: true } }
+              : old,
+          )
+        await postWithDeadline('/sessions/' + op.key + '/' + kind, {})
+      }
     } catch (e) {
       if (!inflight.current.has(op)) return
-      if (outgoing) edit((old) => (old[op.key] ? old : { ...old, [op.key]: outgoing }))
-      failed(e)
+      if (outgoing)
+        edit((old) => {
+          const prior = old[op.key]
+          if (prior && prior.clientMessageId !== outgoing.clientMessageId) return old
+          return { ...old, [op.key]: { ...outgoing, forHuman: outgoing.forHuman || s?.status === 'human' } }
+        })
+      if (
+        outgoing &&
+        e instanceof ApiError &&
+        e.status === 409 &&
+        e.message === '会话状态已变化，请核对发送身份后重试'
+      )
+        failed(new Error('接待状态已变化，消息未发送。请确认接待方式后重试。'))
+      else failed(e)
     } finally {
       inflight.current.delete(op)
       refresh()
@@ -210,7 +242,9 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   }
   function send(value: string, mode: 'text' | 'speech' | 'quick' = 'quick', speechId?: string) {
     if (mode === 'text') {
-      if (draft && (text.trim() || files.length)) void run('messages', draft)
+      if (!draft || (!text.trim() && !files.length)) return
+      if (changedRecipient) setConfirmDraft(draft.clientMessageId)
+      else void run('messages', draft)
     } else if (value.trim() && (mode === 'speech' || (!draft && !locked))) {
       void run(
         'messages',
@@ -261,6 +295,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   function switchTo(id = '', pointer?: string) {
     rememberPosition()
     stop()
+    setConfirmDraft(undefined)
     show(false)
     if (pointer) entry.current = pointer
     else if (key !== id) markVisit(id)
@@ -467,6 +502,11 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
             )}
           </div>
           {s?.status === 'paused' && <p className="portal-paused">{tr('接待已暂停')}</p>}
+          {changedRecipient && (
+            <p className="portal-paused" role="alert">
+              {s.status === 'ended' ? tr('本次咨询已结束，草稿已保留。') : tr('已切回智能客服，草稿已保留。')}
+            </p>
+          )}
           <AttachmentDraft files={files} change={attach} disabled={locked} />
           <form
             onSubmit={(e) => {
@@ -493,6 +533,41 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
             </button>
           </form>
         </footer>
+      )}
+      {changedRecipient && confirmDraft === draft.clientMessageId && (
+        <Modal title={tr('确认发送对象')} width={430} onClose={() => setConfirmDraft(undefined)}>
+          <div className="form">
+            <p>
+              {s.status === 'ended' && tr('继续将开启新咨询。')}
+              {files.length
+                ? tr('重新转人工会保留草稿和附件。选择智能客服会立即发送消息和附件。')
+                : tr('重新转人工会保留草稿。选择智能客服会立即发送消息。')}
+            </p>
+            <div className="portal-recipient-actions">
+              <button className="btn" onClick={() => setConfirmDraft(undefined)}>
+                {tr('取消')}
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  setConfirmDraft(undefined)
+                  void run('messages', draft)
+                }}
+              >
+                {tr('发给智能客服')}
+              </button>
+              <button
+                className="btn primary"
+                onClick={() => {
+                  setConfirmDraft(undefined)
+                  void run('takeover')
+                }}
+              >
+                {tr('重新转人工')}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
       {history && (
         <Modal title={tr('我的咨询')} onClose={() => show(false)}>
