@@ -1,0 +1,705 @@
+import { useState, useMemo, useEffect, useRef } from 'react'
+import {
+  ArrowRight,
+  Plus,
+  Check,
+  MessagesSquare,
+  Database,
+  WandSparkles,
+  PenLine,
+  ArrowUpRight,
+} from 'lucide-react'
+import { buildTurns, type Turn } from '../turns'
+import {
+  changeTrajectorySteps,
+  trainingRows,
+  trainingInputSchema,
+  trainingSteps,
+  type TrainingLabel,
+  type TrainingKind,
+  type TrainingBoard,
+  type TrainingInput,
+  type TrainingRecord,
+  type TrainingSource,
+  type TrainingRef,
+} from '../training'
+import { TrainingFields } from './TrainingFields'
+import { TrainingLibrary } from './TrainingLibrary'
+import {
+  answerOf,
+  example,
+  kindKeys,
+  kinds,
+  scopes,
+  reviewError,
+  sameSource,
+  sourceOf,
+  sourceScope,
+} from './trainingDraft'
+import { api, Modal, toast, type PageProps } from './ui'
+import { currentDraft, useVisitState } from './navigation'
+import { useT } from './i18n'
+import './training-desk.css'
+
+type Draft = { input: TrainingInput; previous: TrainingRef | null; dirty: boolean; sampled: boolean }
+type Sample = { policy: string; rolloutId: string; responses: string[] }
+function TurnPicker({
+  turns,
+  choose,
+  close,
+}: {
+  turns: Turn[]
+  choose: (t: Turn) => void
+  close: () => void
+}) {
+  const tr = useT()
+  const [term, search] = useState('')
+  const [max, increase] = useState(40)
+  const rows = turns.filter((t) =>
+    [t.session.name, t.session.id, t.input.text].join(' ').toLowerCase().includes(term.trim().toLowerCase()),
+  )
+  return (
+    <Modal title={tr('选择会话轮次')} width={680} onClose={close}>
+      <div className="ta-pop">
+        <input
+          type="search"
+          data-initial-focus
+          aria-label={tr('搜索会话或原话')}
+          placeholder={tr('搜索会话或原话')}
+          value={term}
+          onChange={(e) => {
+            increase(40)
+            search(e.target.value)
+          }}
+        />
+        {!rows.length && <p>{tr('没有匹配的完整文字轮次')}</p>}
+        {rows.slice(0, max).map((t) => (
+          <button key={t.session.id + ':' + t.input.id} className="ta-turn" onClick={() => choose(t)}>
+            <small>
+              {tr(scopes[sourceScope(t)])} · {t.session.name} · {tr('轮次')} {t.ordinal}
+            </small>
+            <strong>{t.input.text.slice(0, 160)}</strong>
+            <small>{answerOf(t).slice(0, 120)}</small>
+          </button>
+        ))}
+        {rows.length > max && (
+          <button className="btn" onClick={() => increase(max + 40)}>
+            {tr('加载更多')}
+          </button>
+        )}
+      </div>
+    </Modal>
+  )
+}
+export default function TrainingDesk({ state, user, go }: PageProps) {
+  const tr = useT()
+  const [board, receive] = useState<TrainingBoard>()
+  const [nonce, refresh] = useState(0)
+  const [listError, report] = useState('')
+  const [library, toggle] = useVisitState('training.library', false)
+  const [busy, wait] = useState(false)
+  const [error, warn] = useState('')
+  const [picker, pick] = useState(false)
+  const [sampling, configure] = useState(false)
+  const [model, setModel] = useState('')
+  const [count, setCount] = useState(4)
+  const [discard, confirm] = useState<() => void>()
+  const pending = useRef<AbortController | null>(null)
+  const form = useRef<HTMLFormElement>(null)
+  const [key, reset] = useState(0)
+  const turns = useMemo(
+    () =>
+      buildTurns({ sessions: state.sessions, tasks: [], events: [] }).filter(
+        (t) =>
+          t.input.text.trim() &&
+          !t.input.streaming &&
+          t.session.pendingReply?.turnId !== t.input.id &&
+          !t.responses.some((r) => r.streaming),
+      ),
+    [state.sessions],
+  )
+  const resolve = (ref?: TrainingSource) =>
+    ref ? turns.find((t) => t.session.id === ref.sessionId && t.input.id === ref.messageId) : undefined
+  function empty(kind: TrainingKind, t?: Turn, text = ''): Draft {
+    const prompt = t?.input.text.trim() || text
+    return {
+      input: { ...(t && { source: sourceOf(t) }), prompt, note: '', label: example(kind, prompt, t, tr) },
+      previous: null,
+      dirty: false,
+      sampled: false,
+    }
+  }
+  const [draft, edit] = useVisitState<Draft>('training.editor', () => {
+    const source = currentDraft<TrainingSource>('training.source')
+    const pair = currentDraft<TrainingInput>('training.pair')
+    if (pair) return { input: pair, previous: null, dirty: true, sampled: false }
+    const value = empty('sft', resolve(source))
+    if (source) value.input.source = source
+    return value
+  })
+  const { input, previous, dirty, sampled } = draft
+  const { source, prompt, label } = input
+  const kind = label.kind
+  const turn = resolve(source)
+  const original = answerOf(turn)
+  const [name, method, help, format] = kinds[kind]
+  const missing = !!source && (!turn || turn.input.text.trim() !== prompt)
+  const ending = label.kind === 'trajectory' ? label.endMessageId : undefined
+  const endpoints = useMemo(
+    () =>
+      kind === 'trajectory' && turn
+        ? turns
+            .filter((t) => t.session.id === turn.session.id && t.ordinal > turn.ordinal)
+            .sort((a, b) => a.ordinal - b.ordinal)
+        : [],
+    [turns, kind, turn],
+  )
+  function setEnding(endMessageId?: string) {
+    if (!turn) return
+    if (label.kind !== 'trajectory') return
+    const { endMessageId: _end, ...next } = changeTrajectorySteps(
+      label,
+      trainingSteps(turn.session, turn.input.id, endMessageId),
+    )
+    patch({ label: { ...next, ...(endMessageId && { endMessageId }) } })
+  }
+  const trajectoryStale =
+    !!turn &&
+    label.kind === 'trajectory' &&
+    JSON.stringify(trainingSteps(turn.session, turn.input.id, ending)) !== JSON.stringify(label.steps)
+  const reward = kind === 'ppo' || kind === 'grpo'
+  const activeModels = state.models.filter((m) => m.kind === 'chat' && m.active)
+  const selected = activeModels.find((m) => m.id === model) || activeModels[0]
+  const requests = kind === 'ppo' ? 1 : count
+  const myRows = useMemo(
+    () => board?.rows.filter((row) => row.reviewer === user?.id) || [],
+    [board, user?.id],
+  )
+  const saved =
+    source && !reward ? myRows.find((r) => sameSource(source, r.source) && r.kind === kind) : undefined
+  const next = useMemo(() => {
+    if (!turn || kind === 'trajectory') return
+    const done = new Set(
+      myRows
+        .filter((r) => r.kind === kind && r.source?.sessionId === turn.session.id)
+        .map((r) => r.source!.messageId),
+    )
+    let nearest: Turn | undefined
+    for (const t of turns) {
+      if (
+        t.session.id === turn.session.id &&
+        t.ordinal > turn.ordinal &&
+        (!nearest || nearest.ordinal > t.ordinal) &&
+        !done.has(t.input.id)
+      )
+        nearest = t
+    }
+    return nearest
+  }, [myRows, turns, kind, turn])
+  const invalid =
+    source && label.kind === 'trajectory' && !label.steps.length
+      ? '轨迹过长、存在交错回复或尚未完成，请重新选择起始轮次。'
+      : reviewError(input)
+  const rows = invalid ? [] : trainingRows(input, format)
+  const reload = () => refresh((n) => n + 1)
+  useEffect(() => {
+    const c = new AbortController()
+    report('')
+    api<TrainingBoard>('/training', undefined, 'GET', c.signal)
+      .then((b) => {
+        if (!c.signal.aborted) receive(b)
+      })
+      .catch((e) => {
+        if (!c.signal.aborted) report(e.message)
+      })
+    return () => c.abort()
+  }, [nonce])
+  useEffect(() => () => pending.current?.abort(), [])
+  function setDraft(value: Draft) {
+    warn('')
+    edit(value)
+    reset((n) => n + 1)
+  }
+  function replace(action: () => void) {
+    if (busy) return
+    if (dirty) confirm(() => action)
+    else action()
+  }
+  function patch(change: Partial<TrainingInput>) {
+    warn('')
+    edit({ ...draft, dirty: true, input: { ...input, ...change } })
+  }
+  function changePrompt(text: string) {
+    if (label.kind === 'trajectory')
+      patch({
+        prompt: text,
+        label: changeTrajectorySteps(
+          label,
+          label.steps.map((s, i) => (i ? s : { ...s, text })),
+        ),
+      })
+    else patch({ prompt: text })
+  }
+  function changeKind(k: TrainingKind) {
+    if (k === kind) return
+    replace(() => setDraft(empty(k, turn, source ? '' : prompt)))
+  }
+  function load(row: TrainingRecord) {
+    const { id, revision, source, prompt, label, note } = row
+    setDraft({
+      input: { ...(source && { source }), prompt, label, note },
+      previous: { id, revision },
+      dirty: false,
+      sampled: label.kind === 'ppo' || label.kind === 'grpo',
+    })
+    toggle(false)
+  }
+  async function request<T>(fn: (signal: AbortSignal) => Promise<T>, success: (value: T) => void) {
+    if (pending.current) return
+    const c = new AbortController()
+    pending.current = c
+    wait(true)
+    warn('')
+    try {
+      const v = await fn(c.signal)
+      if (!c.signal.aborted) success(v)
+    } catch (e) {
+      if (!c.signal.aborted) warn(e instanceof Error ? e.message : '操作失败')
+    } finally {
+      if (pending.current === c) {
+        pending.current = null
+        wait(false)
+      }
+    }
+  }
+  function save(advance = false) {
+    if (missing || busy || trajectoryStale) return
+    if (invalid) {
+      warn(invalid)
+      // An incomplete review might belong to a different turn than the one
+      // in view. Open that turn before focusing its missing field.
+      const incomplete = form.current?.querySelector<HTMLButtonElement>('button[data-incomplete="true"]')
+      incomplete?.click()
+      requestAnimationFrame(() => {
+        const field =
+          form.current?.querySelector<HTMLElement>(
+            'input:invalid,textarea:invalid,select:invalid,[aria-invalid="true"]',
+          ) ?? incomplete
+        field?.focus({ preventScroll: true })
+        field?.scrollIntoView({ block: 'center' })
+      })
+      return
+    }
+    const cleaned = trainingInputSchema.parse(input)
+    void request(
+      (signal) => api<TrainingRecord>('/training', { input: cleaned, previous }, 'POST', signal),
+      (row) => {
+        toast(tr('标注已保存'))
+        const { label: _label, prompt: _prompt, note: _note, ...meta } = row
+        receive(
+          (current) =>
+            current && { ...current, rows: [meta, ...current.rows.filter((r) => r.id !== row.id)] },
+        )
+        if (advance && next) setDraft(empty(kind, next))
+        else load(row)
+        reload()
+      },
+    )
+  }
+  function sample() {
+    if (!selected) return
+    void request(
+      (signal) =>
+        api<Sample>('/training/sample', { prompt, modelId: selected.id, count: requests }, 'POST', signal),
+      (result) => {
+        const { policy, rolloutId, responses } = result
+        const nextLabel: TrainingLabel =
+          kind === 'ppo'
+            ? { kind, policy, rolloutId, response: responses[0], reward: NaN }
+            : {
+                kind: 'grpo',
+                policy,
+                rolloutId,
+                responses: responses.map((response) => ({ response, reward: NaN })),
+              }
+        setDraft({
+          input: { ...input, prompt: prompt.trim(), label: nextLabel },
+          dirty: true,
+          sampled: true,
+          previous: null,
+        })
+        configure(false)
+      },
+    )
+  }
+  const cancelSample = () => {
+    pending.current?.abort()
+    configure(false)
+    warn('')
+  }
+  const locked = !!source || sampled
+  return (
+    <div className="page ta-page">
+      <header className="page-head">
+        <div>
+          <h1>{tr('训练标注')}</h1>
+          <p>{tr('保存监督答案、偏好与奖励，按训练目标导出 JSONL。此处不更新模型参数。')}</p>
+        </div>
+        <div className="ta-row">
+          {!library && (
+            <button className="btn" disabled={busy} onClick={() => replace(() => setDraft(empty(kind)))}>
+              <Plus size={15} />
+              {tr('新建标注')}
+            </button>
+          )}
+          <button
+            className="btn primary"
+            disabled={busy || !board}
+            onClick={() => {
+              if (!library) reload()
+              toggle(!library)
+            }}
+          >
+            {library ? <PenLine size={15} /> : <Database size={15} />}
+            {tr(library ? '返回标注' : user?.role === 'admin' ? '记录与导出' : '标注记录')}
+            {!library && board ? ' · ' + board.rows.length : ''}
+          </button>
+        </div>
+      </header>
+      {listError && (
+        <p role="alert" className="ta-error">
+          {tr(listError)}{' '}
+          <button className="btn sm" onClick={reload}>
+            {tr('重试')}
+          </button>
+        </p>
+      )}
+      {library && board ? (
+        <TrainingLibrary
+          key={nonce}
+          board={board}
+          user={user}
+          reload={reload}
+          onEdit={(row) => replace(() => load(row))}
+          onRemoved={(id) => {
+            if (id === previous?.id) setDraft(dirty ? { ...draft, previous: null } : empty(kind))
+            receive({ ...board, rows: board.rows.filter((row) => row.id !== id) })
+          }}
+        />
+      ) : (
+        <div className="ta-layout">
+          <aside className="panel ta-modes">
+            <div className="ta-row ta-between">
+              <b>{tr('标注方式')}</b>
+              <small>
+                {tr('我的标注')} · {myRows.length}
+              </small>
+            </div>
+            {kindKeys.map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={kind === k}
+                disabled={busy}
+                onClick={() => changeKind(k)}
+              >
+                <span>
+                  <b>{tr(kinds[k][0])}</b>
+                  <small>{kinds[k][1]}</small>
+                </span>
+                <small>{myRows.filter((r) => r.kind === k).length}</small>
+              </button>
+            ))}
+          </aside>
+          <form
+            ref={form}
+            className="panel ta-form"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault()
+              save()
+            }}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                save(!!next)
+              }
+            }}
+          >
+            <div className="ta-row ta-between">
+              <h2>
+                {tr(name)}{' '}
+                <small>
+                  {method}
+                  {previous ? ' · v' + previous.revision : ''}
+                </small>
+              </h2>
+              <button className="btn sm" type="button" disabled={busy} onClick={() => pick(true)}>
+                <MessagesSquare size={15} />
+                {tr('选择会话轮次')}
+              </button>
+            </div>
+            <p>{tr(help)}</p>
+            <fieldset className="ta-body" disabled={busy}>
+              <div className="ta-row ta-between">
+                <label htmlFor="ta-prompt">
+                  <b>{tr('客户原话')} · Prompt</b>
+                </label>
+                {turn ? (
+                  <button
+                    type="button"
+                    className="tm-related"
+                    onClick={() => go('quality', turn.input.id, 'metrics')}
+                  >
+                    {tr(scopes[sourceScope(turn)])} · {turn.session.name} · {tr('轮次')} {turn.ordinal}
+                    <ArrowUpRight size={13} />
+                  </button>
+                ) : (
+                  <small>{tr(source ? '来源失效' : '手动录入')}</small>
+                )}
+              </div>
+              <textarea
+                id="ta-prompt"
+                rows={2}
+                required
+                maxLength={12000}
+                placeholder={tr('输入原话，或从会话中选择一轮')}
+                readOnly={locked}
+                value={prompt}
+                onChange={(e) => changePrompt(e.target.value)}
+              />
+              {missing && (
+                <div role="alert" className="ta-error">
+                  {tr('来源轮次不可用，请重新选择。')}
+                </div>
+              )}
+              {saved && !previous && (
+                <div className="ta-row ta-hint">
+                  {tr('你已标注过这一轮。')}
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() =>
+                      replace(
+                        () =>
+                          void request(
+                            (signal) =>
+                              api<TrainingRecord>('/training/' + saved.id, undefined, 'GET', signal),
+                            load,
+                          ),
+                      )
+                    }
+                  >
+                    {tr('修订标注')}
+                  </button>
+                </div>
+              )}
+              {original && kind === 'sft' && (
+                <div className="ta-hint">
+                  <div className="ta-row ta-between">
+                    <b>{tr('原回复')}</b>
+                    <button
+                      type="button"
+                      className="tm-related"
+                      onClick={() => patch({ label: { kind: 'sft', response: original } })}
+                    >
+                      {tr('采用原回复')}
+                    </button>
+                  </div>
+                  <div className="ta-original">{original}</div>
+                </div>
+              )}
+              {reward && !previous && (
+                <div className="ta-row ta-hint">
+                  <button
+                    type="button"
+                    className="btn sm"
+                    disabled={!prompt.trim() || missing}
+                    onClick={() => {
+                      warn('')
+                      configure(true)
+                    }}
+                  >
+                    <WandSparkles size={14} />
+                    {tr(sampled ? '重新采样' : '模型采样')}
+                  </button>
+                  {sampled && (
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() => replace(() => setDraft(empty(kind, turn, prompt)))}
+                    >
+                      {tr('改为手动录入')}
+                    </button>
+                  )}
+                  <small>{tr('也可填写外部模型的真实采样记录。')}</small>
+                </div>
+              )}
+              {kind === 'trajectory' && turn && (
+                <label className="ta-note">
+                  {tr('结束轮次')}
+                  <select value={ending || ''} onChange={(e) => setEnding(e.target.value)}>
+                    <option value="">{tr('至会话末尾')}</option>
+                    {ending && !endpoints.some((t) => t.input.id === ending) && (
+                      <option value={ending} disabled>
+                        {tr('来源失效')}
+                      </option>
+                    )}
+                    {endpoints.map((t) => (
+                      <option key={t.input.id} value={t.input.id}>
+                        {tr('轮次')} {t.ordinal} · {t.input.text.slice(0, 45)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {trajectoryStale && turn && (
+                <div className="ta-row ta-hint">
+                  {tr('轨迹已更新，请重新核对。')}
+                  <button className="btn sm" type="button" onClick={() => setEnding(ending)}>
+                    {tr('更新轨迹')}
+                  </button>
+                </div>
+              )}
+              <TrainingFields
+                key={key}
+                label={label}
+                lockedRollout={sampled}
+                lockedSteps={!!source}
+                onChange={(v) => patch({ label: v })}
+              />
+              {kind === 'trajectory' && !!source && invalid && <small>{tr(invalid)}</small>}
+              <label className="ta-note">
+                {tr('标注理由（选填）')}
+                <textarea
+                  rows={2}
+                  maxLength={1000}
+                  value={input.note}
+                  onChange={(e) => patch({ note: e.target.value })}
+                />
+              </label>
+              {!invalid && (
+                <details className="ta-hint">
+                  <summary>
+                    {tr('数据预览')} · {tr(kinds[kind][1])} ·{' '}
+                    {kind === 'listwise'
+                      ? (label.responses.length * (label.responses.length - 1)) / 2 + ' ' + tr('个偏好对')
+                      : rows.length + ' ' + tr('行')}
+                  </summary>
+                  <pre>
+                    {rows.length
+                      ? JSON.stringify(rows[0], null, 2)
+                      : tr('该判断只保留原始标注，不生成偏好对。')}
+                  </pre>
+                </details>
+              )}
+            </fieldset>
+            <div className="ta-row ta-foot">
+              {error && !sampling && (
+                <div className="ta-error" role="alert">
+                  {tr(error)}
+                </div>
+              )}
+              <small>{tr(dirty ? '未保存' : '当前标注')} · Ctrl / ⌘ + Enter</small>
+              {next && (
+                <button
+                  className="btn"
+                  type="button"
+                  disabled={busy || missing || trajectoryStale}
+                  onClick={() => save(true)}
+                >
+                  {tr('保存并下一轮')}
+                  <ArrowRight size={14} />
+                </button>
+              )}
+              <button type="submit" className="btn primary" disabled={busy || missing || trajectoryStale}>
+                <Check size={15} />
+                {tr(previous ? '保存修订' : '保存标注')}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {picker && (
+        <TurnPicker
+          turns={turns}
+          close={() => pick(false)}
+          choose={(t) => {
+            pick(false)
+            replace(() => setDraft(empty(kind, t)))
+          }}
+        />
+      )}
+      {discard && (
+        <Modal title={tr('放弃未保存的标注？')} onClose={() => confirm(undefined)}>
+          <div className="ta-pop">
+            <div className="ta-row ta-actions">
+              <button className="btn" onClick={() => confirm(undefined)}>
+                {tr('继续编辑')}
+              </button>
+              <button
+                className="btn danger"
+                onClick={() => {
+                  confirm(undefined)
+                  discard()
+                }}
+              >
+                {tr('放弃更改')}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {sampling && (
+        <Modal title={tr('模型采样')} onClose={cancelSample}>
+          <div className="ta-pop">
+            <p>
+              {tr('仅将当前原话发送至所选模型。采样会替换现有候选和分数，可能产生费用。不会调用业务工具。')}
+            </p>
+            <blockquote>{prompt}</blockquote>
+            {selected ? (
+              <>
+                <label>
+                  {tr('对话模型')}
+                  <select value={selected.id} disabled={busy} onChange={(e) => setModel(e.target.value)}>
+                    {activeModels.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name} · {m.model}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {kind === 'grpo' && (
+                  <label>
+                    {tr('采样数量')}
+                    <select disabled={busy} value={count} onChange={(e) => setCount(Number(e.target.value))}>
+                      {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                        <option key={n}>{n}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <small>{tr('每次最多 512 个输出 Token，候选可能相同。失败不会自动重试。')}</small>
+                <button className="btn primary" disabled={busy} onClick={sample}>
+                  {tr(busy ? '正在采样…' : '确认采样')} · {requests} {tr('次')}
+                </button>
+              </>
+            ) : (
+              <p>{tr('请选择已启用的对话模型')}</p>
+            )}
+            {busy && (
+              <button className="btn" onClick={cancelSample}>
+                {tr('停止采样')}
+              </button>
+            )}
+            {error && (
+              <p className="ta-error" role="alert">
+                {tr(error)}
+              </p>
+            )}
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}

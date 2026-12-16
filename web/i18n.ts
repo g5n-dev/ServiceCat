@@ -1,3 +1,6 @@
+import trajectoryReview from './locales/trajectoryReview'
+import training from './locales/training'
+import trainingFields from './locales/trainingFields'
 import receiptReview from './locales/receiptReview'
 import approvalDag from './locales/approvalDag'
 import deskMonitor from './locales/deskMonitor'
@@ -101,6 +104,9 @@ const english: Record<string, string> = {
   目标智能体样本: 'Target agent samples',
   ...observability,
   ...abResults,
+  ...training,
+  ...trainingFields,
+  ...trajectoryReview,
 }
 const identity = (message: string) => message
 const translate = (message: string) => {

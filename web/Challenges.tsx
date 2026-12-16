@@ -122,6 +122,9 @@ function Lobby({ state, go, user }: PageProps) {
           </button>
           {manage && (
             <>
+              <button className="btn" onClick={() => go('quality', undefined, 'training')}>
+                <Target size={15} /> {tr('训练标注')}
+              </button>
               <button className="btn" onClick={() => showDelivery(true)}>
                 <BellRing size={15} />
                 {tr('卡片通知')}

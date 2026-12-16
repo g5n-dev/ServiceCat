@@ -1,0 +1,192 @@
+/* Reuse the page container. A nested inline-size container can collapse in
+   Chromium when validation inserts the neighboring preview details element. */
+.tf-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tf-fields small {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.tf-fields [readonly] {
+  background: var(--soft);
+  color: var(--secondary);
+}
+.tf-fields .tf-error {
+  color: var(--red);
+}
+.tf-fields textarea {
+  width: 100%;
+  min-height: 66px;
+  resize: vertical;
+  field-sizing: content;
+  max-height: max(180px, 42vh);
+}
+.tf-fields .tf-answer textarea {
+  min-height: 94px;
+}
+.tf-fields textarea[rows='5'] {
+  min-height: 136px;
+}
+.tf-bar,
+.tf-score label,
+.tf-tools,
+.tf-reward,
+.tf-score span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tf-bar,
+.tf-score label {
+  justify-content: space-between;
+}
+.tf-tools {
+  gap: 4px;
+}
+.tf-tools .btn + .btn {
+  margin-inline-start: 4px;
+}
+.tf-fields .tf-remove:not(:disabled):hover {
+  color: var(--red);
+}
+.tf-answer,
+.tf-pair section,
+.tf-step,
+.tf-card,
+.tf-score {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.tf-source,
+.tf-pair {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tf-pair section,
+.tf-card {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.tf-pair section {
+  grid-template-rows: 1fr auto;
+}
+.tf-pair .tf-answer {
+  grid-template-rows: auto 1fr;
+}
+.tf-pair .tf-preferred {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.tf-fields .tf-option[aria-pressed='true'] {
+  background: var(--primary, var(--accent));
+  color: white;
+  border-color: var(--primary, var(--accent));
+}
+.tf-pair > .tf-tools,
+.tf-pair > small {
+  grid-column: 1 / -1;
+  justify-content: center;
+  text-align: center;
+}
+.tf-order {
+  color: var(--accent);
+  font-size: 12px;
+}
+.tf-index {
+  display: inline-grid;
+  place-items: center;
+  background: var(--tint);
+  color: var(--accent);
+  font: 600 12px var(--mono);
+  min-width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  margin-inline-end: 6px;
+}
+.tf-score {
+  padding: 12px 14px;
+  background: var(--soft);
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.tf-score input[type='number'] {
+  width: 79px;
+}
+.tf-score input[type='range'] {
+  width: 100%;
+  margin-inline: 0;
+  height: 20px;
+  cursor: pointer;
+}
+.tf-reward input[type='number'] {
+  width: 132px;
+  max-width: 100%;
+}
+.tf-dimension {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.tf-dimension input[aria-invalid='true'] {
+  border-color: var(--red);
+}
+.tf-marks {
+  display: flex;
+  gap: 4px;
+}
+.tf-marks button {
+  flex: 1;
+  min-width: 34px;
+  height: 34px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-weight: 650;
+}
+.tf-marks button:not(:disabled):hover {
+  border-color: var(--accent);
+}
+.tf-step {
+  border-inline-start: 2px solid var(--line);
+  padding-inline-start: 12px;
+}
+.tf-step select {
+  font-size: 12px;
+  padding: 6px 10px;
+  max-width: 100%;
+}
+.tf-read {
+  white-space: pre-wrap;
+  color: var(--secondary);
+  line-height: 1.7;
+}
+@container training (max-width: 512px) {
+  .tf-source,
+  .tf-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tf-pair textarea[rows='5'] {
+    min-height: 90px;
+  }
+  .tf-dimension {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .tf-marks {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .tf-marks button {
+    min-width: 0;
+    height: 38px;
+  }
+}

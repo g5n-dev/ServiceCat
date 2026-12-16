@@ -91,6 +91,7 @@ const QualityAutomation = lazy(() =>
   import('./QualityAutomation').then((x) => ({ default: x.QualityAutomation })),
 )
 const Challenges = lazy(() => import('./Challenges').then((x) => ({ default: x.Challenges })))
+const TrainingDesk = lazy(() => import('./TrainingDesk'))
 const TurnMetrics = lazy(() => import('./TurnMetrics').then((x) => ({ default: x.TurnMetrics })))
 const SystemObservability = lazy(() => import('./SystemObservability'))
 const ABExperiment = lazy(() => import('./ABExperiment'))
@@ -333,19 +334,21 @@ function App({ user, state, logout, online, leaving }: Identity) {
       : page === 'evaluations' && sub === 'evidence'
         ? Evidence
         : page === 'quality'
-          ? sub === 'challenges' || sub === 'annotations'
-            ? Challenges
-            : sub === 'cases'
-              ? BadCases
-              : sub === 'ab'
-                ? ABExperiment
-                : sub === 'policy'
-                  ? PolicyComparison
-                  : sub === 'automation'
-                    ? QualityAutomation
-                    : sub === 'metrics'
-                      ? TurnMetrics
-                      : PromptStudio
+          ? sub === 'training'
+            ? TrainingDesk
+            : sub === 'challenges' || sub === 'annotations'
+              ? Challenges
+              : sub === 'cases'
+                ? BadCases
+                : sub === 'ab'
+                  ? ABExperiment
+                  : sub === 'policy'
+                    ? PolicyComparison
+                    : sub === 'automation'
+                      ? QualityAutomation
+                      : sub === 'metrics'
+                        ? TurnMetrics
+                        : PromptStudio
           : page === 'tenants'
             ? Tenants
             : page === 'cards'

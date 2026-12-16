@@ -23,7 +23,7 @@ const menus: Record<string, string> = {
   cards: '',
   capabilities: 'builtin http mcp a2a',
   policies: 'avatar release',
-  quality: 'policy ab cases metrics challenges annotations automation scripts phrase.waiting',
+  quality: 'policy ab cases metrics challenges annotations training automation scripts phrase.waiting',
   simulator: 'phone avatar voice',
   evaluations: 'fail pass idle evidence',
   insights: 'discovery',

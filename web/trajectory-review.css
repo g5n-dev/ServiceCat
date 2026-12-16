@@ -1,0 +1,125 @@
+.tr-review,
+.tr-current,
+.tr-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.tr-review {
+  margin-block-start: 4px;
+}
+.tr-layout {
+  display: grid;
+  grid-template-columns: minmax(190px, 30%) minmax(0, 1fr);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.tr-list {
+  overflow: auto;
+  max-height: 380px;
+  padding: 6px;
+}
+.tr-list button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 6px;
+  padding: 8px;
+  width: 100%;
+  font-weight: 650;
+  text-align: start;
+  border-radius: 7px;
+}
+.tr-list button:hover {
+  background: var(--soft);
+}
+.tr-list button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.tr-list .ellipsis {
+  grid-column: 1 / -1;
+  color: var(--secondary);
+  font-weight: 500;
+}
+.tr-list svg {
+  margin-inline-start: 6px;
+  color: var(--orange);
+  fill: currentColor;
+}
+.tr-list [data-verdict='pass'] {
+  color: var(--accent);
+}
+.tr-list [data-verdict='issue'],
+.tr-current .tr-missing {
+  color: var(--orange);
+}
+.tr-current {
+  padding: 12px;
+  border-inline-start: 1px solid var(--line);
+  align-content: start;
+  gap: 10px;
+}
+.tr-transcript {
+  padding: 10px 12px;
+  background: var(--soft);
+  border-radius: 8px;
+  max-height: min(32vh, 260px);
+  overflow: auto;
+}
+.tr-transcript .tf-read {
+  margin: 2px 0 0;
+  color: var(--text);
+}
+.tr-transcript > div,
+.tr-transcript .tr-missing {
+  display: block;
+  margin-block-start: 8px;
+}
+.tr-key {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+.tr-key input {
+  margin: 0;
+}
+.tr-field {
+  gap: 4px;
+}
+.tr-field [aria-invalid='true'] {
+  border-color: var(--orange);
+}
+.tr-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tr-options .tf-option {
+  flex: 1 1 auto;
+  white-space: normal;
+  min-height: 34px;
+  height: auto;
+  max-width: 100%;
+  padding: 6px 10px;
+}
+@container training (max-width: 620px) {
+  .tr-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tr-list {
+    max-height: 154px;
+    border-bottom: 1px solid var(--line);
+  }
+  .tr-current {
+    border-inline-start: none;
+    padding: 10px;
+  }
+  .tr-current .tf-tools {
+    flex-wrap: wrap;
+  }
+  .tr-current .tf-tools .btn.sm {
+    margin-inline-start: 0;
+    padding-inline: 7px;
+  }
+}

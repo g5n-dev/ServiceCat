@@ -129,6 +129,8 @@ add(
     "POST",
     "challenges challenges/:id/vote challenges/:id/resolve challenges/:id/reassign challenges/:id/close",
 )
+add("训练标注", "GET", "training training/:id")
+add("训练标注", "POST", "training training/remove training/export training/sample")
 add("挑战", "GET", "challenges challenges/stats challenges/:id")
 add(
     "策略上线",

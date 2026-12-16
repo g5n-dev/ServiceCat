@@ -153,6 +153,20 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
       </div>
       {!editing && (
         <div className="td-tools">
+          {t.input.text.trim() && (
+            <button
+              className="btn sm"
+              data-anchor="training"
+              disabled={busy || t.input.streaming || t.session.pendingReply?.turnId === t.input.id}
+              onClick={() => {
+                go('quality', undefined, 'training')
+                seedVisitState('training.source', { sessionId: t.session.id, messageId: t.input.id })
+              }}
+            >
+              <SquarePen size={13} />
+              {tr('训练标注')}
+            </button>
+          )}
           {!t.session.demo && !t.session.sandbox && !t.session.simulation && !t.input.streaming && (
             <button
               className="btn sm"

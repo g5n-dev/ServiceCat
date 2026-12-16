@@ -230,15 +230,21 @@ export function workspaceMenu(data: Data, access: Access) {
             ? [{ page: 'evaluations' as const, sub: 'sandbox', label: '沙盒评估', dialog: true }]
             : []),
         ]),
-        section(
-          'reviews',
-          tabs('quality', {
+        section('reviews', [
+          ...tabs('quality', {
             cases: 'Badcase 管理',
             automation: '质检自动化',
             challenges: '评测挑战',
             annotations: '标注统计',
           }),
-        ),
+          {
+            page: 'quality',
+            sub: 'training',
+            label: '训练标注',
+            keywords:
+              'SFT DPO PPO RLHF GRPO Reward Model Pointwise Pairwise Listwise Multi-dimensional Trajectory 奖励模型 偏好对 多维评分 多轮轨迹 标注数据 JSONL',
+          },
+        ]),
         section('trace', [
           ...tabs('trace', { all: '全部链路', voice: '通话记录' }),
           {

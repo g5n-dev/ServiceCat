@@ -4,7 +4,7 @@ export type { TokenCounts, TokenField } from './models.ts'
 export type TokenPrices = { inputPrice: number; outputPrice: number }
 
 export type ModelUsage = { id: string; model: string; count: number; input: number; output: number }
-export type TokenScene = 'chat' | 'copilot' | 'evidence' | 'prompt' | 'exploration' | 'other'
+export type TokenScene = 'chat' | 'copilot' | 'evidence' | 'prompt' | 'exploration' | 'training' | 'other'
 export type TokenBucket = ModelUsage & {
   day: string
   scene: TokenScene
@@ -37,7 +37,8 @@ export function tokenScene(event: EventRecord): TokenScene {
     scene === 'copilot' ||
     scene === 'evidence' ||
     scene === 'prompt' ||
-    scene === 'exploration'
+    scene === 'exploration' ||
+    scene === 'training'
   )
     return scene
   if (source === 'prompt.preview') return 'prompt'

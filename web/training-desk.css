@@ -1,0 +1,345 @@
+.ta-page {
+  container: training / inline-size;
+  --ta-gap: clamp(14px, 2vw, 24px);
+  overflow-wrap: anywhere;
+  scroll-padding-bottom: 100px;
+}
+.ta-page > * {
+  max-width: 1180px;
+  margin-inline: auto;
+}
+.ta-layout {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ta-gap);
+}
+.ta-row,
+.ta-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ta-row {
+  flex-wrap: wrap;
+}
+.ta-row > * {
+  max-width: 100%;
+  min-width: 0;
+}
+.ta-between {
+  justify-content: space-between;
+}
+.ta-page small,
+.ta-pop small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.ta-modes {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  position: sticky;
+  top: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ta-modes > div {
+  padding: 6px 8px 12px;
+}
+.ta-modes > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  gap: 6px;
+  border-radius: 8px;
+  padding: 9px 10px;
+}
+.ta-modes > button:hover,
+.ta-line:hover,
+.ta-turn:hover {
+  background: var(--soft);
+}
+.ta-modes > button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.ta-modes > button[aria-pressed='true'] small {
+  color: inherit;
+}
+.ta-modes > button span {
+  display: grid;
+  gap: 2px;
+}
+.ta-modes > button > small {
+  background: var(--soft);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.ta-modes > button[aria-pressed='true'] > small {
+  background: var(--panel);
+}
+.ta-form,
+.ta-library {
+  padding: var(--ta-gap);
+  min-width: 0;
+}
+.ta-form {
+  padding-bottom: 0;
+}
+.ta-form > p {
+  color: var(--secondary);
+  line-height: 1.65;
+  margin: 6px 0 20px;
+}
+.ta-form h2 small,
+.ta-library h2 small {
+  margin-inline-start: 6px;
+}
+.ta-body,
+.ta-filter {
+  min-width: 0;
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.ta-note,
+.ta-pop label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.ta-body .tm-related {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ta-body > textarea,
+.ta-note textarea {
+  width: 100%;
+}
+.ta-body > textarea[readonly] {
+  background: var(--soft);
+  color: var(--secondary);
+}
+.ta-hint,
+.ta-pop blockquote,
+.ta-pop pre {
+  padding: 12px 14px;
+  background: var(--soft);
+  border-radius: 9px;
+  color: var(--secondary);
+  line-height: 1.65;
+}
+.ta-hint summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.ta-hint pre,
+.ta-original {
+  margin: 8px 0 0;
+}
+.ta-original,
+.ta-hint pre,
+.ta-pop pre,
+.ta-pop blockquote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: min(38vh, 340px);
+  overflow: auto;
+}
+.ta-pop blockquote,
+.ta-pop pre {
+  margin: 0;
+}
+.ta-original {
+  max-height: 160px;
+}
+.ta-pop pre,
+.ta-hint pre {
+  font: 12px/1.65 var(--mono);
+}
+.ta-error {
+  margin-block: 10px;
+  color: var(--red);
+}
+.ta-foot {
+  margin-top: 18px;
+  padding: 14px 0;
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  justify-content: flex-end;
+}
+.ta-foot .ta-error {
+  flex: 1 1 170px;
+  margin: 0;
+}
+.ta-foot small,
+.ta-pages small {
+  margin-inline-end: auto;
+}
+.ta-pop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.ta-pop .ta-actions {
+  justify-content: flex-end;
+}
+.ta-turn {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 14px;
+  display: grid;
+  text-align: start;
+  gap: 3px;
+}
+.ta-filter {
+  margin: 16px 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr);
+}
+.ta-export {
+  margin: 12px 0;
+  padding: 10px;
+  background: var(--soft);
+  border-radius: 8px;
+}
+.ta-export select {
+  margin-inline-start: auto;
+}
+.ta-line {
+  padding: 6px;
+  border-top: 1px solid var(--line);
+}
+.ta-line input {
+  flex: none;
+}
+.ta-summary {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(120px, auto) minmax(0, 1fr) auto 16px;
+  gap: 12px;
+  text-align: start;
+  align-items: center;
+  padding: 8px 0;
+}
+.ta-summary .tag {
+  justify-self: start;
+}
+.ta-summary small {
+  max-width: 26ch;
+}
+.ta-summary svg {
+  color: var(--muted);
+}
+.ta-pages {
+  justify-content: flex-end;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+@media (max-height: 670px) {
+  .ta-modes {
+    position: static;
+  }
+}
+@container training (width < 850px) {
+  .ta-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ta-modes {
+    position: static;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ta-modes > div {
+    grid-column: 1/-1;
+    padding-bottom: 4px;
+  }
+  .ta-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ta-summary {
+    grid-template-columns: auto minmax(0, 1fr) 14px;
+    gap: 6px;
+  }
+  .ta-summary small {
+    grid-column: 1 / 3;
+    max-width: 100%;
+  }
+  .ta-summary svg {
+    grid-column: 3;
+    grid-row: 1/3;
+  }
+}
+@container training (width < 620px) {
+  .ta-modes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ta-modes > button {
+    padding: 5px 7px;
+  }
+  .ta-modes > button > small {
+    display: none;
+  }
+  .ta-foot small {
+    width: 100%;
+  }
+  .ta-export select {
+    width: 100%;
+  }
+}
+@container training (width < 420px) {
+  .ta-filter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ta-foot {
+    gap: 6px;
+  }
+  .ta-foot button {
+    flex: 1;
+    white-space: normal;
+    padding-inline: 6px;
+  }
+  .ta-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ta-summary small {
+    grid-column: 1;
+  }
+  .ta-summary svg {
+    display: none;
+  }
+  .ta-modes > button span {
+    min-width: 0;
+  }
+  .ta-page .page-head .btn {
+    white-space: normal;
+  }
+}
+.ta-pop .ta-preferred {
+  background: var(--tint);
+  border-inline-start: 3px solid var(--accent);
+}
+.ta-pop .ta-wrap {
+  white-space: pre-wrap;
+}
+
+.ta-review {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+}
+.ta-issue {
+  color: var(--orange);
+  font-weight: 700;
+}

@@ -4,6 +4,7 @@ import { comparable, question, type Choice, type PreferenceBoard, type RewardMod
 import type { EvidenceReport } from '../evidence'
 import type { RuleHistory, RuleVersion } from '../evidenceRules'
 import { api, Modal, toast } from './ui'
+import { navigateHash, seedVisitState } from './navigation'
 import { useT } from './i18n'
 import './preference-lab.css'
 
@@ -231,6 +232,20 @@ function Lab({ r, version, pairs, admin }: LabProps) {
               {x.data.expectedIntent || y.data.expectedIntent || x.data.intent}　{x.data.sampleId}
             </small>
             <h3>{question(x)}</h3>
+            <button
+              className="ev-link"
+              disabled={busy}
+              onClick={() => {
+                navigateHash('quality?tab=training')
+                seedVisitState('training.pair', {
+                  prompt: question(x),
+                  label: { kind: 'pairwise', a: x.data.reply!, b: y.data.reply!, choice: mine?.choice ?? '' },
+                  note: mine?.reason ?? '',
+                })
+              }}
+            >
+              {tr('带入训练标注')} →
+            </button>
           </div>
           <div className="pl-pair">
             {([x, y] as const).map((s, i) => {

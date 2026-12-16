@@ -296,6 +296,18 @@ export function ChallengeDetail({ mission: m, staff, user, state, go, onUpdate, 
               {expanded === i.id && (
                 <div className="ch-evidence">
                   <Snapshot item={i} />
+                  {manage && i.input.text.trim() && (
+                    <button
+                      className="ch-link"
+                      onClick={() => {
+                        go('quality', undefined, 'training')
+                        seedVisitState('training.source', { sessionId: i.sessionId, messageId: i.messageId })
+                      }}
+                    >
+                      {tr('训练标注')}
+                      <ArrowUpRight size={13} />
+                    </button>
+                  )}
                   <div className="ch-votes">
                     <h3>{tr('评审记录')}</h3>
                     {i.votes.map((v) => (

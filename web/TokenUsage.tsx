@@ -11,6 +11,7 @@ export const sceneLabels: Record<TokenScene, string> = {
   evidence: '评测分析',
   prompt: '话术预览',
   exploration: '沙箱探索',
+  training: '训练采样',
   other: '其他',
 }
 const periods = { 1: '今天', 7: '近 7 天', 30: '近 30 天', 90: '近 90 天' }

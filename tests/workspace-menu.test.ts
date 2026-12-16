@@ -196,7 +196,7 @@ test('运营内容、策略、开发和质检在各角色下有独立归属，�
       [{ page: 'quality', sub: 'policy' }, '智能体与策略', 'policies'],
       [{ page: 'voice', sub: 'interruptions' }, '智能体与策略', 'policies'],
     ]
-    for (const sub of ['cases', 'automation', 'challenges', 'annotations'])
+    for (const sub of ['cases', 'automation', 'challenges', 'annotations', 'training'])
       cases.push([{ page: 'quality', sub, id: 'historical' }, '评测与观测', 'reviews'])
     for (const [route, group, page] of cases) {
       const found = locateMenu(groups, route)

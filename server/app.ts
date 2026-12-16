@@ -21,6 +21,8 @@ import { speechDecision } from './speechDecision.ts'
 import { badCaseRoutes } from './badcases.ts'
 import { cardRoutes } from './cards.ts'
 import { createChallenges } from './challenges.ts'
+import { createTraining } from './training.ts'
+import { trainingSampling } from './trainingSampling.ts'
 import { createGateway } from './gateway.ts'
 import { qualityRoutes } from './quality.ts'
 import { qualityAutomation } from './qualityAutomation.ts'
@@ -161,6 +163,8 @@ export function createWorkspace({
   const automation = qualityAutomation(store, knowledge.search)
   const discovery = intentDiscovery(store)
   const challenges = createChallenges(dataDir, tenantId, store, auth.staff, gateway, deliveryTransport)
+  const training = createTraining(dataDir, store)
+  const sampling = trainingSampling(store, generate, auth)
   const app = express(),
     api = express.Router()
   app.disable('x-powered-by')
@@ -201,6 +205,7 @@ export function createWorkspace({
   api.use('/evidence/ingest', evidence.ingestRouter)
   api.use('/entry', entry.service)
   api.use(['/challenges', '/copilot'], express.json({ limit: '64kb' }))
+  api.use('/training', express.json({ limit: '128kb' }))
   api.post('/copilot/bridge', copilot.bridge)
   api.use(express.json({ limit: '16mb' }))
   api.get('/health', (_req, res) => res.json({ ok: true }))
@@ -339,6 +344,8 @@ export function createWorkspace({
   api.use('/models', gateway.router)
   api.use('/cards', cardRoutes(store))
   api.use('/challenges', challenges.router)
+  api.post('/training/sample', sampling)
+  api.use('/training', training.router)
   api.use('/quality/automation', automation.router)
   api.use('/quality/discovery', discovery.router)
   api.use(
@@ -563,6 +570,10 @@ export function createWorkspace({
   api.use(configuration(store, gateway, knowledge.search, entry.bound))
   api.use((_req, res) => res.status(404).json({ error: '接口不存在' }))
   const errors: ErrorRequestHandler = (error, _req, res, _next) => {
+    if (error?.type === 'entity.too.large' && /^\/training(?:\/|$)/i.test(_req.path)) {
+      res.status(413).json({ error: '训练请求过大，请缩小范围后重试' })
+      return
+    }
     const msg =
       error instanceof z.ZodError
         ? '请检查输入字段 ' + error.issues[0].path.join('.')
@@ -585,6 +596,8 @@ export function createWorkspace({
       evidence.close()
       entry.close()
       challenges.close()
+      sampling.close()
+      training.close()
       automation.close()
       discovery.close()
       for (const end of streams) end()
