@@ -14,7 +14,8 @@
 </p>
 
 <p align="center">
-  <a href="#快速开始"><b>快速开始</b></a>　·　<a href="#人工审批">人工审批</a>　·　<a href="#工作台">工作台</a>　·　<a href="#性能实测">性能实测</a>　·　<a href="docs/guide.md">完整手册</a>
+  <a href="#快速开始"><b>快速开始</b></a> · <a href="#设计说明">设计说明</a> · <a href="#人工审批">人工审批</a> · <a href="#工作台">工作台</a> · <a href="#指标与对比">指标与对比</a> · <a href="#训练标注">训练标注</a> · <a href="#性能实测">性能实测</a> · <a href="#验证结果">验证结果</a>
+  <br><sub><a href="docs/metrics.md">11 层评测 · 43 项指标</a>　·　<a href="docs/training.md">8 种训练标注 · 10 种 JSONL 格式</a>　·　<a href="docs/guide.md">完整手册</a></sub>
 </p>
 
 ![语音查单实录，字幕随说话更新，识别到订单查询后显示订单状态卡片](docs/showcase/voice.gif)
@@ -51,6 +52,21 @@ SERVICECAT_DETECT=0 npm run dev
 
 </details>
 
+## 设计说明
+
+**复盘一轮对话时，可以对照三类记录。** 客户原话说明需求，任务依赖图说明哪些操作可以继续，人工标注说明哪里需要改进。回看时能从指标追到原轮次，改写建议也不会覆盖原回复。
+
+![一轮对话从 React 入口经租户运行时到业务操作，下方是语音、存储和知识模型服务](docs/design/runtime-zh.svg)
+
+| 设计决策 | 在工作台中如何体现 |
+| --- | --- |
+| 客户、坐席、运营、管理员分开 | 客户只看自己的咨询，坐席看等待队列，运营看意图和任务，管理员看接入、用量及审批。[角色大盘](docs/dashboard.md) |
+| 声学信号与语义联合判断 | Rust 检测起话和分段，工作台结合短附和、停止和新诉求决定是否中断播放。[打断策略](docs/agent-evolution.md) |
+| 先核对依赖，再执行业务 | 待审分支可以预览，已执行的端侧动作走回执复核。查看或标注会话不会重放操作。[审批流程](docs/human-review.md) |
+| 先用同一批样本验证改动 | 回放对比后检查门禁、审批和发布记录。这里的 A/B 是离线比较，线上效果另行观测。[策略上线](docs/strategy-workflow.md) |
+
+[详细设计说明](docs/design.md) · [工作台导航](docs/navigation.md) · [企业接入](docs/connectors.md) · [模型与语音](docs/models.md)
+
 ## 人工审批
 
 客户要求撤单时，管理员可以核对原话、订单和后续步骤。**点击分支只预览影响，确认后才提交。** 如果端侧已经完成操作，可登记回执，交由管理员复核。审核结果决定后续任务是否继续，服务端不会重新执行这笔撤单。
@@ -69,15 +85,69 @@ SERVICECAT_DETECT=0 npm run dev
 
 - **接待与转人工**　语音和文字共享意图规则。可配置父子意图、优先级、等待话术，以及声学和语义联合打断。[打断策略](docs/agent-evolution.md) · [卡片设计](docs/screenshots/cards.png)
 - **复盘与标注**　会话 APM 串起识别、意图、模型和工具调用。将异常轮次收录为 Badcase，分发给员工独立标注，分歧交给人工裁决。[轮次复核](docs/quality.md) · [标注统计](docs/quality.md#标注统计)
-- **训练数据**　从会话轮次编写标准答案、比较回复、评价多轮轨迹。可调用模型采样并逐条打分，按 SFT、奖励模型、DPO、PPO-RLHF 或 GRPO 导出 JSONL。[标注指南与样例](docs/training.md)
 - **评测与发布**　导入录音、CSV、JSON 或日志。有音频可测停顿和重叠，有转写与调用日志可进一步定位错误。运行策略支持离线 A/B 回放、可配置门禁、审批、发布和复验。[评测 SDK](sdk/README.md) · [版本与回滚](docs/strategy-workflow.md)
 - **团队与接入**　租户分别管理账号、模型、会话和知识。按功能、租户和模型核对 Token 用量，区分实报和估算。界面支持简体中文与英文。[角色大盘](docs/dashboard.md) · [SCIM 2.0 用户同步](docs/employee-directory.md) · [HTTP、MCP 与 A2A](docs/connectors.md)
+
+## 指标与对比
+
+分层评测内置 **11 层、43 项指标**。可计算范围由输入证据决定。有录音可先分析静音，分离双方声道的双轨录音还可分析重叠，增加参考转写、意图标注、打断判断或调用日志后，再逐层定位问题。
+
+| 想回答的问题 | 先看哪些数 | 去哪里核对 |
+| --- | --- | --- |
+| 客户说完后为什么等了很久？ | 停说至起播 P95、ASR 耗时、模型首字、工具调用耗时 | [会话 APM](docs/screenshots/session-apm.png) · [系统 APM](docs/screenshots/system-apm.png) |
+| 客服听错了，还是漏办了一件事？ | 字错率 CER、首意图准确率、完整意图序列匹配率、意图完成率 | [分层评测](docs/metrics.md#分层评测) · [对比会话](docs/quality.md#多会话对比) |
+| 打断更及时了，是否也更容易打错？ | 误打断率、漏打断率、打断延迟与各自有效样本数 | [六个打断指标](docs/metrics.md#六个打断指标) |
+| 哪个租户、功能或模型带动用量增长？ | 调用次数、输入与输出 Token、实报与估算、预算使用率 | [用量与预算](docs/metrics.md#token-与预算) · [租户视图](docs/screenshots/tenant-usage.png) |
+| 标注分发后有没有真正复核？ | 标注进度、双评一致率、独立裁决采纳率与平均用时 | [标注口径](docs/metrics.md#标注与轨迹) · [员工统计](docs/screenshots/annotation-stats.png) |
+| 新策略可以发布吗？ | 有效配对数、通过率、退步数、拦截率与待处理 Badcase | [实验和门槛](docs/metrics.md#策略实验与门槛) · [发布页面](docs/screenshots/release-process.png) |
+
+### 用三条样本跑一次对比
+
+下面是合成示例。完成 `npm ci` 后在项目根目录运行，用工作台相同的解析和评测代码读取 [A 批次](docs/examples/eval-a.csv) 和 [B 批次](docs/examples/eval-b.csv)。无需启动服务或接入模型。
+
+```sh
+node --import tsx docs/examples/compare.mjs
+```
+
+| 指标 | 基线 A | 候选 B | 有效配对 |
+| --- | ---: | ---: | ---: |
+| 实际打断率 | 66.7% | 66.7% | 3 |
+| 打断判定准确率 | 33.3% | 100% | 3 |
+| 首意图准确率 | 100% | 100% | 3 |
+| 完整意图序列匹配率 | 66.7% | 100% | 3 |
+| 停说至起播 P95 | 680 ms | 500 ms | 2 |
+
+**两版都打断了两次，但打断的对象不同。** A 漏掉了一次应打断的请求，又误打断了一次附和。B 还缺少一条起播时间，因此最后一行只有两对。若门槛要求至少三对，延迟指标仍然证据不足。
+
+[指标定义、分母与算例](docs/metrics.md) · [导入自己的数据](docs/evidence.md) · [比较脚本](docs/examples/compare.mjs)
+
+## 训练标注
+
+用运营或管理员账号进入 [评测与观测 → 质检与标注 → 训练标注](http://127.0.0.1:4318/studio#quality?tab=training)。从会话选取起止轮次，标出最早的错误、关键轮和建议回复，最后单独评价整段结果。未复核的轮次保持未评。
+
+<p align="center">
+  <a href="docs/training.md"><img src="docs/showcase/trajectory.gif" width="610" alt="逐轮复核改址咨询，定位第二轮上下文错误，补充建议并保存为部分解决"></a><br>
+  <sub>Chrome 实录 · 三轮合成咨询 · 画面已裁切并调整停留时间</sub>
+</p>
+
+| 标注方式 | 导出内容 | 使用场景 |
+| --- | --- | --- |
+| 标准答案、单条评分、多维评分 | 参考回复、0–100 分、各维度 1–5 分 | SFT、绝对质量评价与奖励设计 |
+| 两两偏好、多条排序 | 胜负对或有序回答。四条排序可生成六个偏好对，平局跳过 | Reward Model、DPO |
+| 多轮轨迹 | 原始消息、逐轮判断、关键轮、建议回复、结果和总分 | 多轮 Agent 评测与复盘 |
+| 单次奖励、组内奖励 | 策略、采样 ID、回复、原始奖励及组内标准化奖励 | PPO-RLHF、GRPO 数据准备 |
+
+管理员可预览并下载 JSONL。工作台负责采样、标注和导出，模型权重训练由外部训练器完成。[标注指南](docs/training.md) · [查看这条 JSONL](docs/examples/trajectory.jsonl) · [标注详情](docs/screenshots/trajectory-summary.png)
 
 ## 性能实测
 
 2026-12-16 · Apple M2 Pro · 10 核 · 32 GiB · macOS 26.3 · Node.js 25.8.0
 
 每个场景独立运行三轮，下表取各项指标的三轮中位数。HTTP 客户端与服务端分进程运行，每轮 400 个会话，使用本机 SQLite、规则和模拟订单。表中只计正式消息请求，不含大模型推理或语音处理。
+
+![查单并发从 1 到 64 的吞吐和 P95 延迟](docs/design/order-load.svg)
+
+<sub>首版公开基准，本次从原始记录复算。</sub>
 
 | 场景 | 并发 | 请求/秒 | P50 | P95 | P99 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -105,11 +175,27 @@ SERVICECAT_DETECT=0 npm run dev
 | [Rust 语音服务](voice/) | PCM 重采样、语音活动检测、分段、Whisper 转写、系统语音合成和录音分析 |
 | [接入工具](sdk/) | 评测数据采集、目录同步、操作回执和运营助手 |
 
+### 验证结果
+
+从 [`7d25ecb`](https://github.com/g5n-dev/ServiceCat/commit/7d25ecbc1e7258d657b2385cfd257becaede1e39) 导出干净副本，安装锁定依赖后验证。[查看环境、命令、构建警告和逐项记录](docs/benchmarks/verification.json)
+
+| 检查 | 实测结果 | 范围 |
+| --- | --- | --- |
+| 构建与架构 | 构建通过，310 个模块，0 项违规，0 个依赖环 | TypeScript、Vite 和模块边界 |
+| 默认 Node 测试 | 831 通过，0 失败，11 跳过 | 9 项需 Rust 语音服务，2 项需 Ollama |
+| Chrome 训练标注 | 7 / 7 通过 | 轮次回看、草稿恢复、修订中删除记录、窄屏、偏好与导出。采样使用本机模拟接口 |
+| Chrome 界面与审批 | 27 / 27 界面用例、9 / 9 业务用例通过 | 菜单权限、图谱、下拉框、日期、会话对比、审批分支与回执去重 |
+| 训练模块覆盖率 | 行 100%，分支 98.48%，函数 100% | 仅 [领域逻辑](training.ts)、[服务接口](server/training.ts)、[采样](server/trainingSampling.ts) 三个文件 |
+
 ```sh
 npm run verify:architecture
 npm run build
 npm test
 npm run e2e -- tests/approval-dag.spec.ts tests/ui-operations-chain.spec.ts
+npm run e2e -- tests/graph-style.spec.ts tests/select-fields.spec.ts tests/date-fields.spec.ts tests/session-compare.spec.ts tests/workspace-menu.spec.ts
+npm run e2e -- tests/training.spec.ts tests/training-links.spec.ts
+node docs/benchmarks/summarize.mjs
+node docs/design/diagrams.mjs --check
 ```
 
 浏览器测试默认使用 Chrome。语音和本机模型集成测试另需相应服务。[验证说明](docs/verification.md) · [功能验收](docs/acceptance.md) · [工作台导航](docs/navigation.md)

@@ -1,0 +1,4 @@
+sampleId,reference,transcript,expectedIntent,intent,expectedInterrupt,interrupted,userEndMs,playStartMs
+s1,查订单,查订单,查单→物流,查单→物流,true,true,1000,1500
+s2,等一下,等一下,暂停,暂停,true,true,400,610
+s3,好的,好的,确认,确认,false,false,650,

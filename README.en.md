@@ -14,7 +14,8 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start"><b>Quick start</b></a>　·　<a href="#human-approval">Human approval</a>　·　<a href="#workspace">Workspace</a>　·　<a href="#benchmarks">Benchmarks</a>　·　<a href="docs/guide.md">Full guide (中文)</a>
+  <a href="#quick-start"><b>Quick start</b></a> · <a href="#system-design">System design</a> · <a href="#human-approval">Human approval</a> · <a href="#workspace">Workspace</a> · <a href="#metrics-and-comparisons">Metrics and comparisons</a> · <a href="#training-labels">Training labels</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#verification">Verification</a>
+  <br><sub><a href="docs/metrics.md">11 layers · 43 metrics</a>　·　<a href="docs/training.md">8 label types · 10 JSONL formats</a>　·　<a href="docs/guide.md">Full guide (中文)</a></sub>
 </p>
 
 ![A spoken order lookup with live captions and an order status card](docs/showcase/voice.gif)
@@ -51,6 +52,21 @@ Administrators can connect Ollama, an OpenAI-compatible endpoint, or Anthropic. 
 
 </details>
 
+## System design
+
+**A turn connects three records.** The original message captures what the customer asked for. A task graph explains which actions can proceed. A review records what should change without overwriting the reply.
+
+![Client interfaces, tenant runtime and business actions, with voice, storage, knowledge and model services](docs/design/runtime-en.svg)
+
+| Decision | How it works |
+| --- | --- |
+| Separate views by role | Customers see their own chat. Agents manage the queue. Operations staff review intents and tasks. Administrators manage access, usage and approvals. [Dashboards](docs/dashboard.md) |
+| Combine acoustic and semantic signals | Rust detects speech and segments audio. The workspace distinguishes a brief acknowledgment from a stop request or a new question before interrupting playback. [Voice policy](docs/agent-evolution.md) |
+| Check dependencies before acting | Preview the effect of approval. If a client already acted, review its receipt. Reading or labeling the conversation never replays the action. [Human review](docs/human-review.md) |
+| Compare changes on the same inputs | Replay both policies offline, then check release gates, reviews and version history. Measure live effects separately. [Release workflow](docs/strategy-workflow.md) |
+
+[Detailed design (Chinese)](docs/design.md) · [Navigation](docs/navigation.md) · [Integrations](docs/connectors.md) · [Models and voice](docs/models.md)
+
 ## Human approval
 
 When a customer asks to cancel an order, an administrator can check the original message, the order, and the steps that depend on it. **Selecting a branch previews the consequences. Only confirmation submits the decision.** If the client has already canceled the order, it can report a receipt for an administrator to review. The review determines whether subsequent steps can proceed. The server never repeats that cancellation.
@@ -69,15 +85,69 @@ When a customer asks to cancel an order, an administrator can check the original
 
 - **Customer support and human handoff** · Voice and chat share intent rules. Configure parent and child intents, priorities, and what to say while the customer waits. Combine acoustic and semantic cues to decide when to interrupt playback. [Interruption policies](docs/agent-evolution.md) · [Card designer](docs/screenshots/cards.png)
 - **Review and labeling** · Conversation traces connect speech recognition, intent detection, model calls, and tool use. Save a problematic turn as a Badcase, assign it to independent reviewers, and send disagreements to a human adjudicator. [Turn review](docs/quality.md) · [Labeling statistics](docs/quality.md#标注统计)
-- **Training data** · Write reference answers, rank replies, and score multi-turn conversations. Sample model responses, assign rewards, and export JSONL for SFT, reward modeling, DPO, PPO-RLHF, or GRPO. [Labeling guide and examples (Chinese)](docs/training.md)
 - **Evaluation and releases** · Import recordings, CSV, JSON, or logs. Audio alone reveals pauses and overlapping speech. Transcripts and call logs help pinpoint errors. Runtime policies support offline A/B replay, configurable release gates, approval, rollout, and post-release checks. [Evaluation SDK](sdk/README.md) · [Versions and rollback](docs/strategy-workflow.md)
 - **Teams and integrations** · Each tenant manages its own accounts, models, conversations, and knowledge. Track token usage by feature, tenant, and model, with separate figures for reported and estimated usage. The interface supports Simplified Chinese and English. [Role-based dashboards](docs/dashboard.md) · [SCIM 2.0 user sync](docs/employee-directory.md) · [HTTP, MCP, and A2A](docs/connectors.md)
+
+## Metrics and comparisons
+
+The evaluator supports **43 built-in metrics across 11 layers**. Audio reveals silence. A separate channel for each speaker also reveals overlap. Add reference transcripts, intent labels, interruption decisions and call logs to investigate where problems started.
+
+| Question | Check first | Inspect |
+| --- | --- | --- |
+| Why did the customer wait? | End-of-speech to playback P95, ASR time, first token and tool latency | [Conversation APM](docs/screenshots/session-apm.png) · [System APM](docs/screenshots/system-apm.png) |
+| Did we mishear the request or miss a step? | Character error rate, first-intent accuracy, full sequence match and intent completion | [Layers](docs/metrics.md#分层评测) · [Compare sessions](docs/quality.md#多会话对比) |
+| Did faster interruptions introduce mistakes? | False alarms, missed interruptions, latency and a separate denominator for each | [Six interruption metrics](docs/metrics.md#六个打断指标) |
+| Which tenant, feature or model drove usage? | Calls, input and output tokens, reported vs. estimated counts and budget utilization | [Accounting](docs/metrics.md#token-与预算) · [Tenant usage](docs/screenshots/tenant-usage.png) |
+| How reliable are reviews? | Completion, agreement, agreement with independent adjudicators and active time | [Definitions](docs/metrics.md#标注与轨迹) · [Reviewer stats](docs/screenshots/annotation-stats.png) |
+| Is a policy ready to ship? | Valid pairs, passes, regressions, blocked actions and unresolved cases | [Experiments and thresholds](docs/metrics.md#策略实验与门槛) · [Release](docs/screenshots/release-process.png) |
+
+### Compare three samples locally
+
+After `npm ci`, run this from the repository root. It uses the application's parser and evaluator on two synthetic batches, [A](docs/examples/eval-a.csv) and [B](docs/examples/eval-b.csv). No server or model access is required.
+
+```sh
+node --import tsx docs/examples/compare.mjs
+```
+
+| Metric | Baseline A | Candidate B | Valid pairs |
+| --- | ---: | ---: | ---: |
+| Actual interruption rate | 66.7% | 66.7% | 3 |
+| Interruption decision accuracy | 33.3% | 100% | 3 |
+| First-intent accuracy | 100% | 100% | 3 |
+| Full intent sequence match | 66.7% | 100% | 3 |
+| End of speech to playback P95 | 680 ms | 500 ms | 2 |
+
+**Both policies interrupted twice.** A missed one request and interrupted an acknowledgment. B lacks one playback timestamp, leaving only two pairs for latency. A gate requiring three pairs would still report insufficient evidence.
+
+[Formulas and examples (Chinese)](docs/metrics.md) · [Import your data](docs/evidence.md) · [Comparison script](docs/examples/compare.mjs)
+
+## Training labels
+
+As an administrator or operations user, open [Training labels](http://127.0.0.1:4318/studio#quality?tab=training). Select a range of turns, identify the first mistake, flag key turns and propose a better response. Score the overall outcome separately. Unreviewed turns remain ungraded.
+
+<p align="center">
+  <a href="docs/training.md"><img src="docs/showcase/trajectory.gif" width="610" alt="A reviewer identifies a context error on turn two of a delivery address change and saves a correction and partial resolution"></a><br>
+  <sub>Recorded in Chrome with a synthetic three-turn conversation. Cropped and retimed for readability.</sub>
+</p>
+
+| Label | Data exported | Use |
+| --- | --- | --- |
+| Reference, pointwise, multi-dimensional | Target reply, score from 0–100 or ratings from 1–5 per dimension | SFT, absolute quality and reward design |
+| Pairwise, listwise | Chosen and rejected answers or a ranking. Four ranked replies yield six pairs. Ties are skipped for RM and DPO. | Reward modeling, DPO |
+| Trajectory | Original messages, turn reviews, key turns, corrections, outcome and score | Multi-turn agent evaluation |
+| Single or group rewards | Policy, rollout ID, responses, raw rewards and normalized group rewards | PPO-RLHF and GRPO data preparation |
+
+Administrators can preview and download JSONL. The workspace handles sampling, review and export. An external trainer updates model weights. [Labeling guide (Chinese)](docs/training.md) · [Example JSONL](docs/examples/trajectory.jsonl) · [Review details](docs/screenshots/trajectory-summary.png)
 
 ## Benchmarks
 
 2026-12-16 · Apple M2 Pro · 10 cores · 32 GiB RAM · macOS 26.3 · Node.js 25.8.0
 
 Each metric is the median of three independent runs per scenario. The HTTP client and server ran in separate processes with 400 conversations per run, local SQLite storage, built-in rules, and simulated orders. The table measures message submissions only. It excludes model inference and voice processing.
+
+![Order lookup throughput and P95 latency for 1 to 64 clients](docs/design/order-load.svg)
+
+<sub>Recomputed from the original public benchmark records.</sub>
 
 | Scenario | Concurrency | Requests/s | P50 | P95 | P99 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -105,11 +175,27 @@ Raising concurrency from 16 to 64 increased order lookup throughput by about 2% 
 | [Rust voice service](voice/) | PCM resampling, voice activity detection, segmentation, Whisper transcription, system speech synthesis, and recording analysis |
 | [Integration tools](sdk/) | Evaluation data collection, directory sync, action receipts, and the operations assistant |
 
+### Verification
+
+Built from a clean archive of [`7d25ecb`](https://github.com/g5n-dev/ServiceCat/commit/7d25ecbc1e7258d657b2385cfd257becaede1e39) with the locked dependencies. [Environment, commands, build warnings and results](docs/benchmarks/verification.json)
+
+| Check | Measured result | Scope |
+| --- | --- | --- |
+| Build and architecture | Passed, 310 modules, 0 violations, 0 cycles | TypeScript, Vite and module boundaries |
+| Default Node tests | 831 passed, 0 failed, 11 skipped | 9 require the Rust voice service, 2 require Ollama |
+| Training workflows in Chrome | 7 / 7 passed | Turn review, drafts, record deletion during edits, narrow screens, preferences and export. Sampling used a local HTTP fixture. |
+| Chrome workspace and approvals | 27 / 27 UI tests and 9 / 9 action tests passed | Menu permissions, graphs, selectors, dates, session comparison, approval branches and duplicate receipts |
+| Training code coverage | Lines 100%, branches 98.48%, functions 100% | Only [domain logic](training.ts), [API](server/training.ts) and [sampling](server/trainingSampling.ts) |
+
 ```sh
 npm run verify:architecture
 npm run build
 npm test
 npm run e2e -- tests/approval-dag.spec.ts tests/ui-operations-chain.spec.ts
+npm run e2e -- tests/graph-style.spec.ts tests/select-fields.spec.ts tests/date-fields.spec.ts tests/session-compare.spec.ts tests/workspace-menu.spec.ts
+npm run e2e -- tests/training.spec.ts tests/training-links.spec.ts
+node docs/benchmarks/summarize.mjs
+node docs/design/diagrams.mjs --check
 ```
 
 Browser tests use Chrome by default. Voice and local model integration tests require the corresponding services. [Verification notes](docs/verification.md) · [Acceptance checklist](docs/acceptance.md) · [Workspace navigation](docs/navigation.md)

@@ -2,6 +2,8 @@
 
 [返回项目首页](../README.md) · [English](../README.en.md) · [日本語](../README.ja.md)
 
+[设计说明](design.md) · [指标字典](metrics.md) · [用 CSV 对比两版策略](metrics.md#可复算示例) · [训练标注与导出](training.md)
+
 在同一套工作台里设计智能体、配置语音和模型、接待访客、跟踪任务。每家企业有独立的员工账号、客户入口、会话、知识、模型连接和卡片模板。
 
 [运行工作台](http://127.0.0.1:4318/studio#voice) · [客户咨询](http://127.0.0.1:4318/chat) · [创建租户](http://127.0.0.1:4318/studio#tenants) · [接入模型](models.md) · [功能验收清单](acceptance.md) · [验证报告](verification.md)

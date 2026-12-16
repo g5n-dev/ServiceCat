@@ -1,0 +1,199 @@
+{
+  "commit": "7d25ecbc1e7258d657b2385cfd257becaede1e39",
+  "startedAtUtc": "2026-12-16T03:54:46Z",
+  "environment": {
+    "cpu": "Apple M2 Pro",
+    "cores": 10,
+    "ramGiB": 32,
+    "os": "macOS 26.3 arm64",
+    "node": "v25.8.0",
+    "npm": "11.11.0",
+    "sqlite": "3.51.2",
+    "chrome": "159.0.8154.59",
+    "packages": {
+      "@playwright/test": "1.66.0",
+      "typescript": "7.0.2",
+      "vite": "8.4.2",
+      "tsx": "4.23.16",
+      "react": "19.3.1",
+      "express": "5.3.0",
+      "zod": "4.6.7"
+    },
+    "lockfileSha256": "9821ee22541ea281054316740df426d77d518cccfa8a217c74df2c95ef02240c"
+  },
+  "method": {
+    "prepare": "workdir=$(mktemp -d)",
+    "archive": "git archive 7d25ecbc1e7258d657b2385cfd257becaede1e39 | tar -xf - -C \"$workdir\"",
+    "isolation": "Run the following commands inside this fresh temporary directory. Neither SERVICECAT_TEST_VOICE nor SERVICECAT_TEST_OLLAMA was set.",
+    "scope": "Correctness checks only. The browser and coverage runs overlapped the default suite. The training coverage run repeats a subset of npm test.",
+    "workingDirectory": "cd \"$workdir\"",
+    "optOut": "unset SERVICECAT_TEST_VOICE SERVICECAT_TEST_OLLAMA"
+  },
+  "install": {
+    "command": "npm ci --no-audit --no-fund --prefer-offline",
+    "packagesAdded": 141,
+    "exitCode": 0
+  },
+  "build": {
+    "command": "npm run build",
+    "steps": ["tsc --noEmit", "vite build"],
+    "exitCode": 0,
+    "warnings": [
+      "Vite reported a minified chunk above 700 kB.",
+      "Rolldown warned that the react-compiler-runtime module directive \"use no memo\" might lose its semantics."
+    ]
+  },
+  "architecture": {
+    "command": "npm run verify:architecture",
+    "exitCode": 0,
+    "modulesTotal": 310,
+    "modules": {
+      "shared": 50,
+      "web": 184,
+      "server": 70,
+      "sdk": 5,
+      "public": 1
+    },
+    "references": {
+      "static": 860,
+      "type": 354,
+      "lazy": 25,
+      "worker": 1
+    },
+    "violations": [],
+    "staticCycles": [],
+    "cyclesWithLazyImports": [],
+    "cyclesIncludingTypesAndWorkers": []
+  },
+  "nodeTests": {
+    "command": "npm test",
+    "exitCode": 0,
+    "tests": 842,
+    "pass": 831,
+    "fail": 0,
+    "skipped": 11,
+    "cancelled": 0,
+    "todo": 0,
+    "skippedByOptIn": {
+      "SERVICECAT_TEST_VOICE": {
+        "tests/evidence-voice.test.ts": 2,
+        "tests/gateway.test.ts": 1,
+        "tests/realtime.test.ts": 6
+      },
+      "SERVICECAT_TEST_OLLAMA": {
+        "tests/gateway.test.ts": 1,
+        "tests/training-sampling.test.ts": 1
+      }
+    }
+  },
+  "trainingBrowser": {
+    "command": "SERVICECAT_E2E_PORT=57692 npm run e2e -- tests/training.spec.ts tests/training-links.spec.ts --reporter=list",
+    "method": "Use a free loopback port. One Chrome worker, a disposable tenant per test and a local HTTP fixture for model sampling.",
+    "exitCode": 0,
+    "tests": 7,
+    "pass": 7,
+    "fail": 0,
+    "skipped": 0,
+    "cases": [
+      {
+        "spec": "tests/training-links.spec.ts",
+        "title": "从原话连续标注，回看来源后恢复编辑，整段会话可评最终得分"
+      },
+      {
+        "spec": "tests/training-links.spec.ts",
+        "title": "从偏好实验带入同题不同回答，人工确认后才会新增标注"
+      },
+      {
+        "spec": "tests/training-links.spec.ts",
+        "title": "本地模型按确认次数实际生成，锁定原文和采样，评分后导出组内奖励"
+      },
+      {
+        "spec": "tests/training-links.spec.ts",
+        "title": "逐轮定位上下文问题，改写并导出轨迹，不把未评轮次算作通过"
+      },
+      {
+        "spec": "tests/training.spec.ts",
+        "title": "手动标注八类样本，修订后逐一核验十种 JSONL 导出及跳过规则"
+      },
+      {
+        "spec": "tests/training.spec.ts",
+        "title": "窄屏下中英双语八类表单可达，保护草稿、核对不兼容的导出并删除当前记录"
+      },
+      {
+        "spec": "tests/training.spec.ts",
+        "title": "删除正在修订的记录时保留未保存正文，重新提交后从首版开始"
+      }
+    ]
+  },
+  "trainingCoverage": {
+    "command": "node --experimental-transform-types --test --experimental-test-coverage --test-coverage-include='**/training.ts' --test-coverage-include='**/server/trainingSampling.ts' tests/training*.test.ts",
+    "exitCode": 0,
+    "tests": 41,
+    "pass": 40,
+    "fail": 0,
+    "skipped": 1,
+    "cancelled": 0,
+    "todo": 0,
+    "skippedByOptIn": {
+      "SERVICECAT_TEST_OLLAMA": 1
+    },
+    "testsByFile": {
+      "tests/training-api.test.ts": 10,
+      "tests/training-sampling.test.ts": 13,
+      "tests/training.test.ts": 18
+    },
+    "scope": "Node test runner coverage of the three TypeScript files below only. UI, other server modules and Rust are outside this measurement.",
+    "percent": {
+      "server/training.ts": {
+        "lines": 100.0,
+        "branches": 97.71,
+        "functions": 100.0
+      },
+      "server/trainingSampling.ts": {
+        "lines": 100.0,
+        "branches": 96.0,
+        "functions": 100.0
+      },
+      "training.ts": {
+        "lines": 100.0,
+        "branches": 100.0,
+        "functions": 100.0
+      },
+      "all": {
+        "lines": 100.0,
+        "branches": 98.48,
+        "functions": 100.0
+      }
+    }
+  },
+  "workspaceBrowser": {
+    "method": "Second clean archive of the same commit, same locked install and production build. Two sequential Chrome runs with one worker and disposable data per run. Loopback fixtures only.",
+    "runs": {
+      "ui": {
+        "command": "SERVICECAT_E2E_PORT=60918 npm run e2e -- tests/graph-style.spec.ts tests/select-fields.spec.ts tests/date-fields.spec.ts tests/session-compare.spec.ts tests/workspace-menu.spec.ts --reporter=list",
+        "exitCode": 0,
+        "tests": 27,
+        "fail": 0,
+        "skipped": 0,
+        "passedByFile": {
+          "tests/graph-style.spec.ts": 3,
+          "tests/select-fields.spec.ts": 1,
+          "tests/date-fields.spec.ts": 8,
+          "tests/session-compare.spec.ts": 4,
+          "tests/workspace-menu.spec.ts": 11
+        }
+      },
+      "approval": {
+        "command": "SERVICECAT_E2E_PORT=60918 npm run e2e -- tests/approval-dag.spec.ts tests/ui-operations-chain.spec.ts --reporter=list",
+        "exitCode": 0,
+        "tests": 9,
+        "fail": 0,
+        "skipped": 0,
+        "passedByFile": {
+          "tests/approval-dag.spec.ts": 3,
+          "tests/ui-operations-chain.spec.ts": 6
+        }
+      }
+    }
+  }
+}
