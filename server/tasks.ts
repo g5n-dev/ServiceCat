@@ -994,6 +994,13 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     reportReceipt,
     revoke,
     historyText,
+    resultFor(session: Session, intent: Intent) {
+      const jobs = group.get(intent.id)
+      const job = jobs?.find((j) => j.status !== 'completed') ?? jobs?.at(-1)
+      return job && job.sessionId === session.id && (!job.agentId || job.agentId === session.agentId)
+        ? deliveryJob(job, ctx)
+        : undefined
+    },
     flushReceipts,
     close() {
       closed = true

@@ -94,7 +94,19 @@ export function projectSession(user: User, s: Session) {
     ...(user.role === 'agent' && s.simulation?.sandbox && { sandbox: true }),
     pendingReply: s.pendingReply,
     messages: s.messages.map(
-      ({ id, clientMessageId, text, role, attachments, createdAt, streaming, source, card }) => ({
+      ({
+        id,
+        clientMessageId,
+        text,
+        role,
+        attachments,
+        createdAt,
+        streaming,
+        interrupted,
+        caseInfo,
+        source,
+        card,
+      }) => ({
         id,
         clientMessageId,
         role,
@@ -102,6 +114,8 @@ export function projectSession(user: User, s: Session) {
         attachments,
         createdAt,
         streaming,
+        ...(caseInfo?.playbackPause === true && { playbackPause: true as const }),
+        ...((interrupted === true || caseInfo?.interrupted === true) && { interrupted: true }),
         source,
         card: card && visibleCard(card),
       }),

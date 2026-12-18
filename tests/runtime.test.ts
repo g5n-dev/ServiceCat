@@ -570,3 +570,162 @@ test('an unrelated English refusal keeps other missing requests and an explicit 
   assert.equal(state.tasks[0].input.orderId, 'SC20260519')
   assert.equal(state.tasks[0].status, 'waiting_approval')
 })
+
+test('停一下和别说了只停表达，不能撤单或清空待补参数。明确撤回仍按原策略执行', async (t) => {
+  const { state, session, runtime, send } = setup()
+  t.after(() => runtime.close())
+  session.channel = 'voice'
+  await send('帮我取消订单 SC20260518')
+  const job = state.tasks[0]
+  assert.equal(job.status, 'waiting_approval')
+  await send('停一下！')
+  assert.equal(job.status, 'waiting_approval')
+  assert.equal(job.attempts, 0)
+  assert.equal(session.intents[0].contextClosed, undefined)
+  assert.equal(session.messages.at(-1)?.role, 'user')
+  await send('帮我查另外一单物流')
+  const missing = session.intents.at(-1)!
+  assert.equal(missing.status, 'missing')
+  await send('别说了')
+  assert.equal(missing.status, 'missing')
+  await send('SC20260519')
+  assert.equal(session.intents.at(-1)?.resumesId, missing.id)
+  assert.equal(job.status, 'waiting_approval')
+  await send('取消任务')
+  assert.equal(job.status, 'cancelled')
+})
+
+test('有无首个 token 都能接续原问题，插话与片段留在原轮，迟到的生成结果不会覆盖', async (t) => {
+  for (const partial of ['', '已经说到一半']) {
+    const calls: Parameters<Generate>[0]['messages'][] = []
+    let resume!: () => void
+    const gate = new Promise<void>((resolve) => {
+      resume = resolve
+    })
+    const { runtime, session, send, events } = setup(async ({ onToken, messages }) => {
+      calls.push(messages)
+      if (calls.length === 1) {
+        if (partial) onToken(partial, 'stream')
+        await gate
+        onToken('迟到的片段', 'stream')
+      }
+      return { text: '后续解答', inputTokens: 6, outputTokens: 2 }
+    })
+    t.after(() => runtime.close())
+    session.channel = 'voice'
+    const original = send('这个徽章应该怎样激活')
+    const id = session.pendingReply!.turnId
+    for (let n = 0; n < 20; n++) await send('嗯')
+    runtime.partial('s', '我补充一下')
+    const provisional = session.intents.at(-1)!
+    assert.equal(provisional.status, 'provisional')
+    runtime.interrupt('s')
+    await send('请接着讲刚才的问题')
+    resume()
+    await original
+    assert.equal(session.intents.at(-1)?.id, provisional.id)
+    assert.equal(session.messages[0].caseInfo?.interrupted, true)
+    assert.equal(
+      session.messages.filter((m) => m.turnId === id && m.role === 'assistant').length,
+      partial ? 1 : 0,
+    )
+    if (partial) {
+      assert.equal(session.messages[1].text, partial)
+      assert.equal(session.messages[1].interrupted, true)
+      assert.ok(calls[1].some((m) => m.role === 'assistant' && m.content.includes(partial)))
+    }
+    assert.equal(session.messages.at(-1)?.text, '后续解答')
+    assert.ok(!session.messages.some((m) => m.text.includes('迟到的片段')))
+    assert.equal(calls[1][1].content, '这个徽章应该怎样激活')
+    assert.match(calls[1][0].content, /被打断/)
+    assert.equal(events.filter((e) => e.type === 'model.completed').length, 1)
+  }
+})
+
+test('插话纠正只影响被打断的轮次，保留更早的待审批和补参请求', async (t) => {
+  for (const partial of [false, true]) {
+    const { runtime, session, state, send } = setup(async ({ onToken, signal }) => {
+      onToken('灯泡激活需要', 'stream')
+      await delay(3000, null, { signal })
+      return { text: '这条不应送达', inputTokens: 3, outputTokens: 4 }
+    })
+    t.after(() => runtime.close())
+    session.channel = 'voice'
+    await send('帮我取消订单 SC20260518')
+    const job = state.tasks[0]
+    await send('另一单要退款')
+    const missing = session.intents.at(-1)!
+    assert.equal(missing.status, 'missing')
+    const first = send('激活灯泡')
+    const origin = session.pendingReply!.turnId
+    if (partial) runtime.partial('s', '不对，我的意思是')
+    await send('不对，我的意思是查物流 SC20260519')
+    await first
+    assert.equal(job.status, 'waiting_approval')
+    assert.equal(session.intents[0].contextClosed, undefined)
+    assert.equal(missing.status, 'missing')
+    assert.equal(session.messages.find((m) => m.id === origin)?.caseInfo?.interrupted, true)
+    assert.equal(session.intents.at(-1)?.type, 'logistics.query')
+    await send('SC20260519')
+    assert.equal(session.intents.at(-1)?.resumesId, missing.id)
+  }
+})
+
+test('打断后说继续只读原审批状态，同一操作不重建，明确换订单才发起新申请', async (t) => {
+  const { state, runtime, session, send } = setup()
+  t.after(() => runtime.close())
+  const first = send('取消订单 SC20260518')
+  const origin = session.pendingReply!.turnId
+  runtime.interrupt('s')
+  await first
+  const job = state.tasks[0]
+  assert.equal(job.status, 'waiting_approval')
+  for (const text of ['继续取消订单', '继续', '再说一遍']) {
+    await send(text)
+    assert.equal(state.tasks.length, 1)
+    assert.equal(job.status, 'waiting_approval')
+    assert.equal(job.attempts, 0)
+    assert.match(session.messages.at(-1)!.text, /审批/)
+    assert.equal(session.messages.at(-2)?.caseInfo?.continuedFrom, origin)
+  }
+  await send('继续取消订单 SC20260519')
+  assert.equal(state.tasks.length, 2)
+  assert.equal(state.tasks[0].input.orderId, 'SC20260519')
+  assert.equal(job.status, 'waiting_approval')
+})
+
+test('打断后继续可取回原查询结果，任务仅执行一次，原轮 ID 不变', async (t) => {
+  const { state, runtime, session, send } = setup()
+  t.after(() => runtime.close())
+  const first = send('查订单 SC20260518')
+  const origin = session.pendingReply!.turnId
+  runtime.interrupt('s')
+  await first
+  const job = state.tasks[0]
+  for (let n = 0; n < 100 && job.status !== 'completed'; n++) await delay(10)
+  assert.equal(job.status, 'completed')
+  assert.equal(session.messages.length, 1)
+  await send('接着说')
+  assert.equal(state.tasks.length, 1)
+  assert.equal(job.attempts, 1)
+  assert.match(session.messages.at(-1)!.text, /SC20260518.*未发货/)
+  assert.equal(session.messages[0].id, origin)
+  assert.equal(session.messages.at(-2)?.caseInfo?.continuedFrom, origin)
+  assert.ok(session.messages.at(-1)?.card)
+})
+
+test('只停播报时继续同一业务不重跑，完整回答仍按已答复处理', async (t) => {
+  const { state, session, runtime, send } = setup()
+  t.after(() => runtime.close())
+  session.channel = 'voice'
+  await send('取消订单 SC20260518')
+  const [input, response] = session.messages
+  runtime.interrupt('s')
+  assert.equal(input.caseInfo?.interrupted, undefined)
+  assert.equal(response.interrupted, undefined)
+  await send('继续取消订单')
+  assert.equal(state.tasks.length, 1)
+  assert.equal(state.tasks[0].status, 'waiting_approval')
+  assert.equal(session.messages.at(-2)?.caseInfo?.continuedFrom, input.id)
+  assert.match(session.messages.at(-1)!.text, /审批/)
+})

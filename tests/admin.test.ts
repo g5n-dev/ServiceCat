@@ -13,6 +13,7 @@ test('intent reports use recorded messages and distinguish outcomes from coverag
   assert.equal(bucketFor(intent), 'missed')
   assert.equal(bucketFor({ ...intent, status: 'provisional' }), null)
   assert.equal(bucketFor({ ...intent, status: 'cancelled' }), null)
+  assert.equal(bucketFor({ ...intent, status: 'interrupted' }), 'interrupted')
   assert.equal(bucketFor({ ...intent, status: 'failed' }), 'failed')
   assert.equal(bucketFor({ ...intent, status: 'waiting_approval' }), 'active')
   assert.equal(bucketFor({ ...intent, status: 'completed' }), 'completed')

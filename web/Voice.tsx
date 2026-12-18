@@ -32,6 +32,7 @@ import {
 import { action, failed, Avatar, Modal, stamp, type PageProps } from './ui'
 import type { Session } from '../shared'
 import { useVoice, voiceRequest } from './useVoice'
+import { InterruptedReply } from './InterruptedReply'
 import { SoundField } from './SoundField'
 import { IntentInfo, Timeline } from './Sessions'
 import './voice.css'
@@ -80,7 +81,7 @@ export function Voice(props: PageProps) {
   )
   const [sandboxError, setSandboxError] = useState<Error>()
   const [working, busy] = useState(''),
-    [waiting, load] = useState(false),
+    [sending, load] = useState<string>(),
     [creating, setCreating] = useState(false),
     [ending, setEnding] = useState(false),
     [requestMic, request] = useState(false)
@@ -134,20 +135,19 @@ export function Voice(props: PageProps) {
   const asr = state.models.find((m) => m.active && m.kind === 'asr'),
     tts = state.models.find((m) => m.active && m.kind === 'tts')
   const waitingText = useWaitingReply(session)
-  const interrupt = () => {
-    if (key) void action('/sessions/' + key + '/interrupt')
-  }
+  const waiting = sending !== undefined
   const mic = useVoice({
     state,
     session,
     delivering: waiting,
     onPartial(text) {
-      if (!human) void action('/sessions/' + key + '/partial', { text })
+      if (!human)
+        void action('/sessions/' + key + '/partial', { text, turnId: session?.pendingReply?.turnId ?? null })
     },
     onFinal(text, speechId) {
       void send(text, true, speechId)
     },
-    onInterrupt: interrupt,
+    clientMessageId: sending,
   })
   const opening = requestMic || !!mic.opening
   const latest = mic.latest
@@ -325,13 +325,14 @@ export function Voice(props: PageProps) {
     let delivery: typeof retry
     try {
       problem('')
-      load(true)
+      if (!opened) load('')
       const s = await ensure()
       if (token !== requestId.current) return
       const clientMessageId =
         !spoken && retry?.sessionId === s.id && retry.text === message
           ? retry.id
           : (speechId ?? crypto.randomUUID())
+      load(clientMessageId)
       delivery = { sessionId: s.id, text: message, id: clientMessageId }
       if (!spoken) {
         saveRetry(delivery)
@@ -350,7 +351,7 @@ export function Voice(props: PageProps) {
       }
       problem(describe(e))
     } finally {
-      if (n === cursor.current) load(false)
+      if (n === cursor.current) load(undefined)
     }
   }
   function stopAudio(interruptReply = true) {
@@ -359,11 +360,11 @@ export function Voice(props: PageProps) {
     sample.current?.abort()
     sample.current = null
     request(false)
-    mic.silence()
+    if (interruptReply && (generation || working)) mic.interrupt()
+    else mic.silence()
     busy('')
     inject('')
-    load(false)
-    if (interruptReply && (generation || working)) interrupt()
+    load(undefined)
   }
   async function end() {
     if (ending || !key) return
@@ -434,8 +435,8 @@ export function Voice(props: PageProps) {
       if (n !== requestId.current) return
       busy('')
       inject('')
-      load(true)
       delivery = { sessionId: s.id, text, id: speechId ?? crypto.randomUUID() }
+      load(delivery.id)
       await deliver(s.id, { text, role: 'user', clientMessageId: delivery.id })
     } catch (e) {
       if (n === requestId.current) {
@@ -450,7 +451,7 @@ export function Voice(props: PageProps) {
       if (n === requestId.current) {
         busy('')
         inject('')
-        load(false)
+        load(undefined)
       }
     }
   }
@@ -482,7 +483,9 @@ export function Voice(props: PageProps) {
         : tr('请允许浏览器使用麦克风，也可以取消并输入文字'))) ||
     (mic.captureError && !mic.listening && tr('可以重试开启麦克风，或直接输入文字')) ||
     (opened
-      ? latest?.text || (mic.listening ? tr('可以开始说话了') : tr('打开麦克风或输入文字继续对话'))
+      ? (latest?.interrupted || latest?.caseInfo?.interrupted) && !mic.speaking
+        ? tr('回复已打断，对话已保留，可以继续。')
+        : latest?.text || (mic.listening ? tr('可以开始说话了') : tr('打开麦克风或输入文字继续对话'))
       : session
         ? tr('本次交互已保存到实时会话')
         : tr('点击下方按钮，开始与智能体对话'))
@@ -618,11 +621,8 @@ export function Voice(props: PageProps) {
               className="round"
               aria-label={tr('打断')}
               title={tr('打断')}
-              disabled={creating || ending || (!generation && !mic.speaking && !working && !mic.recognizing)}
-              onClick={() => {
-                if (mic.recognizing) mic.mute()
-                stopAudio()
-              }}
+              disabled={creating || ending || (!generation && !mic.speaking && !working)}
+              onClick={() => (working ? stopAudio() : mic.interrupt())}
             >
               <Square size={17} fill="currentColor" />
             </button>
@@ -737,14 +737,14 @@ export function Voice(props: PageProps) {
               <div className={'caption ' + m.role} key={m.id}>
                 <b>
                   {m.role === 'user'
-                    ? '访客'
+                    ? tr('访客')
                     : m.role === 'assistant'
                       ? respondent?.name
                       : m.role === 'operator'
                         ? tr('人工客服')
                         : tr('系统')}
                 </b>
-                <time>{stamp(m.createdAt, true)}</time>
+                <time>{stamp(m.createdAt, true)}</time> <InterruptedReply message={m} />
                 {m.text && !m.streaming && (
                   <button aria-label={tr('朗读')} onClick={() => void mic.speak(m.text, m.id, 'manual')}>
                     <Volume2 size={14} />

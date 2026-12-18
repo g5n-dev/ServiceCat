@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
+import type { EvidenceReport } from '../evidence.ts'
 import { defaultDiscovery, type DiscoveryState } from '../intentDiscovery.ts'
+import { defaultAutomation, type InspectionPreview } from '../qualityConfig.ts'
 import { discoverIntents } from '../server/discoverIntents.ts'
 import { seed } from '../server/seed.ts'
 import type { Message, State } from '../shared.ts'
-import { buildTurns, turnStatus } from '../turns.ts'
+import { buildTurns, interruptedTurn, turnStatus } from '../turns.ts'
 import { environment } from './httpFixture.ts'
 
 type Workspace = Awaited<ReturnType<typeof environment>>
@@ -27,6 +29,38 @@ function rotate({ store }: Workspace) {
   store.save()
   assert.equal(store.state.events.length, 3000)
   assert.ok(store.state.events.every((e) => e.type === 'test.rotate'))
+}
+
+// Import into a fresh run each time. Merging an older row could retain its
+// interruption flag and hide a regression in the current conversion.
+async function checkInterruption(env: Workspace, sessionId: string, turnId: string, run: string) {
+  const preview: InspectionPreview = await env.admin.call('/quality/automation/preview', {
+    config: { ...defaultAutomation, rules: ['interrupted'] },
+  })
+  assert.deepEqual(
+    preview.hits.map((h) => [h.sessionId, h.messageId, h.reasons]),
+    [[sessionId, turnId, ['interrupted']]],
+  )
+  const { report }: { report: EvidenceReport } = await env.admin.call('/evidence/sessions', {
+    sessionId,
+    run,
+  })
+  const rows = report.a.map((r) => r.data)
+  assert.deepEqual(
+    rows.filter((r) => r.interrupted === true).map((r) => r.turnId),
+    [turnId],
+  )
+  const customer: Pick<State, 'sessions'> = await env.guest.call('/state')
+  const messages = customer.sessions.find((s) => s.id === sessionId)!.messages
+  const thread = env.store.getSession(sessionId)!
+  const marked = thread.messages.filter(
+    (m) => m.id === turnId || (m.turnId === turnId && m.role === 'assistant'),
+  )
+  assert.deepEqual(
+    messages.filter((m) => m.interrupted).map((m) => m.id),
+    marked.map((m) => m.id),
+  )
+  assert.ok(messages.every((m) => !('caseInfo' in m) && !('turnId' in m) && !('model' in m)))
 }
 
 test('流式首段打断后，事件滚出和重启不会让同文候选虚增到高频门槛', async (t) => {
@@ -94,14 +128,17 @@ test('流式首段打断后，事件滚出和重启不会让同文候选虚增�
   await guest.call('/sessions/' + other.id + '/messages', { text })
   const before = await scan(env)
   assert.deepEqual([before.scanned, before.candidates, before.qualified], [2, 2, 0])
+  await checkInterruption(env, id, interrupted.id, 'stream-live')
   rotate(env)
   const after = await scan(env)
   assert.deepEqual([after.scanned, after.candidates, after.qualified], [2, 2, 0])
+  await checkInterruption(env, id, interrupted.id, 'stream-rotated')
   await env.reopenWorkspace()
   const restored = await scan(env)
   assert.deepEqual([restored.scanned, restored.candidates, restored.qualified], [2, 2, 0])
   const turns = buildTurns(env.store.state)
   assert.equal(turnStatus(turns.find((t) => t.input.id === interrupted.id)!), '已打断')
+  await checkInterruption(env, id, interrupted.id, 'stream-reopened')
   await guest.call(path + '/messages', { text })
   const report = await scan(env)
   assert.deepEqual([report.scanned, report.candidates, report.qualified], [3, 3, 1])
@@ -130,14 +167,14 @@ test('旧版待回复输入没有 caseInfo，恢复时仍须补记打断，避�
   assert.equal(recovered.messages[0].caseInfo?.interrupted, true)
   assert.equal(recovered.messages[1].streaming, false)
   assert.equal(recovered.messages[1].caseInfo, undefined)
+  await checkInterruption(env, id, input.id, 'recovered-live')
   assert.equal((await scan(env)).scanned, 0)
   rotate(env)
   await env.reopenWorkspace()
   const state: State = await env.admin.call('/state')
   assert.ok(!state.events.some((e) => e.type === 'runtime.recovered'))
   assert.equal(turnStatus(buildTurns(state)[0]), '已打断')
-  const customer: Pick<State, 'sessions'> = await guest.call('/state')
-  assert.equal(customer.sessions[0].messages[0].caseInfo, undefined)
+  await checkInterruption(env, id, input.id, 'recovered-reopened')
   assert.equal((await scan(env)).scanned, 0)
 })
 
@@ -198,4 +235,29 @@ test('同名不同会话输入以各自原轮标记为准，旧附和词、残�
     'versioned',
     'zero',
   ])
+  // Identical IDs in other sessions and false or malformed flags are not evidence.
+  const turns = buildTurns(state)
+  assert.deepEqual(
+    turns.filter(interruptedTurn).map((t) => t.session.id),
+    ['cut'],
+  )
+  const legacy = turns.find((t) => t.session.id === 'legacy')!
+  const original = legacy.events[0]
+  for (const type of ['runtime.interrupted', 'runtime.recovered']) {
+    const event = { ...original, type, data: { generation: true } }
+    assert.equal(interruptedTurn({ ...legacy, events: [original, event] }), true)
+    assert.equal(interruptedTurn({ ...legacy, events: [{ ...event, data: { generation: 'false' } }] }), false)
+    assert.equal(
+      interruptedTurn({ ...legacy, events: [{ ...event, data: { generation: true, turnId: 'another' } }] }),
+      false,
+    )
+  }
+  assert.equal(
+    turnStatus({ ...legacy, events: [], responses: [{ ...legacy.responses[0], interrupted: true }] }),
+    '已打断',
+  )
+  assert.equal(
+    interruptedTurn({ ...legacy, events: [], input: { ...legacy.input, interrupted: true } }),
+    true,
+  )
 })

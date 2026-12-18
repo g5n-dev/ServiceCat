@@ -12,7 +12,8 @@ import {
 } from 'lucide-react'
 import type { Intent } from '../shared'
 import { turnKey } from '../ruleCases'
-import type { Turn } from '../turns'
+import { interruptedTurn, type Turn } from '../turns'
+import { InterruptedReply } from './InterruptedReply'
 import { caseCauses, caseStatuses } from '../badcases'
 import { turnTimings, duration, intentName, messageText, ordered } from './turnView'
 import { useT } from './i18n'
@@ -30,6 +31,7 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
   const tr = useT()
   const received = t.events.find((e) => e.type === 'message.received' || e.type === 'message.user')
   const metrics = turnTimings(t)
+  const interrupted = interruptedTurn(t)
   const versions = [
     ['提示词版本', received?.data.promptVersion ?? t.input.caseInfo?.promptVersion],
     ['策略版本', received?.data.policyVersion ?? t.input.caseInfo?.policyVersion],
@@ -110,15 +112,16 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
         </div>
       </div>
       <div className="td-messages">
-        <div className="td-sender">
+        <div className="td-sender" style={{ flexWrap: 'wrap' }}>
           <Avatar s={t.session} size={23} />
           <b>{t.session.name}</b>
+          <InterruptedReply message={t.input} />
           <time>{stamp(t.input.createdAt, true)}</time>
         </div>
         <div className="tm-copy">{messageText(t.input)}</div>
         {t.responses.map((m) => (
           <div className="tm-answer" key={m.id}>
-            <div className="td-sender">
+            <div className="td-sender" style={{ flexWrap: 'wrap' }}>
               {m.role === 'assistant' ? <Avatar size={23} /> : <FileText size={16} />}
               <b>
                 {m.role === 'system'
@@ -127,10 +130,11 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
                     ? tr('人工回复')
                     : agent?.name || tr('智能体')}
               </b>
+              <InterruptedReply message={m} />
               <time>{stamp(m.createdAt, true)}</time>
             </div>
             <div className="td-bubble">
-              {messageText(m) || tr('生成中')}
+              {m.streaming && !m.text && !m.interrupted ? tr('生成中') : messageText(m)}
               {m.source && (
                 <small>
                   {tr('知识来源')} · {m.source.title}
@@ -139,14 +143,17 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
             </div>
           </div>
         ))}
-        {!t.responses.length && (
+        {!t.responses.length && !t.input.caseInfo?.playbackPause && (
           <small className="td-quiet">
             {tr(
-              t.session.pendingReply?.turnId === t.input.id
-                ? '生成中'
-                : t.events.some((e) => e.type === 'interaction.backchannel')
-                  ? '短回应'
-                  : '暂无回复',
+              interrupted
+                ? '已在回复生成前打断，原话已保留。'
+                : t.session.pendingReply?.turnId === t.input.id
+                  ? '生成中'
+                  : t.input.caseInfo?.backchannel ||
+                      t.events.some((e) => e.type === 'interaction.backchannel')
+                    ? '短回应'
+                    : '暂无回复',
             )}
           </small>
         )}

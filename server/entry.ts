@@ -122,7 +122,9 @@ export function createEntry(
     const message = prior?.messages.find((m) => m.id === id && m.role === 'user')
     const answer = (s: Session) => ({
       sessionId: s.id,
-      reply: s.messages.find((m) => m.role === 'assistant' && m.turnId === id && !m.streaming)?.text ?? '',
+      reply:
+        s.messages.find((m) => m.role === 'assistant' && m.turnId === id && !m.streaming && !m.interrupted)
+          ?.text ?? '',
     })
     if (message) {
       if (message.text !== text || prior!.pendingReply?.turnId === id) return reject(409)
@@ -197,11 +199,11 @@ export function createEntry(
     if (after !== undefined && i === 0) return void res.status(400).json({ error: '无效的消息位置' })
     const messages = []
     while (i < session.messages.length && messages.length < 20) {
-      const { id, role, text, createdAt, turnId, streaming } = session.messages[i]
+      const { id, role, text, createdAt, turnId, streaming, interrupted } = session.messages[i]
       if (streaming) break
       i++
       if (role === 'system' && (!turnId || text.startsWith('模型调用失败'))) continue
-      messages.push({ id, role, text, createdAt, turnId })
+      messages.push({ id, role, text, createdAt, turnId, ...(interrupted && { interrupted: true }) })
     }
     res.json({ sessionId: session.id, status: session.status, messages, after: messages.at(-1)?.id ?? after })
   })

@@ -30,7 +30,7 @@ import { parseEvidence } from './evidenceInput.ts'
 import { assemble, compare, hash, type Confirmed } from './evidenceLink.ts'
 import type { openStore } from './store.ts'
 import { generationFields, type Generate } from '../models.ts'
-import { buildTurns } from '../turns.ts'
+import { buildTurns, interruptedTurn } from '../turns.ts'
 import { clientRoute } from './auth.ts'
 
 const ident = z
@@ -459,7 +459,7 @@ export function evidenceRoutes(
         asrFinalMs: asr?.time,
         intentMs: (event('intent.recognized') ?? event('intent.matched'))?.time,
         firstTokenMs: event('model.first_token')?.time,
-        interrupted: event('runtime.interrupted')?.data.generation === true ? true : undefined,
+        interrupted: interruptedTurn(t) || undefined,
       }
       for (const k of Object.keys(data) as Field[]) if (data[k] === undefined) delete data[k]
       return { data, local: t.input.id }

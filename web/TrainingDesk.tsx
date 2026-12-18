@@ -26,6 +26,7 @@ import {
 } from '../training'
 import { TrainingFields } from './TrainingFields'
 import { TrainingLibrary } from './TrainingLibrary'
+import { InterruptedReply } from './InterruptedReply'
 import {
   answerOf,
   example,
@@ -83,7 +84,8 @@ function TurnPicker({
         {rows.slice(0, max).map((t) => (
           <button key={t.session.id + ':' + t.input.id} className="ta-turn" onClick={() => choose(t)}>
             <small>
-              {tr(scopes[sourceScope(t)])} · {t.session.name} · {tr('轮次')} {t.ordinal}
+              {tr(scopes[sourceScope(t)])} · {t.session.name} · {tr('轮次')} {t.ordinal}{' '}
+              <InterruptedReply message={t.input} />
             </small>
             <strong>{t.input.text.slice(0, 160)}</strong>
             <small>{answerOf(t).slice(0, 120)}</small>
@@ -463,9 +465,12 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
             <p>{tr(help)}</p>
             <fieldset className="ta-body" disabled={busy}>
               <div className="ta-row ta-between">
-                <label htmlFor="ta-prompt">
-                  <b>{tr('客户原话')} · Prompt</b>
-                </label>
+                <div className="ta-row">
+                  <label htmlFor="ta-prompt">
+                    <b>{tr('客户原话')} · Prompt</b>
+                  </label>
+                  {turn && <InterruptedReply message={turn.input} />}
+                </div>
                 {turn ? (
                   <button
                     type="button"

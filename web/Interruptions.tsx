@@ -25,7 +25,10 @@ import './interruptions.css'
 const lexicons = {
   backchannels: { label: '短暂附和', hint: '整句匹配，保留当前意图和播报进度。' },
   corrections: { label: '意图修正', hint: '匹配句首，重新判断用户意图。' },
-  stops: { label: '紧急停止', hint: '整句匹配，优先结束当前表达。' },
+  stops: {
+    label: '紧急停止',
+    hint: '「停一下」「别说了」仅停止回复。其他紧急停止词还会尝试撤回可取消的任务。',
+  },
 }
 const labels = {
   noise: '未起话',

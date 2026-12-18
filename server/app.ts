@@ -427,7 +427,19 @@ export function createWorkspace({
     const { text, partial } = z.strictObject({ text: message, partial: z.boolean() }).parse(req.body)
     res.json(speechDecision(state, s.agentId, text, partial))
   })
+  // A late ASR or stop request must not cut off the following answer. Older
+  // clients omit the target. An explicit null only stops local playback.
+  function staleSpeech(s: Session, body: unknown, user: User) {
+    const target = z.object({ turnId: id.nullable().optional(), clientMessageId: clientId }).parse(body ?? {})
+    const pending = s.pendingReply?.turnId
+    if (target.clientMessageId && deliveryId(tenantId, s.id, user.id, target.clientMessageId) !== pending)
+      return true
+    return target.turnId !== undefined && (target.turnId ?? undefined) !== pending
+  }
   api.post('/sessions/:id/partial', (req, res) => {
+    const s = session(req.params.id)
+    if (s.pendingReply && staleSpeech(s, req.body, res.locals.user))
+      return void res.json({ ok: true, ignored: true })
     const intent = runtime.partial(req.params.id, message.parse(req.body.text))
     res.json(res.locals.user.role === 'customer' ? { ok: true } : { intent })
   })
@@ -504,8 +516,10 @@ export function createWorkspace({
       return
     }
     check(s.status !== 'ended', '会话已结束')
-    if (act === 'interrupt') runtime.interrupt(s.id)
-    else {
+    if (act === 'interrupt') {
+      if (staleSpeech(s, req.body, res.locals.user)) return void res.json({ ok: true, ignored: true })
+      runtime.interrupt(s.id)
+    } else {
       const actions = { pause: 'paused', resume: 'active', takeover: 'human', end: 'ended' } as const
       check(Object.hasOwn(actions, act), '不支持此操作')
       if (act === 'resume')
@@ -519,7 +533,7 @@ export function createWorkspace({
         emit('session.' + act, s.id, { operator: res.locals.user.name })
       }
       if (act === 'resume') store.commitSession(s, transition)
-      else runtime.interrupt(s.id, transition)
+      else runtime.interrupt(s.id, transition, act !== 'pause')
     }
     res.json({ ok: true })
   })

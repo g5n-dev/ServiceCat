@@ -9,7 +9,9 @@ export function openRequests(session?: Session) {
   if (!session) return rows
   for (let n = session.intents.length - 1; n >= 0; n--) {
     const i = session.intents[n]
-    if (i.contextClosed) break
+    // A correction can close just one interrupted turn. A global stop
+    // explicitly marks every prior intent, including older missing slots.
+    if (i.contextClosed) continue
     if (i.status === 'missing') rows.push(i)
   }
   return rows.sort((a, b) => (a.messageId === b.messageId ? (a.rank ?? 0) - (b.rank ?? 0) : 0))

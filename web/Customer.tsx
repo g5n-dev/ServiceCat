@@ -26,12 +26,18 @@ import type { Identity } from './workspaceIdentity'
 import type { Session } from '../shared'
 import type { PublicVoice } from '../workspaceContracts'
 import { useVoice } from './useVoice'
+import { InterruptedReply } from './InterruptedReply'
 import { SoundField } from './SoundField'
 import './customer.css'
 
 type CustomerProps = Identity<{ sessions: Session[]; voice: PublicVoice }>
 type Draft = { text: string; files: File[]; clientMessageId: string; forHuman?: boolean }
-type Operation = { key: string; creating: boolean; kind: 'messages' | 'voice' | 'takeover' | 'end' }
+type Operation = {
+  key: string
+  creating: boolean
+  clientMessageId?: string
+  kind: 'messages' | 'voice' | 'takeover' | 'end'
+}
 
 // Match the workspace navigation cache. Limit only disposable navigation
 // metadata, never evict an unsent draft or its attachments.
@@ -90,7 +96,8 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   const s = sessions.find((s) => s.id === key)
   const waitingText = useWaitingReply(s)
   const active = s && s.status !== 'ended'
-  const working = pending.some((op) => op.key === key && op.kind === 'messages')
+  const sending = pending.findLast((op) => op.key === key && op.kind === 'messages')
+  const working = !!sending
   const navigating = leaving || joining || pending.some((op) => op.creating || op.kind === 'voice')
   const locked = navigating || pending.some((op) => op.key === key)
   // A confirmed message only needs its original receipt, even after a handoff
@@ -117,18 +124,18 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
     })
   }
   const attach = (files: File[]) => write(text, files)
-  const interrupt = () => void action('/sessions/' + key + '/interrupt')
   const mic = useVoice({
     session: s,
     state: state.voice,
     delivering: working,
     onPartial(value) {
-      if (s?.status === 'active') void action('/sessions/' + key + '/partial', { text: value })
+      if (s?.status === 'active')
+        void action('/sessions/' + key + '/partial', { text: value, turnId: s.pendingReply?.turnId ?? null })
     },
     onFinal(value, speechId) {
       void send(value, 'speech', speechId)
     },
-    onInterrupt: interrupt,
+    clientMessageId: sending?.clientMessageId,
   })
   const recent = s?.messages.at(-1)
   const reply = mic.latest
@@ -147,7 +154,12 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
       return
     // Bind the send to the recipient the customer saw, before any upload.
     const expectedStatus = s?.status === 'human' ? 'human' : 'active'
-    const op: Operation = { kind, key, creating: !active && !(delivered && outgoing === draft) }
+    const op: Operation = {
+      kind,
+      key,
+      clientMessageId: outgoing?.clientMessageId,
+      creating: !active && !(delivered && outgoing === draft),
+    }
     const originEntry = entry.current
     inflight.current.add(op)
     const refresh = () => update(Array.from(inflight.current, (item) => ({ ...item })))
@@ -379,7 +391,9 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
               {mic.interim ||
                 (reply?.streaming && reply.text) ||
                 waitingText ||
-                reply?.text ||
+                (reply?.interrupted && !mic.speaking
+                  ? tr('回复已打断，对话已保留，可以继续。')
+                  : reply?.text) ||
                 tr('您可以直接说出问题')}
             </p>
             {mic.error && <p className="danger">{mic.error}</p>}
@@ -396,14 +410,8 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
                 {mic.listening ? <Mic size={16} /> : <MicOff size={16} />}
                 {opening ? tr('取消开启麦克风') : mic.listening ? tr('静音') : tr('打开麦克风')}
               </button>
-              {(mic.speaking || working) && (
-                <button
-                  className="btn"
-                  onClick={() => {
-                    mic.silence()
-                    interrupt()
-                  }}
-                >
+              {(mic.speaking || working || s?.pendingReply || reply?.streaming) && (
+                <button className="btn" onClick={mic.interrupt}>
                   <Square size={14} />
                   {tr('打断')}
                 </button>
@@ -459,7 +467,8 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
                   <small>
                     {m.role === 'operator' ? tr('人工客服 · ') : ''}
                     {stamp(m.createdAt)}
-                    {m.role === 'assistant' && (
+                    <InterruptedReply message={m} />
+                    {m.role === 'assistant' && !m.streaming && !!m.text && (
                       <button
                         title={tr('朗读')}
                         disabled={leaving}

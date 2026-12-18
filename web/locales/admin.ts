@@ -62,8 +62,8 @@ export default {
   意图承接: 'Intent coverage',
   查看全部意图: 'View all intents',
   承接率: 'Coverage',
-  '已承接包括处理中、已完成和执行失败。全部意图完成率为':
-    'Handled intents include those in progress, completed and failed. Overall completion rate',
+  '已承接包括处理中、已打断、已完成和执行失败。全部意图完成率为':
+    'Handled intents include those in progress, interrupted, completed and failed. Overall completion rate',
   未承接归因: 'Why intents went unhandled',
   暂无未承接意图: 'No unhandled intents',
   意图明细: 'Intent details',

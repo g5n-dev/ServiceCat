@@ -15,6 +15,21 @@ export type Turn = {
   latency?: number
   firstToken?: number
 }
+// Messages outlive the event window. Older sessions may only have the
+// generation event. A playback stop alone never marks a completed answer.
+export function interruptedTurn(t: Turn) {
+  return (
+    t.input.caseInfo?.interrupted === true ||
+    t.input.interrupted === true ||
+    t.responses.some((m) => m.interrupted === true) ||
+    t.events.some(
+      (e) =>
+        (e.type === 'runtime.interrupted' || e.type === 'runtime.recovered') &&
+        e.data.generation === true &&
+        (e.data.turnId === undefined || e.data.turnId === t.input.id),
+    )
+  )
+}
 export const turnStatus = (t: Turn) => {
   if (t.jobs.some((j) => j.status === 'uncertain')) return '待核实'
   if (
@@ -26,13 +41,8 @@ export const turnStatus = (t: Turn) => {
     return '异常'
   if (t.jobs.some((j) => j.status === 'waiting_approval')) return '待审批'
   if (t.intents.some((i) => i.status === 'blocked')) return '已拦截'
-  if (
-    t.input.caseInfo?.interrupted ||
-    t.events.some(
-      (e) => (e.type === 'runtime.interrupted' || e.type === 'runtime.recovered') && e.data.generation,
-    )
-  )
-    return '已打断'
+  if (interruptedTurn(t)) return '已打断'
+  if (t.input.caseInfo?.playbackPause) return '暂停播报'
   if (t.input.caseInfo?.backchannel || t.events.some((e) => e.type === 'interaction.backchannel'))
     return '短回应'
   if (t.responses.some((r) => r.streaming)) return '生成中'

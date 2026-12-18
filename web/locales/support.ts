@@ -120,6 +120,12 @@ export default {
   静音: 'Mute',
   打开麦克风: 'Turn on microphone',
   打断: 'Interrupt',
+  回复已打断: 'Reply interrupted',
+  已暂停播报: 'Playback paused',
+  '已在回复生成前打断，原话已保留。':
+    'Interrupted before any reply was generated. The original message is saved.',
+  '已打断 · 回复片段': 'Interrupted · Partial reply',
+  '回复已打断，对话已保留，可以继续。': 'Reply interrupted. The conversation is saved. You can continue.',
   返回文字: 'Back to text',
   '您好，想咨询什么？': 'Hi, how can I help?',
   '输入您的问题，或者直接和我说话。': 'Type your question or ask me out loud.',

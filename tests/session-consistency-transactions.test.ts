@@ -310,3 +310,69 @@ test('混合回复中已写入的工具前缀不会在重启后重复发送', as
   assert.match(output[0].text, /SC20260519.*已发货/)
   assert.doesNotMatch(output[0].text, /生成尚未完成/)
 })
+
+test('打断仅封存回复，原轮、订单参数与待补意图在重启后仍可承接，迟到的请求不误伤下一轮', async (t) => {
+  const { env, guest, path, live, read, waitFlow, count, reject } = await fixture(t)
+  await waitFlow(false)
+  const firstKey = randomUUID()
+  const first = guest.call(path + '/messages', { text: '查订单 SC20260519', clientMessageId: firstKey })
+  await until(() => !!live().pendingReply && live().intents[0]?.status === 'matched')
+  const turnId = live().pendingReply!.turnId
+  const intentId = live().intents[0].id
+  await reject('runtime.interrupted', async () => {
+    await guest.call(path + '/interrupt', { turnId }, 400)
+    assert.equal(live().pendingReply?.turnId, turnId)
+    assert.equal(live().intents[0].status, 'matched')
+    assert.equal(live().messages[0].caseInfo?.interrupted, undefined)
+  })
+  await guest.call(path + '/interrupt', { turnId })
+  await first
+  assert.equal(read().intents[0].status, 'interrupted')
+  assert.equal(read().intents[0].id, intentId)
+  assert.equal(read().intents[0].messageId, turnId)
+  assert.equal(read().messages[0].caseInfo?.interrupted, true)
+  assert.equal(read().pendingReply, undefined)
+  assert.equal(count('execution.created'), 0)
+  await env.reopenWorkspace()
+  await guest.call(path + '/messages', { text: '查物流' })
+  assert.equal(live().intents.at(-1)?.entities.orderId, 'SC20260519')
+  const secondKey = randomUUID()
+  const second = guest.call(path + '/messages', { text: '查订单 SC20260518', clientMessageId: secondKey })
+  await until(() => !!live().pendingReply && live().intents.at(-1)?.status === 'matched')
+  const secondId = live().pendingReply!.turnId
+  try {
+    for (const target of [{ turnId }, { clientMessageId: firstKey }, { turnId: null }]) {
+      await guest.call(path + '/interrupt', target)
+      await guest.call(path + '/partial', { ...target, text: '更早的识别结果' })
+      assert.equal(read().pendingReply?.turnId, secondId)
+      assert.equal(live().intents.at(-1)?.messageId, secondId)
+    }
+    assert.equal(count('runtime.interrupted'), 1)
+  } finally {
+    await guest.call(path + '/interrupt', { clientMessageId: secondKey })
+    await second
+  }
+  assert.equal(read().intents.at(-1)?.status, 'interrupted')
+  assert.equal(count('runtime.interrupted'), 2)
+})
+
+test('暂停接待与恢复接待不撤销原意图，访客仅见暂停标记', async (t) => {
+  const { guest, admin, path, live, read, waitFlow } = await fixture(t)
+  await waitFlow(false)
+  const first = guest.call(path + '/messages', { text: '查订单 SC20260519' })
+  await until(() => !!live().pendingReply && live().intents[0]?.status === 'matched')
+  const intent = live().intents[0].id
+  await admin.call(path + '/pause', {})
+  await first
+  assert.equal(read().status, 'paused')
+  assert.equal(read().intents[0].status, 'interrupted')
+  await admin.call(path + '/resume', {})
+  await guest.call(path + '/messages', { text: '停一下' })
+  const customer: Session[] = (await guest.call('/state')).sessions
+  const stop = customer.find((s) => s.id === live().id)!.messages.at(-1)!
+  assert.equal(stop.playbackPause, true)
+  assert.equal(stop.caseInfo, undefined)
+  await guest.call(path + '/messages', { text: '查物流' })
+  assert.equal(read().intents[0].id, intent)
+  assert.equal(read().intents.at(-1)?.entities.orderId, 'SC20260519')
+})

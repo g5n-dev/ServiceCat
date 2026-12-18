@@ -12,7 +12,7 @@ import {
   type SpeechKind,
 } from '../speech'
 import { rustCapture, type Capture } from './pcm'
-import { api, apiRoot } from './ui'
+import { action, api, apiRoot } from './ui'
 
 type VoiceOptions = {
   state: Pick<State, 'models' | 'policy' | 'interruption'> | PublicVoice
@@ -20,7 +20,7 @@ type VoiceOptions = {
   delivering: boolean
   onPartial: (text: string) => void
   onFinal: (text: string, speechId?: string) => void
-  onInterrupt: () => void
+  clientMessageId?: string
 }
 
 interface Recognition {
@@ -323,6 +323,41 @@ export function useVoice(options: VoiceOptions) {
     setSpeaking(false)
   }, [])
 
+  // Never let an in-flight stop target whichever turn happens to be running
+  // when it reaches the server. If the input itself is still in transit,
+  // resolve its receipt to the durable turn ID on the next session update.
+  const stopAfterEcho = useRef<{ sessionId: string; clientMessageId: string } | undefined>(undefined)
+  const requestInterrupt = useCallback(() => {
+    const { session, clientMessageId } = current.current
+    if (!session) return
+    const turnId = session.pendingReply?.turnId ?? null
+    if (!turnId && clientMessageId && !session.messages.some((m) => m.clientMessageId === clientMessageId)) {
+      stopAfterEcho.current = { sessionId: session.id, clientMessageId }
+      return
+    }
+    void action('/sessions/' + session.id + '/interrupt', { turnId })
+  }, [])
+  useLayoutEffect(() => {
+    const stop = stopAfterEcho.current
+    if (!stop) return
+    if (sessionId !== stop.sessionId || status !== 'active') {
+      stopAfterEcho.current = undefined
+      return
+    }
+    const input = messages?.findLast((m) => m.role === 'user' && m.clientMessageId === stop.clientMessageId)
+    if (!input && options.clientMessageId === stop.clientMessageId) return
+    stopAfterEcho.current = undefined
+    if (!input) return
+    if (options.session?.pendingReply?.turnId === input.id) {
+      void action('/sessions/' + sessionId + '/interrupt', { turnId: input.id })
+    }
+    if (
+      latest?.role === 'assistant' &&
+      (latest.turnId === input.id || (!latest.turnId && messages?.at(-2) === input))
+    )
+      interruptedMessage.current = latest.id
+  }, [sessionId, status, messages, options.clientMessageId, options.session?.pendingReply?.turnId, latest])
+
   const mute = useCallback(() => {
     capture.current?.abort()
     capture.current = null
@@ -400,7 +435,13 @@ export function useVoice(options: VoiceOptions) {
     async (value: string, messageId?: string, source: 'auto' | 'manual' = 'auto') => {
       // The server closes the interrupted stream even if only a fragment was
       // generated. Never auto-read that fragment. An explicit replay is allowed.
-      if (source === 'auto' && messageId && messageId === interruptedMessage.current) return
+      if (
+        source === 'auto' &&
+        messageId &&
+        (messageId === interruptedMessage.current ||
+          current.current.session?.messages.findLast((m) => m.id === messageId)?.interrupted)
+      )
+        return
       const text = value.trim()
       if (!sessionId || !text) return
       playback.current?.controller.abort()
@@ -467,7 +508,11 @@ export function useVoice(options: VoiceOptions) {
       return serverMode ?? (allow ? configFor(state).mode : 'off')
     }
     const responding = () =>
-      !!(playback.current || current.current.session?.messages.some((m) => m.streaming))
+      !!(
+        playback.current ||
+        current.current.session?.pendingReply ||
+        current.current.session?.messages.some((m) => m.streaming)
+      )
     function interrupt() {
       holdPlayback.current = false
       if (!responding()) return
@@ -476,7 +521,7 @@ export function useVoice(options: VoiceOptions) {
       silence()
       if (!interrupted) {
         interrupted = true
-        current.current.onInterrupt()
+        requestInterrupt()
       }
     }
     function hold(active: boolean) {
@@ -642,7 +687,7 @@ export function useVoice(options: VoiceOptions) {
         fail('麦克风不可用，请检查设备是否被占用后重试')
       else fail(reason instanceof Error ? reason.message : '麦克风启动失败')
     }
-  }, [asr?.id, asr?.baseUrl, asr?.model, sessionId, status, silence, mute, clearError])
+  }, [asr?.id, asr?.baseUrl, asr?.model, sessionId, status, silence, mute, clearError, requestInterrupt])
 
   return {
     latest,
@@ -660,5 +705,9 @@ export function useVoice(options: VoiceOptions) {
     stop,
     speak,
     silence,
+    interrupt() {
+      silence()
+      requestInterrupt()
+    },
   }
 }

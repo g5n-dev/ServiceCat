@@ -1,4 +1,6 @@
 import { responseText, systemPrompt, digest, content } from './phrases.ts'
+import { pausedInput, resumeIntents } from './turnResume.ts'
+import { speechKey } from '../speech.ts'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Attachment, Intent, Message, Session } from '../shared.ts'
@@ -7,6 +9,7 @@ import { cardForTask } from '../cards.ts'
 import {
   checkDirectAnswer,
   dialogueAct,
+  isCorrection,
   effectivePolicy,
   planTurn,
   refusedIntents,
@@ -46,20 +49,24 @@ function markInterrupted(session: Session, turnId: string) {
 function history(session: Session, filter: (message: Message) => string) {
   const history: Parameters<Generate>[0]['messages'] = []
   let considered = 0
+  let interrupted = false
   for (let n = session.messages.length - 1; n >= 0 && considered < 16; n--) {
     const m = session.messages[n]
     if (m.role === 'system' || !(m.text || m.attachments?.length)) continue
+    // Controls stay in the transcript without crowding the original question
+    // out of the model window. Filtered knowledge still counts toward the limit.
+    if (m.caseInfo?.playbackPause || m.caseInfo?.backchannel) continue
     considered++
-    // Keep the original transcript intact. Never remove customer input or
-    // refill filtered slots with older conversation outside this window.
     const text = m.role === 'assistant' ? filter(m) : m.text
     if (!text.trim() && !m.attachments?.length) continue
+    if (m.caseInfo?.interrupted || m.interrupted) interrupted = true
+    const content = text.slice(0, 12000) || '请分析附件。'
     history.push({
       role: m.role === 'user' ? 'user' : 'assistant',
-      content: text.slice(0, 12000) || '请分析附件。',
+      content: m.interrupted ? content + '\n[回复被打断]' : content,
     })
   }
-  return history.reverse()
+  return { messages: history.reverse(), interrupted }
 }
 
 export function createRuntime(
@@ -101,7 +108,7 @@ export function createRuntime(
     }
   }
 
-  function interrupt(id: string, transition?: () => void) {
+  function interrupt(id: string, transition?: () => void, closeTurn = false) {
     const session = getSession(id)
     if (!session) return
     const turnId = session.pendingReply?.turnId
@@ -113,14 +120,19 @@ export function createRuntime(
       : []
     const stage = () => {
       if (current && turnId) markInterrupted(session, turnId)
-      for (const intent of matched) intent.status = 'cancelled'
+      // A change of speaker only closes the generation. The original intent
+      // remains usable for context. Task-owned states must never be rewritten.
+      for (const intent of matched) intent.status = closeTurn ? 'cancelled' : 'interrupted'
       if (draft) {
         draft.streaming = false
+        draft.interrupted = true
         if (!draft.text) session.messages = session.messages.filter((m) => m !== draft)
       }
       if (current) tasks.flushReceipts(session, draft?.text)
       delete session.pendingReply
-      stopDraft(session)
+      // A newer partial belongs to the next speaker. Only a session
+      // transition, a rejected hypothesis or a final may withdraw it.
+      if (transition) stopDraft(session)
       emit('runtime.interrupted', id, {
         ...(turnId && { turnId }),
         generation: !!current,
@@ -226,36 +238,49 @@ export function createRuntime(
     const switching = agent.topic?.enabled && switchesTopic(text)
     const started = Date.now()
     const acknowledgement = act === 'backchannel' && !attachments.length
+    // A spoken request to pause the answer is not authorization to withdraw
+    // orders, discard a pending slot or switch topics.
+    const playbackPause =
+      !attachments.length && act === 'stop' && ['停一下', '别说了'].includes(speechKey(text))
+    const control = acknowledgement || playbackPause
     const policy = effectivePolicy(state, agent.id)
     if (!acknowledgement && turns.has(id)) {
       if (policy.allowInterrupt || act === 'stop' || act === 'correct' || switching) interrupt(id)
       else throw new Error('当前策略不允许打断，请等上一轮完成')
     }
+    const origin =
+      !attachments.length && !switching && (act === 'correct' || act === 'normal')
+        ? pausedInput(session, text)
+        : undefined
+    const prior = origin ? session.intents.filter((i) => i.messageId === origin && !i.contextClosed) : []
     const phrase = (scene: import('../quality.ts').Scene, reason?: string, service?: string) =>
       responseText(agent, session, scene, reason, service)
     // Accept the input before creating tasks, withdrawing earlier requests or
     // contacting a model. A failed receipt must leave no runnable work behind.
     const messageId = receipt?.id ?? randomUUID()
-    const caseInfo: NonNullable<Message['caseInfo']> = acknowledgement
-      ? { backchannel: true }
+    const caseInfo: NonNullable<Message['caseInfo']> = control
+      ? playbackPause
+        ? { playbackPause: true }
+        : { backchannel: true }
       : {
           promptVersion: digest(content(agent)).slice(0, 12),
           policyVersion: digest(policy).slice(0, 12),
         }
     const accept = () => {
-      if (acknowledgement) stopDraft(session)
+      if (control) stopDraft(session)
       append(session, 'user', text, {
         ...receipt,
         caseInfo,
         id: messageId,
         turnId: messageId,
-        ...(!acknowledgement && { attachments }),
+        ...(!control && { attachments }),
       })
       if (acknowledgement) {
         emit('interaction.backchannel', id, { text, messageId })
         return
       }
-      session.pendingReply = { turnId: messageId, startedAt: started, text: phrase('waiting') }
+      if (!playbackPause)
+        session.pendingReply = { turnId: messageId, startedAt: started, text: phrase('waiting') }
       emit('message.received', id, {
         messageId,
         attachments: attachments.length,
@@ -263,14 +288,14 @@ export function createRuntime(
       })
     }
     if (ctx.commitSession)
-      ctx.commitSession(session, accept, messageId, acknowledgement ? lastDraft(session) : undefined)
+      ctx.commitSession(session, accept, messageId, control ? lastDraft(session) : undefined)
     else {
       // In-memory runtimes have no receipt store. Normal inputs are flushed
       // with the plan, but an acknowledgement has no further processing.
       accept()
-      if (acknowledgement) save()
+      if (control) save()
     }
-    if (acknowledgement) return
+    if (control) return
     const controller = new AbortController()
     const { signal } = controller
     turns.set(id, controller)
@@ -303,12 +328,16 @@ export function createRuntime(
       const scoped =
         !switching && (act === 'correct' || act === 'normal') ? refusedIntents(text, session) : undefined
       if (act === 'stop' || act === 'correct' || switching || scoped) {
-        if (!switching && act === 'correct' && revisedText(text, state.interruption))
-          plans = planTurn(state, agent.id, text, session, ctx.search)
-        const reported = tasks.revoke(session, act === 'stop' || !!switching, scoped)
+        const correcting = origin && !scoped && act === 'correct' && isCorrection(text, state.interruption)
+        const target = scoped ?? (correcting ? new Set(prior.map((i) => i.id)) : undefined)
+        if (!switching && act === 'correct' && revisedText(text, state.interruption)) {
+          const context = correcting ? { ...session, intents: prior } : session
+          plans = planTurn(state, agent.id, text, context, ctx.search)
+        }
+        const reported = tasks.revoke(session, act === 'stop' || !!switching, target)
         let unconfirmed = false
         for (const i of session.intents) {
-          if (scoped && !scoped.has(i.id)) continue
+          if (target && !target.has(i.id)) continue
           if (i.status === 'missing') i.status = 'cancelled'
           // A context boundary would also hide earlier, unrelated requests.
           if (scoped) {
@@ -346,6 +375,39 @@ export function createRuntime(
         }
       }
       if (!plans.length) plans = planTurn(state, agent.id, text, session, ctx.search)
+      if (origin && prior.length && act === 'normal' && !scoped) {
+        const selected = resumeIntents(text, plans, prior)
+        const outcomes = selected.map((intent) => ({ intent, job: tasks.resultFor(session, intent) }))
+        // A mixed answer may also contain unfinished model content. Leave
+        // that continuation to the model with the original transcript.
+        if (
+          outcomes.length &&
+          outcomes.every(
+            ({ intent, job }) =>
+              (job || intent.status === 'missing') &&
+              topicTaskAllowed(state, agent, intent, job?.capabilityId ?? ''),
+          )
+        ) {
+          stopDraft(session)
+          const replies = outcomes.map(({ intent, job }) =>
+            job ? toolAnswer(job) : phrase('missing', intent.reason!),
+          )
+          const job = outcomes.at(-1)?.job
+          const reply = append(session, 'assistant', [...new Set(replies)].join('\n'), {
+            turnId: messageId,
+            ...(job && { card: cardForTask(state, job), source: knowledgeSource(job) }),
+          })
+          caseInfo.continuedFrom = origin
+          caseInfo.latency = Date.now() - started
+          emit('response.generated', id, {
+            messageId: reply.id,
+            turnId: messageId,
+            continuedFrom: origin,
+            durationMs: caseInfo.latency,
+          })
+          return
+        }
+      }
       if (provisional) session.intents.pop()
       if (provisional) {
         const first = plans[0].intent
@@ -561,13 +623,22 @@ export function createRuntime(
         )
         const { node, input } = decision
         const scoped = node.intent.topic
+        // Keep the existing scope and knowledge checks ahead of continuation.
+        // Never widen a filtered clause or replay a tool to resume an answer.
         const prior =
           input || scoped
-            ? [{ role: 'user' as const, content: input || node.inputText || text }]
+            ? {
+                messages: [{ role: 'user' as const, content: input || node.inputText || text }],
+                interrupted: false,
+              }
             : history(session, (message) =>
                 prompt ? tasks.historyText(session, message, prompt) : message.text,
               )
-        const messages = [{ role: 'system' as const, content: system }, ...prior]
+        const context = prior.interrupted
+          ? system +
+            '\n历史中有被打断的回复。片段可能未说完或未被听到，请按用户最新发言接续，尊重更正与撤回。不要把片段当作执行凭证，不要重复办理业务。'
+          : system
+        const messages = [{ role: 'system' as const, content: context }, ...prior.messages]
         const files = input || scoped?.action === 'filter' ? [] : attachments
         for (const file of files) {
           if (/^text\//.test(file.mime) && file.url.startsWith('data:') && file.url.includes(';base64,')) {
@@ -704,7 +775,7 @@ export function createRuntime(
       // The input was durably accepted before a restart. Never rerun a
       // customer turn here: task recovery owns any outstanding side effects.
       const plans = session.intents.filter((i) => i.messageId === interrupted.turnId)
-      for (const intent of plans) if (intent.status === 'matched') intent.status = 'cancelled'
+      for (const intent of plans) if (intent.status === 'matched') intent.status = 'interrupted'
       const jobs = state.tasks.filter(
         (t) => t.sessionId === session.id && plans.some((i) => i.id === t.intentId),
       )
@@ -730,7 +801,7 @@ export function createRuntime(
               .filter((t) => !live.includes(t))
               .map((t) => toolAnswer(deliveryJob(t, ctx)))
               .join(' ')
-          : '上次回复因服务重启中断，请重新提问。'
+          : '上次回复因服务重启中断，原问题已保留。'
         append(session, 'system', feedback, { turnId: interrupted.turnId })
       }
       emit('runtime.recovered', session.id, { turnId: interrupted.turnId, generation: true })

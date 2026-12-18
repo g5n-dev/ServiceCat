@@ -75,6 +75,7 @@ const statuses: Record<Bucket, string> = {
   active: '处理中',
   failed: '执行失败',
   missed: '未承接',
+  interrupted: '已打断',
 }
 const share = (n: number, base: number) =>
   base ? ((100 * n) / base).toFixed(1).replace(/\.0$/, '') + '%' : '暂无'
@@ -554,7 +555,7 @@ function Insights({ state, rows, go, scopeKey }: ReportProps) {
     key,
     label: tr(statuses[key]),
     size: rows.filter((r) => r.bucket === key).length,
-    color: [palette[0], palette[1], 'var(--red)', palette[2]][i],
+    color: [palette[0], palette[1], 'var(--red)', palette[2], palette[3]][i],
   }))
   const complete = totals[0].size
   let used = 0
@@ -618,7 +619,8 @@ function Insights({ state, rows, go, scopeKey }: ReportProps) {
             </div>
           </div>
           <p className="ad-hint">
-            {tr('已承接包括处理中、已完成和执行失败。全部意图完成率为')} {tr(share(complete, rows.length))}
+            {tr('已承接包括处理中、已打断、已完成和执行失败。全部意图完成率为')}{' '}
+            {tr(share(complete, rows.length))}
             {tr('。')}
           </p>
         </section>

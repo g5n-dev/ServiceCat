@@ -13,6 +13,8 @@ export type TurnCaseInfo = {
   firstToken?: number
   interrupted?: true
   backchannel?: true
+  playbackPause?: true
+  continuedFrom?: string
 }
 export type Message = {
   caseInfo?: TurnCaseInfo
@@ -24,6 +26,9 @@ export type Message = {
   createdAt: number
   attachments?: Attachment[]
   streaming?: boolean
+  // A retained fragment is readable, but never a completed answer.
+  interrupted?: boolean
+  playbackPause?: true
   model?: string
   source?: { title: string; scope: 'platform' | 'tenant' }
   card?: import('./cards.ts').CardSnapshot

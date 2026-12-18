@@ -186,6 +186,7 @@ export const statuses: Record<string, string> = {
   completed: '已完成',
   failed: '失败',
   cancelled: '已取消',
+  interrupted: '已打断',
   uncertain: '待核实',
   queued: '排队中',
   verifying: '验证中',
@@ -198,7 +199,9 @@ export const statuses: Record<string, string> = {
   blocked: '已拦截',
 }
 export const statusColor = (value: string) =>
-  ['waiting_approval', 'paused', 'human', 'uncertain', 'missing', 'provisional'].includes(value)
+  ['waiting_approval', 'paused', 'human', 'uncertain', 'missing', 'provisional', 'interrupted'].includes(
+    value,
+  )
     ? 'orange'
     : ['blocked', 'failed'].includes(value)
       ? 'red'

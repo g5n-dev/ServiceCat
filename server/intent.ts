@@ -106,6 +106,10 @@ export function dialogueAct(raw: string, config: Interruption = defaultInterrupt
   return 'normal'
 }
 
+export function isCorrection(text: string, config: Interruption = defaultInterruption) {
+  return !NEGATIVE.test(text) && (classifySpeech(text, config) === 'correct' || CORRECTION.test(text))
+}
+
 export function revisedText(text: string, config: Interruption = defaultInterruption) {
   if (dialogueAct(text, config) !== 'correct') return text.trim()
   // Drop only the rejected clause. Preserve the requested replacement.

@@ -349,7 +349,8 @@ export default {
   意图修正: 'Correction',
   '匹配句首，重新判断用户意图。': 'Matches the start of a phrase and rechecks intent.',
   紧急停止: 'Stop',
-  '整句匹配，优先结束当前表达。': 'Matches a whole phrase. Stops the current response immediately.',
+  '「停一下」「别说了」仅停止回复。其他紧急停止词还会尝试撤回可取消的任务。':
+    '“停一下” and “别说了” only stop the reply. Other stop phrases also request cancellation of eligible tasks.',
   未起话: 'No speech',
   无有效文字: 'No transcript',
   普通表达: 'New speech',

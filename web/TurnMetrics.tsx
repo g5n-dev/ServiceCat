@@ -13,7 +13,7 @@ import {
   Search,
   SlidersHorizontal,
 } from 'lucide-react'
-import { buildTurns, percentile, problemTurn, turnStatus, type Turn } from '../turns'
+import { buildTurns, interruptedTurn, percentile, problemTurn, turnStatus, type Turn } from '../turns'
 import { useT } from './i18n'
 import { allTime, dateMatch, DateFields, PeriodFilter } from './DateFields'
 import { TurnDetail } from './TurnDetail'
@@ -195,14 +195,7 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
               (t) => t.input.caseInfo?.model?.failed || t.events.some((e) => e.type === 'model.failed'),
             ).length,
           ],
-          [
-            '生成被打断',
-            filtered.filter(
-              (t) =>
-                t.input.caseInfo?.interrupted ||
-                t.events.some((e) => e.type === 'runtime.interrupted' && e.data.generation),
-            ).length,
-          ],
+          ['生成被打断', filtered.filter(interruptedTurn).length],
         ].map(([label, value]) => (
           <div key={label}>
             <small>{tr(String(label))}</small>

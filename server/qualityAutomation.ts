@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { Router, type Response } from 'express'
 import { z } from 'zod'
-import { buildTurns, type Turn } from '../turns.ts'
+import { buildTurns, interruptedTurn, type Turn } from '../turns.ts'
 import { sequenceSeparator } from '../routing.ts'
 import {
   defaultAutomation,
@@ -83,9 +83,7 @@ function matches(turn: Turn, config: AutomationConfig) {
       case 'lowConfidence':
         return turn.intents.some((i) => i.confidence < config.confidence / 100)
       case 'interrupted':
-        return turn.events.some(
-          (e) => (e.type === 'runtime.interrupted' || e.type === 'runtime.recovered') && e.data.generation,
-        )
+        return interruptedTurn(turn)
     }
   }
   return config.rules.filter(reason)
@@ -150,6 +148,7 @@ function inspect(state: State, config: AutomationConfig, at: number, operator?: 
   const turns = buildTurns({ ...state, sessions }).filter(
     (turn) =>
       !turn.review &&
+      !turn.input.caseInfo?.playbackPause &&
       !turn.issue &&
       turn.input.text.trim() &&
       turn.input.createdAt >= since &&

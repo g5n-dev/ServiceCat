@@ -179,3 +179,22 @@ test('入口每租户限流，同一编号重试不耗新增轮次，超限不�
   assert.deepEqual(await request(baseUrl, key, first), result)
   assert.deepEqual((await admin.call(change)).usage, { sessions: 1, turns: accepted })
 })
+
+test('外部接入重试不能把重启后保留的半句当成完整答复，拉取记录仍能看到原轮片段', async (t) => {
+  const env = await environment(t)
+  const { baseUrl, key } = await env.admin.call(change, activate)
+  const body = { text: '你好', requestId: randomUUID() }
+  const { sessionId } = await request(baseUrl, key, body)
+  const thread = env.store.getSession(sessionId)!
+  const [input, draft] = thread.messages
+  thread.pendingReply = { turnId: input.id, text: '稍候', startedAt: Date.now() }
+  Object.assign(draft, { streaming: true, text: '尚未说完' })
+  env.store.save(true)
+  await env.reopenWorkspace()
+  assert.deepEqual(await request(baseUrl, key, body), { sessionId, reply: '' })
+  const { messages } = await request(baseUrl, key, undefined, 200, '/sessions/' + sessionId + '/messages')
+  assert.equal(messages[1].turnId, input.id)
+  assert.equal(messages[1].interrupted, true)
+  assert.equal(messages[1].text, '尚未说完')
+  assert.ok(messages.every((m: object) => !('caseInfo' in m)))
+})

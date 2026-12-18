@@ -8,6 +8,7 @@ import { seedVisitState, useVisitState, useVisibleSession, visit, navigateHash }
 import { useT } from './i18n'
 import { IntentMeteors, EffectSwitch, useIntentEffect } from './IntentMeteors'
 import { ResultCard } from './ResultCard'
+import { InterruptedReply } from './InterruptedReply'
 import { AttachmentDraft, AttachmentPicker, encodeFiles } from './Attachments'
 import { getSessionMemory, draftKey, threadKey, type SessionMemory } from './sessionMemory'
 import {
@@ -407,7 +408,8 @@ function Conversation({
   const list = s.messages,
     assistant = state.agents.find((a) => a.id === s.agentId),
     human = s.status === 'human'
-  const generating = pending || list.some((m) => m.streaming)
+  const turnId = s.pendingReply?.turnId ?? null
+  const generating = !!turnId || list.some((m) => m.streaming)
   const waitingText = useWaitingReply(s)
   const jobs = state.tasks.filter((t) => t.sessionId === s.id)
   const last = list.at(-1)
@@ -416,7 +418,8 @@ function Conversation({
     show('')
     statusPending(route)
     try {
-      const response = await postWithDeadline('/sessions/' + s.id + '/' + route, {}).catch(failed)
+      const body = route === 'interrupt' ? { turnId } : {}
+      const response = await postWithDeadline('/sessions/' + s.id + '/' + route, body).catch(failed)
       if (response && route === 'end') askEnd(false)
     } finally {
       statusPending('')
@@ -447,10 +450,13 @@ function Conversation({
     if (s.unread) void action('/sessions/' + s.id + '/read')
   }, [s.id, s.unread])
   useEffect(() => {
-    if (!edited.current || human || s.status !== 'active' || generating || !draft) return
-    const timer = setTimeout(() => void action('/sessions/' + s.id + '/partial', { text: draft }), 260)
+    if (!edited.current || human || s.status !== 'active' || pending || generating || !draft) return
+    const timer = setTimeout(
+      () => void action('/sessions/' + s.id + '/partial', { text: draft, turnId }),
+      260,
+    )
     return () => clearTimeout(timer)
-  }, [draft, s.id, s.status, generating])
+  }, [draft, s.id, s.status, pending, generating, turnId])
   async function send(value = draft) {
     const msg = value.trim()
     if (memory.closed || memory.drafts.get(key)?.pending || (!msg && !files.length)) return
@@ -670,10 +676,11 @@ function Conversation({
                   <Avatar s={user ? s : undefined} size={32} />
                 )}
                 <div className="msg-content">
-                  <div className="who">
+                  <div className="who" style={{ flexWrap: 'wrap' }}>
                     {user ? s.name : m.role === 'operator' ? state.settings.operator : assistant?.name}
                     {m.role === 'assistant' && <em>AI</em>}
                     <time>{stamp(m.createdAt)}</time>
+                    <InterruptedReply message={m} />
                     {user && (
                       <span className="turn-links">
                         <button onClick={() => go('quality', m.id, 'metrics')}>{tr('查看轮次')}</button>
@@ -700,7 +707,7 @@ function Conversation({
                     <ResultCard
                       card={m.card}
                       onSend={
-                        s.status === 'active' && !generating && !files.length && !draft
+                        s.status === 'active' && !pending && !generating && !files.length && !draft
                           ? (value) => void send(value)
                           : undefined
                       }
@@ -733,7 +740,7 @@ function Conversation({
             </div>
           )
         })}
-        {(generating || waitingText) && !last?.streaming && last?.role === 'user' && (
+        {last?.role === 'user' && turnId === last.id && (
           <div className="system-line">{waitingText || tr('正在处理请求…')}</div>
         )}
       </div>
@@ -761,7 +768,7 @@ function Conversation({
           {entry.error && (
             <div role="alert" className="session-context send-error">
               <span>{tr(entry.error)}</span>
-              <button onClick={() => void send()} disabled={generating}>
+              <button onClick={() => void send()} disabled={pending || generating}>
                 {tr('重试发送')}
               </button>
             </div>
@@ -779,7 +786,8 @@ function Conversation({
             value={draft}
             onChange={(e) => {
               write(e.target.value)
-              if (!e.target.value && !human) void action('/sessions/' + s.id + '/partial', { text: '' })
+              if (!e.target.value && !human)
+                void action('/sessions/' + s.id + '/partial', { text: '', turnId })
             }}
             placeholder={human ? tr('输入人工回复…') : tr('模拟客户发送消息…')}
             onKeyDown={(e) => {
@@ -810,7 +818,7 @@ function Conversation({
             {pending && !last?.streaming && !list.some((m) => m.clientMessageId === entry.clientMessageId) ? (
               <span className="muted">{tr('正在发送…')}</span>
             ) : generating ? (
-              <button className="btn sm" onClick={() => call('interrupt')}>
+              <button className="btn sm" disabled={!!changing} onClick={() => call('interrupt')}>
                 <Square size={13} />
                 {tr('停止生成')}
               </button>
@@ -820,7 +828,7 @@ function Conversation({
                 <button
                   className="btn primary send"
                   onClick={() => void send()}
-                  disabled={!draft.trim() && !files.length}
+                  disabled={pending || (!draft.trim() && !files.length)}
                 >
                   <Send size={15} />
                   {tr('发送')}
