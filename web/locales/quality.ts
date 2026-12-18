@@ -139,6 +139,9 @@ export default {
   多意图: 'Multiple intents',
   嵌套意图: 'Nested intents',
   跨轮衔接: 'Linked turns',
+  续接: 'Continues',
+  续接意图: 'Continued intent',
+  查看续接: 'View continuation',
   意图计划顺序: 'Planned intent order',
   '序号为计划顺序，实际启动时间见时间线中的「分派任务」。':
     'Numbers show the planned order. Check task dispatch events for actual start times.',

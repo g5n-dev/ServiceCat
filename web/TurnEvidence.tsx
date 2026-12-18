@@ -1,15 +1,25 @@
 import { useRef } from 'react'
 import { ArrowUpRight, ChevronRight, CornerDownRight, GitBranch, ListFilter, Route, X } from 'lucide-react'
+import { continuationIntents } from '../conversation'
 import type { Intent, EventRecord } from '../shared'
 import type { Turn } from '../turns'
 import { eventLabels } from './eventLabels'
 import { useT } from './i18n'
 import { useVisitState, navigateHash } from './navigation'
 import { type PageProps, Status } from './ui'
-import { duration, intentName, ordered, stage } from './turnView'
+import { duration, intentName, messageText, ordered, stage } from './turnView'
 import { TopicDiagnosis } from './TopicControl'
 
 type Props = { turn: Turn; related: Turn[]; move: (to: Turn) => void } & Pick<PageProps, 'go' | 'state'>
+
+// Old records identify only the source turn. Never guess a sibling by its
+// order or wording, or display partial matches from stale references.
+function continuedIntents(turn: Turn, source?: Turn) {
+  if (!source) return []
+  const ids = turn.input.caseInfo?.continuedIntentIds
+  if (ids === undefined) return source.intents.length === 1 ? source.intents : []
+  return continuationIntents(turn.input.caseInfo, ordered(source))
+}
 
 // Preserve all failures and manual decisions. Repeated speech fragments and
 // intermediate scheduling steps are available in the full timeline.
@@ -31,9 +41,16 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
   const depth = new Map<string, number>()
   const origins = new Map<string, { intent: Intent; target: Turn }>()
   const followups = new Map<string, { label: string; target: Turn; intent: Intent }[]>()
+  const continuedFrom = turn.input.caseInfo?.continuedFrom
+  let source: Turn | undefined
+  const continuations: Turn[] = []
   for (const intent of items)
     depth.set(intent.id, intent.parentIntentId ? 1 + (depth.get(intent.parentIntentId) ?? 0) : 0)
   for (const target of related) {
+    if (target.session.id !== turn.session.id) continue
+    if (target.input.id === continuedFrom && target.ordinal < turn.ordinal) source = target
+    if (target.input.caseInfo?.continuedFrom === turn.input.id && target.ordinal > turn.ordinal)
+      continuations.push(target)
     for (const intent of target.intents) {
       origins.set(intent.id, { intent, target })
       for (const [id, label] of [
@@ -46,6 +63,21 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
         followups.set(id, list)
       }
     }
+  }
+  function continuationLink(label: string, target: Turn) {
+    return (
+      <button
+        key={target.input.id}
+        data-anchor={'linked-' + target.input.id}
+        className="tm-related"
+        onClick={() => move(target)}
+      >
+        <span className="ellipsis">
+          {tr(label)} · {tr('轮次')} {target.ordinal} · {messageText(target.input)}
+        </span>
+        <ArrowUpRight size={13} />
+      </button>
+    )
   }
   function relation(label: string, id?: string) {
     if (!id) return null
@@ -78,6 +110,36 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
   }
   return (
     <>
+      {(continuedFrom || !!continuations.length) && (
+        <section
+          className="td-case"
+          style={{ marginBottom: 18, gridTemplateColumns: 'minmax(0,1fr)' }}
+          aria-label={tr('跨轮衔接')}
+        >
+          <div className="td-heading">
+            <h3>
+              <GitBranch size={16} />
+              {tr('跨轮衔接')}
+            </h3>
+          </div>
+          {source
+            ? continuationLink('查看原轮', source)
+            : continuedFrom && <small>{tr('关联轮次未保留')}</small>}
+          {source &&
+            continuedIntents(turn, source).map((intent) => {
+              const jobs = source.jobs.filter((j) => j.intentId === intent.id)
+              return (
+                <div className="tm-meta" key={intent.id}>
+                  <span>
+                    {tr('续接意图')} · <b>{intentName(state, intent)}</b> {intent.entities.orderId}
+                  </span>
+                  {jobs.map((job) => jobButton(job, jobs.length > 1))}
+                </div>
+              )
+            })}
+          {continuations.map((t) => continuationLink('查看续接', t))}
+        </section>
+      )}
       {!!items.length && (
         <section className="tm-sequence">
           <div className="td-heading">

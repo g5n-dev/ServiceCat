@@ -282,3 +282,14 @@ test('配置校验、关联保护、旧客户端更新、快照重启与显式�
   await send('查物流 SC20260519')
   assert.equal((await read()).tasks[0].capabilityId, 'logistics.query')
 })
+
+test('纠正已被拦截的插问，不能越过当前主题另外发起审批', async (t) => {
+  const { state, send, last } = fixture(t, ['order.query', 'logistics.query', 'order.cancel'])
+  await send('查订单 SC20260518')
+  await send('你好吗')
+  assert.equal(last().status, 'blocked')
+  await send('不对，我的意思是取消订单 SC20260519')
+  assert.equal(last().topic?.rootId, 'order.query')
+  assert.equal(last().status, 'blocked')
+  assert.equal(state.tasks.length, 1)
+})

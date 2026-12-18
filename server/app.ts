@@ -41,6 +41,11 @@ const attachmentMime = z.enum([
   'text/markdown',
 ])
 const clientId = z.uuid().optional()
+const speechTarget = z.object({
+  turnId: id.nullable().optional(),
+  clientMessageId: clientId,
+  speechId: clientId,
+})
 // Scoped identifiers survive restarts without another table or a retry window.
 // Only the submitted UUID is sent back to clients, never the sender's account ID.
 function deliveryId(...parts: string[]) {
@@ -429,16 +434,28 @@ export function createWorkspace({
   })
   // A late ASR or stop request must not cut off the following answer. Older
   // clients omit the target. An explicit null only stops local playback.
-  function staleSpeech(s: Session, body: unknown, user: User) {
-    const target = z.object({ turnId: id.nullable().optional(), clientMessageId: clientId }).parse(body ?? {})
-    const pending = s.pendingReply?.turnId
-    if (target.clientMessageId && deliveryId(tenantId, s.id, user.id, target.clientMessageId) !== pending)
+  function staleSpeech(s: Session, body: unknown, user: User, kind: 'partial' | 'interrupt') {
+    const target = speechTarget.parse(body ?? {})
+    let expected = s.pendingReply?.turnId
+    if (kind === 'partial') {
+      // speechId identifies the incoming utterance. Its final may have reached
+      // /messages first, even when there was no answer to interrupt.
+      if (target.speechId) {
+        const receipt = deliveryId(tenantId, s.id, user.id, target.speechId)
+        if (s.messages.findLast((m) => m.id === receipt)) return true
+      }
+      // turnId targets the *previous* answer. /interrupt can finish before
+      // this preview. Backchannels leave the generating answer unchanged.
+      if (!expected && (target.turnId || target.clientMessageId))
+        expected = s.messages.findLast((m) => m.role === 'user' && !m.caseInfo?.backchannel)?.id
+    }
+    if (target.clientMessageId && deliveryId(tenantId, s.id, user.id, target.clientMessageId) !== expected)
       return true
-    return target.turnId !== undefined && (target.turnId ?? undefined) !== pending
+    return target.turnId !== undefined && (target.turnId ?? undefined) !== expected
   }
   api.post('/sessions/:id/partial', (req, res) => {
     const s = session(req.params.id)
-    if (s.pendingReply && staleSpeech(s, req.body, res.locals.user))
+    if (staleSpeech(s, req.body, res.locals.user, 'partial'))
       return void res.json({ ok: true, ignored: true })
     const intent = runtime.partial(req.params.id, message.parse(req.body.text))
     res.json(res.locals.user.role === 'customer' ? { ok: true } : { intent })
@@ -517,7 +534,8 @@ export function createWorkspace({
     }
     check(s.status !== 'ended', '会话已结束')
     if (act === 'interrupt') {
-      if (staleSpeech(s, req.body, res.locals.user)) return void res.json({ ok: true, ignored: true })
+      if (staleSpeech(s, req.body, res.locals.user, 'interrupt'))
+        return void res.json({ ok: true, ignored: true })
       runtime.interrupt(s.id)
     } else {
       const actions = { pause: 'paused', resume: 'active', takeover: 'human', end: 'ended' } as const

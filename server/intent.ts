@@ -1,4 +1,5 @@
 import { isWrite } from '../capabilityRules.ts'
+import { resumeKind } from './turnResume.ts'
 import { arrange, openRequests } from './intentOrder.ts'
 import { englishDenial, keywordScore, matchesTerm } from '../intentTerms.ts'
 import { scopedTurn } from './topic.ts'
@@ -492,11 +493,12 @@ function planUnscoped(
   // mentioning another order. Only slot replies inherit a suspended write.
   const previous =
     target ??
+    (resumeKind(text) === 'named' ||
     (recent?.status === 'missing' &&
-    !correcting &&
-    !slotOnly &&
-    !addressOnly &&
-    /查|看|物流|快递|进度|状态/.test(text)
+      !correcting &&
+      !slotOnly &&
+      !addressOnly &&
+      /查|看|物流|快递|进度|状态/.test(text))
       ? undefined
       : recent)
   const topic = knowledgeTopic(text)

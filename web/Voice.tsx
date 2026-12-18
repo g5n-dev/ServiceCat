@@ -140,9 +140,13 @@ export function Voice(props: PageProps) {
     state,
     session,
     delivering: waiting,
-    onPartial(text) {
+    onPartial(text, speechId) {
       if (!human)
-        void action('/sessions/' + key + '/partial', { text, turnId: session?.pendingReply?.turnId ?? null })
+        void action('/sessions/' + key + '/partial', {
+          text,
+          speechId,
+          turnId: session?.pendingReply?.turnId ?? null,
+        })
     },
     onFinal(text, speechId) {
       void send(text, true, speechId)

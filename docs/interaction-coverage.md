@@ -1,7 +1,7 @@
 # 浏览器交互路径记录
 
-Chrome 轨迹共 466 份，其中 0 份包含测试失败。在未报错的轨迹中，200/200 类页面 HTTP 请求收到 2xx。
-已排除 3699 次无页面来源的请求和 100 次模拟、中断或缺少连接证据的请求。另有 0 次页面请求未列入清单。
+Chrome 轨迹共 471 份，其中 0 份包含测试失败。在未报错的轨迹中，200/200 类页面 HTTP 请求收到 2xx。
+已排除 3729 次无页面来源的请求和 94 次模拟、中断或缺少连接证据的请求。另有 0 次页面请求未列入清单。
 
 按方法与路径模板统计，省略租户前缀和 /api，客户入口保留 /client。同一路径上的多个按钮、请求体、权限和错误分支合并统计。
 表内文件用于定位调用页面的测试。路径命中不能单独证明每一项业务结果正确。WebSocket 与纯前端操作需另查场景断言。
@@ -80,7 +80,7 @@ Chrome 轨迹共 466 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 自定义日期按本地日历天筛选轮次与实验，支持单边、纠错、清除和返回 | 17 | 25 | 4 | [date-fields.spec.ts:41](../tests/date-fields.spec.ts#L41) |
 | 通过 | 320 像素下四套皮肤的明暗日期控件可操作，切至英文保持日期、样式和键盘焦点 | 58 | 30 | 4 | [date-fields.spec.ts:98](../tests/date-fields.spec.ts#L98) |
 | 通过 | 已收到服务端回执且任务仍在执行时延长等待，不自动重放或中断 | 2 | 4 | 4 | [delivery-resilience.spec.ts:123](../tests/delivery-resilience.spec.ts#L123) |
-| 通过 | 工作台与语音文字输入遇到挂起请求时释放发送锁，原稿、回执保留到手动重试 | 7 | 6 | 3 | [delivery-resilience.spec.ts:40](../tests/delivery-resilience.spec.ts#L40) |
+| 通过 | 工作台与语音文字输入遇到挂起请求时释放发送锁，原稿、回执保留到手动重试 | 7 | 6 | 2 | [delivery-resilience.spec.ts:40](../tests/delivery-resilience.spec.ts#L40) |
 | 通过 | 访客和坐席双方在响应挂起后都能手动重试，已落库的消息只出现一次 | 13 | 7 | 12 | [delivery-resilience.spec.ts:77](../tests/delivery-resilience.spec.ts#L77) |
 | 通过 | 坐席发送中切换客户再返回，发送锁不会丢失，失败后可原样重试 | 23 | 27 | 12 | [desk-continuity.spec.ts:121](../tests/desk-continuity.spec.ts#L121) |
 | 通过 | 坐席暂停操作晚返回时不会把正在接待的另一位客户切走 | 16 | 14 | 13 | [desk-continuity.spec.ts:165](../tests/desk-continuity.spec.ts#L165) |
@@ -236,7 +236,7 @@ Chrome 轨迹共 466 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 共享连接器双页试调，真实草稿进行时锁定操作，另一页切出沙盒只发送自己的相对路径 | 16 | 14 | 4 | [interaction-sandbox-isolation.spec.ts:225](../tests/interaction-sandbox-isolation.spec.ts#L225) |
 | 通过 | 关闭进行中的试调页面只中止对应请求，另一个页面仍能使用原配置完成调用 | 7 | 5 | 4 | [interaction-sandbox-isolation.spec.ts:264](../tests/interaction-sandbox-isolation.spec.ts#L264) |
 | 通过 | 声学与语义共用一个草稿，另一窗口改动后不能拿旧回放覆盖新门限 | 2 | 3 | 3 | [interruption-policy.spec.ts:48](../tests/interruption-policy.spec.ts#L48) |
-| 通过 | 联合打断按标注回放，只把提升且未引入退步的候选填入草稿，确认保存后生效 | 9 | 15 | 4 | [interruption-policy.spec.ts:5](../tests/interruption-policy.spec.ts#L5) |
+| 通过 | 联合打断按标注回放，只把提升且未引入退步的候选填入草稿，确认保存后生效 | 9 | 15 | 3 | [interruption-policy.spec.ts:5](../tests/interruption-policy.spec.ts#L5) |
 | 通过 | 标注得分提升仍受独立场景约束，单独开启打断保护后手动草稿也不能漏掉短句停止 | 13 | 26 | 5 | [interruption-policy.spec.ts:66](../tests/interruption-policy.spec.ts#L66) |
 | 通过 | 知识引用区别于人工标签，按线上历史版本复核与比较，发布后旧入口失效 | 15 | 20 | 4 | [knowledge-citations.spec.ts:6](../tests/knowledge-citations.spec.ts#L6) |
 | 通过 | 同题多档文档切换、保存修订、重新发布后旧差异消失，文档编辑只处理选中版本 | 8 | 9 | 5 | [knowledge-differences.spec.ts:123](../tests/knowledge-differences.spec.ts#L123) |
@@ -334,7 +334,7 @@ Chrome 轨迹共 466 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 会话及接管身份隔离文字和附件，返回时恢复消息滚动位置 | 8 | 10 | 5 | [session-return.spec.ts:28](../tests/session-return.spec.ts#L28) |
 | 通过 | 卡片可跳转到关联任务、模板与链路，返回时保留筛选和草稿 | 7 | 12 | 4 | [session-return.spec.ts:5](../tests/session-return.spec.ts#L5) |
 | 通过 | 运营直达设置子页均不得加载管理员账户或表单 | 0 | 6 | 3 | [settings-sections.spec.ts:126](../tests/settings-sections.spec.ts#L126) |
-| 通过 | 工作空间独立配置，返回恢复未保存输入，仅提交改动的字段 | 8 | 11 | 4 | [settings-sections.spec.ts:20](../tests/settings-sections.spec.ts#L20) |
+| 通过 | 工作空间独立配置，返回恢复未保存输入，仅提交改动的字段 | 8 | 11 | 5 | [settings-sections.spec.ts:20](../tests/settings-sections.spec.ts#L20) |
 | 通过 | 审计按事件编号查找，点击定位确切事件，返回恢复查询和分页 | 7 | 13 | 4 | [settings-sections.spec.ts:61](../tests/settings-sections.spec.ts#L61) |
 | 通过 | 账户与角色只有账户管理，三个设置入口支持英文和手机宽度 | 5 | 12 | 4 | [settings-sections.spec.ts:95](../tests/settings-sections.spec.ts#L95) |
 | 通过 | 策略流程指引保存可选步骤，刷新后仍可在偏好、配置、观测和A/B 实验间导航 | 7 | 12 | 7 | [strategy-guide.spec.ts:11](../tests/strategy-guide.spec.ts#L11) |
@@ -364,6 +364,7 @@ Chrome 轨迹共 466 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 窄屏下中英双语八类表单可达，保护草稿、核对不兼容的导出并删除当前记录 | 35 | 26 | 7 | [training.spec.ts:189](../tests/training.spec.ts#L189) |
 | 通过 | 删除正在修订的记录时保留未保存正文，重新提交后从首版开始 | 11 | 7 | 7 | [training.spec.ts:251](../tests/training.spec.ts#L251) |
 | 通过 | 手动标注八类样本，修订后逐一核验十种 JSONL 导出及跳过规则 | 110 | 39 | 7 | [training.spec.ts:35](../tests/training.spec.ts#L35) |
+| 通过 | 只续接原审批的轮次可双向定位，回看任务后保留筛选，审批不重复 | 8 | 17 | 3 | [turn-continuation.spec.ts:6](../tests/turn-continuation.spec.ts#L6) |
 | 通过 | 轮次筛选证据、试跑和下钻，返回恢复事件与阅读位置，复制直链和按键翻轮 | 13 | 15 | 4 | [turn-drilldown.spec.ts:5](../tests/turn-drilldown.spec.ts#L5) |
 | 通过 | 320px 内联归因、连续收录与查看 Badcase，保留原话、来源和多行期望 | 20 | 38 | 4 | [turn-review.spec.ts:111](../tests/turn-review.spec.ts#L111) |
 | 通过 | 全部轮次中跳过已复核和已收录的轮次，保存失败时保留当前轮且允许手动重试 | 16 | 33 | 5 | [turn-review.spec.ts:182](../tests/turn-review.spec.ts#L182) |
@@ -456,9 +457,13 @@ Chrome 轨迹共 466 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 新终稿取代暂停期间生成的上一轮回复，不启动旧播报 | 1 | 6 | 6 | [voice-overlap.spec.ts:120](../tests/voice-overlap.spec.ts#L120) |
 | 通过 | 播报中手动打断不关闭正在识别的麦克风，终稿接续原会话且保留文字草稿 | 3 | 9 | 6 | [voice-overlap.spec.ts:134](../tests/voice-overlap.spec.ts#L134) |
 | 通过 | 后续起话先于上一段附和终稿，直到最后一段确认才续播一次，保留每条回执 | 1 | 7 | 5 | [voice-overlap.spec.ts:89](../tests/voice-overlap.spec.ts#L89) |
-| 通过 | 浏览器一直不回应授权时退出等待，迟到授权不抢占文字会话 | 5 | 5 | 5 | [voice-recovery.spec.ts:122](../tests/voice-recovery.spec.ts#L122) |
+| 通过 | 工作台浏览器识别的迟到临时稿不覆盖下一段 | 2 | 1 | 6 | [voice-partial-identity.spec.ts:10](../tests/voice-partial-identity.spec.ts#L10) |
+| 通过 | 工作台语音桥的迟到临时稿不覆盖下一段 | 2 | 1 | 6 | [voice-partial-identity.spec.ts:10](../tests/voice-partial-identity.spec.ts#L10) |
+| 通过 | 访客浏览器识别的迟到临时稿不覆盖下一段 | 3 | 1 | 8 | [voice-partial-identity.spec.ts:10](../tests/voice-partial-identity.spec.ts#L10) |
+| 通过 | 访客语音桥的迟到临时稿不覆盖下一段 | 3 | 1 | 6 | [voice-partial-identity.spec.ts:10](../tests/voice-partial-identity.spec.ts#L10) |
+| 通过 | 浏览器一直不回应授权时退出等待，迟到授权不抢占文字会话 | 5 | 5 | 6 | [voice-recovery.spec.ts:122](../tests/voice-recovery.spec.ts#L122) |
 | 通过 | 已提交但响应丢失，重试复用会话和消息编号，新输入重新分配 | 8 | 7 | 4 | [voice-recovery.spec.ts:140](../tests/voice-recovery.spec.ts#L140) |
-| 通过 | 真实网关收到转写取消，识别故障后重试，连接中止与迟到字幕不污染后续对话 | 14 | 15 | 8 | [voice-recovery.spec.ts:185](../tests/voice-recovery.spec.ts#L185) |
+| 通过 | 真实网关收到转写取消，识别故障后重试，连接中止与迟到字幕不污染后续对话 | 14 | 15 | 9 | [voice-recovery.spec.ts:185](../tests/voice-recovery.spec.ts#L185) |
 | 通过 | 慢建连只发起一次，取消迟到授权、拒绝后重试、语音和文字草稿并存、切页释放 | 10 | 18 | 5 | [voice-recovery.spec.ts:68](../tests/voice-recovery.spec.ts#L68) |
 | 通过 | 消息尚未送达时点打断，收到会话回执后只打断同一输入，再次提问不重复处理 | 6 | 3 | 6 | [voice-replay.spec.ts:159](../tests/voice-replay.spec.ts#L159) |
 | 通过 | 打断的回复不会自动播报，下一轮手动朗读该片段仍归原轮次 | 17 | 21 | 14 | [voice-replay.spec.ts:8](../tests/voice-replay.spec.ts#L8) |
@@ -492,7 +497,7 @@ Chrome 轨迹共 466 份，其中 0 份包含测试失败。在未报错的轨�
 | 员工 | `POST /sessions` | [ui-commit-chain.spec.ts](../tests/ui-commit-chain.spec.ts)、[ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[ui-local-voice.spec.ts](../tests/ui-local-voice.spec.ts) |
 | 员工 | `POST /models/speech` | [ui-local-voice.spec.ts](../tests/ui-local-voice.spec.ts)、[sandbox-simulation.spec.ts](../tests/sandbox-simulation.spec.ts)、[voice-replay.spec.ts](../tests/voice-replay.spec.ts) |
 | 员工 | `POST /sessions/:id/messages` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[ui-local-voice.spec.ts](../tests/ui-local-voice.spec.ts)、[ui-topic-chain.spec.ts](../tests/ui-topic-chain.spec.ts) |
-| 员工 | `POST /sessions/:id/partial` | [session-return.spec.ts](../tests/session-return.spec.ts)、[voice-overlap.spec.ts](../tests/voice-overlap.spec.ts)、[voice-recovery.spec.ts](../tests/voice-recovery.spec.ts) |
+| 员工 | `POST /sessions/:id/partial` | [session-return.spec.ts](../tests/session-return.spec.ts)、[voice-overlap.spec.ts](../tests/voice-overlap.spec.ts)、[voice-partial-identity.spec.ts](../tests/voice-partial-identity.spec.ts) |
 | 员工 | `POST /sessions/:id/interrupt` | [voice-backchannel.spec.ts](../tests/voice-backchannel.spec.ts)、[voice-context.spec.ts](../tests/voice-context.spec.ts)、[voice-overlap.spec.ts](../tests/voice-overlap.spec.ts) |
 | 员工 | `POST /sessions/:id/takeover` | [desk.spec.ts](../tests/desk.spec.ts)、[interaction-concurrency.spec.ts](../tests/interaction-concurrency.spec.ts)、[portal-attachments.spec.ts](../tests/portal-attachments.spec.ts) |
 | 员工 | `POST /sessions/:id/end` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[desk-continuity.spec.ts](../tests/desk-continuity.spec.ts)、[desk.spec.ts](../tests/desk.spec.ts) |
@@ -508,8 +513,8 @@ Chrome 轨迹共 466 份，其中 0 份包含测试失败。在未报错的轨�
 | 客户 | `POST /client/models/speech` | [ui-local-voice.spec.ts](../tests/ui-local-voice.spec.ts)、[voice-replay.spec.ts](../tests/voice-replay.spec.ts) |
 | 客户 | `POST /client/auth/guest` | [ui-commit-chain.spec.ts](../tests/ui-commit-chain.spec.ts)、[ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[ui-evaluation-chain.spec.ts](../tests/ui-evaluation-chain.spec.ts) |
 | 客户 | `POST /client/sessions/:id/messages` | [ui-commit-chain.spec.ts](../tests/ui-commit-chain.spec.ts)、[ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[ui-evaluation-chain.spec.ts](../tests/ui-evaluation-chain.spec.ts) |
-| 客户 | `POST /client/sessions/:id/partial` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts) |
-| 客户 | `POST /client/sessions/:id/interrupt` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[voice-backchannel.spec.ts](../tests/voice-backchannel.spec.ts) |
+| 客户 | `POST /client/sessions/:id/partial` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[voice-partial-identity.spec.ts](../tests/voice-partial-identity.spec.ts) |
+| 客户 | `POST /client/sessions/:id/interrupt` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[voice-backchannel.spec.ts](../tests/voice-backchannel.spec.ts)、[voice-partial-identity.spec.ts](../tests/voice-partial-identity.spec.ts) |
 | 客户 | `POST /client/sessions/:id/takeover` | [ui-commit-chain.spec.ts](../tests/ui-commit-chain.spec.ts)、[ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[customer-handoff.spec.ts](../tests/customer-handoff.spec.ts) |
 | 客户 | `POST /client/sessions/:id/end` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[ui-operations-chain.spec.ts](../tests/ui-operations-chain.spec.ts)、[cards.spec.ts](../tests/cards.spec.ts) |
 | 客户 | `POST /client/sessions/:id/speech` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[voice-backchannel.spec.ts](../tests/voice-backchannel.spec.ts)、[voice-logout.spec.ts](../tests/voice-logout.spec.ts) |
@@ -532,7 +537,7 @@ Chrome 轨迹共 466 份，其中 0 份包含测试失败。在未报错的轨�
 | 管理 | `POST /auth/users` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[admin.spec.ts](../tests/admin.spec.ts)、[roles.spec.ts](../tests/roles.spec.ts) |
 | 管理 | `POST /auth/directory` | [directory-setup.spec.ts](../tests/directory-setup.spec.ts) |
 | 管理 | `POST /entry-settings` | [entry-setup.spec.ts](../tests/entry-setup.spec.ts) |
-| 管理 | `POST /settings` | [ui-commit-chain.spec.ts](../tests/ui-commit-chain.spec.ts)、[admin.spec.ts](../tests/admin.spec.ts)、[ux-forms.spec.ts](../tests/ux-forms.spec.ts) |
+| 管理 | `POST /settings` | [ui-commit-chain.spec.ts](../tests/ui-commit-chain.spec.ts)、[admin.spec.ts](../tests/admin.spec.ts)、[settings-sections.spec.ts](../tests/settings-sections.spec.ts) |
 | 管理 | `PUT /auth/users/:id` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[admin.spec.ts](../tests/admin.spec.ts)、[roles.spec.ts](../tests/roles.spec.ts) |
 | 管理 | `PUT /auth/dashboard` | [dashboard.spec.ts](../tests/dashboard.spec.ts) |
 | 管理 | `PATCH /tenants/:id` | [tenant-consistency.spec.ts](../tests/tenant-consistency.spec.ts)、[tenants.spec.ts](../tests/tenants.spec.ts) |

@@ -14,8 +14,24 @@ export type TurnCaseInfo = {
   interrupted?: true
   backchannel?: true
   playbackPause?: true
+  // References only. Tasks and their receipts stay on the originating turn.
   continuedFrom?: string
+  continuedIntentIds?: string[]
+  continuationChoice?: { type: string; ruleId?: string }
 }
+
+// The planner, knowledge filter and staff view must agree on which intents
+// were selected. Reject the whole reference if any member is missing.
+export function continuationIntents(info: TurnCaseInfo | undefined, intents: Intent[]): Intent[] {
+  const { continuedFrom: origin, continuedIntentIds: ids } = info ?? {}
+  if (!origin || !Array.isArray(ids) || !ids.length || ids.length > 8 || new Set(ids).size !== ids.length)
+    return []
+  const selected = intents.filter((i) => i.messageId === origin && ids.includes(i.id))
+  return selected.length === ids.length && new Set(selected.map((i) => i.id)).size === ids.length
+    ? selected
+    : []
+}
+
 export type Message = {
   caseInfo?: TurnCaseInfo
   id: string

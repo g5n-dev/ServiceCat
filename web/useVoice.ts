@@ -18,8 +18,8 @@ type VoiceOptions = {
   state: Pick<State, 'models' | 'policy' | 'interruption'> | PublicVoice
   session?: Session
   delivering: boolean
-  onPartial: (text: string) => void
-  onFinal: (text: string, speechId?: string) => void
+  onPartial: Capture['partial']
+  onFinal: Capture['final']
   clientMessageId?: string
 }
 
@@ -63,6 +63,9 @@ function browserRecognition(callbacks: Capture) {
   const { signal, partial, final, fail } = callbacks
   let timer: number | undefined
   let lastInterim = ''
+  // Native recognition has no speechId. Keep the same receipt until its
+  // final, even if the event also includes the next segment's first draft.
+  let speechId = crypto.randomUUID()
   service.lang = 'zh-CN'
   service.continuous = true
   service.interimResults = true
@@ -77,11 +80,12 @@ function browserRecognition(callbacks: Capture) {
     }
     if (confirmed.trim()) {
       lastInterim = ''
-      final(confirmed.trim())
+      final(confirmed.trim(), speechId)
+      speechId = crypto.randomUUID()
     }
     if (lastInterim !== draft.trim()) {
       lastInterim = draft.trim()
-      partial(lastInterim)
+      partial(lastInterim, speechId)
     }
   }
   service.onerror = ({ error }) => {
@@ -98,8 +102,9 @@ function browserRecognition(callbacks: Capture) {
     if (signal.aborted) return
     if (lastInterim) {
       lastInterim = ''
-      partial('')
+      partial('', speechId)
     }
+    speechId = crypto.randomUUID()
     timer = window.setTimeout(() => {
       if (signal.aborted) return
       try {
@@ -487,13 +492,14 @@ export function useVoice(options: VoiceOptions) {
     // getUserMedia may stay pending indefinitely when the browser prompt is ignored.
     // Late grants are released below, even after a retry has already connected.
     const startup = window.setTimeout(() => fail('麦克风开启超时，请确认权限后重试'), 45000)
-    let publishedDraft = false
+    let publishedDraft: { speechId?: string } | undefined
     signal.addEventListener(
       'abort',
       () => {
         clearTimeout(startup)
         const { session, onPartial } = current.current
-        if (publishedDraft && session?.id === sessionId && session.status === 'active') onPartial('')
+        if (publishedDraft && session?.id === sessionId && session.status === 'active')
+          onPartial('', publishedDraft.speechId)
       },
       { once: true },
     )
@@ -543,7 +549,7 @@ export function useVoice(options: VoiceOptions) {
         hold(false)
         if (confirmed) {
           if (!outstanding) interrupted = false
-          publishedDraft = false
+          publishedDraft = undefined
           if (text.trim()) {
             deferred.current.push({ text: text.trim(), speechId })
             queueChanged()
@@ -560,7 +566,7 @@ export function useVoice(options: VoiceOptions) {
         hold(outstanding || action === 'hold')
       if (confirmed) {
         if (!outstanding) interrupted = false
-        publishedDraft = false
+        publishedDraft = undefined
         if (text.trim()) {
           if (kind === 'backchannel' && strategy === 'semantic' && session.status === 'active') {
             speechId ??= crypto.randomUUID()
@@ -571,8 +577,8 @@ export function useVoice(options: VoiceOptions) {
           onFinal(text, speechId)
         }
       } else if (kind !== 'pending') {
-        publishedDraft = !!text
-        onPartial(text)
+        publishedDraft = text ? { speechId } : undefined
+        onPartial(text, speechId)
       }
     }
     const callbacks: Capture = {
@@ -583,7 +589,7 @@ export function useVoice(options: VoiceOptions) {
         serverMode = nextMode
         serverKind = kind
       },
-      partial: (text) => handleText(text, false),
+      partial: (text, speechId) => handleText(text, false, speechId),
       final: (text, speechId) => handleText(text, true, speechId),
       overlap(active) {
         if (signal.aborted) return
@@ -629,7 +635,7 @@ export function useVoice(options: VoiceOptions) {
           // interim still waiting for a decision, even if the request started.
           let pending = Promise.resolve()
           let generation = 0
-          const decide = (text: string, confirmed: boolean) => {
+          const decide = (text: string, confirmed: boolean, speechId?: string) => {
             const current = ++generation
             const obsolete = () => signal.aborted || (!confirmed && current !== generation)
             pending = pending
@@ -643,7 +649,7 @@ export function useVoice(options: VoiceOptions) {
                 )
                 if (obsolete()) return
                 callbacks.decision?.(result.mode, result.kind)
-                handleText(text, confirmed)
+                handleText(text, confirmed, speechId)
                 // A browser decision belongs to one transcript only. The next
                 // acoustic onset uses the live projection, including policy edits.
                 serverMode = serverKind = undefined
@@ -654,8 +660,8 @@ export function useVoice(options: VoiceOptions) {
           }
           browserRecognition({
             ...callbacks,
-            partial: (text) => decide(text, false),
-            final: (text) => decide(text, true),
+            partial: (text, speechId) => decide(text, false, speechId),
+            final: (text, speechId) => decide(text, true, speechId),
           })
         }
         const detector = new SpeechGate(config)

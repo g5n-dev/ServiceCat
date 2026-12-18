@@ -15,6 +15,7 @@ import {
 import { inspectPlan, digest, orderAction } from './taskPlan.ts'
 import { mockResult } from './sandbox.ts'
 import { resolveCapability } from './connections.ts'
+import { selectedIntents } from './turnResume.ts'
 
 const receiptId = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/)
 export const actionReceipt = z.strictObject({
@@ -371,13 +372,33 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     const { source, turnId, text } = message
     if (!source) return prompt.filterCopies(text)
     if (!turnId) return ''
-    const intent = session.intents.findLast((item) => {
-      if (item.messageId !== turnId) return false
+    const input = session.messages.findLast((m) => m.role === 'user' && m.id === turnId)
+    if (!input) return ''
+    // A continuation owns the reply but the lookup stays on its original
+    // turn. One displayed citation cannot authorize several distinct quotes.
+    const continued =
+      input.caseInfo?.continuedFrom !== undefined || input.caseInfo?.continuedIntentIds !== undefined
+    const candidates = continued ? selectedIntents(session, input) : session.intents
+    let job: Job | undefined
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      const item = candidates[i]
+      if (!continued && item.messageId !== turnId) continue
       const last = group.get(item.id)?.at(-1)
-      return last && knowledgeSource(last)?.scope === source.scope
-    })
-    const job = intent && group.get(intent.id)?.at(-1)
-    if (!job || job.sessionId !== session.id) return ''
+      const cited = last && knowledgeSource(last)
+      if (!last || !cited) continue
+      if (job || last.sessionId !== session.id || (last.agentId && last.agentId !== session.agentId))
+        return ''
+      if (cited.scope !== source.scope || cited.title !== source.title) return ''
+      job = last
+      if (!continued) break
+    }
+    if (!job) return ''
+    const quoted = toolAnswer(job)
+    if (
+      continued &&
+      (candidates.length === 1 ? text !== quoted : !('\n' + text + '\n').includes('\n' + quoted + '\n'))
+    )
+      return ''
     const { documentEntityId, documentRevision } = job.result as {
       documentEntityId?: string
       documentRevision?: string
@@ -389,7 +410,6 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     )
       return text
     // Keep independently verified results, such as the order in a mixed turn.
-    const quoted = toolAnswer(job)
     return text.includes(quoted) ? prompt.filterCopies(text.replace(quoted, '').trim()) : ''
   }
 

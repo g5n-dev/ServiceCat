@@ -128,9 +128,13 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
     session: s,
     state: state.voice,
     delivering: working,
-    onPartial(value) {
+    onPartial(value, speechId) {
       if (s?.status === 'active')
-        void action('/sessions/' + key + '/partial', { text: value, turnId: s.pendingReply?.turnId ?? null })
+        void action('/sessions/' + key + '/partial', {
+          text: value,
+          speechId,
+          turnId: s.pendingReply?.turnId ?? null,
+        })
     },
     onFinal(value, speechId) {
       void send(value, 'speech', speechId)
