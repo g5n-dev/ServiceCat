@@ -4,6 +4,7 @@ import { Trophy } from 'lucide-react'
 import { useChallengeHub } from './challengeHub'
 import { navigateHash } from './navigation'
 import { postWithDeadline } from './delivery'
+import { StreamingText, useStreamingText } from './streamingTokens'
 import { useT } from './i18n'
 import { PreferenceButton } from './Preferences'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -358,6 +359,7 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
   const paused = s.status === 'paused'
   const ended = s.status === 'ended'
   const last = s.messages.at(-1)
+  const lastText = useStreamingText(last)
   useEffect(() => {
     warn('')
     if (!online || !s.unread) return
@@ -383,7 +385,7 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
   useLayoutEffect(() => {
     const el = area.current
     if (el && !positions.has(s.id)) el.scrollTop = el.scrollHeight
-  }, [s.id, s.messages.length, last?.text, s.status, positions])
+  }, [s.id, s.messages.length, lastText, s.status, positions])
   useEffect(() => {
     // Selecting a conversation must not steal focus mid-search.
     if (human && !document.activeElement?.matches('input[type=search]')) input.current?.focus()
@@ -505,7 +507,11 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
                           : tr('智能客服')}
                     <time>{stamp(m.createdAt)}</time>
                   </p>
-                  {(m.text || m.streaming) && <div className="sc-bubble">{m.text || tr('正在回复…')}</div>}
+                  {(m.text || m.streaming) && (
+                    <div className="sc-bubble">
+                      {m.streaming ? <StreamingText message={m} fallback={tr('正在回复…')} /> : m.text}
+                    </div>
+                  )}
                   <MessageAttachments files={m.attachments} />
                   {m.card && <ResultCard card={m.card} />}
                 </div>

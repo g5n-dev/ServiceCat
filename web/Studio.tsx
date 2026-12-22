@@ -1,4 +1,3 @@
-import WorkspaceHistory from './WorkspaceHistory'
 import { compareInterruptions, restoreInterruption } from '../interruptionReplay'
 import { intentGroup, intentTab } from './workspaceMenu'
 import { useT } from './i18n'
@@ -54,11 +53,12 @@ import {
   type StudioProps,
 } from './StudioControls'
 import { question } from './adminData'
-import { Capabilities } from './Capabilities'
-import { FlowStudio } from './FlowStudio'
 import { IntentPriority, ParentHelp, ParentSelect } from './IntentPriority'
 import { TopicControl, topicError, savedTopic } from './TopicControl'
 import './studio.css'
+const WorkspaceHistory = lazy(() => import('./WorkspaceHistory'))
+const Capabilities = lazy(() => import('./Capabilities').then((x) => ({ default: x.Capabilities })))
+const FlowStudio = lazy(() => import('./FlowStudio').then((x) => ({ default: x.FlowStudio })))
 const AvatarPolicy = lazy(() => import('./AvatarPolicy'))
 const ReleaseProcess = lazy(() => import('./ReleaseProcess'))
 

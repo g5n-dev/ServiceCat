@@ -563,11 +563,11 @@ async fn compressed_audio_duration_limit_applies_after_decoding() {
 #[tokio::test]
 async fn quiet_or_short_recordings_bypass_busy_decoder_and_cancelled_waiters_never_run() {
     let slots = Arc::new(Semaphore::new(1));
-    let decoder = Arc::new(Mutex::new(0));
-    let held = decoder.lock().await;
+    let decoders = Pool::new([0]);
+    let held = decoders.acquire().await;
     let submit = |audio| {
         recognize(
-            decoder.clone(),
+            decoders.clone(),
             slots.clone().try_acquire_owned().unwrap(),
             audio,
             |counter, _| {
@@ -595,7 +595,7 @@ async fn quiet_or_short_recordings_bypass_busy_decoder_and_cancelled_waiters_nev
     queued.abort();
     assert!(queued.await.unwrap_err().is_cancelled());
     assert_eq!(slots.available_permits(), 1);
-    assert_eq!(*held, 0);
+    assert_eq!(held.item, Some(0));
     drop(held);
     let mut threshold = vec![0.0; 3200];
     threshold[3199] = 0.0031;
@@ -605,7 +605,32 @@ async fn quiet_or_short_recordings_bypass_busy_decoder_and_cancelled_waiters_nev
     );
     assert_eq!(slots.available_permits(), 1);
     assert_eq!(submit(vec![0.5; 3200]).await.unwrap(), "ok");
-    assert_eq!(*decoder.lock().await, 2);
+    assert_eq!(decoders.acquire().await.item, Some(2));
+}
+
+#[tokio::test]
+async fn pooled_decoders_execute_concurrent_inferences_in_parallel() {
+    let slots = Arc::new(Semaphore::new(2));
+    let barrier = Arc::new(std::sync::Barrier::new(2));
+    let decoders = Pool::new([(1usize, barrier.clone()), (2usize, barrier)]);
+    let run = || {
+        recognize(
+            decoders.clone(),
+            slots.clone().try_acquire_owned().unwrap(),
+            vec![0.25; 3200],
+            |(worker, gate), _| {
+                gate.wait();
+                Ok(format!("worker-{worker}"))
+            },
+        )
+    };
+    let (first, second) = timeout(Duration::from_secs(3), async { tokio::join!(run(), run()) })
+        .await
+        .expect("pooled decoders must run simultaneously without head-of-line blocking");
+    let mut labels = [first.unwrap(), second.unwrap()];
+    labels.sort();
+    assert_eq!(labels, ["worker-1", "worker-2"]);
+    assert_eq!(slots.available_permits(), 2);
 }
 
 #[tokio::test]
@@ -613,10 +638,10 @@ async fn disconnect_after_dispatch_keeps_capacity_reserved_until_native_work_exi
     let slots = Arc::new(Semaphore::new(1));
     let (entered, start) = tokio::sync::oneshot::channel();
     let (release, wait) = std::sync::mpsc::channel();
-    let decoder = Arc::new(Mutex::new((Some(entered), wait)));
+    let decoders = Pool::new([(Some(entered), wait)]);
     let submit = || {
         recognize(
-            decoder.clone(),
+            decoders.clone(),
             slots.clone().try_acquire_owned().unwrap(),
             vec![0.2; 3200],
             |state, _| {
@@ -636,7 +661,7 @@ async fn disconnect_after_dispatch_keeps_capacity_reserved_until_native_work_exi
     request.abort();
     assert!(request.await.unwrap_err().is_cancelled());
     assert_eq!(slots.available_permits(), 0);
-    assert!(decoder.try_lock().is_err());
+    assert_eq!(decoders.ready.available_permits(), 0);
     release.send(()).unwrap();
     let permit = timeout(Duration::from_secs(3), slots.acquire())
         .await
@@ -716,7 +741,7 @@ async fn cancelled_pipeline_terminates_the_child_while_input_is_backpressured() 
 #[ignore = "requires local Whisper base, macOS Tingting and FFmpeg"]
 async fn whisper_transcribes_synthesized_order_and_does_not_repeat_it_on_silence() {
     let engine = Providers {
-        decoder: Arc::new(Mutex::new(Decoder::load(&support::whisper_model()))),
+        decoders: Decoder::load_pool(&support::whisper_model(), 1),
         asr_slots: Arc::new(Semaphore::new(1)),
         tts_slots: Arc::new(Semaphore::new(1)),
     };
@@ -922,7 +947,7 @@ async fn successful_converter_must_supply_complete_little_endian_samples() {
 #[tokio::test]
 async fn neither_empty_nor_overlong_samples_can_bypass_the_inference_boundary_as_silence() {
     let slots = Arc::new(Semaphore::new(1));
-    let calls = Arc::new(Mutex::new(Vec::new()));
+    let calls = Pool::new([Vec::new()]);
     let submit = |samples| {
         recognize(
             calls.clone(),
@@ -943,13 +968,16 @@ async fn neither_empty_nor_overlong_samples_can_bypass_the_inference_boundary_as
             submit(invalid).await.unwrap_err().0,
             StatusCode::BAD_REQUEST
         );
-        assert!(calls.try_lock().unwrap().is_empty());
+        assert!(calls.acquire().await.item.as_ref().unwrap().is_empty());
         assert_eq!(slots.available_permits(), 1);
     }
     let mut boundary = vec![0.0; MAX_SAMPLES];
     boundary[MAX_SAMPLES - 1] = 0.7;
     assert_eq!(submit(boundary).await.unwrap(), "accepted");
-    assert_eq!(*calls.lock().await, [MAX_SAMPLES]);
+    assert_eq!(
+        calls.acquire().await.item.as_deref(),
+        Some(&[MAX_SAMPLES][..])
+    );
     assert_eq!(slots.available_permits(), 1);
 }
 

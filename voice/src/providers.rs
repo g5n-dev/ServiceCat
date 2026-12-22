@@ -1,5 +1,5 @@
-//! Local speech providers. One warm whisper.cpp decoder is shared across all
-//! sessions. Only the actual inference holds its lock; audio I/O runs separately.
+//! Local speech providers. One warm whisper.cpp weight context is shared
+//! across a pool of decoder states so concurrent utterances transcribe in parallel.
 use std::{
     fs::File,
     io::{self, Read, Seek, Write},
@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     process::Command,
-    sync::{Mutex, OwnedSemaphorePermit, Semaphore},
+    sync::{OwnedSemaphorePermit, Semaphore},
     task::spawn_blocking,
     time::timeout,
 };
@@ -31,6 +31,8 @@ use whisper_rs::{
 
 const ASR: &str = "whisper-base";
 const TTS: &str = "macos-say";
+const ASR_SLOTS: usize = 4;
+const ASR_WORKERS: usize = 2;
 const MAX_SAMPLES: usize = 16_000 * 60;
 const MAX_RECORDING_BYTES: usize = 10 * 1024 * 1024;
 const MAX_FORM_BYTES: usize = MAX_RECORDING_BYTES + 1024 * 1024;
@@ -55,22 +57,60 @@ fn unavailable() -> Failure {
     failure(StatusCode::SERVICE_UNAVAILABLE, "本机语音服务不可用")
 }
 
+struct Pool<D> {
+    idle: std::sync::Mutex<Vec<D>>,
+    ready: Semaphore,
+}
+
+struct Lease<D> {
+    pool: Arc<Pool<D>>,
+    item: Option<D>,
+}
+
+impl<D> Pool<D> {
+    fn new(items: impl IntoIterator<Item = D>) -> Arc<Self> {
+        let idle: Vec<D> = items.into_iter().collect();
+        let ready = Semaphore::new(idle.len());
+        Arc::new(Self {
+            idle: std::sync::Mutex::new(idle),
+            ready,
+        })
+    }
+
+    async fn acquire(self: &Arc<Self>) -> Lease<D> {
+        self.ready.acquire().await.expect("open pool").forget();
+        let item = self.idle.lock().unwrap().pop();
+        Lease {
+            pool: Arc::clone(self),
+            item,
+        }
+    }
+}
+
+impl<D> Drop for Lease<D> {
+    fn drop(&mut self) {
+        if let Some(item) = self.item.take() {
+            self.pool.idle.lock().unwrap().push(item);
+            self.pool.ready.add_permits(1);
+        }
+    }
+}
+
 struct Decoder {
     state: WhisperState,
     params: FullParams<'static, 'static>,
 }
 
 impl Decoder {
-    fn load(path: &str) -> Self {
+    fn load_pool(path: &str, workers: usize) -> Arc<Pool<Self>> {
         let mut settings = WhisperContextParameters::default();
         settings.use_gpu(cfg!(feature = "metal"));
         let context = WhisperContext::new_with_params(path, settings)
             .unwrap_or_else(|e| panic!("无法加载 Whisper 权重 {path}，请检查文件路径及格式 ({e})"));
-        let state = context.create_state().expect("无法初始化 Whisper 解码器");
+        let threads = std::thread::available_parallelism()
+            .map_or(2, |n| (n.get() / workers.max(1)).clamp(1, 4)) as i32;
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-        params.set_n_threads(
-            std::thread::available_parallelism().map_or(4, |n| n.get().min(4)) as i32,
-        );
+        params.set_n_threads(threads);
         params.set_language(Some("zh"));
         params.set_initial_prompt("以下是简体中文的客户服务对话。");
         params.set_no_context(true);
@@ -81,7 +121,10 @@ impl Decoder {
         params.set_print_realtime(false);
         params.set_print_timestamps(false);
         params.set_print_special(false);
-        Self { state, params }
+        Pool::new((0..workers).map(|_| Self {
+            state: context.create_state().expect("无法初始化 Whisper 解码器"),
+            params: params.clone(),
+        }))
     }
 
     fn transcribe(&mut self, samples: &[f32]) -> Result<String> {
@@ -98,15 +141,15 @@ impl Decoder {
 
 #[derive(Clone)]
 struct Providers {
-    decoder: Arc<Mutex<Decoder>>,
+    decoders: Arc<Pool<Decoder>>,
     asr_slots: Arc<Semaphore>,
     tts_slots: Arc<Semaphore>,
 }
 
 pub fn routes(model: &str) -> Router {
     let state = Providers {
-        decoder: Arc::new(Mutex::new(Decoder::load(model))),
-        asr_slots: Arc::new(Semaphore::new(4)),
+        decoders: Decoder::load_pool(model, ASR_WORKERS),
+        asr_slots: Arc::new(Semaphore::new(ASR_SLOTS)),
         tts_slots: Arc::new(Semaphore::new(2)),
     };
     provider_routes(state)
@@ -361,14 +404,14 @@ async fn transcription(State(engine): State<Providers>, form: Multipart) -> Resu
     let started = Instant::now();
     let (audio, slot) = admit_recording(form, engine.asr_slots, Duration::from_secs(10)).await?;
     let samples = decode(audio).await?;
-    let text = recognize(engine.decoder, slot, samples, Decoder::transcribe).await?;
+    let text = recognize(engine.decoders, slot, samples, Decoder::transcribe).await?;
     Ok(Json(
         json!({ "text": text, "durationMs": started.elapsed().as_millis() }),
     ))
 }
 
 async fn recognize<D: Send + 'static>(
-    decoder: Arc<Mutex<D>>,
+    decoders: Arc<Pool<D>>,
     slot: OwnedSemaphorePermit,
     samples: Vec<f32>,
     infer: fn(&mut D, &[f32]) -> Result<String>,
@@ -380,12 +423,12 @@ async fn recognize<D: Send + 'static>(
     if samples.len() < 3200 || !samples.iter().any(|sample| sample.abs() > 0.003) {
         return Ok(String::new());
     }
-    let mut decoder = decoder.lock_owned().await;
+    let mut lease = decoders.acquire().await;
     // Once dispatched, keep both resources until native inference actually exits,
     // even when the requesting HTTP task has disconnected.
     spawn_blocking(move || {
         let _slot = slot;
-        infer(&mut decoder, &samples)
+        infer(lease.item.as_mut().expect("leased decoder"), &samples)
     })
     .await
     .map_err(|_| unavailable())?

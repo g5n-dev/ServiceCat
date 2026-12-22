@@ -1,4 +1,4 @@
-import { Language } from './i18n'
+import { Language, preloadEnglish } from './i18n'
 import {
   createContext,
   useContext,
@@ -166,7 +166,10 @@ export function PreferenceButton() {
         className="icon-btn pref-trigger"
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => show(true)}
+        onClick={() => {
+          if (language !== 'en') void preloadEnglish()
+          show(true)
+        }}
       >
         <Palette size={18} />
       </button>

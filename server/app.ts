@@ -143,6 +143,8 @@ export function createWorkspace({
   const store = openStore(dataDir, demos, tenantId)
   auth.flushAudit()
   const streams = new Set<() => void>()
+  const patchFrames = new WeakMap<Changes, Map<string, string>>()
+  const tokenFrames = new WeakMap<Token[], string>()
   const { state, emit } = store
   const gateway = createGateway({ ...store, dataDir })
   const knowledge = knowledgeService(dataDir, shared, !!platform, store)
@@ -278,10 +280,16 @@ export function createWorkspace({
     const root =
       (tenantId === 'default' ? '' : '/t/' + tenantId) + (clientRoute(req) ? '/api/client' : '/api')
     res.set({ 'Content-Type': 'text/event-stream', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' })
-    function write(type: string, data: unknown) {
+    function formatFrame(type: string, data: unknown) {
+      return 'event: ' + type + '\ndata: ' + JSON.stringify(data) + '\n\n'
+    }
+    function writeRaw(frame: string) {
       if (res.writableEnded || res.destroyed) return
       if (res.writableLength > 2048000) return res.end()
-      res.write('event: ' + type + '\ndata: ' + JSON.stringify(data) + '\n\n')
+      res.write(frame)
+    }
+    function write(type: string, data: unknown) {
+      writeRaw(formatFrame(type, data))
     }
     function connected() {
       if (res.writableEnded) return false
@@ -291,7 +299,23 @@ export function createWorkspace({
       return false
     }
     let voice = ''
-    function sendState(patch?: Changes) {
+    function sendState(patch?: Changes, batchKey?: Changes) {
+      if (patch && batchKey && user.role !== 'customer') {
+        let byRole = patchFrames.get(batchKey)
+        if (!byRole) patchFrames.set(batchKey, (byRole = new Map()))
+        const cacheKey = user.role + ':' + root + (patch !== batchKey ? ':reviewed' : '')
+        let frame = byRole.get(cacheKey)
+        if (frame === undefined) {
+          const data = project(state, user, patch, root)
+          frame =
+            user.role === 'agent' && !data.sessions.length && !data.tasks?.length
+              ? ''
+              : formatFrame('patch', data)
+          byRole.set(cacheKey, frame)
+        }
+        if (frame) writeRaw(frame)
+        return
+      }
       const data = project(state, user, patch, root)
       if ('voice' in data) {
         const next = JSON.stringify(data.voice)
@@ -305,8 +329,19 @@ export function createWorkspace({
       if (!connected()) return
       if (patch.reset) sendState()
       else if (patch.reviewed?.length && (user.role === 'admin' || user.role === 'operator'))
-        sendState({ ...patch, sessions: [...new Set([...patch.sessions, ...patch.reviewed])] })
-      else if (patch.events.length || patch.config) sendState(patch)
+        sendState({ ...patch, sessions: [...new Set([...patch.sessions, ...patch.reviewed])] }, patch)
+      else if (patch.events.length || patch.config) sendState(patch, patch)
+      if (!tokens.length) return
+      if (user.role !== 'customer') {
+        let frame = tokenFrames.get(tokens)
+        if (frame === undefined) {
+          const visible = tokens.filter((t) => mayUse(user, store.getSession(t.sessionId)))
+          frame = visible.length ? formatFrame('tokens', visible) : ''
+          tokenFrames.set(tokens, frame)
+        }
+        if (frame) writeRaw(frame)
+        return
+      }
       const visible = tokens.filter((t) => mayUse(user, store.getSession(t.sessionId)))
       if (visible.length) write('tokens', visible)
     }

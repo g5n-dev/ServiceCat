@@ -8,16 +8,23 @@ import {
   type MenuPage,
   type MenuLink,
 } from './workspaceMenu'
-import { OpsAssistant } from './OpsAssistant'
 import { useChallengeHub } from './challengeHub'
 import { searchConversations } from './sessionSearch'
 import { useT } from './i18n'
 import { PreferenceButton, usePreferences } from './Preferences'
 import { Workspace } from './Workspace'
 import type { Identity } from './workspaceIdentity'
-import { Interruptions } from './Interruptions'
 import { createRoot } from 'react-dom/client'
-import { useState, useRef, useEffect, useLayoutEffect, lazy, Suspense } from 'react'
+import {
+  useState,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useDeferredValue,
+  lazy,
+  Suspense,
+} from 'react'
 import {
   ChevronLeft,
   Link2,
@@ -71,6 +78,8 @@ import './base.css'
 import './date-fields.css'
 import './graph.css'
 import './shell.css'
+const OpsAssistant = lazy(() => import('./OpsAssistant').then((x) => ({ default: x.OpsAssistant })))
+const Interruptions = lazy(() => import('./Interruptions').then((x) => ({ default: x.Interruptions })))
 const CardDesigner = lazy(() => import('./CardDesigner').then((x) => ({ default: x.CardDesigner })))
 const Tenants = lazy(() => import('./Tenants').then((x) => ({ default: x.Tenants })))
 const Knowledge = lazy(() => import('./Knowledge').then((x) => ({ default: x.Knowledge })))
@@ -157,11 +166,11 @@ function App({ user, state, logout, online, leaving }: Identity) {
   const { pending: reviews } = useChallengeHub()
   const admin = user.role === 'admin'
   const platform = admin && !tenantPrefix
-  const access = { admin, platform }
+  const access = useMemo(() => ({ admin, platform }), [admin, platform])
   const [locationState, route] = useState(() => path())
   const { page, id, sub, messageId } = locationState
   const allowed = canVisit(access, locationState)
-  const groups = workspaceMenu(state, access)
+  const groups = useMemo(() => workspaceMenu(state, access), [state, access])
   const channel =
     id && (page === 'voice' || page === 'simulator') && sub !== 'interruptions'
       ? state.sessions.find((s) => s.id === id)?.channel
@@ -322,12 +331,19 @@ function App({ user, state, logout, online, leaving }: Identity) {
       navigateHash(destination({ ...link, id: target }))
     } else navigateHash(destination(link))
   }
-  const count = state.sessions.filter((s) => s.status !== 'ended').length
-  const pending = state.tasks.filter((t) => t.status === 'waiting_approval' || t.status === 'uncertain')
-  const alerts = state.events
-    .filter((e) => e.type.endsWith('.failed'))
-    .slice(-6)
-    .reverse()
+  const count = useMemo(() => state.sessions.filter((s) => s.status !== 'ended').length, [state.sessions])
+  const pending = useMemo(
+    () => state.tasks.filter((t) => t.status === 'waiting_approval' || t.status === 'uncertain'),
+    [state.tasks],
+  )
+  const alerts = useMemo(
+    () =>
+      state.events
+        .filter((e) => e.type.endsWith('.failed'))
+        .slice(-6)
+        .reverse(),
+    [state.events],
+  )
   const Body =
     page === 'trace' && sub === 'system'
       ? SystemObservability
@@ -370,7 +386,12 @@ function App({ user, state, logout, online, leaving }: Identity) {
                           : ['overview', 'insights', 'billing', 'settings'].includes(page)
                             ? Admin
                             : Studio
-  const term = q.trim().toLowerCase()
+  const deferredQuery = useDeferredValue(q)
+  const term = deferredQuery.trim().toLowerCase()
+  const conversationHits = useMemo(
+    () => (dialog === 'search' ? searchConversations(state.sessions, term) : []),
+    [dialog, state.sessions, term],
+  )
   const sections = groups.flatMap((group) => group.items)
   const subResults = term
     ? sections.flatMap(({ page: key, links }) =>
@@ -536,7 +557,11 @@ function App({ user, state, logout, online, leaving }: Identity) {
           <Bell size={18} />
           {pending.length + reviews + alerts.length > 0 && <i />}
         </button>
-        {(admin || user.role === 'operator') && <OpsAssistant key={user.id} {...props} suspended={mobile} />}
+        {(admin || user.role === 'operator') && (
+          <Suspense fallback={null}>
+            <OpsAssistant key={user.id} {...props} suspended={mobile} />
+          </Suspense>
+        )}
         <button className="profile" title={user.name} onClick={() => show('workspace')}>
           <img className="avatar" src="/avatars/26.jpg" width={30} height={30} alt={tr('账户')} />
         </button>
@@ -623,29 +648,27 @@ function App({ user, state, logout, online, leaving }: Identity) {
                   <small>{pageTitle(key)}</small>
                 </button>
               ))}
-              {searchConversations(state.sessions, term).map(
-                ({ session: s, messageId: matched, snippet }) => (
-                  <button
-                    className={'navlink' + (matched ? ' message-hit' : '')}
-                    key={s.id + '/' + (matched || '')}
-                    onClick={() => {
-                      if (!matched) return go('sessions', s.id, '')
-                      show('')
-                      open(false)
-                      navigateHash(
-                        'sessions/' + encodeURIComponent(s.id) + '?message=' + encodeURIComponent(matched),
-                      )
-                    }}
-                  >
-                    <Inbox size={16} />
-                    <span className="search-target">
-                      <span className="ellipsis">{s.name}</span>
-                      {snippet && <span className="ellipsis">{snippet}</span>}
-                    </span>
-                    <small>{s.id}</small>
-                  </button>
-                ),
-              )}
+              {conversationHits.map(({ session: s, messageId: matched, snippet }) => (
+                <button
+                  className={'navlink' + (matched ? ' message-hit' : '')}
+                  key={s.id + '/' + (matched || '')}
+                  onClick={() => {
+                    if (!matched) return go('sessions', s.id, '')
+                    show('')
+                    open(false)
+                    navigateHash(
+                      'sessions/' + encodeURIComponent(s.id) + '?message=' + encodeURIComponent(matched),
+                    )
+                  }}
+                >
+                  <Inbox size={16} />
+                  <span className="search-target">
+                    <span className="ellipsis">{s.name}</span>
+                    {snippet && <span className="ellipsis">{snippet}</span>}
+                  </span>
+                  <small>{s.id}</small>
+                </button>
+              ))}
               {state.agents
                 .filter((a) => a.name.toLowerCase().includes(term))
                 .map((a) => (
@@ -738,4 +761,8 @@ function App({ user, state, logout, online, leaving }: Identity) {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(<Workspace Studio={App} Loading={Loading} />)
+createRoot(document.getElementById('root')!).render(
+  <Suspense fallback={null}>
+    <Workspace Studio={App} Loading={Loading} />
+  </Suspense>,
+)

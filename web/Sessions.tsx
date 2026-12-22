@@ -8,6 +8,7 @@ import { IntentMeteors, EffectSwitch, useIntentEffect } from './IntentMeteors'
 import { ResultCard } from './ResultCard'
 import { AttachmentDraft, AttachmentPicker, encodeFiles } from './Attachments'
 import { getSessionMemory, draftKey, threadKey, type SessionMemory } from './sessionMemory'
+import { StreamingText, useStreamingText } from './streamingTokens'
 import { useEffect, useLayoutEffect, useSyncExternalStore, useRef, useState, type PointerEvent } from 'react'
 import {
   Activity,
@@ -373,6 +374,7 @@ function Conversation({
   const waitingText = useWaitingReply(s)
   const jobs = state.tasks.filter((t) => t.sessionId === s.id)
   const last = list.at(-1)
+  const lastText = useStreamingText(last)
   const call = async (route: string) => {
     if (changing) return
     show('')
@@ -404,7 +406,7 @@ function Conversation({
   useLayoutEffect(() => {
     if (!memory.positions.has(position) && scroll.current)
       scroll.current.scrollTop = scroll.current.scrollHeight
-  }, [list.length, last?.text, memory, position])
+  }, [list.length, lastText, memory, position])
   useEffect(() => {
     if (s.unread) void action('/sessions/' + s.id + '/read')
   }, [s.id, s.unread])
@@ -640,7 +642,11 @@ function Conversation({
                     )}
                   </div>
                   <div className="bubble" title={m.model}>
-                    {m.text || (m.streaming ? waitingText || tr('正在生成…') : '')}
+                    {m.streaming ? (
+                      <StreamingText message={m} fallback={waitingText || tr('正在生成…')} />
+                    ) : (
+                      m.text
+                    )}
                     {m.streaming && <i className="cursor" />}
                     {m.attachments?.map((f, i) => (
                       <a key={i} download={f.name} href={f.url}>

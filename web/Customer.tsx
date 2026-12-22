@@ -5,6 +5,7 @@ import { useT } from './i18n'
 import { PreferenceButton } from './Preferences'
 import { ResultCard } from './ResultCard'
 import { AttachmentDraft, AttachmentPicker, MessageAttachments, encodeFiles } from './Attachments'
+import { StreamingText, useStreamingText } from './streamingTokens'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
@@ -248,10 +249,12 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   useLayoutEffect(() => {
     if (echoed) positions.current.delete(key)
   }, [key, echoed])
+  const recentText = useStreamingText(recent)
+  const replyText = useStreamingText(reply)
   useLayoutEffect(() => {
     const el = view.current
     if (el && !voice) el.scrollTop = positions.current.get(key) ?? el.scrollHeight
-  }, [key, voice, recent?.id, recent?.text, recent?.streaming, s?.status])
+  }, [key, voice, recent?.id, recentText, recent?.streaming, s?.status])
   useEffect(() => {
     if ((!active || s.status === 'paused') && voice && s) stop()
     if (!reply || reply.streaming || reply.id === played.current) return
@@ -342,7 +345,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
             </h1>
             <p>
               {mic.interim ||
-                (reply?.streaming && reply.text) ||
+                (reply?.streaming && replyText) ||
                 waitingText ||
                 reply?.text ||
                 tr('您可以直接说出问题')}
@@ -404,7 +407,15 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
               <div className={'portal-turn ' + m.role} key={m.id}>
                 {m.role !== 'user' && <Avatar size={32} />}
                 <div>
-                  {(m.text || m.streaming) && <p>{m.text || waitingText || tr('正在输入…')}</p>}
+                  {(m.text || m.streaming) && (
+                    <p>
+                      {m.streaming ? (
+                        <StreamingText message={m} fallback={waitingText || tr('正在输入…')} />
+                      ) : (
+                        m.text
+                      )}
+                    </p>
+                  )}
                   <MessageAttachments files={m.attachments} />
                   {m.card && (
                     <ResultCard

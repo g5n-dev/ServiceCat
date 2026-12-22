@@ -58,7 +58,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
   const db = new DatabaseSync(file)
   chmodSync(file, 0o600)
   let closed = false
-  db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
+  db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;
  CREATE TABLE IF NOT EXISTS workspace (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS policy_experiments(id TEXT PRIMARY KEY, body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS experiment_summaries(id TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL);
@@ -100,7 +100,9 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     db.prepare('INSERT INTO ' + table + ' VALUES (?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body')
   const saveSession = persist('sessions'),
     saveTask = persist('jobs')
+  const sessionById = db.prepare('SELECT body FROM sessions WHERE id=?')
   const insert = db.prepare('INSERT INTO events VALUES (?,?,?)')
+  const deleteOldEvents = db.prepare('DELETE FROM events WHERE time<?')
   const reportById = db.prepare(
     'SELECT p.body, s.body AS summary FROM policy_experiments p JOIN experiment_summaries s ON s.id=p.id WHERE p.id=?',
   )
@@ -179,10 +181,17 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     }
     return s
   }
-  function save(all = false, reviewed?: Session, experiment?: Comparison | PolicyReport) {
+  function save(
+    all = false,
+    reviewed?: Session,
+    experiment?: Comparison | PolicyReport,
+    scoped?: { session?: Session; config?: boolean },
+  ) {
     if (closed) return
-    const full = all || (!pending.length && !reviewed)
-    const config = full || pending.some((e) => !e.sessionId || e.type.startsWith('config.'))
+    const full = all || (!scoped && !pending.length && !reviewed && !experiment)
+    if (!full && !pending.length && !reviewed && !experiment && !scoped?.session && !scoped?.config) return
+    const config =
+      full || !!scoped?.config || pending.some((e) => !e.sessionId || e.type.startsWith('config.'))
     const orders =
       config || pending.some((e) => e.type === 'execution.completed')
         ? JSON.stringify(state.orders)
@@ -190,6 +199,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     const sessions = new Set<Session>(full ? [...state.sessions].reverse() : []),
       tasks = new Set<Task>(full ? [...state.tasks].reverse() : [])
     if (full) index()
+    if (scoped?.session) sessions.add(scoped.session)
     for (const e of pending) {
       if (e.sessionId) {
         const s = getSession(e.sessionId)
@@ -258,7 +268,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       }
       for (const t of tasks) changes.tasks.add(t)
       changes.events.push(...pending)
-      changes.config ||= full || pending.some((e) => !e.sessionId)
+      changes.config ||= full || !!scoped?.config || pending.some((e) => !e.sessionId)
       changes.reset ||= full
       queue()
     }
@@ -287,7 +297,10 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     const traceKeys = keys.map((key) => [key, traces.get(key)] as const)
     try {
       stage()
-      save(false, reviewed)
+      save(false, reviewed, undefined, {
+        session: session && session !== reviewed ? session : undefined,
+        config: objects.includes(state),
+      })
     } catch (error) {
       for (const [target, snapshot] of before) {
         for (const key of Object.keys(target))
@@ -390,7 +403,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
   // SQLite on failure avoids copying the transcript on every successful turn.
   function saveReply(session: Session, turnId: string, failure: () => void) {
     try {
-      save()
+      save(false, undefined, undefined, { session })
     } catch (error) {
       const trace = traces.get('turn:' + session.id + ':' + turnId)
       // Supersession events use the older intent's trace, but the rejected
@@ -408,7 +421,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       pending = pending.filter((e) => !rejected.has(e))
       state.events = state.events.filter((e) => !rejected.has(e))
       tokens.delete(session.id)
-      const row = db.prepare('SELECT body FROM sessions WHERE id=?').get(session.id)
+      const row = sessionById.get(session.id)
       if (!row) throw error
       const checkpoint: Session = JSON.parse(String(row.body))
       // The scheduler holds direct references to intents of committed tasks.
@@ -649,7 +662,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
   function deleteExpired(cutoff: number) {
     trimExperiments(cutoff)
     meter.trim()
-    db.prepare('DELETE FROM events WHERE time<?').run(cutoff)
+    deleteOldEvents.run(cutoff)
   }
   function trimMemory(cutoff: number) {
     const kept = state.events.filter((e) => e.time >= cutoff)
