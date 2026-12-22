@@ -4,7 +4,10 @@ import type { PublicVoice, SpeechDecision } from '../workspaceContracts'
 import {
   speechEvidence,
   interruptionAllowed,
+  interruptionFor,
   interruptionAction,
+  phoneExit,
+  phoneConfirmation,
   defaultInterruption,
   rms,
   SpeechGate,
@@ -34,8 +37,10 @@ interface Recognition {
   abort(): void
 }
 
-function configFor(state: VoiceOptions['state']): Interruption {
-  return 'models' in state ? state.interruption : { ...defaultInterruption, mode: state.mode }
+function configFor({ state, session }: VoiceOptions): Interruption {
+  return 'models' in state
+    ? interruptionFor(state.interruption, session?.phone)
+    : { ...defaultInterruption, mode: state.mode }
 }
 
 export async function voiceRequest(path: string, body: object, signal: AbortSignal) {
@@ -264,7 +269,6 @@ export function useVoice(options: VoiceOptions) {
   const echoed =
     !!awaitingEcho.current &&
     !!options.session?.messages.some((m) => m.clientMessageId === awaitingEcho.current?.id)
-  const config = configFor(options.state)
   const [opening, setOpening] = useState<'' | 'permission' | 'connecting'>('')
   const [listening, setListening] = useState(false)
   const [recognizing, setRecognizing] = useState(false)
@@ -315,9 +319,6 @@ export function useVoice(options: VoiceOptions) {
         : undefined
   const asr = model('asr')
   const tts = model('tts')
-  const acousticKey = asr
-    ? ''
-    : [config.threshold, config.attackMs, config.endMs, config.adaptive, config.sustainRatio].join(':')
 
   const silence = useCallback(() => {
     const stream = current.current.session?.messages.findLast((m) => m.streaming)
@@ -386,18 +387,7 @@ export function useVoice(options: VoiceOptions) {
   // A late transcript must never be delivered into another session or to a new provider.
   useEffect(() => {
     return stop
-  }, [
-    sessionId,
-    status,
-    asr?.id,
-    asr?.baseUrl,
-    asr?.model,
-    tts?.id,
-    tts?.baseUrl,
-    tts?.model,
-    acousticKey,
-    stop,
-  ])
+  }, [sessionId, status, asr?.id, asr?.baseUrl, asr?.model, tts?.id, tts?.baseUrl, tts?.model, stop])
 
   // Let the owner's auto-read effect claim playback first. Dispatch exactly one
   // final per idle turn, including its original ASR receipt. The HTTP request
@@ -511,7 +501,7 @@ export function useVoice(options: VoiceOptions) {
       const state = current.current.state
       if (!('models' in state)) return serverMode ?? state.mode
       const allow = interruptionAllowed(state.policy, current.current.session?.agentId)
-      return serverMode ?? (allow ? configFor(state).mode : 'off')
+      return serverMode ?? (allow ? configFor(current.current).mode : 'off')
     }
     const responding = () =>
       !!(
@@ -536,11 +526,19 @@ export function useVoice(options: VoiceOptions) {
     }
     function handleText(text: string, confirmed: boolean, speechId?: string) {
       if (signal.aborted) return
-      const { state, session, onPartial, onFinal } = current.current
+      const { session, onPartial, onFinal } = current.current
       if (!session || session.id !== sessionId) return
       setInterim(confirmed ? '' : text)
       setRecognizing(outstanding || (!confirmed && !!text))
       const strategy = mode()
+      if (confirmed && phoneExit(session.phone, text)) {
+        deferred.current = []
+        awaitingEcho.current = undefined
+        publishedDraft = undefined
+        silence()
+        onFinal(text, speechId)
+        return
+      }
       if (
         deferred.current.length ||
         (strategy === 'off' &&
@@ -557,8 +555,11 @@ export function useVoice(options: VoiceOptions) {
         }
         return
       }
-      const cfg = configFor(state)
-      const kind = serverKind ?? speechEvidence(text, cfg, !confirmed)
+      const cfg = configFor(current.current)
+      const kind =
+        confirmed && session.phone?.phase === 'confirming' && phoneConfirmation(text)
+          ? 'normal'
+          : (serverKind ?? speechEvidence(text, cfg, !confirmed))
       const action = interruptionAction(strategy, text.trim() ? kind : 'empty', confirmed)
       if (action === 'interrupt') interrupt()
       // An earlier ASR receipt cannot resume audio over a newer speech segment.
@@ -626,7 +627,6 @@ export function useVoice(options: VoiceOptions) {
       analyser.fftSize = 1024
       context.createMediaStreamSource(stream).connect(analyser)
       const samples = new Float32Array(analyser.fftSize)
-      const config = configFor(current.current.state)
       let gate: ((volume: number) => void) | undefined
       if (!asr) {
         if ('models' in current.current.state) browserRecognition(callbacks)
@@ -664,8 +664,16 @@ export function useVoice(options: VoiceOptions) {
             final: (text, speechId) => decide(text, true, speechId),
           })
         }
-        const detector = new SpeechGate(config)
+        let active = configFor(current.current)
+        const detector = new SpeechGate(active)
         gate = (volume) => {
+          if ('models' in current.current.state) {
+            const next = configFor(current.current)
+            if (active !== next) {
+              detector.configure(next)
+              active = next
+            }
+          }
           const event = detector.sample(volume, performance.now())
           if (event === 'start') callbacks.overlap(true)
           else if (event === 'submit') callbacks.overlap(false)

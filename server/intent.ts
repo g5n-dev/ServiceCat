@@ -13,7 +13,7 @@ import {
   unconfirmedAnswer,
   type KnowledgeSearch,
 } from './knowledgeQuery.ts'
-import { classifySpeech, defaultInterruption, type Interruption } from '../speech.ts'
+import { classifySpeech, defaultInterruption, interruptionFor, type Interruption } from '../speech.ts'
 import type { Agent, FlowNode, Intent, Policy, Session, State } from '../shared.ts'
 import type { Plan } from './intentPlan.ts'
 export type { Plan, Step } from './intentPlan.ts'
@@ -429,6 +429,8 @@ export function planTurn(
   session?: Session,
   search?: KnowledgeSearch,
 ): Plan[] {
+  const speech = interruptionFor(state.interruption, session?.phone)
+  if (speech !== state.interruption) state = { ...state, interruption: speech }
   const agent = state.agents.find((a) => a.id === agentId)
   const plans = agent?.topic?.enabled
     ? scopedTurn(agent.topic, state, text, session, (input, context, transferOnly) =>

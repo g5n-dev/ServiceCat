@@ -11,6 +11,8 @@ import { ResultCard } from './ResultCard'
 import { InterruptedReply } from './InterruptedReply'
 import { AttachmentDraft, AttachmentPicker, encodeFiles } from './Attachments'
 import { getSessionMemory, draftKey, threadKey, type SessionMemory } from './sessionMemory'
+import { eventLabels } from './eventLabels'
+import { phoneStatus, phoneSummary, waitingForCall } from './phoneView'
 import {
   useEffect,
   useLayoutEffect,
@@ -40,6 +42,7 @@ import {
   PanelRight,
   ArrowDown,
   Pause,
+  Phone,
   Play,
   Plus,
   Radio,
@@ -147,7 +150,11 @@ export function Timeline({ state, session, go, focus }: Inspection) {
         </button>
       </div>
       {current.slice(-9).map((e) => {
-        const [name, Icon, color] = stages[e.type] || ['状态更新', Activity, 'muted']
+        const [name, Icon, color] =
+          stages[e.type] ||
+          (e.type.startsWith('phone.') && eventLabels[e.type]
+            ? ([eventLabels[e.type], Phone, 'accent'] as const)
+            : (['状态更新', Activity, 'muted'] as const))
         return (
           <button className="stage" key={e.id} onClick={() => set(e)}>
             <span className="ico" style={{ color: 'var(--' + color + ')' }}>
@@ -306,8 +313,11 @@ function Inspector({
                 客户: s.name,
                 会话编号: s.id,
                 接入渠道: tr(channels[s.channel]),
+                ...(s.phone && { 通话状态: phoneSummary(s, tr) }),
+                ...(s.phone?.purpose && { 呼出目的: s.phone.purpose }),
+                ...(s.phone?.connectedAt && { 接通时间: format(s.phone.connectedAt) }),
                 创建时间: format(s.createdAt),
-                接待方式: tr(statuses[s.status]),
+                ...(!waitingForCall(s) && { 接待方式: tr(statuses[s.status]) }),
                 智能体: a?.name,
                 配置模型: model?.model || tr('本地规则'),
                 数据来源: s.demo
@@ -408,6 +418,7 @@ function Conversation({
   const list = s.messages,
     assistant = state.agents.find((a) => a.id === s.agentId),
     human = s.status === 'human'
+  const waiting = waitingForCall(s)
   const turnId = s.pendingReply?.turnId ?? null
   const generating = !!turnId || list.some((m) => m.streaming)
   const waitingText = useWaitingReply(s)
@@ -450,16 +461,16 @@ function Conversation({
     if (s.unread) void action('/sessions/' + s.id + '/read')
   }, [s.id, s.unread])
   useEffect(() => {
-    if (!edited.current || human || s.status !== 'active' || pending || generating || !draft) return
+    if (!edited.current || waiting || s.status !== 'active' || pending || generating || !draft) return
     const timer = setTimeout(
       () => void action('/sessions/' + s.id + '/partial', { text: draft, turnId }),
       260,
     )
     return () => clearTimeout(timer)
-  }, [draft, s.id, s.status, pending, generating, turnId])
+  }, [draft, s.id, s.status, pending, generating, turnId, waiting])
   async function send(value = draft) {
     const msg = value.trim()
-    if (memory.closed || memory.drafts.get(key)?.pending || (!msg && !files.length)) return
+    if (waiting || memory.closed || memory.drafts.get(key)?.pending || (!msg && !files.length)) return
     const clientMessageId = entry.clientMessageId || crypto.randomUUID()
     const outgoing = { clientMessageId, files, text: value, pending: true }
     memory.set(key, outgoing)
@@ -502,21 +513,23 @@ function Conversation({
           <div>
             <h2 className="ellipsis">{s.name}</h2>
             {s.simulation?.sandbox && <span className="tag orange">{tr('沙盒')}</span>}
-            <span className="live-status">
-              <i className={'dot ' + s.status} />
-              {tr(statuses[s.status])}
-            </span>
+            {!waiting && (
+              <span className="live-status">
+                <i className={'dot ' + s.status} />
+                {tr(statuses[s.status])}
+              </span>
+            )}
           </div>
           <p>
             <ChannelIcon channel={s.channel} />
-            {tr(channels[s.channel])}
+            {phoneSummary(s, tr)}
             <span>·</span>
             {s.id}
             {s.demo ? tr(' · 示例') : ''}
           </p>
         </div>
         <div className="space" />
-        {s.status !== 'ended' && (
+        {!waiting && s.status !== 'ended' && (
           <button
             className="btn sm takeover"
             disabled={!!changing}
@@ -563,7 +576,7 @@ function Conversation({
               <Activity size={15} />
               {tr('链路与回放')}
             </button>
-            {s.status === 'active' && (
+            {!waiting && s.status === 'active' && (
               <button onClick={() => call('pause')}>
                 <Pause size={15} />
                 {tr('暂停接待')}
@@ -621,14 +634,22 @@ function Conversation({
               : format(s.createdAt)}
           </span>
         </div>
-        {!list.length && (
+        {!list.length && s.phone && (waiting || s.status === 'ended') ? (
           <div className="welcome">
-            <Avatar size={48} />
-            <h3>
-              {assistant?.name} {tr('已就绪')}
-            </h3>
-            <p>{tr('输入客户消息，查看识别出的意图和触发的业务操作。')}</p>
+            <Phone size={28} />
+            <h3>{phoneSummary(s, tr)}</h3>
+            <p>{s.phone.purpose || tr('此次通话没有对话内容')}</p>
           </div>
+        ) : (
+          !list.length && (
+            <div className="welcome">
+              <Avatar size={48} />
+              <h3>
+                {assistant?.name} {tr('已就绪')}
+              </h3>
+              <p>{tr('输入客户消息，查看识别出的意图和触发的业务操作。')}</p>
+            </div>
+          )
         )}
         {list.map((m, n) => {
           if (m.role === 'system' && !m.card && !m.source)
@@ -707,7 +728,12 @@ function Conversation({
                     <ResultCard
                       card={m.card}
                       onSend={
-                        s.status === 'active' && !pending && !generating && !files.length && !draft
+                        !waiting &&
+                        s.status === 'active' &&
+                        !pending &&
+                        !generating &&
+                        !files.length &&
+                        !draft
                           ? (value) => void send(value)
                           : undefined
                       }
@@ -763,7 +789,14 @@ function Conversation({
             </button>
           </div>
         ))}
-      {s.status === 'active' || human ? (
+      {waiting ? (
+        <div className="inactive">
+          {phoneStatus(s, tr)}
+          <button className="btn sm primary" onClick={() => go('voice', s.id)}>
+            {tr('继续电话仿真')} <ArrowUpRight size={13} />
+          </button>
+        </div>
+      ) : s.status === 'active' || human ? (
         <div className="composer">
           {entry.error && (
             <div role="alert" className="session-context send-error">
@@ -976,7 +1009,7 @@ function NewSession({ state, go, onClose }: PageProps & { onClose: () => void })
           <select disabled={pending} value={channel} onChange={(e) => setChannel(e.target.value)}>
             <option value="chat">{tr('网页聊天')}</option>
             <option value="voice">{tr('实时语音')}</option>
-            <option value="phone">{tr('电话仿真')}</option>
+            <option value="phone">{tr('电话仿真 · 呼入')}</option>
             <option value="avatar">{tr('数字人仿真')}</option>
           </select>
         </label>
@@ -1059,7 +1092,7 @@ export function Sessions(props: PageProps) {
           : s.updatedAt >= cutoff) &&
           matchesSession(s, scope) &&
           (scope.metric !== 'active' || s.status !== 'ended'))) &&
-      (!channel || s.channel === channel) &&
+      (!channel || s.channel === channel || s.phone?.direction === channel) &&
       (!tab || (tab === 'active' ? ['active', 'paused'].includes(s.status) : s.status === tab)) &&
       (!term ||
         s.name.toLowerCase().includes(term) ||
@@ -1177,6 +1210,8 @@ export function Sessions(props: PageProps) {
                   {tr(name)}
                 </option>
               ))}
+              <option value="inbound">{tr('电话呼入')}</option>
+              <option value="outbound">{tr('电话呼出')}</option>
             </select>
           </div>
           <div className="filters">
@@ -1247,10 +1282,14 @@ export function Sessions(props: PageProps) {
                   )}
                   <time>{stamp(item.updatedAt)}</time>
                 </span>
-                <span className="preview ellipsis">{item.messages.at(-1)?.text || tr('等待输入…')}</span>
+                <span className="preview ellipsis">
+                  {item.messages.at(-1)?.text ||
+                    item.phone?.purpose ||
+                    (item.phone && item.status === 'ended' ? tr('此次通话没有对话内容') : tr('等待输入…'))}
+                </span>
                 <span className="source">
                   <ChannelIcon channel={item.channel} />
-                  {tr(channels[item.channel])}
+                  <span className="ellipsis">{phoneSummary(item, tr)}</span>
                   {item.simulation?.sandbox && <span className="tag orange">{tr('沙盒')}</span>}
                   {item.status === 'human' && <span className="tag orange">{tr('人工')}</span>}
                   <span className="space" />

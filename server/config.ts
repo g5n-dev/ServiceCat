@@ -6,7 +6,7 @@ import { gated, rollbackRelease } from './release.ts'
 import { content, updateProfile } from './phrases.ts'
 import { randomUUID } from 'node:crypto'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { validateWords, type Interruption } from '../speech.ts'
+import { phoneStageLabels, validateWords, type Interruption, type PhoneStage } from '../speech.ts'
 import { compareInterruptions, restoreInterruption } from '../interruptionReplay.ts'
 import { flowError } from '../flowRules.ts'
 import { Router } from 'express'
@@ -32,6 +32,26 @@ const name = z.string().trim().min(1).max(100)
 const text = z.string().max(50000)
 const risk = z.enum(['low', 'medium', 'high'])
 const timeoutMs = z.number().int().min(100).max(120000)
+const words = z.array(z.string().trim().min(1).max(60)).max(128)
+const interruptionProfile = z.strictObject({
+  threshold: z.number().min(0.003).max(0.2),
+  attackMs: z.number().int().min(20).max(500).multipleOf(20),
+  endMs: z.number().int().min(200).max(2000).multipleOf(20),
+  adaptive: z.boolean(),
+  noiseMultiplier: z.number().min(1).max(8).optional(),
+  noiseCeiling: z.number().min(0.003).max(0.2).optional(),
+  sustainRatio: z.number().min(0.5).max(1),
+  mode: z.enum(['immediate', 'semantic', 'off']),
+  backchannels: words,
+  corrections: words,
+  stops: words,
+})
+const stages = Object.keys(phoneStageLabels) as PhoneStage[]
+const interruptionSettings = interruptionProfile.extend({
+  sustainRatio: interruptionProfile.shape.sustainRatio.default(1),
+  phone: z.partialRecord(z.enum(stages), interruptionProfile).optional(),
+})
+const interruptionInput = interruptionSettings.extend({ previous: interruptionSettings.optional() })
 const policy = z.object({
   minConfidence: z.number().min(0).max(1),
   approval: z.enum(['all', 'write']),
@@ -411,26 +431,21 @@ export function configuration(
       res.json({ ok: true })
     })
   router.post('/interruption', (req, res) => {
-    const words = z.array(z.string().trim().min(1).max(60)).max(128)
-    const settings = z.object({
-      threshold: z.number().min(0.003).max(0.2),
-      attackMs: z.number().int().min(20).max(500).multipleOf(20),
-      endMs: z.number().int().min(200).max(2000).multipleOf(20),
-      adaptive: z.boolean(),
-      sustainRatio: z.number().min(0.5).max(1).default(1),
-      mode: z.enum(['immediate', 'semantic', 'off']),
-      backchannels: words,
-      corrections: words,
-      stops: words,
-    })
-    const cfg = settings.parse(req.body)
-    if (
-      req.body.previous !== undefined &&
-      !isDeepStrictEqual(settings.parse(req.body.previous), state.interruption)
-    )
+    const { previous, ...cfg } = interruptionInput.parse(req.body)
+    if (previous?.phone && !Object.keys(previous.phone).length) delete previous.phone
+    if (previous && !isDeepStrictEqual(previous, state.interruption))
       return res.status(409).json({ error: '打断策略已更新，请放弃修改后重新核对。' })
+    // Older clients know only the shared settings. Explicit {} opts every
+    // stage back into inheritance and has the same stored shape as a legacy profile.
+    if (!cfg.phone && state.interruption.phone) cfg.phone = state.interruption.phone
+    else if (cfg.phone && !Object.keys(cfg.phone).length) delete cfg.phone
     const conflict = validateWords(cfg)
     if (conflict) throw new Error(conflict)
+    for (const stage of stages) {
+      const profile = cfg.phone?.[stage]
+      const problem = profile && validateWords(profile)
+      if (problem) throw new Error(phoneStageLabels[stage] + ' · ' + problem)
+    }
     const blocked = interruptionRegression(cfg)
     if (blocked) return res.status(409).json(blocked)
     commit('interruption.saved', { interruption: cfg })

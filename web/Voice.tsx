@@ -34,6 +34,8 @@ import type { Session } from '../shared'
 import { useVoice, voiceRequest } from './useVoice'
 import { InterruptedReply } from './InterruptedReply'
 import { SoundField } from './SoundField'
+import { PhoneBar, type Dial } from './PhoneBar'
+import { phoneStatus, waitingForCall } from './phoneView'
 import { IntentInfo, Timeline } from './Sessions'
 import './voice.css'
 import './voice-simulation.css'
@@ -61,6 +63,12 @@ export function Voice(props: PageProps) {
   const existing = state.sessions.find((s) => s.id === (remembered || id))
   const routeMode = modes.find((m) => m === props.sub) || (sim ? 'phone' : 'voice')
   const [mode, setMode] = useState<Mode>(routeMode)
+  const [dial, configureDial] = useVisitState<Dial>('voice.dial', {
+    direction: existing?.phone?.direction ?? 'inbound',
+    purpose: existing?.phone?.purpose ?? '订单服务回访',
+    contactId: existing?.phone?.contactId ?? 'DEMO-001',
+  })
+  const [settling, settle] = useState(false)
   const [agent, choose] = useVisitState(
     'voice.agent',
     state.agents.find((a) => a.id === id)?.id ||
@@ -109,9 +117,23 @@ export function Voice(props: PageProps) {
   const session = state.sessions.find((s) => s.id === key) || local
   useVisibleSession(props.visibleSession, session?.id)
   const opened = session && ['active', 'human'].includes(session.status)
+  const phone = mode === 'phone'
+  const ringing = session?.phone?.phase === 'ringing'
+  const confirming = session?.phone?.phase === 'confirming'
+  const dialing = phone && !opened && dial.direction === 'outbound'
+  const contact = dial.contactId.trim().toUpperCase()
+  const dialIssue =
+    dialing &&
+    (!/^[A-Z0-9][A-Z0-9_.-]{0,39}$/.test(contact)
+      ? tr('请填写模拟联系人 ID，仅使用字母、数字、点、横线或下划线')
+      : !dial.purpose.trim()
+        ? tr('请填写呼出目的')
+        : state.sessions.some((s) => s.phone?.contactId === contact && s.phone.outcome === 'opted_out')
+          ? tr('该模拟联系人已退订，请更换联系人')
+          : '')
   const [sandboxVisit] = useVisitState('voice.sandboxVisit', !!sandbox)
   const simulation = sim || mode !== 'voice' || !!session?.simulation || sandboxVisit || !!sandbox
-  const locked = !!opened || creating || ending
+  const locked = !!opened || creating || ending || !!working
   const isolated = opened ? !!session.simulation?.sandbox : !!sandbox
   const execution = opened
     ? isolated
@@ -175,12 +197,12 @@ export function Voice(props: PageProps) {
     }
   }, [routeMode])
   useEffect(() => {
-    if (!opened) return
-    const clock = () => tick(Date.now() - startAt.current)
+    if (!opened || ringing) return
+    const clock = () => tick(Math.max(0, Date.now() - (session?.phone?.connectedAt ?? startAt.current)))
     clock()
     const timer = setInterval(clock, 1000)
     return () => clearInterval(timer)
-  }, [opened, key])
+  }, [opened, key, ringing, session?.phone?.connectedAt])
   // Stop local audio before the logout request settles. Do not interrupt a
   // server-side job or let an outstanding session receipt reopen capture.
   useLayoutEffect(() => {
@@ -234,11 +256,12 @@ export function Voice(props: PageProps) {
       seedVisitState('voice.latency', latency)
       seedVisitState('voice.fail', fail)
       seedVisitState('voice.read', auto)
+      seedVisitState('voice.dial', dial)
       if (!locked) seedVisitState('voice.draft', draft)
     }
     window.addEventListener('hashchange', carrySettings, true)
     return () => window.removeEventListener('hashchange', carrySettings, true)
-  }, [page, sandbox, agent, latency, fail, auto, draft, locked])
+  }, [page, sandbox, agent, latency, fail, auto, draft, locked, dial])
   function openSettings() {
     setSandboxError(undefined)
     edit({ agent, latency, fail, sandbox })
@@ -263,9 +286,14 @@ export function Voice(props: PageProps) {
     if (opened) return Promise.resolve(session!)
     if (creation.current) return creation.current.promise
     const data = {
-      name: labels[mode] + '访客',
+      name: dialing ? contact : labels[mode] + '访客',
       agentId: agent,
       channel: mode,
+      ...(phone && {
+        phone: dialing
+          ? { direction: 'outbound', purpose: dial.purpose.trim(), contactId: contact }
+          : { direction: 'inbound' },
+      }),
       simulation: simulation ? { delayMs: latency, fail, sandbox: parseSandbox(sandbox) } : undefined,
     }
     const config = JSON.stringify(data)
@@ -286,7 +314,7 @@ export function Voice(props: PageProps) {
         startAt.current = s.createdAt || Date.now()
         tick(0)
         active.current = s.id
-        previous.current = ''
+        previous.current = s.messages.at(-1)?.id ?? ''
         saveAttempt(undefined)
         return s
       })
@@ -309,14 +337,26 @@ export function Voice(props: PageProps) {
     const token = requestId.current
     try {
       problem('')
-      await ensure()
-      if (token === requestId.current) request(true)
+      const s = await ensure()
+      if (token === requestId.current && s.status === 'active' && !waitingForCall(s)) request(true)
     } catch (e) {
       if (token === requestId.current) problem(describe(e))
     }
   }
+  async function result(action: 'answer' | 'no_answer' | 'reject') {
+    if (!ringing || settling || ending || !key) return
+    settle(true)
+    problem('')
+    try {
+      await postWithDeadline('/sessions/' + key + '/call', { action })
+    } catch (e) {
+      problem(describe(e))
+    } finally {
+      settle(false)
+    }
+  }
   async function send(message: string, spoken = false, speechId?: string) {
-    if (!message.trim() || (waiting && !spoken) || ending) return
+    if (!message.trim() || (waiting && !spoken) || ending || ringing || dialing) return
     if (!spoken) mic.clearError()
     if (!spoken && mic.speaking) mic.silence()
     // Explicit text supersedes unconfirmed speech, but a spoken turn must never erase a typed draft.
@@ -340,7 +380,8 @@ export function Voice(props: PageProps) {
       delivery = { sessionId: s.id, text: message, id: clientMessageId }
       if (!spoken) {
         saveRetry(delivery)
-        write(message)
+        // A call confirmation or card action can be sent alongside a typed draft.
+        write((value) => value || message)
       }
       await deliver(s.id, { text: message, role: 'user', clientMessageId })
       if (!spoken) {
@@ -386,7 +427,8 @@ export function Voice(props: PageProps) {
     }
   }
   async function simulate(text: string, file?: Blob) {
-    if (sample.current || ending || opening || creating || generation) return
+    if (sample.current || ending || opening || creating || generation || ringing || dialing || confirming)
+      return
     const n = ++requestId.current
     const controller = new AbortController()
     const { signal } = controller
@@ -463,6 +505,7 @@ export function Voice(props: PageProps) {
   const status =
     (creating && tr('正在连接会话')) ||
     (ending && tr('正在结束通话')) ||
+    (ringing && tr('正在振铃')) ||
     (opening && (mic.opening === 'connecting' ? tr('正在连接语音服务') : tr('等待麦克风权限'))) ||
     working ||
     (mic.recognizing && tr('正在识别语音')) ||
@@ -472,12 +515,21 @@ export function Voice(props: PageProps) {
         ? tr('正在处理')
         : mic.listening
           ? tr('正在聆听')
-          : opened
-            ? tr('麦克风已关闭')
-            : session
-              ? tr('会话已结束')
-              : tr('准备就绪'))
+          : confirming
+            ? tr('现在方便通话吗？')
+            : opened
+              ? tr('麦克风已关闭')
+              : phone && session?.phone?.outcome
+                ? phoneStatus(session, tr)
+                : dialing
+                  ? tr('准备呼出')
+                  : session
+                    ? tr('会话已结束')
+                    : tr('准备就绪'))
   const hint =
+    (ringing && tr('请选择模拟接听结果，接通前不会开启麦克风。')) ||
+    (dialing && !session && tr('仅在本机仿真，接通后智能体会说明来意。')) ||
+    (phone && !session && !dialing && tr('接听后由客户先说，也可以直接输入来电内容。')) ||
     mic.interim ||
     simText ||
     waitingText ||
@@ -518,6 +570,23 @@ export function Voice(props: PageProps) {
             {tr('交互设置')}
           </button>
         </header>
+        {phone && (
+          <PhoneBar
+            dial={dial}
+            set={(v) => {
+              configureDial(v)
+              problem('')
+            }}
+            state={state}
+            call={opened ? session : undefined}
+            agent={current?.id ?? agent}
+            locked={locked}
+            inspect={(stage) => {
+              go('voice', undefined, 'interruptions')
+              seedVisitState('interruption.stage', stage)
+            }}
+          />
+        )}
         {simulation && (
           <div className="voice-execution">
             <button className={isolated ? 'isolated' : ''} onClick={openSettings} title={scope(isolated)}>
@@ -525,6 +594,7 @@ export function Voice(props: PageProps) {
               {execution}
             </button>
             {isolated && <span>{scope(true)}</span>}
+            {phone && !isolated && <span>{tr('仅模拟电话，模型和工具按配置调用。')}</span>}
           </div>
         )}
         <div className="voice-center">
@@ -535,7 +605,7 @@ export function Voice(props: PageProps) {
                 <b>{current?.name || tr('选择智能体')}</b>
                 <p>{isolated ? tr('沙盒') : model?.model || tr('本地规则')}</p>
               </div>
-              {opened && (
+              {opened && !ringing && (
                 <span className="call-time">
                   <i className="dot" />
                   {duration(elapsed)}
@@ -546,7 +616,7 @@ export function Voice(props: PageProps) {
             <SoundField
               level={mic.level}
               speaking={mic.speaking}
-              active={!!opened}
+              active={!!opened && !ringing}
               avatar={mode === 'avatar'}
             />
           </CatColorContext.Provider>
@@ -554,9 +624,9 @@ export function Voice(props: PageProps) {
             <h1 aria-live="polite">{status}</h1>
             <p>{hint}</p>
           </div>
-          {(mic.error || error) && (
+          {(mic.error || error || dialIssue) && (
             <div className="voice-error" role="alert">
-              {error || tr(mic.error)}
+              {error || dialIssue || tr(mic.error)}
               {!error && mic.captureError && !mic.listening && !opening && opened && (
                 <button type="button" disabled={ending || !!working} onClick={() => void mic.start()}>
                   {tr('重试')}
@@ -576,14 +646,37 @@ export function Voice(props: PageProps) {
             >
               {auto ? <Volume2 size={21} /> : <VolumeX size={21} />}
             </button>
-            {!opened ? (
+            {ringing ? (
               <button
                 className="call-now"
-                disabled={!agent || !!working || creating || ending}
+                disabled={settling || ending}
+                onClick={() => void result('answer')}
+              >
+                <Phone size={19} />
+                {tr('客户接听')}
+              </button>
+            ) : !opened ? (
+              <button
+                className="call-now"
+                disabled={!agent || !!working || creating || ending || !!dialIssue}
                 onClick={() => void start()}
               >
-                {creating ? <LoaderCircle size={21} className="mic-wait" /> : <Mic size={21} />}
-                {creating ? tr('正在连接会话') : session ? tr('重新开始') : tr('开始对话')}
+                {creating ? (
+                  <LoaderCircle size={21} className="mic-wait" />
+                ) : phone ? (
+                  <Phone size={19} />
+                ) : (
+                  <Mic size={21} />
+                )}
+                {creating
+                  ? tr('正在连接会话')
+                  : dialing
+                    ? tr('模拟呼出')
+                    : phone
+                      ? tr('接听来电')
+                      : session
+                        ? tr('重新开始')
+                        : tr('开始对话')}
               </button>
             ) : (
               <>
@@ -631,38 +724,71 @@ export function Voice(props: PageProps) {
               <Square size={17} fill="currentColor" />
             </button>
           </div>
-          <div className="voice-samples">
-            <button
-              onClick={() => void simulate(samples[0])}
-              disabled={!!working || generation || !agent || human || opening || ending || creating}
-            >
-              <Play size={14} />
-              {asr && tts ? tr('测试语音链路') : tr('模拟增量输入')}
-            </button>
-            <span />
-            <button
-              disabled={!asr || !!working || generation || opening || ending || creating || !agent}
-              title={asr ? tr('上传音频') : tr('需要配置识别服务')}
-              onClick={() => picker.current?.click()}
-            >
-              <UploadCloud size={14} />
-              {tr('导入录音')}
-            </button>
-            <input
-              hidden
-              type="file"
-              accept="audio/*"
-              ref={picker}
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) void simulate('', file)
-                e.target.value = ''
-              }}
-            />
-          </div>
+          {ringing ? (
+            <div className="phone-reactions">
+              <button
+                className="btn sm"
+                disabled={settling || ending}
+                onClick={() => void result('no_answer')}
+              >
+                {tr('无人接听')}
+              </button>
+              <button className="btn sm" disabled={settling || ending} onClick={() => void result('reject')}>
+                {tr('客户拒接')}
+              </button>
+              <button className="btn sm" disabled={settling || ending} onClick={() => void end()}>
+                {tr('取消拨号')}
+              </button>
+            </div>
+          ) : confirming ? (
+            <div className="phone-reactions">
+              {['现在方便', '现在不方便', '不要再来电'].map((text) => (
+                <button
+                  key={text}
+                  className="btn sm"
+                  disabled={ending || waiting}
+                  onClick={() => void send(text)}
+                >
+                  {tr(text)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            !dialing && (
+              <div className="voice-samples">
+                <button
+                  onClick={() => void simulate(samples[0])}
+                  disabled={!!working || generation || !agent || human || opening || ending || creating}
+                >
+                  <Play size={14} />
+                  {asr && tts ? tr('测试语音链路') : tr('模拟增量输入')}
+                </button>
+                <span />
+                <button
+                  disabled={!asr || !!working || generation || opening || ending || creating || !agent}
+                  title={asr ? tr('上传音频') : tr('需要配置识别服务')}
+                  onClick={() => picker.current?.click()}
+                >
+                  <UploadCloud size={14} />
+                  {tr('导入录音')}
+                </button>
+                <input
+                  hidden
+                  type="file"
+                  accept="audio/*"
+                  ref={picker}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file) void simulate('', file)
+                    e.target.value = ''
+                  }}
+                />
+              </div>
+            )
+          )}
         </div>
         <div className="voice-footer">
-          {sim && (
+          {sim && !ringing && !dialing && !confirming && (
             <div className="scenario">
               {samples.map((text, i) => (
                 <button
@@ -676,31 +802,33 @@ export function Voice(props: PageProps) {
               ))}
             </div>
           )}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void send(draft)
-            }}
-          >
-            <MessageSquareText size={17} />
-            <input
-              value={draft}
-              readOnly={waiting && (!opened || !!retry)}
-              disabled={!!working}
-              placeholder={tr('也可以输入文字与智能体对话')}
-              onChange={(e) => {
-                if (retry) saveRetry(undefined)
-                write(e.target.value)
+          {!ringing && !dialing && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void send(draft)
               }}
-            />
-            <button
-              className="send-text"
-              disabled={!draft.trim() || !agent || waiting || creating || ending || !!working}
-              aria-label={tr('发送文字')}
             >
-              <ArrowUp size={19} />
-            </button>
-          </form>
+              <MessageSquareText size={17} />
+              <input
+                value={draft}
+                readOnly={waiting && (!opened || !!retry)}
+                disabled={!!working}
+                placeholder={tr('也可以输入文字与智能体对话')}
+                onChange={(e) => {
+                  if (retry) saveRetry(undefined)
+                  write(e.target.value)
+                }}
+              />
+              <button
+                className="send-text"
+                disabled={!draft.trim() || !agent || waiting || creating || ending || !!working}
+                aria-label={tr('发送文字')}
+              >
+                <ArrowUp size={19} />
+              </button>
+            </form>
+          )}
           <button className="voice-providers" onClick={() => go('models', undefined, 'audio')}>
             {tr('识别 ·')} {asr?.name || tr('浏览器')}
             <span />
@@ -777,18 +905,20 @@ export function Voice(props: PageProps) {
         )}
         {session && opened ? (
           <div className="voice-actions">
-            <button
-              className="btn"
-              onClick={() =>
-                void postWithDeadline(
-                  '/sessions/' + session.id + (human ? '/resume' : '/takeover'),
-                  {},
-                ).catch(failed)
-              }
-            >
-              <UserRoundCheck size={15} />
-              {human ? tr('恢复 AI') : tr('转人工')}
-            </button>
+            {!waitingForCall(session) && (
+              <button
+                className="btn"
+                onClick={() =>
+                  void postWithDeadline(
+                    '/sessions/' + session.id + (human ? '/resume' : '/takeover'),
+                    {},
+                  ).catch(failed)
+                }
+              >
+                <UserRoundCheck size={15} />
+                {human ? tr('恢复 AI') : tr('转人工')}
+              </button>
+            )}
             <button className="btn" onClick={() => go('trace', session.id)}>
               {tr('查看链路')}
               <ArrowUpRight size={15} />

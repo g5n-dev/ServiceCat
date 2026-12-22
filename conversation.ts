@@ -2,6 +2,18 @@ import type { Intent } from './routing.ts'
 import type { Order } from './execution.ts'
 
 export type Channel = 'chat' | 'voice' | 'phone' | 'avatar' | 'webhook' | 'wechat'
+// Telephony and assignment are independent. A connected call can move from
+// AI to a human without losing its direction, purpose or connection time.
+export type PhoneCall = {
+  direction: 'inbound' | 'outbound'
+  phase: 'ringing' | 'confirming' | 'connected' | 'ended'
+  contactId?: string
+  purpose?: string
+  connectedAt?: number
+  confirmedAt?: number
+  endedAt?: number
+  outcome?: 'no_answer' | 'rejected' | 'cancelled' | 'declined' | 'opted_out' | 'completed' | 'hung_up'
+}
 export type Attachment = { name: string; mime: string; url: string }
 // Compact staff-only references on the original input survive trace rotation.
 // No prompt text, generated content, endpoint, credentials or error payload.
@@ -42,6 +54,8 @@ export type Message = {
   createdAt: number
   attachments?: Attachment[]
   streaming?: boolean
+  // Call setup and permission exchanges are transcript evidence only.
+  phoneControl?: true
   // A retained fragment is readable, but never a completed answer.
   interrupted?: boolean
   playbackPause?: true
@@ -58,6 +72,7 @@ export type Session = {
   name: string
   avatar?: string
   channel: Channel
+  phone?: PhoneCall
   agentId: string
   status: 'active' | 'human' | 'paused' | 'ended'
   messages: Message[]

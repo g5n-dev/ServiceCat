@@ -40,6 +40,7 @@ import { ResultCard } from './ResultCard'
 import { AttachmentDraft, AttachmentPicker, MessageAttachments, encodeFiles } from './Attachments'
 import './access.css'
 import { DeskMonitor, deskQueues } from './DeskMonitor'
+import { phoneStatus, phoneSummary, waitingForCall } from './phoneView'
 
 function Wordmark() {
   return (
@@ -282,6 +283,7 @@ const filters = [
 ]
 function summary(session: Session, tr: ReturnType<typeof useT>) {
   const m = session.messages.at(-1)
+  if (!m && session.phone) return phoneStatus(session, tr)
   return m?.text || (m?.attachments?.length ? tr('[附件]') : tr('暂时没有消息'))
 }
 function SandboxTag() {
@@ -357,6 +359,7 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
   const human = s.status === 'human'
   const paused = s.status === 'paused'
   const ended = s.status === 'ended'
+  const waiting = waitingForCall(s)
   const last = s.messages.at(-1)
   useEffect(() => {
     warn('')
@@ -408,17 +411,17 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
             <div>
               <h2 className="ellipsis">{s.name}</h2>
               {s.sandbox && <SandboxTag />}
-              <Status value={s.status} />
+              {!waiting && <Status value={s.status} />}
             </div>
             <p>
               <ChannelIcon channel={s.channel} />
-              {tr(channels[s.channel])} · {s.id}
+              {phoneSummary(s, tr)} · {s.id}
               {s.demo ? tr(' · 示例') : ''}
             </p>
           </div>
           {!ended && (
             <div className="sc-ticket-controls">
-              {!paused && (
+              {!waiting && !paused && (
                 <button className="btn sm" disabled={!!busy} onClick={() => act('pause')}>
                   <Pause size={14} />
                   {tr('暂停接待')}
@@ -474,7 +477,7 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
             </button>
           ) : (
             <time>
-              {format(s.createdAt)} {tr('开始接待')}
+              {format(s.createdAt)} {tr(s.phone?.direction === 'outbound' ? '电话振铃' : '开始接待')}
             </time>
           )}
           {s.messages.slice(start).map((m) => {
@@ -512,7 +515,9 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
               </div>
             )
           })}
-          {!s.messages.length && <Empty>{tr('等待客户输入')}</Empty>}
+          {!s.messages.length && (
+            <Empty>{s.phone && (waiting || ended) ? phoneStatus(s, tr) : tr('等待客户输入')}</Empty>
+          )}
         </div>
         {error && !ending && (
           <div className="sc-alert" role="alert">
@@ -592,14 +597,22 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
           </form>
         ) : (
           <div className="sc-handover">
-            <span>{ended ? tr('会话已结束') : paused ? tr('接待已暂停') : tr('当前由智能客服接待')}</span>
+            <span>
+              {waiting
+                ? phoneStatus(s, tr)
+                : ended
+                  ? tr('会话已结束')
+                  : paused
+                    ? tr('接待已暂停')
+                    : tr('当前由智能客服接待')}
+            </span>
             {paused && (
               <button className="btn" disabled={!!busy} onClick={() => act('resume')}>
                 <Play size={15} />
                 {tr('恢复 AI')}
               </button>
             )}
-            {!ended && (
+            {!waiting && !ended && (
               <button className="btn primary" disabled={!!busy} onClick={() => act('takeover')}>
                 <UserRoundCheck size={16} />
                 {tr('人工接管')}
@@ -617,6 +630,7 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
           {[
             [tr('客户'), s.name],
             [tr('渠道'), tr(channels[s.channel])],
+            ...(s.phone ? [[tr('通话状态'), phoneSummary(s, tr)]] : []),
             [tr('接入时间'), format(s.createdAt)],
             [tr('消息数量'), s.messages.length],
           ].map(([label, value]) => (
@@ -920,8 +934,8 @@ export function Desk({ state, user, logout, online }: Identity) {
                     </span>
                     <span>
                       <ChannelIcon channel={s.channel} />
-                      {tr(channels[s.channel])}
-                      <Status value={s.status} />
+                      <span className="ellipsis">{phoneSummary(s, tr)}</span>
+                      {!waitingForCall(s) && <Status value={s.status} />}
                       {!!s.unread && <b>{s.unread}</b>}
                     </span>
                   </span>

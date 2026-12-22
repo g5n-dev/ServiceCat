@@ -18,6 +18,16 @@ import { openStore } from './store.ts'
 import { createRuntime } from './runtime.ts'
 import { actionReceipt, receiptDecision, ReceiptConflict } from './tasks.ts'
 import { speechDecision } from './speechDecision.ts'
+import { interruptionFor } from '../speech.ts'
+import {
+  alreadyHandled,
+  callAction,
+  finishPhone,
+  phoneConfig,
+  samePhone,
+  settleRinging,
+  startPhone,
+} from './phone.ts'
 import { badCaseRoutes } from './badcases.ts'
 import { cardRoutes } from './cards.ts'
 import { createChallenges } from './challenges.ts'
@@ -74,6 +84,7 @@ const create = z.object({
   agentId: id,
   name: z.string().trim().max(60).default(''),
   channel: z.enum(['chat', 'voice', 'phone', 'avatar', 'webhook']).default('chat'),
+  phone: phoneConfig.optional(),
   simulation: z
     .strictObject({
       delayMs: z.number().int().min(0).max(30000),
@@ -364,7 +375,8 @@ export function createWorkspace({
     return s
   }
   function newSession(body: unknown, ownerId?: string, reservedId?: string) {
-    const args = create.parse(body)
+    const { phone, ...args } = create.parse(body)
+    check(!phone || args.channel === 'phone', '仅电话仿真支持通话方向')
     check(
       state.agents.some((a) => a.id === args.agentId && a.enabled),
       '请选择可用的智能体',
@@ -375,13 +387,15 @@ export function createWorkspace({
         id = 'SC-' + randomUUID().slice(0, 8).toUpperCase()
       } while (state.sessions[0]?.id === id || store.hasSession(id))
     }
+    const now = Date.now()
     const s: Session = {
       ...args,
+      ...(args.channel === 'phone' && { phone: startPhone(state.sessions, phone, now) }),
       ...(args.simulation?.sandbox && { sandboxOrders: structuredClone(state.orders ?? []) }),
       id,
       ownerId,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
+      createdAt: now,
+      updatedAt: now,
       status: 'active',
       name: args.name || '访客 ' + id.slice(-4),
       messages: [],
@@ -393,6 +407,10 @@ export function createWorkspace({
   api.post('/sessions', (req, res) => {
     const user: User = res.locals.user
     const customer = user.role === 'customer'
+    check(
+      !customer || (req.body?.channel !== 'phone' && req.body?.phone === undefined),
+      '访客端不支持电话仿真',
+    )
     check(
       !Object.hasOwn(req.body ?? {}, 'sandbox') && !(customer && req.body?.simulation?.sandbox !== undefined),
       '请在仿真设置中选择沙盒',
@@ -412,6 +430,7 @@ export function createWorkspace({
       if (
         !mayUse(user, prior) ||
         prior.channel !== spec.channel ||
+        !samePhone(prior, spec.phone) ||
         (!customer &&
           (spec.agentId !== prior.agentId ||
             (spec.name && prior.name !== spec.name) ||
@@ -426,11 +445,22 @@ export function createWorkspace({
     const s = newSession(args, customer ? user.id : undefined, reservedId)
     res.status(201).json(projectSession(user, s))
   })
+  api.post('/sessions/:id/call', (req, res) => {
+    const s = session(req.params.id)
+    const { action } = callAction.parse(req.body)
+    if (!alreadyHandled(s, action)) {
+      const agent = state.agents.find((a) => a.id === s.agentId)
+      check(action !== 'answer' || agent?.enabled, '智能体已停用')
+      store.commitSession(s, () => settleRinging(s, action, agent?.name ?? '', emit))
+    }
+    res.json({ ok: true })
+  })
   api.post('/sessions/:id/speech', (req, res) => {
     const s = session(req.params.id)
+    check(s.phone?.phase !== 'ringing', '请先模拟客户接听')
     check(s.status === 'active' || s.status === 'human', '请先开启会话')
     const { text, partial } = z.strictObject({ text: message, partial: z.boolean() }).parse(req.body)
-    res.json(speechDecision(state, s.agentId, text, partial))
+    res.json(speechDecision(state, s.agentId, text, partial, interruptionFor(state.interruption, s.phone)))
   })
   // A late ASR or stop request must not cut off the following answer. Older
   // clients omit the target. An explicit null only stops local playback.
@@ -498,6 +528,8 @@ export function createWorkspace({
     if (s.status === 'human') {
       const role =
         user.role === 'customer' || (user.role !== 'agent' && req.body.role === 'user') ? 'user' : 'operator'
+      if (role === 'user' && runtime.phoneReply(s, text, attachments, receipt))
+        return void res.json({ ok: true })
       const sentId = receipt?.id ?? randomUUID()
       const turnId = role === 'user' ? sentId : s.messages.findLast((m) => m.role === 'user')?.id
       store.commitSession(
@@ -533,6 +565,10 @@ export function createWorkspace({
       return
     }
     check(s.status !== 'ended', '会话已结束')
+    if (act !== 'end') {
+      check(s.phone?.phase !== 'ringing', '请先模拟客户接听')
+      check(s.phone?.phase !== 'confirming' || act === 'interrupt', '请先确认客户方便通话')
+    }
     if (act === 'interrupt') {
       if (staleSpeech(s, req.body, res.locals.user, 'interrupt'))
         return void res.json({ ok: true, ignored: true })
@@ -546,12 +582,15 @@ export function createWorkspace({
           '智能体已停用',
         )
       const transition = () => {
+        if (act === 'end') finishPhone(s, emit)
         s.status = actions[act as keyof typeof actions]
         s.updatedAt = Date.now()
         emit('session.' + act, s.id, { operator: res.locals.user.name })
       }
       if (act === 'resume') store.commitSession(s, transition)
-      else runtime.interrupt(s.id, transition, act !== 'pause')
+      else if (s.phone && act === 'end' && !s.pendingReply && s.intents.at(-1)?.status !== 'provisional')
+        store.commitSession(s, transition)
+      else runtime.interrupt(s.id, transition, act !== 'pause' && !(s.phone && act === 'end'))
     }
     res.json({ ok: true })
   })

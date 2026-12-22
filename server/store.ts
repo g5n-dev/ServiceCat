@@ -237,7 +237,10 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     // A staged message must not evict an unrelated conversation's trace if its write rolls back.
     while (traces.size > 30000) traces.delete(traces.keys().next().value!)
     state.modelUsage = usage
-    if (state.interruption !== publishedSpeech) {
+    if (
+      state.interruption !== publishedSpeech ||
+      (speechListeners.size && pending.some((e) => e.type === 'phone.confirmed'))
+    ) {
       publishedSpeech = state.interruption
       for (const refresh of speechListeners) {
         try {
@@ -359,14 +362,18 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     // invalidate that lookup or a retry will acknowledge a phantom session.
     state.sessions.unshift(session)
     try {
-      commitSession(session, () =>
+      commitSession(session, () => {
         emit('session.started', session.id, {
           channel: session.channel,
           simulation: session.simulation?.sandbox
             ? { delayMs: session.simulation.delayMs, fail: session.simulation.fail, sandbox: true }
             : session.simulation,
-        }),
-      )
+        })
+        if (session.phone)
+          emit(session.phone.phase === 'ringing' ? 'phone.ringing' : 'phone.answered', session.id, {
+            direction: session.phone.direction,
+          })
+      })
     } catch (error) {
       state.sessions.shift()
       lookup.delete(session.id)

@@ -285,10 +285,17 @@ async function voiceCases(
       await user.call('/auth/login', details)
     } else await user.call('/auth/guest', {})
     const session = await user.call('/sessions', { channel: 'voice' })
-    const socket = new WebSocket(
-      origin.replace('http:', 'ws:') + '/api/client/voice/' + session.id + '?rate=16000',
-      { origin, headers: { cookie: user.cookie } },
-    )
+    return { ...(await open(session.id, user)), account }
+  }
+  async function open(id: string, guest?: ReturnType<typeof client>) {
+    const user = guest ?? admin
+    const endpoint = guest
+      ? '/api/client/voice/' + id + '?rate=16000'
+      : '/api/voice/' + id + '?rate=16000&turns=1'
+    const socket = new WebSocket(origin.replace('http:', 'ws:') + endpoint, {
+      origin,
+      headers: { cookie: user.cookie },
+    })
     sockets.push(socket)
     const stream = on(socket, 'message', { signal: AbortSignal.timeout(7000), close: ['close'] })
     async function next(allowError = false) {
@@ -298,15 +305,114 @@ async function voiceCases(
       if (!allowError) assert.notEqual(packet.type, 'error', packet.text)
       return packet
     }
-    assert.equal((await next()).type, 'ready')
+    const ready = await next()
+    assert.equal(ready.type, 'ready')
     function say(amp: number) {
       frames(socket, 16, amp)
       frames(socket, 10, 0)
     }
-    return { socket, next, say, id: session.id, account }
+    return { socket, next, say, id, ready }
   }
-  return { connect, admin, listeners: () => service.store.speechListeners.size }
+  return { connect, open, admin, listeners: () => service.store.speechListeners.size }
 }
+
+test('外呼确认后同一语音连接切换 Rust 噪声门限和语义词表，按阶段保留生效回执', live, async (t) => {
+  const peaks: number[] = []
+  const { admin, open, listeners } = await voiceCases(t, (peak, res) => {
+    peaks.push(peak)
+    res.end(JSON.stringify({ text: '可以' }))
+  })
+  const opening = {
+    ...defaultInterruption,
+    threshold: 0.003,
+    attackMs: 40,
+    endMs: 200,
+    noiseMultiplier: 8,
+    noiseCeiling: 0.07,
+    mode: 'immediate' as const,
+  }
+  const outbound = {
+    ...opening,
+    threshold: 0.006,
+    noiseCeiling: 0.01,
+    mode: 'semantic' as const,
+    backchannels: ['可以'],
+  }
+  await admin.call('/interruption', { ...defaultInterruption, phone: { opening, outbound } })
+  const { id } = await admin.call('/sessions', {
+    agentId: 'mia',
+    channel: 'phone',
+    phone: { direction: 'outbound', purpose: '订单回访', contactId: 'DEMO-001' },
+  })
+  const path = '/sessions/' + id
+  await admin.call(path + '/call', { action: 'answer' })
+  const { socket, ready, next, say } = await open(id)
+  assert.equal(ready.mode, 'immediate')
+  // RMS 0.013 would start a segment under the legacy multiplier, but the
+  // opening gate starts at 0.024. Only the louder utterance may reach ASR.
+  say(600)
+  say(6000)
+  const first = await next()
+  assert.equal(first.type, 'start')
+  assert.equal(first.mode, 'immediate')
+  const { speechId, ...consent } = await next()
+  assert.ok(speechId)
+  assert.deepEqual(consent, {
+    type: 'final',
+    mode: 'immediate',
+    kind: 'normal',
+    text: '可以',
+  })
+  assert.deepEqual(peaks, [6000])
+  await admin.call(path + '/messages', { text: consent.text, clientMessageId: speechId })
+  // Use the Rust acknowledgement as the barrier, not a fixed delay or
+  // another settings write. Only the persisted call phase has changed.
+  const until = performance.now() + 3000
+  for (;;) {
+    const state: State = await admin.call('/state')
+    const applied = state.events.filter((e) => e.sessionId === id && e.type === 'audio.configured')
+    if (applied.length >= 2) {
+      assert.equal(applied.length, 2)
+      assert.equal(state.sessions.find((s) => s.id === id)?.phone?.phase, 'connected')
+      for (const [stage, profile] of Object.entries({ opening, outbound })) {
+        const data = applied.find((e) => e.data.phoneStage === stage)?.data
+        assert.ok(data)
+        assert.equal(data.engine, 'rust')
+        assert.equal(data.mode, profile.mode)
+        assert.equal(data.threshold, profile.threshold)
+        assert.equal(data.noiseMultiplier, profile.noiseMultiplier)
+        assert.equal(data.noiseCeiling, profile.noiseCeiling)
+      }
+      break
+    }
+    assert.ok(performance.now() < until, '未收到呼出通话阶段的 Rust 配置回执')
+    await delay(20)
+  }
+  // The same weaker signal now clears the 0.01 ceiling on this connection.
+  say(600)
+  const second = await next()
+  assert.equal(second.type, 'start')
+  assert.equal(second.mode, 'semantic')
+  const { speechId: followup, ...ack } = await next()
+  assert.ok(followup && followup !== speechId)
+  assert.deepEqual(ack, {
+    type: 'final',
+    mode: 'semantic',
+    kind: 'backchannel',
+    text: '可以',
+  })
+  assert.deepEqual(peaks, [6000, 600])
+  const state: State = await admin.call('/state')
+  for (const type of ['audio.speech.started', 'asr.completed']) {
+    const ids = state.events.filter((e) => e.sessionId === id && e.type === type).map((e) => e.data.speechId)
+    assert.deepEqual(ids, [speechId, followup])
+  }
+  assert.equal(listeners(), 1)
+  const closed = once(socket, 'close', { signal: AbortSignal.timeout(2000) })
+  await admin.call(path + '/end', {})
+  await closed
+  assert.equal(listeners(), 0)
+})
 
 test(
   'a slow speculative transcript is abandoned at the endpoint and never delays or replaces the final',

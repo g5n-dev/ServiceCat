@@ -56,7 +56,7 @@ for prefix, title in [("", "员工"), ("client/", "客户")]:
     if prefix:
         actions += " speech"
     if not prefix:
-        actions += " read pause resume"
+        actions += " read pause resume call"
     add(
         title,
         "POST",

@@ -51,6 +51,21 @@
   justify-content: space-between;
   flex-wrap: wrap;
 }
+.op-call-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(112px, max-content) minmax(145px, 32%);
+}
+.op-call-tools .op-search {
+  max-width: none;
+}
+@container (max-width:580px) {
+  .op-call-tools {
+    grid-template-columns: minmax(0, 1fr) minmax(112px, max-content);
+  }
+  .op-call-tools .op-search {
+    grid-column: 1 / -1;
+  }
+}
 .op-tools select,
 .op-filters select {
   font-size: 12px;

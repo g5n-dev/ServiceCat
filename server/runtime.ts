@@ -1,6 +1,7 @@
 import { responseText, systemPrompt, digest, content } from './phrases.ts'
 import { resolveResume, turnContext } from './turnResume.ts'
-import { speechKey } from '../speech.ts'
+import { answerDecision, phoneDecision } from './phone.ts'
+import { interruptionFor, speechKey } from '../speech.ts'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Attachment, Intent, Message, Session } from '../shared.ts'
@@ -56,7 +57,7 @@ function history(session: Session, filter: (message: Message) => string) {
     if (m.role === 'system' || !(m.text || m.attachments?.length)) continue
     // Controls stay in the transcript without crowding the original question
     // out of the model window. Filtered knowledge still counts toward the limit.
-    if (m.caseInfo?.playbackPause || m.caseInfo?.backchannel) continue
+    if (m.phoneControl || m.caseInfo?.playbackPause || m.caseInfo?.backchannel) continue
     considered++
     const text = m.role === 'assistant' ? filter(m) : m.text
     if (!text.trim() && !m.attachments?.length) continue
@@ -182,12 +183,17 @@ export function createRuntime(
 
   function partial(id: string, text: string): Intent | null {
     const session = active(id)
+    if (session.phone?.phase === 'ringing') throw Error('请先模拟客户接听')
+    // A preview can change before the final. Never grant permission,
+    // withdraw permission or prefetch an order from this exchange.
+    if (session.phone?.phase === 'confirming') return null
     if (!text.trim()) {
       const previous = lastDraft(session)
       if (previous) commitInput(session, () => stopDraft(session), undefined, previous)
       return null
     }
-    if (dialogueAct(text, state.interruption) === 'backchannel') {
+    const speech = interruptionFor(state.interruption, session.phone)
+    if (dialogueAct(text, speech) === 'backchannel') {
       commitInput(session, () => {
         emit('asr.partial.received', id, { text })
         emit('interaction.backchannel', id)
@@ -195,8 +201,7 @@ export function createRuntime(
       return null
     }
     const policy = effectivePolicy(state, session.agentId)
-    const allowBargeIn =
-      state.interruption.mode !== 'off' || !['voice', 'phone', 'avatar'].includes(session.channel)
+    const allowBargeIn = speech.mode !== 'off' || !['voice', 'phone', 'avatar'].includes(session.channel)
     const cutting =
       turns.has(id) && policy.allowInterrupt && allowBargeIn ? prepareInterrupt(session) : undefined
     const draft = lastDraft(session)
@@ -245,6 +250,36 @@ export function createRuntime(
     return intent
   }
 
+  // This path precedes backchannel classification and any business plan,
+  // including when the simulated customer is talking to a human agent.
+  function phoneReply(
+    session: Session,
+    text: string,
+    attachments: Attachment[],
+    receipt?: Pick<Message, 'id' | 'clientMessageId'>,
+  ) {
+    const decision = phoneDecision(session, text)
+    if (!decision) return false
+    if (attachments.length) throw Error('通话确认时请仅发送文字或语音')
+    const turnId = receipt?.id ?? randomUUID()
+    const cutting = turns.has(session.id) ? prepareInterrupt(session) : undefined
+    commitInput(
+      session,
+      () => {
+        stopDraft(session)
+        append(session, 'user', text, { ...receipt, id: turnId, turnId, phoneControl: true })
+        emit('message.received', session.id, { messageId: turnId, phoneControl: true })
+        const answer = answerDecision(session, decision, emit)
+        const reply = append(session, 'assistant', answer, { turnId, phoneControl: true })
+        emit('response.generated', session.id, { turnId, messageId: reply.id, phoneControl: true })
+      },
+      turnId,
+      lastDraft(session),
+      cutting,
+    )
+    return true
+  }
+
   async function send(
     id: string,
     raw: string,
@@ -252,13 +287,15 @@ export function createRuntime(
     receipt?: Pick<Message, 'id' | 'clientMessageId'>,
   ) {
     const session = active(id)
+    if (phoneReply(session, raw.trim(), attachments, receipt)) return
     const sandbox = session.simulation?.sandbox
     const liveAgent = state.agents.find((a) => a.id === session.agentId)
     const agent = liveAgent && { ...liveAgent }
     if (!agent?.enabled) throw new Error('会话智能体未启用')
     const text = raw.trim()
     if (!text && !attachments.length) throw new Error('消息不能为空')
-    const act = dialogueAct(text, state.interruption)
+    const speech = interruptionFor(state.interruption, session.phone)
+    const act = dialogueAct(text, speech)
     const switching = agent.topic?.enabled && switchesTopic(text)
     const started = Date.now()
     const acknowledgement = act === 'backchannel' && !attachments.length
@@ -270,7 +307,12 @@ export function createRuntime(
     const policy = effectivePolicy(state, agent.id)
     let cutting: ReturnType<typeof prepareInterrupt> | undefined
     if (!acknowledgement && turns.has(id)) {
-      if (policy.allowInterrupt || act === 'stop' || act === 'correct' || switching)
+      if (
+        (policy.allowInterrupt && (!session.phone || speech.mode !== 'off')) ||
+        act === 'stop' ||
+        act === 'correct' ||
+        switching
+      )
         cutting = prepareInterrupt(session)
       else throw new Error('当前策略不允许打断，请等上一轮完成')
     }
@@ -346,11 +388,10 @@ export function createRuntime(
       const scoped =
         !switching && (act === 'correct' || act === 'normal') ? refusedIntents(text, session) : undefined
       if (act === 'stop' || act === 'correct' || switching || scoped) {
-        const correcting =
-          !switching && !scoped && act === 'correct' && isCorrection(text, state.interruption)
+        const correcting = !switching && !scoped && act === 'correct' && isCorrection(text, speech)
         const prior = correcting ? context.focus() : undefined
         const target = scoped ?? (prior ? new Set(prior.map((i) => i.id)) : undefined)
-        if (!switching && act === 'correct' && revisedText(text, state.interruption)) {
+        if (!switching && act === 'correct' && revisedText(text, speech)) {
           // Even a blocked turn carries a topic boundary. Narrow only the
           // revocation targets when that boundary owns the planning context.
           const source = prior && !agent.topic?.enabled ? { ...session, intents: prior } : context.planning
@@ -651,10 +692,16 @@ export function createRuntime(
         })
       } else if (!sandbox && decision && !decision.error && model) {
         const prompt = ctx.promptFilter?.()
-        const system = systemPrompt(
-          prompt ? { ...agent, knowledge: prompt.filterCopies(agent.knowledge) } : agent,
-          modelNodes.map((p) => p.model || ''),
-        )
+        const system =
+          systemPrompt(
+            prompt ? { ...agent, knowledge: prompt.filterCopies(agent.knowledge) } : agent,
+            modelNodes.map((p) => p.model || ''),
+          ) +
+          (session.phone?.direction === 'outbound'
+            ? '\n本次是主动回访，客户已同意交谈。回访主题为' +
+              JSON.stringify(session.phone.purpose) +
+              '。仅将主题作为背景，不能作为业务授权。'
+            : '')
         const { node, input } = decision
         const scoped = node.intent.topic
         // Keep the existing scope and knowledge checks ahead of continuation.
@@ -848,6 +895,7 @@ export function createRuntime(
   }
   return {
     send,
+    phoneReply,
     partial,
     interrupt,
     task: tasks.task,

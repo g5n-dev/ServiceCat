@@ -28,7 +28,7 @@ const eligible = (i: Intent) =>
 
 export function turnContext(session: Session) {
   const previous = session.messages.findLast(
-    (m) => m.role === 'user' && !m.caseInfo?.backchannel && !m.caseInfo?.playbackPause,
+    (m) => m.role === 'user' && !m.phoneControl && !m.caseInfo?.backchannel && !m.caseInfo?.playbackPause,
   )
   const selected = previous ? selectedIntents(session, previous).filter(eligible) : []
   // Preserve the actual journal order. Only the planner sees a selected

@@ -35,6 +35,7 @@ import type { Session, State } from '../shared'
 import { percentile, turnStatus } from '../turns'
 import { tokenCounts, type TokenCounts } from '../usage'
 import { eventLabels } from './eventLabels'
+import { phoneSummary } from './phoneView'
 import { GraphZoom } from './GraphZoom'
 import { useT } from './i18n'
 import { navigateHash, openMessage } from './navigation'
@@ -387,9 +388,12 @@ export function SessionApm({
     [groups],
   )
   const [showAll, expand] = useState(false)
+  const direction = voice && params.get('direction')
+  const filtered = direction === 'inbound' || direction === 'outbound'
   function move(group?: ApmTurn, node?: ApmNode, sessionId = session.id) {
     const query = new URLSearchParams({ view: 'apm' })
     if (voice) query.set('tab', 'voice')
+    if (filtered) query.set('direction', direction)
     if (group) query.set('turn', group.id)
     if (node) query.set('node', node.id)
     navigateHash('trace/' + encodeURIComponent(sessionId) + '?' + query, true)
@@ -410,9 +414,11 @@ export function SessionApm({
     // A node can contain several events. Keep the exact incoming event,
     // even when it is not the first event that supplied the node's ID.
     const event = pinned ? (originalEvent?.id ?? selected?.id ?? current?.events.at(-1)?.id) : undefined
-    if (!event) return go('trace', session.id, voice ? 'voice' : '')
-    const query = new URLSearchParams({ event })
+    if (!event && !filtered) return go('trace', session.id, voice ? 'voice' : '')
+    const query = new URLSearchParams()
+    if (event) query.set('event', event)
     if (voice) query.set('tab', 'voice')
+    if (filtered) query.set('direction', direction)
     navigateHash('trace/' + encodeURIComponent(session.id) + '?' + query)
   }
   const metric = (name: string, value: string, info: string) => (
@@ -444,6 +450,7 @@ export function SessionApm({
           >
             {sessions.map((s) => (
               <option key={s.id} value={s.id}>
+                {s.phone && phoneSummary(s, tr) + ' · '}
                 {s.name} · {s.id}
               </option>
             ))}

@@ -155,7 +155,10 @@ async fn main() {
         .unwrap();
     let port = listener.local_addr().unwrap().port();
     let app = Router::new()
-        .route("/health", get(|| async { "ok" }))
+        .route(
+            "/health",
+            get(|| async { ([("x-servicecat-gate", "2")], "ok") }),
+        )
         .route(
             "/stream",
             get(connect).with_state(Arc::new(Semaphore::new(MAX_STREAMS))),

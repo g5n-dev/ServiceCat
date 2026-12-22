@@ -7,11 +7,30 @@ export class SpeechGate {
   private lastLoud = 0
   private opened?: number
 
-  constructor(private readonly config: Interruption = defaultInterruption) {}
+  constructor(private config: InterruptionProfile = defaultInterruption) {}
+
+  // A change in call phase must not reset the microphone, the learned noise
+  // floor or the current speaker's segment. Re-test an incomplete onset.
+  configure(next: InterruptionProfile) {
+    const before = this.threshold
+    const previous = this.config
+    this.config = next
+    if (
+      !this.speaking &&
+      (before !== this.threshold ||
+        previous.attackMs !== next.attackMs ||
+        previous.threshold !== next.threshold ||
+        previous.adaptive !== next.adaptive)
+    )
+      this.onset = undefined
+  }
 
   get threshold() {
     return this.config.adaptive
-      ? Math.max(this.config.threshold, Math.min(this.floor * 2.8, 0.09))
+      ? Math.max(
+          this.config.threshold,
+          Math.min(this.floor * (this.config.noiseMultiplier ?? 2.8), this.config.noiseCeiling ?? 0.09),
+        )
       : this.config.threshold
   }
 
@@ -52,16 +71,37 @@ export function rms(samples: Float32Array) {
   return samples.length ? Math.sqrt(power / samples.length) : 0
 }
 
-export interface Interruption {
+export interface InterruptionProfile {
   threshold: number
   attackMs: number
   endMs: number
   adaptive: boolean
+  noiseMultiplier?: number
+  noiseCeiling?: number
   sustainRatio: number
   mode: 'immediate' | 'semantic' | 'off'
   backchannels: string[]
   corrections: string[]
   stops: string[]
+}
+export const phoneStageLabels = { inbound: '电话呼入', opening: '呼出开场', outbound: '呼出通话' } as const
+export type PhoneStage = keyof typeof phoneStageLabels
+export interface Interruption extends InterruptionProfile {
+  phone?: Partial<Record<PhoneStage, InterruptionProfile>>
+}
+type PhoneContext = { direction: 'inbound' | 'outbound'; phase: string; confirmedAt?: number }
+
+export function phoneStage(call?: PhoneContext): PhoneStage | undefined {
+  if (!call) return undefined
+  if (call.direction === 'inbound') return 'inbound'
+  return call.phase === 'connected' || call.confirmedAt !== undefined ? 'outbound' : 'opening'
+}
+
+// Return the stored instance: a live audio connection can compare references
+// and avoid pushing unchanged configuration on every conversation event.
+export function interruptionFor(config: Interruption, call?: PhoneContext): Interruption {
+  const stage = phoneStage(call)
+  return (stage && config.phone?.[stage]) || config
 }
 export const defaultInterruption: Interruption = {
   threshold: 0.012,
@@ -109,6 +149,41 @@ export const speechKey = (s: string) =>
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[\s,.，。!！?？、…]+/g, '')
+
+// Only a final customer utterance may end a simulated call. This decision
+// precedes any configured backchannel, stop word or deferred playback queue.
+export function phoneExit(call: PhoneContext | undefined, text: string) {
+  if (call?.direction !== 'outbound' || !['confirming', 'connected'].includes(call.phase)) return
+  const trim = (value: string) => speechKey(value).replace(/^(?:谢谢|麻烦|请|你们?|我|也|就|了|都){1,6}/, '')
+  const key = trim(text)
+  // "现在不方便，以后别打了" includes both a temporary and a lasting request.
+  // Match whole clauses only. A bare "别打了" ends just this call.
+  const optOut = (value: string) =>
+    /^(?:(?:(?:以后|再也|永远)(?:都)?(?:不要|别|不许|不用|不需要)再?|(?:不要|别|不许|不用|不需要)再)(?:给我|跟我|向我)?(?:打(?:电话|过来)?|来电|致电|联系我?|拨打)(?:给我|我的电话|电话)?|退订)(?:了|谢谢|好吗|行吗)*$|^(?:please)?(?:donot|don't)call(?:me)?(?:again)?$|^(?:unsubscribe|stopcalling(?:me)?)$/.test(
+      value,
+    )
+  if (optOut(key) || text.split(/[，。！、,!.；;]+/).some((clause) => optOut(trim(clause))))
+    return 'opted_out'
+  if (/^(?:不要|别|不用)(?:给我)?(?:打(?:电话)?|来电)(?:了|谢谢)*$/.test(key)) return 'declined'
+  if (
+    /^(?:现在|暂时|今天|这会儿)?(?:不方便|没空|稍后再打|下次吧|挂了|挂断|不想聊|先不聊|有事|忙着呢)(?:了|谢谢|再见|稍后再打|晚点再打)?$|^(?:notnow|callmelater)$/.test(
+      key,
+    )
+  )
+    return 'declined'
+  if (
+    call.phase === 'confirming' &&
+    /^(?:不用了?|不需要|不可以|不行|不愿意|不了|算了|拒绝|再见|no|nothanks)(?:谢谢)?$/.test(key)
+  )
+    return 'declined'
+}
+export function phoneConfirmation(text: string) {
+  const key = speechKey(text)
+  return /^(?:现在|我现在)?(?:方便|可以|好的?|行|没问题|请讲|你说|您说|请说|继续|yes|ok|okay|goahead)(?:的|请讲|请说|你说|您说|继续)?$/.test(
+    key,
+  )
+}
+
 export function classifySpeech(text: string, cfg: Interruption = defaultInterruption) {
   const value = speechKey(text)
   if (!value) return 'normal'

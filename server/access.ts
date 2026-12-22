@@ -89,6 +89,10 @@ export function projectSession(user: User, s: Session) {
     channel,
     createdAt,
     updatedAt,
+    ...(user.role === 'agent' &&
+      s.phone && {
+        phone: { direction: s.phone.direction, phase: s.phone.phase, outcome: s.phone.outcome },
+      }),
     avatar,
     unread,
     ...(user.role === 'agent' && s.simulation?.sandbox && { sandbox: true }),

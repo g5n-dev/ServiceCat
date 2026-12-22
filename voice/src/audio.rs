@@ -49,6 +49,8 @@ pub struct Gate {
     pub attack_ms: u16,
     pub end_ms: u16,
     pub adaptive: bool,
+    pub noise_multiplier: f32,
+    pub noise_ceiling: f32,
     pub sustain_ratio: f32,
 }
 impl Default for Gate {
@@ -58,6 +60,8 @@ impl Default for Gate {
             attack_ms: 60,
             end_ms: 480,
             adaptive: true,
+            noise_multiplier: 2.8,
+            noise_ceiling: 0.09,
             sustain_ratio: 1.0,
         }
     }
@@ -65,7 +69,11 @@ impl Default for Gate {
 impl Gate {
     fn onset(self, noise: f32) -> f32 {
         if self.adaptive {
-            (noise * 2.8).min(0.09).max(self.threshold)
+            // The ceiling limits only the noise estimate. A higher explicit
+            // threshold still wins, just as it does with adaptation off.
+            (noise * self.noise_multiplier)
+                .min(self.noise_ceiling)
+                .max(self.threshold)
         } else {
             self.threshold
         }
@@ -155,6 +163,8 @@ impl Voice {
     }
     pub fn configure(&mut self, gate: Gate) -> bool {
         if !(0.003..=0.2).contains(&gate.threshold)
+            || !(1.0..=8.0).contains(&gate.noise_multiplier)
+            || !(0.003..=0.2).contains(&gate.noise_ceiling)
             || !(0.5..=1.0).contains(&gate.sustain_ratio)
             || !(20..=500).contains(&gate.attack_ms)
             || !(200..=MAX_END_MS).contains(&gate.end_ms)
@@ -165,10 +175,12 @@ impl Voice {
         }
         // Counts from the previous threshold cannot establish a new onset.
         // Keep only the normal 200 ms pre-roll. Do not truncate speech that
-        // has already started or reset a candidate for a dictionary-only edit.
+        // has already started. Noise is fixed throughout a candidate, so
+        // edits to inactive or capped controls need not reset its count.
         if matches!(self.activity, Activity::Quiet | Activity::Starting(_))
             && (self.gate.threshold != gate.threshold
                 || self.gate.adaptive != gate.adaptive
+                || self.gate.onset(self.noise) != gate.onset(self.noise)
                 || self.gate.attack_ms != gate.attack_ms)
         {
             self.activity = Activity::Quiet;
@@ -492,6 +504,7 @@ mod tests {
             attack_ms: 40,
             end_ms: 200,
             sustain_ratio: 0.6,
+            ..Gate::default()
         };
         assert!(v.configure(gate));
         v.ingest(&pcm(FRAME * 14, 3600.), |_| {

@@ -215,6 +215,118 @@ fn strict_and_adaptive_gates_diverge_only_after_learning_noise() {
 }
 
 #[test]
+fn noise_options_default_independently_and_obey_the_explicit_floor() {
+    let legacy: Gate = serde_json::from_str(r#"{"threshold":0.01}"#).unwrap();
+    assert_eq!((legacy.noise_multiplier, legacy.noise_ceiling), (2.8, 0.09));
+    let multiplier: Gate = serde_json::from_str(r#"{"noiseMultiplier":4.5}"#).unwrap();
+    assert_eq!(multiplier.onset(0.01), 0.01 * 4.5);
+    assert_eq!(multiplier.onset(0.1), 0.09);
+    let capped: Gate = serde_json::from_str(r#"{"noiseCeiling":0.05}"#).unwrap();
+    assert_eq!(capped.onset(0.01), 0.01 * 2.8);
+    assert_eq!(capped.onset(0.1), 0.05);
+    let mut v = Voice::new(HZ, false).unwrap();
+    for (noise_multiplier, noise_ceiling) in [(1., 0.003), (8., 0.2)] {
+        assert!(v.configure(Gate {
+            noise_multiplier,
+            noise_ceiling,
+            ..Gate::default()
+        }));
+        assert_eq!(v.gate.onset(0.), 0.012);
+        assert_eq!(v.gate.onset(0.1), noise_ceiling.max(0.012));
+    }
+}
+
+#[test]
+fn rejected_noise_edits_leave_the_onset_candidate_and_gate_intact() {
+    let mut v = Voice::new(HZ, false).unwrap();
+    v.ingest(&frames(2, 900), |_| panic!("early onset"));
+    for (noise_multiplier, noise_ceiling) in [
+        (0.999, 0.2),
+        (8.001, 0.2),
+        (f32::NAN, 0.2),
+        (f32::INFINITY, 0.2),
+        (1., 0.0029),
+        (1., 0.2001),
+        (1., f32::NAN),
+        (1., f32::INFINITY),
+    ] {
+        assert!(!v.configure(Gate {
+            noise_multiplier,
+            noise_ceiling,
+            adaptive: false,
+            ..Gate::default()
+        }));
+        assert!(v.gate.adaptive);
+        assert_eq!((v.gate.noise_multiplier, v.gate.noise_ceiling), (2.8, 0.09));
+        assert_eq!(v.activity, Activity::Starting(2));
+    }
+    v.ingest(&frames(1, 900), |e| assert!(matches!(e, Event::Start)));
+    assert_eq!(v.activity, Activity::Speaking);
+}
+
+#[test]
+fn live_noise_edits_restart_changed_attacks_without_dropping_partial_pcm() {
+    let strict = Gate {
+        threshold: 0.003,
+        noise_multiplier: 8.,
+        noise_ceiling: 0.2,
+        end_ms: 200,
+        ..Gate::default()
+    };
+    for initial in [
+        Gate {
+            noise_multiplier: 1.,
+            ..strict
+        },
+        Gate {
+            noise_ceiling: 0.006,
+            ..strict
+        },
+    ] {
+        let mut v = Voice::new(HZ, false).unwrap();
+        assert!(v.configure(initial));
+        // Only two complete frames count toward the old 60 ms attack.
+        let pcm = [frames(2, 220), frames(3, -2000), frames(10, 0)].concat();
+        let (lead, rest) = pcm.split_at(3 * FRAME * 2 - 2);
+        v.ingest(lead, |_| panic!("early onset"));
+        assert_eq!(v.activity, Activity::Starting(2));
+        assert!(v.configure(strict));
+        v.ingest(&rest[..2], |_| panic!("inherited old attack"));
+        assert_eq!(v.activity, Activity::Starting(1));
+        let mut events = Vec::new();
+        v.ingest(&rest[2..], |e| events.push(e));
+        let [Event::Start, Event::End(wav)] = events.as_slice() else {
+            panic!("expected one complete segment")
+        };
+        assert_eq!(&wav[44..], pcm);
+    }
+}
+
+#[test]
+fn ineffective_noise_edits_preserve_attack_and_learned_floor() {
+    for adaptive in [false, true] {
+        let mut v = Voice::new(HZ, false).unwrap();
+        let gate = Gate {
+            threshold: 0.125,
+            adaptive,
+            ..Gate::default()
+        };
+        assert!(v.configure(gate));
+        v.ingest(&frames(100, 3000), |_| panic!("quiet lead"));
+        let learned = v.noise;
+        v.ingest(&frames(2, 5000), |_| panic!("early onset"));
+        assert!(v.configure(Gate {
+            noise_multiplier: 8.,
+            noise_ceiling: if adaptive { 0.05 } else { 0.2 },
+            ..gate
+        }));
+        assert_eq!(v.noise, learned);
+        v.ingest(&frames(1, 5000), |e| assert!(matches!(e, Event::Start)));
+        assert_eq!(v.activity, Activity::Speaking);
+    }
+}
+
+#[test]
 fn preview_is_cumulative_and_suppressed_until_speech_resumes() {
     let mut v = Voice::new(HZ, true).unwrap();
     let mut events = Vec::new();
@@ -308,6 +420,7 @@ fn equal_energy_frames_do_not_trigger_or_sustain_speech_in_either_order() {
             end_ms: 200,
             adaptive: false,
             sustain_ratio: 0.5,
+            ..Gate::default()
         }));
         v.ingest(&window(780), |_| panic!("onset threshold was not exceeded"));
         let mut events = Vec::new();
@@ -397,6 +510,7 @@ fn live_edits_keep_the_partial_frame_preroll_and_preview_clock() {
         end_ms: 200,
         adaptive: false,
         sustain_ratio: 1.,
+        ..Gate::default()
     };
     assert!(v.configure(gate));
     let lead: Vec<_> = (1..=18).flat_map(|i| frames(1, i)).collect();
@@ -472,6 +586,7 @@ fn adjacent_turns_do_not_reuse_audio_or_require_a_packet_gap() {
         end_ms: 200,
         adaptive: false,
         sustain_ratio: 0.5,
+        ..Gate::default()
     }));
     let mut stream = Vec::new();
     let mut expected = Vec::new();
@@ -518,6 +633,7 @@ fn lowering_sustain_keeps_only_contiguous_quiet_frames_without_losing_partial_pc
         attack_ms: 20,
         end_ms: 200,
         sustain_ratio: 1.,
+        ..Gate::default()
     };
     assert!(v.configure(gate));
     let mut events = Vec::new();
@@ -552,6 +668,7 @@ fn live_sustain_edits_keep_true_silence_at_the_longest_endpoint() {
         attack_ms: 20,
         end_ms: 2000,
         sustain_ratio: 1.,
+        ..Gate::default()
     };
     assert!(v.configure(gate));
     let mut events = Vec::new();
@@ -575,6 +692,7 @@ fn lowering_sustain_respects_the_adaptive_floor_and_can_revive_a_soft_tail() {
         attack_ms: 20,
         end_ms: 200,
         sustain_ratio: 1.,
+        ..Gate::default()
     };
     assert!(v.configure(gate));
     v.ingest(&frames(150, 3000), |_| panic!("background noise"));
@@ -608,6 +726,7 @@ fn hard_split_preserves_short_and_soft_continuations_through_a_pause() {
             attack_ms: 60,
             end_ms: 200,
             sustain_ratio: ratio,
+            ..Gate::default()
         }));
         let mut first = frames(1000 - pause, 6000);
         first.extend(frames(pause, 0));
@@ -637,6 +756,7 @@ fn silence_across_a_hard_split_never_triggers_an_empty_turn_or_an_interrupt() {
         attack_ms: 60,
         end_ms: 200,
         sustain_ratio: 1.,
+        ..Gate::default()
     };
     assert!(v.configure(gate));
     let mut ended = 0;

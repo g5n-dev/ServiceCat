@@ -58,6 +58,22 @@ async fn invalid_payloads_end_with_an_explicit_code_and_no_partial_audio() {
             CloseCode::Invalid,
         ),
         (Message::text(r#"{"sustainRatio":0.3}"#), CloseCode::Policy),
+        (
+            Message::text(r#"{"noiseMultiplier":8.1}"#),
+            CloseCode::Policy,
+        ),
+        (
+            Message::text(r#"{"noiseCeiling":0.002}"#),
+            CloseCode::Policy,
+        ),
+        (
+            Message::text(r#"{"noiseMultiplier":null}"#),
+            CloseCode::Invalid,
+        ),
+        (
+            Message::text(r#"{"noiseCeiling":0.1,"noiseCeiling":0.2}"#),
+            CloseCode::Invalid,
+        ),
         (Message::text(r#"{"attackMs":0}"#), CloseCode::Policy),
     ] {
         let mut ws = server.open("rate=16000").await.unwrap();
@@ -66,6 +82,52 @@ async fn invalid_payloads_end_with_an_explicit_code_and_no_partial_audio() {
         send(&mut ws, frame).await;
         assert!(matches!(read(&mut ws).await,Message::Close(Some(msg)) if msg.code==code));
     }
+}
+
+#[tokio::test]
+async fn live_noise_controls_rescue_a_soft_tail_and_reset_for_legacy_senders() {
+    let server = Server::launch().await;
+    let mut ws = server.open("rate=16000").await.unwrap();
+    let strict = r#"{"threshold":0.003,"attackMs":20,"endMs":200,"noiseMultiplier":8}"#;
+    let capped =
+        r#"{"threshold":0.003,"attackMs":20,"endMs":200,"noiseMultiplier":8,"noiseCeiling":0.01}"#;
+    let relaxed =
+        r#"{"threshold":0.003,"attackMs":20,"endMs":200,"noiseMultiplier":1,"noiseCeiling":0.01}"#;
+    let legacy = r#"{"threshold":0.003,"attackMs":20,"endMs":200}"#;
+    send(&mut ws, Message::text(strict)).await;
+    assert_eq!(read(&mut ws).await, Message::text("configured"));
+    // A quiet lead raises the noise estimate from 0.003 to about 0.0058.
+    samples(&mut ws, 9 * 320, 400).await;
+    fence(&mut ws).await;
+    send(&mut ws, Message::text(capped)).await;
+    assert_eq!(read(&mut ws).await, Message::text("configured"));
+    samples(&mut ws, 320, -400).await;
+    assert_eq!(read(&mut ws).await, Message::text("start"));
+    // 180 ms below the cap becomes speech when only the multiplier changes.
+    samples(&mut ws, 9 * 320, 250).await;
+    send(&mut ws, Message::text(relaxed)).await;
+    assert_eq!(read(&mut ws).await, Message::text("configured"));
+    samples(&mut ws, 10 * 320, 0).await;
+    assert_eq!(
+        recording(&mut ws).await,
+        [
+            vec![400; 9 * 320],
+            vec![-400; 320],
+            vec![250; 9 * 320],
+            vec![0; 10 * 320]
+        ]
+        .concat()
+    );
+    // Either sticky override would let 400 through. Retain the learned
+    // estimate while resetting both omitted options to protocol defaults.
+    send(&mut ws, Message::text(legacy)).await;
+    assert_eq!(read(&mut ws).await, Message::text("configured"));
+    samples(&mut ws, 320, 400).await;
+    fence(&mut ws).await;
+    samples(&mut ws, 320, 640).await;
+    assert_eq!(read(&mut ws).await, Message::text("start"));
+    samples(&mut ws, 10 * 320, 0).await;
+    assert_eq!(recording(&mut ws).await.len(), 12 * 320);
 }
 
 #[tokio::test]

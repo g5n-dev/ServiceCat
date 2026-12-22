@@ -1,5 +1,29 @@
 import priority from './intentPriority'
 export default {
+  '模拟联系人 ID': 'Test contact ID',
+  '请填写模拟联系人 ID，仅使用字母、数字、点、横线或下划线':
+    'Use letters, digits, dots, hyphens or underscores in the test contact ID.',
+  请填写呼出目的: 'Enter a reason for calling.',
+  '该模拟联系人已退订，请更换联系人': 'This test contact opted out. Choose another contact.',
+  '该模拟联系人已有未结束的呼出，请先处理原通话': 'Finish the existing call to this contact first.',
+  正在振铃: 'Ringing',
+  准备呼出: 'Ready to dial',
+  接听来电: 'Answer call',
+  模拟呼出: 'Simulate call',
+  取消拨号: 'Cancel call',
+  客户接听: 'Answer as customer',
+  现在方便: 'Yes, go ahead',
+  现在不方便: 'Not now',
+  不要再来电: 'Do not call again',
+  '仅模拟电话，模型和工具按配置调用。': 'Simulated call. Models and tools run as configured.',
+  '现在方便通话吗？': 'Is now a good time?',
+  自适应: 'Adaptive',
+  '请选择模拟接听结果，接通前不会开启麦克风。':
+    'Choose how the call is answered. The microphone stays off while ringing.',
+  '仅在本机仿真，接通后智能体会说明来意。':
+    'Local simulation only. The assistant introduces the call after pickup.',
+  '接听后由客户先说，也可以直接输入来电内容。':
+    'The caller speaks first. You can also type their question below.',
   ...priority,
   '智能体配置已更新，请重新打开后核对修改。': 'The agent changed. Reopen it and review your changes.',
   '运行策略已更新，请重置后核对修改。': 'The policy changed. Reset the form and review your changes.',

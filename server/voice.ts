@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { speechDecision } from './speechDecision.ts'
+import { interruptionFor, phoneStage } from '../speech.ts'
 import { WebSocketServer, WebSocket } from 'ws'
 import type { IncomingMessage, Server } from 'node:http'
 import type { Duplex } from 'node:stream'
@@ -37,6 +38,7 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
       user.role === 'agent' ||
       !s ||
       !mayUse(user, s) ||
+      s.phone?.phase === 'ringing' ||
       !model ||
       !['active', 'human'].includes(s.status) ||
       ![8000, 16000, 24000, 32000, 44100, 48000, 96000].includes(rate) ||
@@ -75,7 +77,8 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
       let browserAlive = true,
         engineAlive = true
       let speculative: AbortController | undefined
-      let config = store.state.interruption
+      const profile = () => interruptionFor(store.state.interruption, s!.phone)
+      let config = profile()
       function log(type: string, data: Record<string, unknown> = {}) {
         if (check()) {
           store.emit(type, s!.id, data)
@@ -107,15 +110,29 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
       // Allow one outstanding configuration packet. A rapid sequence of
       // edits coalesces to the last committed setting, with no stale ACKs.
       let pending: typeof config | undefined
+      let pendingStage: ReturnType<typeof phoneStage>
       function refresh() {
         if (controller.signal.aborted || pending || upstream.readyState !== WebSocket.OPEN) return
-        if (ready && config === store.state.interruption) return
-        pending = store.state.interruption
+        const next = profile()
+        if (ready && config === next) return
+        pending = next
+        pendingStage = phoneStage(s!.phone)
         configDeadline = performance.now() + 4000
-        const { threshold, attackMs, endMs, adaptive, sustainRatio } = pending
-        upstream.send(JSON.stringify({ threshold, attackMs, endMs, adaptive, sustainRatio }), (error) => {
-          if (error) fail()
-        })
+        const { threshold, attackMs, endMs, adaptive, sustainRatio, noiseMultiplier, noiseCeiling } = pending
+        upstream.send(
+          JSON.stringify({
+            threshold,
+            attackMs,
+            endMs,
+            adaptive,
+            sustainRatio,
+            noiseMultiplier,
+            noiseCeiling,
+          }),
+          (error) => {
+            if (error) fail()
+          },
+        )
       }
       store.speechListeners.add(refresh)
       const timer = setInterval(() => {
@@ -187,6 +204,10 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
               attackMs: config.attackMs,
               endMs: config.endMs,
               threshold: config.threshold,
+              adaptive: config.adaptive,
+              noiseMultiplier: config.noiseMultiplier ?? 2.8,
+              noiseCeiling: config.noiseCeiling ?? 0.09,
+              phoneStage: pendingStage,
               sustainRatio: config.sustainRatio,
               mode: config.mode,
             })

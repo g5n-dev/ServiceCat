@@ -17,17 +17,20 @@ npm run build
 voice_ready() {
   curl --noproxy '*' --silent --fail --max-time 2 "http://127.0.0.1:$VOICE_PORT/health" >/dev/null
 }
-voice_supports_analysis() {
+voice_supports_profiles() {
   # Probe the POST-only route without sending a recording. Older builds
   # also answer /health but return 404 instead of 405 on this path.
   local code
   code="$(curl --noproxy '*' --silent --max-time 2 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$VOICE_PORT/v1/audio/analyze")" || return 1
-  [[ "$code" == 405 ]]
+  [[ "$code" == 405 ]] || return 1
+  # Older gates reject noiseMultiplier and noiseCeiling on a live socket.
+  curl --noproxy '*' --silent --fail --head --max-time 2 "http://127.0.0.1:$VOICE_PORT/health" |
+    grep -Ei '^x-servicecat-gate: 2[[:space:]]*$' >/dev/null
 }
-if voice_ready && ! voice_supports_analysis; then
+if voice_ready && ! voice_supports_profiles; then
   existing="$VOICE_PORT"
   VOICE_PORT="$(node -e 'const s = require("node:net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close() })')"
-  echo "端口 ${existing} 的语音服务不支持当前录音分析协议。本次工作台使用独立语音进程 ${VOICE_PORT}，保留原服务和模型配置。"
+  echo "端口 ${existing} 的语音服务不支持当前录音分析或自适应打断协议。本次工作台使用独立语音进程 ${VOICE_PORT}，保留原服务和模型配置。"
 fi
 if ! voice_ready; then
   npm run voice:prepare
@@ -46,7 +49,7 @@ if ! voice_ready; then
   kill -0 "$voice_pid" 2>/dev/null || exit 1
   voice_ready
 fi
-voice_supports_analysis || { echo '当前语音服务不支持录音分析，请检查服务版本。' >&2; exit 1; }
+voice_supports_profiles || { echo '当前语音服务不支持录音分析或自适应打断，请检查服务版本。' >&2; exit 1; }
 fresh=0
 if [[ ! -f "${SERVICECAT_DATA:-.data}/studio.sqlite" ]]; then fresh=1; fi
 # Use the transient port only for the Studio runtime. Never persist a

@@ -1,0 +1,140 @@
+.phone-bar {
+  width: min(94%, 620px);
+  margin: 4px auto 12px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.phone-settings,
+.phone-choice,
+.phone-choice button,
+.phone-phase,
+.phone-policy,
+.phone-reactions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.phone-settings {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.phone-choice {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+.phone-choice button {
+  padding: 5px 13px;
+  border-radius: 7px;
+}
+.phone-choice button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 600;
+}
+.phone-phase,
+.phone-policy:hover {
+  color: var(--accent);
+}
+.phone-policy {
+  font-size: 11.5px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.phone-policy span {
+  color: var(--accent);
+}
+.phone-fields {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 10px;
+  margin: 10px auto 0;
+  max-width: 460px;
+}
+.phone-fields label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.phone-fields input {
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+.phone-about {
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.phone-reactions {
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.voice-stage:has(.phone-bar) .sound-field {
+  width: min(68%, clamp(98px, calc(100dvh - 550px), 470px));
+}
+.voice-stage:has(.phone-fields) .sound-field {
+  width: min(64%, clamp(90px, calc(100dvh - 595px), 440px));
+}
+.voice-stage:has(.phone-bar):has(.scenario) .sound-field {
+  width: min(68%, clamp(78px, calc(100dvh - 600px), 440px));
+}
+.phone-bar ~ .voice-center .v-status p {
+  max-height: 5em;
+}
+@media (max-width: 600px), (max-height: 660px) {
+  .phone-bar {
+    margin: 2px auto 5px;
+  }
+  .phone-fields {
+    margin-top: 6px;
+  }
+  .phone-reactions {
+    gap: 5px;
+    margin-top: 8px;
+  }
+  .phone-reactions .btn.sm {
+    padding-inline: 7px;
+  }
+  .phone-bar ~ .voice-center .voice-controls {
+    gap: 10px;
+    margin-top: 10px;
+  }
+}
+/* Keep the input ahead of the simulator shortcuts on short screens. */
+@media (max-height: 620px) {
+  .phone-bar ~ .voice-footer:has(.scenario) {
+    display: grid;
+    gap: 8px;
+  }
+  .phone-bar ~ .voice-footer:has(.scenario) form {
+    grid-row: 1;
+  }
+  .phone-bar ~ .voice-footer .scenario {
+    margin: 0;
+  }
+  .voice-stage:has(.phone-bar) .voice-center .sound-field {
+    width: 76px;
+  }
+}
+@media (max-height: 500px) and (min-width: 500px) {
+  .phone-bar {
+    margin-block: 0 2px;
+  }
+  .phone-choice button {
+    padding-block: 2px;
+  }
+  .phone-bar ~ .voice-center .v-status p {
+    max-height: 1.6em;
+  }
+  .phone-bar ~ .voice-center .phone-reactions {
+    grid-column: 2;
+  }
+  .phone-bar ~ .voice-center .voice-controls {
+    margin-top: 2px;
+  }
+}
