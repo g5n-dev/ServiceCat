@@ -38,3 +38,13 @@
 `planning.ready` 事件提供轮次 ID、`planMs`、预取数和候选首步数。候选数可能包含随后校验失败的分支，请用任务事件核对执行状态。离线策略对比只检查是否存在允许提前读取的分支。它不连接业务服务，也无法预测线上实际命中率。
 
 验证命令为 `node_modules/.bin/tsx --test tests/turn-prefetch.test.ts tests/intent-schedule.test.ts tests/sql-connector.test.ts tests/sandbox-runtime.test.ts`。
+
+## 逐工具记录与内存边界
+
+每次临时识别都在当前假设的 `intent.preloads` 保存简短的工具记录。正式输入将这些记录转入 `caseInfo.dispatch.calls`。只撤回语音而未提交输入时，记录留在对应已撤回的假设。每轮只保留最近 32 条，`dropped` 表示更早被截去的条数，汇总计数不因截断而减少。该上限只约束新增的诊断记录，不改变既有任务和消息保留策略。
+
+每条记录包含 `capabilityId`、`revision`、`phase`、`outcome`、`durationMs`。存在相关执行任务时提供 `taskId`。记录不复制入参、订单号、密钥或结果。阶段有临时转写预取 `partial`、正式输入预取 `final`、远端请求预绑定 `binding` 和直接调度 `direct`。前三者耗时衡量本地准备，直接调度衡量从本轮规划开始到第一次派发的等待时间。业务执行总耗时以任务事件为准。
+
+结果中，`prepared` 表示已准备，`reused` 表示执行时已取用，`discarded` 表示假设被替换或未采用，`stale` 表示已失效，`miss` 表示本地未找到结果，`dispatched` 表示已派发。一个临时结果被正式输入采用时只记一次预取。关联的直接调用独立记录，避免将预取与实际业务请求混为一次计费。
+
+每个租户运行时至多保留 128 个临时假设的结果，每个假设最多八个意图，只保存各独立分支的首步。五秒后自动清理空闲结果，超限时先淘汰最早的假设。淘汰或重启后只能使用重新校验的结果。任务完成后不继续缓存本轮请求体。

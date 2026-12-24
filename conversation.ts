@@ -1,4 +1,5 @@
-import type { Intent } from './routing.ts'
+export type { TurnCall } from './routing.ts'
+import type { Intent, TurnCall } from './routing.ts'
 import type { Order } from './execution.ts'
 
 export type Channel = 'sim' | 'chat' | 'voice' | 'phone' | 'avatar' | 'webhook' | 'wechat'
@@ -7,6 +8,8 @@ export type Attachment = { name: string; mime: string; url: string }
 // No prompt text, generated content, endpoint, credentials or error payload.
 export type TurnCaseInfo = {
   dispatch?: {
+    calls?: TurnCall[]
+    dropped?: number
     direct: number
     prepared: number
     reused: number

@@ -1,16 +1,16 @@
 import { needsApproval } from '../capabilityRules.ts'
-import type { Policy, Session, State, Task } from '../shared.ts'
+import type { Intent, Policy, Session, State, Task } from '../shared.ts'
+import type { TurnCall, TurnCallHistory } from '../routing.ts'
 import type { Plan } from './intentPlan.ts'
 import { agentAnswer } from './knowledgeQuery.ts'
 import { orderAction } from './taskPlan.ts'
 import type { prepare } from './tools.ts'
+import { closeHistory, elapsed, record } from './turnTrace.ts'
 
 export function functionInput(plan: Plan, text: string) {
   return { text: plan.inputText || text, intent: plan.intent.type, ...plan.intent.entities }
 }
 
-// Only independent roots qualify. An approval, timer or upstream result is
-// a real execution boundary even when the downstream step is read-only.
 export function directStep({ intent, calls: [first] }: Plan) {
   return !intent.parentIntentId && first && !first.approval && !first.waitMs ? first : undefined
 }
@@ -27,11 +27,12 @@ export function localRead(state: State, policy: Policy, plan: Plan) {
   if (['order.query', 'logistics.query', 'knowledge.query'].includes(cap.id)) return cap.id
 }
 
-// Never serialize snapshots on the provisional intent, journal or trace.
-// The live worker, after preflight, is the only consumer of their values.
+const ttl = 5000
+// Only 'call' may be serialized. Keep shallow input references for equality
+// rather than duplicating arbitrarily long transcripts in every cache key.
 export type Preparation = {
-  capabilityId: string
-  inputKey: string
+  call: TurnCall
+  input: Task['input']
   expires: number
   partial: boolean
   used: boolean
@@ -44,31 +45,118 @@ export type Preparation = {
 
 type Input = Pick<Task, 'capabilityId' | 'input'>
 
-function identity({ capabilityId, input }: Input) {
+function identity(job: Input, call: TurnCall) {
   return {
-    capabilityId,
-    inputKey: JSON.stringify(input),
-    expires: Date.now() + 5000,
+    call,
+    input: { ...job.input },
+    expires: Date.now() + ttl,
     partial: false,
     used: false,
   }
 }
 
-export function bindRequest(job: Task, request: ReturnType<typeof prepare>): Preparation {
+export function bindRequest(
+  job: Task,
+  request: ReturnType<typeof prepare>,
+  revision: number,
+  started: number,
+): Preparation {
   // The job fingerprint covers both capability and connection configuration.
-  return { ...identity(job), current: () => true, value: { kind: 'binding', request } }
+  return {
+    ...identity(job, {
+      capabilityId: job.capabilityId,
+      phase: 'binding',
+      outcome: 'prepared',
+      taskId: job.id,
+      revision,
+      durationMs: elapsed(started),
+    }),
+    current: () => true,
+    value: { kind: 'binding', request },
+  }
+}
+
+function sameInput(read: Preparation, job: Input) {
+  const keys = Object.keys(read.input)
+  return (
+    read.call.capabilityId === job.capabilityId &&
+    keys.length === Object.keys(job.input).length &&
+    keys.every((key) => read.input[key] === job.input[key])
+  )
 }
 
 export function currentRead(read: Preparation | undefined, job: Input) {
-  if (
-    read &&
-    !read.used &&
-    Date.now() < read.expires &&
-    read.capabilityId === job.capabilityId &&
-    read.inputKey === JSON.stringify(job.input) &&
-    read.current()
-  )
-    return read
+  if (read && !read.used) {
+    if (Date.now() < read.expires && sameInput(read, job) && read.current()) return read
+    read.call.outcome = 'stale'
+  }
+}
+
+// At most 128 active hypotheses per runtime, each bounded by the eight-intent
+// planner. Evict idle results too, even if there is no follow-up utterance.
+export function draftCache() {
+  const active = new Map<Intent, Preparation[]>()
+  let timer: NodeJS.Timeout | undefined
+  function prune() {
+    timer = undefined
+    const now = Date.now()
+    for (const [intent, reads] of active) {
+      const remaining = reads[0].expires - now
+      if (remaining > 0) {
+        timer = setTimeout(prune, remaining).unref()
+        return
+      }
+      active.delete(intent)
+    }
+  }
+  return {
+    save(draft: Intent, values: Iterable<Preparation>) {
+      const reads = [...values]
+      if (!reads.length) return
+      if (active.size >= 128) active.delete(active.keys().next().value!)
+      active.set(draft, reads)
+      if (!timer) prune()
+    },
+    remove(draft?: Intent) {
+      if (!draft) return
+      const reads = active.get(draft)
+      active.delete(draft)
+      return reads
+    },
+    clear() {
+      clearTimeout(timer)
+      active.clear()
+    },
+  }
+}
+
+function snapshot(
+  state: State,
+  session: Session,
+  job: Input,
+): Pick<Preparation, 'current' | 'value'> | undefined {
+  if (job.capabilityId === 'knowledge.query') {
+    const notes = state.agents.find((a) => a.id === session.agentId)?.knowledge
+    const note = notes && agentAnswer(String(job.input.text), notes)
+    if (note)
+      return {
+        current: () => state.agents.find((a) => a.id === session.agentId)?.knowledge === notes,
+        value: { kind: 'note', note },
+      }
+    return
+  }
+  const orders = () => (session.simulation?.sandbox ? (session.sandboxOrders ?? state.orders) : state.orders)
+  const index = orders()?.findIndex((order) => order.id === job.input.orderId) ?? -1
+  const order = orders()?.[index]
+  if (!order) return
+  const { id, status, address } = order
+  return {
+    current: () => {
+      const live = orders()?.[index]
+      return live?.id === id && live.status === status && live.address === address
+    },
+    value: { kind: 'order', result: orderAction([order], job), preview: { orderId: id, status } },
+  }
 }
 
 export function prefetch(
@@ -77,47 +165,41 @@ export function prefetch(
   session: Session,
   plans: Plan[],
   text: string,
-  draft?: Map<Plan, Preparation>,
+  phase: 'partial' | 'final',
+  previous?: TurnCallHistory,
+  cache?: Preparation[],
 ) {
   const reads = new Map<Plan, Preparation>()
-  if (!policy.allowPredict) return reads
-  const agent = state.agents.find((a) => a.id === session.agentId)
-  if (!agent?.enabled) return reads
-  const orders = () => (session.simulation?.sandbox ? (session.sandboxOrders ?? state.orders) : state.orders)
-  for (const plan of plans) {
-    const capabilityId = localRead(state, policy, plan)
-    if (!capabilityId || plan.intent.status !== 'matched') continue
-    const job = { capabilityId, input: functionInput(plan, text) }
-    const prior = draft && [...draft.values()].find((read) => currentRead(read, job))
-    if (prior) {
-      reads.set(plan, { ...prior, partial: true })
-      continue
+  const trace = closeHistory(previous, phase === 'final' && !cache ? 'stale' : 'discarded')
+  // The previous trace may already have lost older rows to the bound. Every
+  // live candidate is in the latest revision and therefore still retained.
+  const draft = cache?.flatMap((read) => {
+    const call = trace.calls[previous?.calls.indexOf(read.call) ?? -1]
+    return call ? [{ ...read, call }] : []
+  })
+  if (policy.allowPredict && state.agents.some((a) => a.id === session.agentId && a.enabled)) {
+    for (const plan of plans) {
+      const capabilityId = localRead(state, policy, plan)
+      if (!capabilityId || plan.intent.status !== 'matched') continue
+      const job = { capabilityId, input: functionInput(plan, text) }
+      const index = draft?.findIndex((read) => sameInput(read, job)) ?? -1
+      const prior = index >= 0 ? currentRead(draft!.splice(index, 1)[0], job) : undefined
+      if (prior) {
+        prior.call.outcome = 'prepared'
+        reads.set(plan, { ...prior, partial: true })
+        continue
+      }
+      const started = performance.now()
+      const result = snapshot(state, session, job)
+      const call = record(trace, {
+        capabilityId,
+        phase,
+        revision: plans[0].intent.revision,
+        outcome: result ? 'prepared' : 'miss',
+        durationMs: elapsed(started),
+      })
+      if (result) reads.set(plan, { ...identity(job, call), ...result })
     }
-    if (capabilityId === 'knowledge.query') {
-      // Publications and suspensions still take precedence at dispatch.
-      const notes = agent.knowledge
-      const note = agentAnswer(job.input.text, notes)
-      if (note)
-        reads.set(plan, {
-          ...identity(job),
-          current: () => state.agents.find((a) => a.id === session.agentId)?.knowledge === notes,
-          value: { kind: 'note', note },
-        })
-      continue
-    }
-    const index = orders()?.findIndex((order) => order.id === plan.intent.entities.orderId) ?? -1
-    const order = orders()?.[index]
-    if (!order) continue
-    const { id, status, address } = order
-    const result = orderAction([order], job)
-    reads.set(plan, {
-      ...identity(job),
-      current: () => {
-        const live = orders()?.[index]
-        return live?.id === id && live.status === status && live.address === address
-      },
-      value: { kind: 'order', result, preview: { orderId: id, status } },
-    })
   }
-  return reads
+  return { reads, trace }
 }

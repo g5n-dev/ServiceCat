@@ -20,7 +20,17 @@ export type Policy = {
   maxConcurrent: number
   agentId?: string
 }
+export type TurnCall = {
+  capabilityId: string
+  phase: 'partial' | 'final' | 'binding' | 'direct'
+  outcome: 'prepared' | 'reused' | 'discarded' | 'stale' | 'dispatched' | 'miss'
+  revision: number
+  durationMs: number
+  taskId?: string
+}
+export type TurnCallHistory = { calls: TurnCall[]; dropped: number }
 export type Intent = {
+  preloads?: TurnCallHistory
   missingSlot?: 'orderId' | 'address'
   topic?: import('./topic.ts').TopicDecision
   ruleId?: string

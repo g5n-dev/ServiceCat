@@ -478,6 +478,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
             const cap = state.capabilities.find((c) => c.id === job.capabilityId)!
             if (cap.kind !== 'builtin') {
               try {
+                const started = performance.now()
                 const request = prepare(resolveCapability(state, cap), job.input)
                 if (
                   reads &&
@@ -487,7 +488,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
                   isReadTransport(cap) &&
                   allowsPrefetch(state, effectivePolicy(state, session.agentId), plan)
                 ) {
-                  reads.set(plan, bindRequest(job, request))
+                  reads.set(plan, bindRequest(job, request, plan.intent.revision, started))
                 }
               } catch (err) {
                 update(job, 'failed', err instanceof ToolError ? err.message : '请检查服务地址及参数', false)
@@ -555,6 +556,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     const attempt = job.attempts + 1
     const start = () => {
       job.attempts = attempt
+      job.firstDispatchedAt ??= Date.now()
       update(job, 'running', undefined, false)
     }
     try {

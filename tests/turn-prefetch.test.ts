@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { test, type TestContext } from 'node:test'
 import type { Session } from '../shared.ts'
+import type { TurnCall } from '../conversation.ts'
 import { createRuntime, planPreview } from '../server/runtime.ts'
 import { seed } from '../server/seed.ts'
 import { environment } from './httpFixture.ts'
@@ -68,7 +69,16 @@ test('正式文本和语音走同一任务链，临时结果仅能复用一次�
   partial(text)
   assert.equal(state.tasks.length, 0)
   await send(text)
-  assert.deepEqual(last(), { direct: 1, prepared: 1, reused: 1, partial: 1, bound: 0, planMs: last().planMs })
+  const { calls, dropped, ...counts } = last()
+  assert.deepEqual(counts, { direct: 1, prepared: 1, reused: 1, partial: 1, bound: 0, planMs: last().planMs })
+  assert.equal(dropped, 0)
+  assert.deepEqual(
+    calls?.map((c) => [c.phase, c.outcome, c.taskId]),
+    [
+      ['partial', 'reused', state.tasks[0].id],
+      ['direct', 'dispatched', state.tasks[0].id],
+    ],
+  )
   assert.ok(last().planMs >= 0)
   assert.equal(plans[0].turnId, session.messages[0].id)
   assert.equal(plans[0].candidates, 1)
@@ -103,6 +113,14 @@ test('临时结果在修订、策略关闭、订单变化、等待审批时失�
   state.orders![0].address = '浙江省宁波市'
   await send(query)
   assert.equal(last().partial, 0)
+  assert.deepEqual(
+    last().calls?.map((c) => [c.phase, c.outcome]),
+    [
+      ['partial', 'stale'],
+      ['final', 'reused'],
+      ['direct', 'dispatched'],
+    ],
+  )
   assert.equal((state.tasks[0].result as { address: string }).address, '浙江省宁波市')
   partial(query)
   const turn = send(query)
@@ -157,6 +175,14 @@ test('外部模板缺参先追问，临时识别不读密钥，补齐后只调�
   assert.deepEqual(tokens, ['cipher'])
   assert.deepEqual(hits, ['/items/SC20260519'])
   assert.equal(last().bound, 1)
+  assert.deepEqual(
+    last().calls?.map((c) => [c.phase, c.outcome]),
+    [
+      ['binding', 'reused'],
+      ['direct', 'dispatched'],
+    ],
+  )
+  assert.doesNotMatch(JSON.stringify(last().calls), /cipher|token|SC20260519|items|127.0.0.1/)
   assert.equal(last().direct, 1)
   assert.equal(last().reused, 0)
   const turn = send('查订单 SC20260519')
@@ -202,10 +228,82 @@ test('按规则关闭预测兼容旧规则，配置重启后保留，客户不�
   await env.admin.call('/rules', { ...rule, prefetch: true })
   const on = await dispatch('查订单 SC20260519')
   assert.equal(on.reused, 1)
+  assert.ok(on.calls?.every((c) => c.taskId))
   assert.equal(JSON.stringify(await env.guest.call('/state')).includes('caseInfo'), false)
   await env.reopenWorkspace()
+  assert.deepEqual(
+    env.store.getSession(id)!.messages.findLast((m) => m.role === 'user')!.caseInfo!.dispatch!.calls,
+    on.calls,
+  )
   assert.equal(
     env.store.getSession(id)!.messages.findLast((m) => m.role === 'user')!.caseInfo!.dispatch!.reused,
     1,
   )
+})
+
+test('多次临时预取记录按轮截断，切换意图后显示弃用、未命中和最终任务', async (t) => {
+  const { session, state, partial, send, last } = setup(t)
+  for (let rev = 1; rev <= 40; rev++) {
+    const draft = partial('查订单 SC20260518')
+    assert.equal(draft?.preloads?.calls.at(-1)?.revision, rev)
+    assert.equal(draft?.preloads?.calls.length, Math.min(32, rev))
+  }
+  partial('查物流 SC404')
+  partial('查物流 SC20260519')
+  assert.equal(state.tasks.length, 0)
+  await send('查物流 SC20260519')
+  const { calls, dropped } = last()
+  assert.equal(calls?.length, 32)
+  assert.equal(dropped, 11)
+  assert.equal(calls?.[0].revision, 12)
+  assert.ok(calls?.slice(0, -3).every((c) => c.capabilityId === 'order.query' && c.outcome === 'discarded'))
+  assert.deepEqual(
+    calls?.slice(-3).map((c) => [c.phase, c.outcome, c.revision]),
+    [
+      ['partial', 'miss', 41],
+      ['partial', 'reused', 42],
+      ['direct', 'dispatched', 43],
+    ],
+  )
+  assert.ok(calls?.every((c) => c.durationMs >= 0))
+  assert.doesNotMatch(JSON.stringify(calls), /SC202605|SC404|西湖区|订单|物流/)
+  assert.equal(session.intents.length, 1)
+  assert.equal(session.intents[0].preloads, undefined)
+  assert.equal(state.tasks.length, 1)
+})
+
+test('清空转写明确废弃快照，同轮多个工具分别链接自己的任务', async (t) => {
+  const { session, state, partial, send, last } = setup(t)
+  partial('查订单 SC20260519')
+  partial('')
+  assert.equal(session.intents.at(-1)?.preloads?.calls[0].outcome, 'discarded')
+  const text = '查订单 SC20260518，查物流 SC20260519'
+  partial(text)
+  await send(text)
+  const { calls } = last()
+  assert.equal(last().partial, 2)
+  assert.equal(calls?.length, 4)
+  for (const task of state.tasks) {
+    const rows: TurnCall[] | undefined = calls?.filter((c) => c.taskId === task.id)
+    assert.equal(rows?.length, 2)
+    assert.ok(rows?.every((c) => c.capabilityId === task.capabilityId))
+  }
+})
+
+test('并发假设超过内存预算时，最早的快照被淘汰，保留诊断后安全重取', async (t) => {
+  const { state, session, runtime, last, send, partial } = setup(t)
+  const text = '查订单 SC20260519'
+  partial(text)
+  for (let i = 1; i <= 128; i++) {
+    const id = 'other-' + i
+    state.sessions.push({ ...session, id, intents: [], messages: [] })
+    runtime.partial(id, text)
+  }
+  await send(text)
+  assert.equal(last().partial, 0)
+  assert.equal(last().calls?.[0].outcome, 'stale')
+  assert.equal(last().calls?.[1].outcome, 'reused')
+  assert.equal(state.tasks.length, 1)
+  await runtime.send('other-128', text)
+  assert.equal(state.sessions.at(-1)?.messages[0].caseInfo?.dispatch?.partial, 1)
 })

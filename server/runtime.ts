@@ -15,7 +15,8 @@ import {
 } from './intent.ts'
 import { createTasks, type RuntimeContext } from './tasks.ts'
 import { deliveryJob, knowledgeSource, toolAnswer } from './taskReply.ts'
-import { allowsPrefetch, directStep, prefetch } from './turnPrefetch.ts'
+import { closeHistory, elapsed, firstDispatch, record } from './turnTrace.ts'
+import { allowsPrefetch, directStep, draftCache, prefetch } from './turnPrefetch.ts'
 import { turnModelPlan } from './intentPlan.ts'
 import { interpolate } from './tools.ts'
 import { switchesTopic, topicTaskAllowed } from './topic.ts'
@@ -68,7 +69,8 @@ export function createRuntime(
   const { state, emit, save } = ctx
   const turns = new Map<string, AbortController>()
   const sessions = new Map(state.sessions.map((s) => [s.id, s]))
-  const draftReads = new WeakMap<Intent, ReturnType<typeof prefetch>>()
+  const draftReads = draftCache()
+  const pendingDispatch = new Map<string, () => NonNullable<NonNullable<Message['caseInfo']>['dispatch']>>()
   const streaming = new Map<string, Message>()
   const tasks = createTasks(ctx, sessions)
   let closed = false
@@ -93,7 +95,8 @@ export function createRuntime(
     const i = lastDraft(session)
     if (i) {
       i.status = 'cancelled'
-      draftReads.delete(i)
+      draftReads.remove(i)
+      if (i.preloads) i.preloads = closeHistory(i.preloads)
       emit('intent.withdrawn', session.id, { revision: i.revision }, undefined, i.id)
     }
   }
@@ -109,7 +112,11 @@ export function createRuntime(
       ? session.intents.filter((i) => i.messageId === turnId && i.status === 'matched')
       : []
     const stage = () => {
-      if (current && turnId) markInterrupted(session, turnId)
+      if (current && turnId) {
+        markInterrupted(session, turnId)
+        const snapshot = pendingDispatch.get(turnId)
+        if (snapshot && input?.caseInfo) input.caseInfo.dispatch = snapshot()
+      }
       for (const intent of matched) intent.status = 'cancelled'
       if (draft) {
         draft.streaming = false
@@ -169,11 +176,12 @@ export function createRuntime(
     const draft = lastDraft(session)
     const plans = planTurn(state, session.agentId, text, session)
     const [{ intent, calls }] = plans
-    const reads = prefetch(state, policy, session, plans, text.trim())
     if (draft) {
       intent.id = draft.id
       intent.revision = draft.revision + 1
     }
+    const { reads, trace } = prefetch(state, policy, session, plans, text.trim(), 'partial', draft?.preloads)
+    if (trace.calls.length) intent.preloads = trace
     intent.status = 'provisional'
     commit(() => {
       emit('asr.partial.received', id, { text })
@@ -200,7 +208,8 @@ export function createRuntime(
         emit('planning.prepared', id, { capabilities: calls.map((step) => step.id) }, undefined, intent.id)
       }
     }, draft ?? intent)
-    if (reads.size) draftReads.set(intent, reads)
+    draftReads.remove(draft)
+    draftReads.save(intent, reads.values())
     return intent
   }
 
@@ -295,6 +304,7 @@ export function createRuntime(
       }
     }
     try {
+      const planTime = Date.now()
       const planningStarted = performance.now()
       const scoped =
         !switching && (act === 'correct' || act === 'normal') ? refusedIntents(text, session) : undefined
@@ -322,6 +332,16 @@ export function createRuntime(
           (!plans.length || plans.every((p) => p.intent.type === 'unknown' && !p.intent.topic))
         ) {
           stopDraft(session)
+          if (provisional?.preloads)
+            caseInfo.dispatch = {
+              ...provisional.preloads,
+              planMs: elapsed(planningStarted),
+              prepared: 0,
+              reused: 0,
+              partial: 0,
+              direct: 0,
+              bound: 0,
+            }
           const confirmation = reported
             ? '已收到端侧执行回执，无法确认是否撤回，请联系人工核实。'
             : scoped?.size === 0
@@ -350,16 +370,24 @@ export function createRuntime(
         first.id = provisional.id
         first.revision = provisional.revision + 1
       }
-      const previous = provisional && draftReads.get(provisional)
-      if (provisional) draftReads.delete(provisional)
-      const reads = prefetch(state, policy, session, plans, text, previous)
-      const prepared = [...reads.values()]
-      const planMs = Math.round((performance.now() - planningStarted) * 100) / 100
-      const dispatch = { direct: 0, prepared: prepared.length, reused: 0, partial: 0, bound: 0, planMs }
+      const { reads, trace } = prefetch(
+        state,
+        policy,
+        session,
+        plans,
+        text,
+        'final',
+        provisional?.preloads,
+        draftReads.remove(provisional),
+      )
+      const prepared = reads.size
+      const planMs = elapsed(planningStarted)
+      const empty = { direct: 0, prepared, reused: 0, partial: 0, bound: 0, planMs }
+      caseInfo.dispatch = { ...empty, ...trace }
       emit('planning.ready', id, {
         turnId: messageId,
         planMs,
-        prepared: prepared.length,
+        prepared,
         candidates: plans.filter(directStep).length,
       })
       const groups = plans.map((plan) => {
@@ -433,18 +461,45 @@ export function createRuntime(
             undefined,
             intent.id,
           )
-        return { plan, jobs: tasks.create(session, plan, text, reads) }
+        const jobs = tasks.create(session, plan, text, reads)
+        const read = reads.get(plan)
+        if (read) {
+          if (read.value.kind === 'binding') record(trace, read.call)
+          if (jobs.length) read.call.taskId = jobs[0].id
+        }
+        return { plan, jobs }
       })
+      function summarize() {
+        const result = { ...empty, ...closeHistory(trace) }
+        for (const read of reads.values()) {
+          if (!read.used) continue
+          const index = trace.calls.indexOf(read.call)
+          if (index >= 0) result.calls[index] = { ...read.call, outcome: 'reused' }
+          if (read.value.kind === 'binding') result.bound++
+          else {
+            result.reused++
+            if (read.partial) result.partial++
+          }
+        }
+        for (const {
+          plan,
+          jobs: [job],
+        } of groups) {
+          if (!directStep(plan) || !job?.firstDispatchedAt || job.approval) continue
+          record(result, firstDispatch(job, plan.intent.revision, planTime))
+          result.direct++
+        }
+        return result
+      }
       const scheduled = groups.flatMap((g) => g.jobs)
-      if (scheduled.length) await tasks.wait(scheduled, signal)
+      if (scheduled.length) {
+        pendingDispatch.set(messageId, summarize)
+        await tasks.wait(scheduled, signal)
+      }
       signal.throwIfAborted()
-      dispatch.direct = groups.filter(
-        ({ plan, jobs: [job] }) => directStep(plan) && job?.attempts && !job.approval,
-      ).length
-      dispatch.reused = prepared.filter((read) => read.used).length
-      dispatch.partial = prepared.filter((read) => read.used && read.partial).length
-      dispatch.bound = [...reads.values()].filter((read) => read.value.kind === 'binding' && read.used).length
-      caseInfo.dispatch = dispatch
+      caseInfo.dispatch = summarize()
+      pendingDispatch.delete(messageId)
+      reads.clear()
       const wait = Math.max(...plans.map((p) => p.waitMs))
       if (wait) {
         saveReply()
@@ -700,6 +755,7 @@ export function createRuntime(
     } catch (err) {
       if (!signal.aborted) throw err
     } finally {
+      pendingDispatch.delete(messageId)
       if (turns.get(id) === controller) {
         turns.delete(id)
         streaming.delete(id)
@@ -716,6 +772,9 @@ export function createRuntime(
     if (interrupted) {
       delete session.pendingReply
       markInterrupted(session, interrupted.turnId)
+      const stats = session.messages.findLast((m) => m.id === interrupted.turnId)?.caseInfo?.dispatch
+      if (stats?.calls)
+        Object.assign(stats, closeHistory({ calls: stats.calls, dropped: stats.dropped ?? 0 }, 'stale'))
       // The input was durably accepted before a restart. Never rerun a
       // customer turn here: task recovery owns any outstanding side effects.
       const plans = session.intents.filter((i) => i.messageId === interrupted.turnId)
@@ -765,6 +824,8 @@ export function createRuntime(
     close() {
       closed = true
       for (const turn of turns.values()) turn.abort()
+      draftReads.clear()
+      pendingDispatch.clear()
       tasks.close()
     },
   }
