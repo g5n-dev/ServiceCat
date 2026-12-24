@@ -9,16 +9,34 @@ assert.equal(incremental.samples.length, 9)
 assert.ok(incremental.median.callToReadMs <= original.median.callToReadMs + intervalMs, 'first PCM drift')
 assert.ok(incremental.median.firstDeltaToReadMs < intervalMs, 'adapter waited an audio frame')
 assert.ok(incremental.median.peakDecodedQueueBytes <= 2 * packetBytes, 'immediate reader backlogged')
-const { result, runs } = read('media')
-assert.equal(runs, 3)
-assert.equal(result.length, 9)
-for (const name of ['slow-consumer', 'slow-link', 'short-weak-link', 'sustained']) {
-  const { summary, candidate } = result.find((row) => row.setup.name === name)
-  assert.equal(candidate.length, runs)
-  assert.ok(summary.peakBytes.after <= 2048, name + ' exceeded one initial window')
-  assert.ok(summary.stopMs.after <= 60, name + ' stop control delayed')
-  assert.ok(summary.firstMs.after <= summary.firstMs.before + 20, name + ' first packet drift')
+function checkMedia(file, scenarios, delay) {
+  const { result, runs, isolatedGateway, onsetDelayMs } = read(file)
+  assert.equal(runs, 3)
+  assert.equal(isolatedGateway, true)
+  assert.equal(onsetDelayMs, delay)
+  for (const name of scenarios) {
+    const { summary, candidate } = result.find((row) => row.setup.name === name)
+    assert.equal(candidate.length, runs)
+    const label = file + '/' + name
+    const samples = candidate.map(({ stopMs, lateBytes, commits, commitMs }) => ({
+      stopMs,
+      lateBytes,
+      commits,
+      commitMs,
+    }))
+    console.log(label, JSON.stringify(samples))
+    assert.ok(
+      candidate.every((row) => row.commits === 1),
+      label + ' should commit onset and stop together',
+    )
+    assert.ok(summary.peakBytes.after <= 2048, label + ' exceeded one initial window')
+    assert.ok(summary.stopMs.after <= 60, label + ' stop control delayed to ' + summary.stopMs.after + ' ms')
+    assert.ok(summary.firstMs.after <= summary.firstMs.before + 20, label + ' first packet drift')
+  }
+  return result.length
 }
+assert.equal(checkMedia('media', ['slow-consumer', 'slow-link', 'short-weak-link', 'sustained'], 0), 9)
+assert.equal(checkMedia('media-blocked', ['sustained'], 80), 1)
 const tools = read('tools')
 assert.equal(tools.verified, true)
 for (const { full, summary, stream } of [tools.fresh, tools.reopened]) {

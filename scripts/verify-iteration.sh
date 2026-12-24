@@ -36,6 +36,7 @@ measure() {
 }
 measure realtime node --import tsx scripts/bench-realtime-delivery.ts "$reference"
 measure media node --import tsx scripts/bench-media-flow.ts --full-start --runs 3
+measure media-blocked node --import tsx scripts/bench-media-flow.ts --full-start --runs 3 --scenario sustained --onset-delay-ms 80
 measure tools node --expose-gc --import tsx scripts/bench-tool-payloads.ts
 measure clarification node --import tsx scripts/bench-clarification.ts "$reference"
 measure ontology node scripts/bench-ontology.mjs
