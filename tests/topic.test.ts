@@ -438,3 +438,67 @@ test('仅一个候选属于当前主题，过滤其他候选也不能替用户�
     false,
   )
 })
+
+test('撤回的 ASR 草稿不换题、不截断待补信息，也不消耗偏离计数和两组话术', async (t) => {
+  const env = await environment(t)
+  const { call } = env.admin
+  const [agent] = env.store.state.agents
+  const topic = {
+    ...config(),
+    boundary: '边界一。{next}',
+    boundaryVariants: ['边界二。{next}'],
+    redirect: '引导一。{next}',
+    redirectVariants: ['引导二。{next}'],
+  }
+  await call('/agents', { ...agent, topic })
+  const { id } = await call('/sessions', { agentId: agent.id, channel: 'voice' }, 201)
+  const path = '/sessions/' + id
+  const session = () => env.store.getSession(id)!
+  const partial = (text: string) => call(path + '/partial', { text })
+  const send = (text: string) => call(path + '/messages', { text })
+  await send('查订单')
+  const switching = await partial('换个话题，查物流')
+  assert.equal(switching.intent.topic.rootId, 'logistics.query')
+  await partial('')
+  assert.equal(session().intents.at(-1)?.status, 'cancelled')
+  assert.equal(session().intents.at(-1)?.messageId, undefined)
+  const preview = await partial('讲个故事')
+  assert.equal(preview.intent.topic.rootId, 'order.query')
+  assert.equal(preview.intent.topic.next, 'orderId')
+  await partial('')
+  await env.reopenWorkspace()
+  await send('讲个故事')
+  assert.equal(session().messages.at(-1)?.text, '边界一。请提供订单号。')
+  const first = session().intents.at(-1)!
+  assert.equal(first.topic?.drift, 1)
+  assert.deepEqual(first.topic?.variant, { index: 1, total: 2 })
+  await partial('天气如何')
+  await call(path + '/partial', { text: '天气如何', recognition: { confidence: 0.1 } })
+  await send('天气如何')
+  assert.equal(session().messages.at(-1)?.text, '引导一。请提供订单号。')
+  assert.equal(session().intents.at(-1)?.topic?.drift, 2)
+  assert.deepEqual(session().intents.at(-1)?.topic?.variant, { index: 1, total: 2 })
+  await send('推荐一首歌')
+  assert.equal(session().messages.at(-1)?.text, '引导二。请提供订单号。')
+  assert.equal(session().intents.at(-1)?.topic?.drift, 3)
+  await send('SC20260519')
+  await send('天气如何')
+  assert.equal(session().intents.at(-1)?.topic?.drift, 1)
+  assert.deepEqual(session().intents.at(-1)?.topic?.variant, { index: 2, total: 2 })
+})
+
+test('撤回的 ASR 草稿不遮挡当前待补变更，英文 no 仍能撤回变更', async (t) => {
+  const { session, runtime, send, last, state } = fixture(t, ['order.cancel', 'order.query'])
+  await send('取消订单')
+  const pending = last()
+  assert.equal(pending.status, 'missing')
+  runtime.partial(session.id, '讲个故事')
+  runtime.partial(session.id, '')
+  await send('no')
+  assert.equal(pending.status, 'cancelled')
+  await send('SC20260518')
+  assert.equal(
+    state.tasks.some((j) => j.capabilityId === 'order.cancel'),
+    false,
+  )
+})

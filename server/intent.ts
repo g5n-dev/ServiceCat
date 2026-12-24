@@ -2,7 +2,7 @@ import { inScope, openingRead, tighten } from './brief.ts'
 import { isWrite, needsApproval } from '../capabilityRules.ts'
 import { alternatives, ambiguousAddress, clarify, distinguish } from './intentAmbiguity.ts'
 import { missingSlot } from './intentSlots.ts'
-import { arrange, openRequests } from './intentOrder.ts'
+import { arrange, committedIntent, openRequests } from './intentOrder.ts'
 import { englishDenial, keywordScore, matchesTerm } from '../intentTerms.ts'
 import { scopedTurn, switchesTopic } from './topic.ts'
 import { randomUUID } from 'node:crypto'
@@ -63,7 +63,7 @@ export function refusedIntents(text: string, session: Session) {
   // A bare "no" can decline a current clarification, not an approval from
   // a different turn. Ignore an ASR draft when identifying that question.
   if (/^no(?:[, ]+thank(?:s| you))?[.!?]?$/i.test(text.trim())) {
-    const current = session.intents.findLast((i) => i.status !== 'provisional')
+    const current = session.intents.findLast(committedIntent)
     if (
       current?.status === 'missing' &&
       !current.entities.orderId &&

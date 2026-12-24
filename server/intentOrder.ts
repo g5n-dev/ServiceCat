@@ -2,6 +2,13 @@ import type { Intent, Session, State } from '../shared.ts'
 import type { Plan } from './intentPlan.ts'
 import { keywordScore } from '../intentTerms.ts'
 
+// Withdrawn ASR hypotheses remain in the journal as cancelled without a
+// message. Keep cancelled requests from real turns and older accepted intents
+// that predate message IDs.
+export function committedIntent(intent: Intent) {
+  return intent.status !== 'provisional' && !(intent.status === 'cancelled' && !intent.messageId)
+}
+
 // The session journal is authoritative after a restart. Keep every unanswered
 // request, newest turn first and highest-ranked item first within each turn.
 export function openRequests(session?: Session) {

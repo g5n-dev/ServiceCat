@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { matchesTerm } from '../intentTerms.ts'
 import type { Agent, Intent, IntentRule, Session, State } from '../shared.ts'
 import { topicReply, topicVariants, type TopicConfig, type TopicDecision, type TopicNext } from '../topic.ts'
-import { openRequests } from './intentOrder.ts'
+import { committedIntent, openRequests } from './intentOrder.ts'
 import type { Plan } from './intentPlan.ts'
 
 const change =
@@ -77,7 +77,7 @@ export function scopedTurn(
   const { resolve, byId } = tree(config, state.rules)
   const switching = switchesTopic(text)
   const input = switching ? text.trim().replace(change, '').trim() : text
-  const latest = !switching ? session?.intents.findLast((i) => i.status !== 'provisional') : undefined
+  const latest = !switching ? session?.intents.findLast(committedIntent) : undefined
   const prior = latest && !latest.topicClosed ? latest.topic : undefined
   const active = prior?.rootId ? resolve(prior.rootId) : undefined
   const locked = active && active.id === prior?.rootId ? active : undefined
@@ -88,7 +88,7 @@ export function scopedTurn(
     // entities. Pre-feature messages, stale roots and corrections form a cut.
     const cut = session.intents.findLastIndex(
       (i) =>
-        i.status !== 'provisional' &&
+        committedIntent(i) &&
         (i.contextClosed ||
           i.topic?.rootId !== locked.id ||
           (i.ruleId && resolve(i.ruleId)?.id !== locked.id)),
@@ -165,7 +165,7 @@ export function scopedTurn(
       // Rotation follows the committed branch, independent of the active scope
       // and drift. A single-template decision always used the first option.
       const previous = session?.intents.findLast(
-        (i) => i.status !== 'provisional' && i.topic?.action === action,
+        (i) => committedIntent(i) && i.topic?.action === action,
       )?.topic
       const offset = previous ? (previous.variant?.index ?? 1) % variants.length : 0
       topic.variant = { index: offset + 1, total: variants.length }
