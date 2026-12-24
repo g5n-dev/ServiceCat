@@ -110,16 +110,22 @@ test(
       const exporter = createOtel(url, 1000, ratio)
       const s = createSampler(true, traffic, exporter, 1000)
       try {
+        const at = Date.now() - 100
         s.committed(
           [
-            event('asr.completed', {
-              latencyMs: 27,
-              queueMs: 2,
-              text: 'sensitive-voice',
-              audio: 'private-audio',
-            }),
-            event('planning.ready', { planMs: 4, input: 'tenant-specific-input' }),
-            event('sim.downlink', { latencyMs: 170 }),
+            {
+              ...event('asr.completed', {
+                latencyMs: 27,
+                queueMs: 2,
+                text: 'sensitive-voice',
+                audio: 'private-audio',
+              }),
+              time: at,
+            },
+            { ...event('planning.ready', { planMs: 4, input: 'tenant-specific-input' }), time: at + 5 },
+            { ...event('sim.downlink', { latencyMs: 170 }), time: at + 70 },
+            { ...event('sim.downlink', { latencyMs: 18 }), sessionId: 'other-session' },
+            { ...event('sim.downlink', { latencyMs: 20 }), tenantId: 'other-tenant' },
           ],
           2,
         )
@@ -133,23 +139,43 @@ test(
       const all = posts.map((r) => r.body).join('')
       assert.doesNotMatch(
         all,
-        /sensitive-voice|private-audio|tenant-specific-input|confidential|private-session|private-trace/,
+        /sensitive-voice|private-audio|tenant-specific-input|confidential|private-session|private-trace|other-session|other-tenant/,
       )
       assert.match(all, /servicecat.stage.duration/)
       assert.match(all, /servicecat.voice.transfer/)
-      const spans = posts
+      type WireSpan = {
+        name: string
+        traceId: string
+        spanId: string
+        parentSpanId?: string
+        startTimeUnixNano: string
+        endTimeUnixNano: string
+      }
+      const spans: WireSpan[] = posts
         .filter((p) => p.url === '/v1/traces')
         .flatMap((p) =>
-          JSON.parse(p.body).resourceSpans.flatMap(
-            (x: { scopeSpans: { spans: { name: string; traceId: string }[] }[] }) =>
-              x.scopeSpans.flatMap((sc) => sc.spans),
+          JSON.parse(p.body).resourceSpans.flatMap((x: { scopeSpans: { spans: WireSpan[] }[] }) =>
+            x.scopeSpans.flatMap((sc) => sc.spans),
           ),
         )
       if (!ratio) assert.equal(spans.length, 0)
       else {
         assert.ok(spans.some((s) => s.name === 'servicecat.tvoice'))
         assert.ok(spans.some((s) => s.name === 'servicecat.asr'))
-        assert.equal(new Set(spans.map((s) => s.traceId)).size, 1)
+        const byName = (name: string) => spans.find((s) => s.name === 'servicecat.' + name)!
+        const queue = byName('asrQueue'),
+          asr = byName('asr')
+        assert.equal(queue.endTimeUnixNano, asr.startTimeUnixNano)
+        assert.equal(BigInt(asr.endTimeUnixNano) - BigInt(queue.startTimeUnixNano), 29000000n)
+        assert.equal(new Set(spans.map((s) => s.traceId)).size, 3)
+        const turn = spans.filter((s) => s.traceId === asr.traceId)
+        assert.equal(turn.length, 5)
+        const root = turn.find((s) => s.name === 'servicecat.turn')!
+        for (const child of turn.filter((s) => s !== root)) {
+          assert.equal(child.parentSpanId, root.spanId)
+          assert.ok(BigInt(root.startTimeUnixNano) <= BigInt(child.startTimeUnixNano))
+          assert.ok(BigInt(root.endTimeUnixNano) >= BigInt(child.endTimeUnixNano))
+        }
       }
     }
   },

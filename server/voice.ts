@@ -24,7 +24,12 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
         return
       }
       return wss.handleUpgrade(request, socket, head, (socket) =>
-        connect(socket, schedule, request.headers['x-servicecat-media'] === 'flow-v1'),
+        connect(
+          socket,
+          schedule,
+          request.headers['x-servicecat-media'] === 'flow-v1',
+          request.headers['x-servicecat-audio'] === 'pcm24-v1',
+        ),
       )
     }
     const match = /^(?:\/t\/([a-z0-9-]+))?\/api\/(?:client\/)?voice\/([a-z0-9-]+)$/i.exec(url.pathname)
@@ -90,9 +95,13 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
       let speculative: AbortController | undefined
       let config = store.state.interruption
       function log(type: string, data: Record<string, unknown> = {}) {
-        if (check()) {
-          store.emit(type, s!.id, data)
-          store.save()
+        if (!check()) return
+        // Audio diagnostics never modify the conversation. A rejected write
+        // must roll back its provisional trace and close only this voice link.
+        try {
+          store.appendEvent(type, s!.id, data)
+        } catch {
+          fail()
         }
       }
       function send(type: string, text = '', speechId?: string) {

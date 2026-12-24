@@ -68,14 +68,18 @@ export function createSampler(
       return 'error'
     }
   }
-  function duration(phase: Phase, value: unknown, e?: EventRecord) {
+  function duration(phase: Phase, value: unknown, e?: EventRecord, end = e?.time) {
     if (closed || typeof value !== 'number' || !Number.isFinite(value) || value < 0) return
     let values = stages.get(phase)
     if (!values) stages.set(phase, (values = new Observations()))
     values.add(value)
     if (exporter && !fault) {
       try {
-        exporter.duration(phase, value, e?.time ?? Date.now(), e?.traceId)
+        // One OTLP sink can be shared by all workspaces. Scope the local
+        // correlation key without turning any of its parts into OTLP attributes.
+        const key =
+          exporter.ratio && e?.traceId ? JSON.stringify([e.tenantId, e.sessionId, e.traceId]) : undefined
+        exporter.duration(phase, value, end ?? Date.now(), key)
       } catch {
         fault = true
       }
@@ -88,10 +92,18 @@ export function createSampler(
       if (d.sandbox === true) continue
       if (e.type.endsWith('.failed') || e.type === 'execution.uncertain') ++failures
       switch (e.type) {
-        case 'asr.completed':
-          duration('asrQueue', d.queueMs, e)
-          duration('asr', d.latencyMs, e)
+        case 'asr.completed': {
+          // The completion event carries both durations. Waiting finished
+          // when recognition started, not when its response arrived.
+          const recognition = d.latencyMs
+          const start =
+            typeof recognition === 'number' && Number.isFinite(recognition) && recognition >= 0
+              ? e.time - recognition
+              : e.time
+          duration('asrQueue', d.queueMs, e, start)
+          duration('asr', recognition, e)
           break
+        }
         case 'planning.ready':
           duration('planning', d.planMs, e)
           break

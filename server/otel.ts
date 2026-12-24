@@ -1,16 +1,59 @@
 // Optional: only imported when the deployment explicitly enables outbound OTLP.
-import { ROOT_CONTEXT, trace, type Span } from '@opentelemetry/api'
+import { ROOT_CONTEXT, trace, type HrTime, type Span } from '@opentelemetry/api'
 import { resourceFromAttributes } from '@opentelemetry/resources'
 import { MeterProvider, PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics'
 import {
   BatchSpanProcessor,
   ParentBasedSampler,
+  type ReadableSpan,
   TraceIdRatioBasedSampler,
   TracerProvider,
 } from '@opentelemetry/sdk-trace'
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http'
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
 import type { Exporter } from './performance.ts'
+
+function earlier(a: HrTime, b: HrTime) {
+  return a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])
+}
+
+// Some late events (notably time to first audio) describe work that began
+// before the first observed stage. Keep only one timestamp per active sampled
+// turn, and project an immutable ReadableSpan when the SDK closes its root.
+class TurnBatch extends BatchSpanProcessor {
+  private readonly earliest = new Map<string, HrTime>()
+  override onEnd(span: ReadableSpan) {
+    const context = span.spanContext()
+    const id = context.traceId
+    const first = this.earliest.get(id)
+    if (span.parentSpanContext) {
+      if (!first || earlier(span.startTime, first)) this.earliest.set(id, span.startTime)
+      return super.onEnd(span)
+    }
+    this.earliest.delete(id)
+    if (!first || !earlier(first, span.startTime)) return super.onEnd(span)
+    const [sec, ns] = span.endTime
+    const borrow = ns < first[1] ? 1 : 0
+    super.onEnd({
+      name: span.name,
+      kind: span.kind,
+      spanContext: () => context,
+      startTime: first,
+      endTime: span.endTime,
+      duration: [sec - first[0] - borrow, ns - first[1] + borrow * 1e9],
+      status: span.status,
+      attributes: span.attributes,
+      links: span.links,
+      events: span.events,
+      ended: span.ended,
+      resource: span.resource,
+      instrumentationScope: span.instrumentationScope,
+      droppedAttributesCount: span.droppedAttributesCount,
+      droppedEventsCount: span.droppedEventsCount,
+      droppedLinksCount: span.droppedLinksCount,
+    })
+  }
+}
 
 export function createOtel(base: string, intervalMs: number, ratio: number): Exporter {
   const url = URL.parse(base)
@@ -62,7 +105,7 @@ export function createOtel(base: string, intervalMs: number, ratio: number): Exp
     resource,
     sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(ratio) }),
     spanProcessors: [
-      new BatchSpanProcessor({
+      new TurnBatch({
         exporter: new Traces({ url: endpoint + '/v1/traces', timeoutMillis }),
         scheduledDelayMillis: intervalMs,
         maxQueueSize: 1024,
