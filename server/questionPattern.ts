@@ -61,6 +61,16 @@ export function questionPattern(text: string): string | undefined {
   s = s.replace(/(?:谢谢您?|多谢|\bthanks?|\bthank you)$/, '').trim()
   if (s.startsWith('请') && actionPrefix.test(s.slice(1))) s = s.slice(1)
   s = s.replace(/^(?:查询|查看|查)(?:一下|下)?(?=我的订单|订单|物流|快递|运单)/, '查询')
+  // Restrict inversion to complete, unqualified questions. Extra terms can
+  // change the subject (invoice headers), time window, or polarity.
+  const invoice =
+    /^(?:发票(?:怎么|怎样|如何)(开具?|下载|申请)|(?:怎么|怎样|如何)(开具?|下载|申请)发票|(?:怎么|怎样|如何)开票)$/.exec(
+      s,
+    )
+  if (invoice) {
+    const verb = invoice[1] || invoice[2] || '开'
+    return verb.startsWith('开') ? '如何开发票' : '如何' + verb + '发票'
+  }
   if (s.length < 2 || s.length > 72 || referenceOnly.test(s)) return
   const key = speechKey(s)
   if (chatter.test(key) || shortReplies.has(key)) return

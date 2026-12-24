@@ -32,6 +32,8 @@ import { createGateway } from './gateway.ts'
 import { qualityRoutes } from './quality.ts'
 import { qualityAutomation } from './qualityAutomation.ts'
 import { intentDiscovery } from './intentDiscovery.ts'
+import { frequencyQuery, frequencyReport } from './frequency.ts'
+import { prepareQuestions } from './frequencyFacts.ts'
 import type { Generate } from '../models.ts'
 import { configuration, check, id, parsePolicy } from './config.ts'
 import type { Session, State } from '../shared.ts'
@@ -386,6 +388,16 @@ export function createWorkspace({
   api.use('/training', training.router)
   api.use('/quality/automation', automation.router)
   api.use('/quality/discovery', discovery.router)
+  api.post('/quality/frequency', async (req, res) => {
+    const query = frequencyQuery.parse(req.body)
+    const at = Date.now()
+    await prepareQuestions(state.sessions, query, at, () => res.destroyed)
+    if (res.destroyed) return
+    const current = auth.identify(req)
+    if (!current || current.id !== res.locals.user.id || !permit(current, req, store.getSession))
+      return res.status(403).json({ error: '没有此操作的权限' })
+    res.json(frequencyReport(state, query, at))
+  })
   api.use(
     '/quality',
     qualityRoutes(store, (x) => parsePolicy(state, x), generate, knowledge.search),

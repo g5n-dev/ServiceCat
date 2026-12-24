@@ -67,7 +67,7 @@ test('问题标签过滤编号、联系方式和敏感输入，问法没有附�
     '如何开票，ghjeaB-JHELWopK-dxaz',
     '如何开票，qtklexallphabetsandletters',
   ])
-    assert.equal(questionPattern(text), '如何开票', text)
+    assert.equal(questionPattern(text), '如何开发票', text)
   for (const text of [
     '我是客服，姓名：李小月',
     '住在白云路八号',
@@ -88,4 +88,11 @@ test('问题标签过滤编号、联系方式和敏感输入，问法没有附�
     '...',
   ])
     assert.equal(questionPattern(text), undefined, text)
+})
+
+test('同一开票问句允许倒装，申请、下载、否定和抬头保留独立主题', () => {
+  for (const text of ['如何开票', '发票怎么开', '怎么开发票', '发票如何开具'])
+    assert.equal(questionPattern(text), '如何开发票')
+  for (const text of ['如何申请发票', '怎么下载发票', '发票抬头怎么开', '不要开发票', '怎么开发票给公司'])
+    assert.notEqual(questionPattern(text), '如何开发票')
 })
