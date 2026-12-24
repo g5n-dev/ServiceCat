@@ -276,7 +276,12 @@ test('数据管理收拢会话，策略中的打断和虚拟形象设置可直�
   await page.locator('.nav-back').click()
   await active(page, '实时会话', '会话对比')
   await expand(page, '语音交互')
-  await expect(menu(page).locator('#menu-voice button')).toHaveText(['实时语音', '电话仿真', '虚拟形象体验'])
+  await expect(menu(page).locator('#menu-voice button')).toHaveText([
+    '实时语音',
+    '电话仿真',
+    'SIM 终端',
+    '虚拟形象体验',
+  ])
 })
 
 test('虚拟形象按智能体保存并同步两端，预览不触发收音、建会或播报请求，过期草稿不可覆盖', async ({

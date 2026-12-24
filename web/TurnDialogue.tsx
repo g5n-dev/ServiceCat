@@ -1,24 +1,25 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { settled } from '../turnSignals'
+import { GitFork } from 'lucide-react'
+import { TurnProbe } from './TurnProbe'
 import {
   ArrowUpRight,
   Clock3,
   FileText,
-  FlaskConical,
   MessageSquareText,
   SlidersHorizontal,
   SquarePen,
   Tags,
-  X,
 } from 'lucide-react'
-import type { Intent } from '../shared'
 import { turnKey } from '../ruleCases'
 import type { Turn } from '../turns'
 import { caseCauses, caseStatuses } from '../badcases'
-import { turnTimings, duration, intentName, messageText, ordered } from './turnView'
+import { turnTimings, duration, messageText } from './turnView'
 import { useT } from './i18n'
-import { api, Avatar, format, stamp, navigateHash, Status, type PageProps } from './ui'
+import { Avatar, format, stamp, navigateHash, type PageProps } from './ui'
 import { seedVisitState } from './navigation'
 
+const ForkTurn = lazy(() => import('./ForkTurn'))
 type Props = Pick<PageProps, 'go' | 'state'> & {
   turn: Turn
   mark: () => void
@@ -28,6 +29,7 @@ type Props = Pick<PageProps, 'go' | 'state'> & {
 }
 export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }: Props) {
   const tr = useT()
+  const [fork, showFork] = useState(false)
   const received = t.events.find((e) => e.type === 'message.received' || e.type === 'message.user')
   const metrics = turnTimings(t)
   const versions = [
@@ -36,27 +38,6 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
   ] as const
   const agent = state.agents.find((a) => a.id === t.session.agentId)
   const issue = t.issue
-  const [trial, result] = useState<Intent[]>()
-  const [loading, wait] = useState(false)
-  const [error, fail] = useState('')
-  const fingerprint = (items: Intent[]) => items.map((i) => i.type).join(' → ')
-  async function preview() {
-    wait(true)
-    fail('')
-    try {
-      const data = await api<{ intents: Intent[] }>(
-        '/preview',
-        { text: t.input.text, agentId: t.session.agentId },
-        'POST',
-        AbortSignal.timeout(10000),
-      )
-      result(data.intents)
-    } catch (e) {
-      fail(e instanceof Error ? e.message : '操作失败，请稍后重试。')
-    } finally {
-      wait(false)
-    }
-  }
   function tune() {
     const scene = t.intents.some((i) => i.status === 'blocked')
       ? 'blocked'
@@ -153,6 +134,12 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
       </div>
       {!editing && (
         <div className="td-tools">
+          {agent?.enabled && settled(t) && (
+            <button className="btn sm" aria-expanded={fork} onClick={() => showFork(!fork)}>
+              <GitFork size={14} />
+              {tr('分支调试')}
+            </button>
+          )}
           {t.input.text.trim() && (
             <button
               className="btn sm"
@@ -179,17 +166,6 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
               {tr('本体标签')}
             </button>
           )}
-          {agent && t.input.text && !issue && (
-            <button
-              className="btn sm"
-              disabled={loading}
-              onClick={preview}
-              title={tr('只用本轮原话试跑当前规则，不调用模型或业务接口。')}
-            >
-              <FlaskConical size={13} />
-              {tr('试跑当前规则')}
-            </button>
-          )}
           {agent && (
             <button className="btn sm" data-anchor="tune" onClick={tune}>
               <SlidersHorizontal size={13} />
@@ -205,33 +181,12 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
           )}
         </div>
       )}
-      {error && <small role="alert">{tr(error)}</small>}
-      {trial && !issue && (
-        <section className="td-case td-trial" aria-live="polite">
-          <div className="td-heading">
-            <h3>{tr('本轮原话试跑')}</h3>
-            <button className="icon-btn" onClick={() => result(undefined)} aria-label={tr('收起试跑结果')}>
-              <X size={15} />
-            </button>
-          </div>
-          <small>
-            {tr('原始意图')} · {fingerprint(ordered(t)) || '—'}
-          </small>
-          {trial.map((intent, index) => (
-            <div className="td-trial-row" key={intent.id}>
-              <b>
-                {index + 1}. {intentName(state, intent)}
-              </b>
-              <Status value={intent.status} />
-              {intent.reason && <small>{intent.reason.split(' · ').map(tr).join(' · ')}</small>}
-            </div>
-          ))}
-          <small>
-            {tr(fingerprint(trial) === fingerprint(ordered(t)) ? '意图顺序一致' : '意图顺序有变化')} ·{' '}
-            {tr('未带入前文，未执行业务')}
-          </small>
-        </section>
+      {!editing && fork && (
+        <Suspense fallback={<small>{tr('正在加载')}</small>}>
+          <ForkTurn turn={t} state={state} go={go} />
+        </Suspense>
       )}
+      {!editing && <TurnProbe turn={t} state={state} />}
       {issue && (
         <section className="td-case">
           <div className="td-heading">

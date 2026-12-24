@@ -343,3 +343,34 @@
   color: var(--orange);
   font-weight: 700;
 }
+.ta-batch,
+.ta-trace {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.ta-batch {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--tint);
+  margin-bottom: 14px;
+  color: var(--accent);
+}
+.ta-batch progress {
+  flex: 1;
+  min-width: 60px;
+  max-width: 100%;
+  accent-color: var(--accent);
+  height: 8px;
+}
+.ta-trace {
+  color: var(--secondary);
+}
+.ta-trace strong {
+  color: var(--accent);
+}
+.ta-trace span {
+  overflow-wrap: anywhere;
+}

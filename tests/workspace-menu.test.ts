@@ -96,6 +96,7 @@ test('平台标识不能代替管理员权限，管理入口与手输地址使�
     { page: 'settings' },
     ...['accounts', 'workspace', 'audit'].map((sub) => ({ page: 'settings' as const, sub })),
     { page: 'models', sub: 'connect' },
+    { page: 'voice', sub: 'devices' },
     { page: 'capabilities', sub: 'connections' },
   ]
   for (const access of [operator, { admin: false, platform: true }, tenantAdmin, platformAdmin]) {

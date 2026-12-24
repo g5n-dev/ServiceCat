@@ -23,6 +23,9 @@ import {
   type TrainingSource,
   type TrainingRef,
 } from '../training'
+import { settled, downlink } from '../turnSignals'
+import { TurnProbe } from './TurnProbe'
+import { duration, ordered, intentName } from './turnView'
 import { TrainingFields } from './TrainingFields'
 import { TrainingLibrary } from './TrainingLibrary'
 import {
@@ -36,7 +39,7 @@ import {
   sourceOf,
   sourceScope,
 } from './trainingDraft'
-import { api, Modal, toast, type PageProps } from './ui'
+import { api, Modal, toast, Status, type PageProps } from './ui'
 import { currentDraft, useVisitState } from './navigation'
 import { useT } from './i18n'
 import './training-desk.css'
@@ -108,18 +111,12 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
   const form = useRef<HTMLFormElement>(null)
   const [key, reset] = useState(0)
   const turns = useMemo(
-    () =>
-      buildTurns({ sessions: state.sessions, tasks: [], events: [] }).filter(
-        (t) =>
-          t.input.text.trim() &&
-          !t.input.streaming &&
-          t.session.pendingReply?.turnId !== t.input.id &&
-          !t.responses.some((r) => r.streaming),
-      ),
-    [state.sessions],
+    () => buildTurns(state).filter((t) => !t.input.inherited && t.input.text.trim() && settled(t)),
+    [state.sessions, state.tasks, state.events, state.badCases],
   )
-  const resolve = (ref?: TrainingSource) =>
-    ref ? turns.find((t) => t.session.id === ref.sessionId && t.input.id === ref.messageId) : undefined
+  const index = useMemo(() => new Map(turns.map((t) => [t.session.id + '/' + t.input.id, t])), [turns])
+  const resolve = (ref?: TrainingSource) => (ref ? index.get(ref.sessionId + '/' + ref.messageId) : undefined)
+  const [queue] = useState(() => currentDraft<TrainingSource[]>('training.queue'))
   function empty(kind: TrainingKind, t?: Turn, text = ''): Draft {
     const prompt = t?.input.text.trim() || text
     return {
@@ -177,8 +174,26 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
   )
   const saved =
     source && !reward ? myRows.find((r) => sameSource(source, r.source) && r.kind === kind) : undefined
+  // Store references only. Re-resolve against the live tenant snapshot and
+  // skip removed, incomplete or already labeled rows across sessions.
+  const batch = useMemo(() => {
+    if (!queue || kind === 'trajectory') return
+    const done = new Set(
+      myRows
+        .filter((r) => r.kind === kind && r.source)
+        .map((r) => r.source!.sessionId + '/' + r.source!.messageId),
+    )
+    const items = queue.flatMap((ref) => resolve(ref) ?? [])
+    const at = turn ? items.indexOf(turn) : -1
+    if (at < 0) return
+    const pending = (t: Turn) => !done.has(t.session.id + '/' + t.input.id)
+    const remaining = items.filter(pending)
+    const next = items.find((t, i) => i > at && pending(t)) ?? remaining.find((t) => t !== turn)
+    return { total: items.length, done: items.length - remaining.length, next }
+  }, [queue, kind, turn, myRows, index])
   const next = useMemo(() => {
     if (!turn || kind === 'trajectory') return
+    if (batch) return batch.next
     const done = new Set(
       myRows
         .filter((r) => r.kind === kind && r.source?.sessionId === turn.session.id)
@@ -195,7 +210,7 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
         nearest = t
     }
     return nearest
-  }, [myRows, turns, kind, turn])
+  }, [myRows, turns, kind, turn, batch])
   const invalid =
     source && label.kind === 'trajectory' && !label.steps.length
       ? '轨迹过长、存在交错回复或尚未完成，请重新选择起始轮次。'
@@ -440,6 +455,29 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
               </button>
             </div>
             <p>{tr(help)}</p>
+            {batch && (
+              <div className="ta-batch">
+                <b>{tr('连续标注')}</b>
+                <progress aria-label={tr('本批进度')} value={batch.done} max={batch.total} />
+                <span>
+                  {batch.done} / {batch.total}
+                </span>
+                {batch.done === batch.total ? (
+                  <b>{tr('本批完成')}</b>
+                ) : (
+                  batch.next && (
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={busy}
+                      onClick={() => replace(() => setDraft(empty(kind, batch.next)))}
+                    >
+                      {tr('跳至下一条')}
+                    </button>
+                  )
+                )}
+              </div>
+            )}
             <fieldset className="ta-body" disabled={busy}>
               <div className="ta-row ta-between">
                 <label htmlFor="ta-prompt">
@@ -468,6 +506,34 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
                 value={prompt}
                 onChange={(e) => changePrompt(e.target.value)}
               />
+              {turn && !missing && (
+                <>
+                  <div className="ta-trace">
+                    <strong>
+                      {ordered(turn)
+                        .map((i) => intentName(state, i))
+                        .join(' → ') || tr('未匹配')}
+                    </strong>
+                    {turn.latency !== undefined && (
+                      <span>
+                        {tr('回复耗时')} {duration(turn.latency)}
+                      </span>
+                    )}
+                    {downlink(turn) !== undefined && <span>Tvoice {duration(downlink(turn))}</span>}
+                    {turn.jobs.length > 5 && (
+                      <span>
+                        {tr('任务')} · {turn.jobs.length}
+                      </span>
+                    )}
+                    {turn.jobs.slice(0, 5).map((j) => (
+                      <span key={j.id}>
+                        {j.capabilityId} <Status value={j.status} />
+                      </span>
+                    ))}
+                  </div>
+                  <TurnProbe key={turn.input.id} turn={turn} state={state} />
+                </>
+              )}
               {missing && (
                 <div role="alert" className="ta-error">
                   {tr('来源轮次不可用，请重新选择。')}

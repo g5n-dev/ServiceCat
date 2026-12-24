@@ -1,3 +1,4 @@
+import { TurnTools } from './TurnTools'
 import { useRef } from 'react'
 import { ArrowUpRight, ChevronRight, CornerDownRight, GitBranch, ListFilter, Route, X } from 'lucide-react'
 import type { Intent, EventRecord } from '../shared'
@@ -14,7 +15,7 @@ type Props = { turn: Turn; related: Turn[]; move: (to: Turn) => void } & Pick<Pa
 // Preserve all failures and manual decisions. Repeated speech fragments and
 // intermediate scheduling steps are available in the full timeline.
 const keyEvent = (e: EventRecord) =>
-  /^(message\.|interaction\.|runtime\.|audio\.speech\.started|asr\.completed|intent\.(recognized|corrected|stopped)|execution\.(dispatched|completed|cancelled|waiting_approval|approved|paused|uncertain)|model\.first_token|response\.|tts\.completed)/.test(
+  /^(planning\.|voice\.|sim\.|message\.|interaction\.|runtime\.|audio\.speech\.started|asr\.completed|intent\.(recognized|corrected|stopped)|execution\.(dispatched|completed|cancelled|waiting_approval|approved|paused|uncertain)|model\.first_token|response\.|tts\.completed)/.test(
     e.type,
   ) ||
   e.type.endsWith('.failed') ||
@@ -25,7 +26,14 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
   const timeline = useRef<HTMLDivElement>(null)
   const [scoped, scope] = useVisitState('turn.scope.' + turn.input.id, '')
   const [all, toggle] = useVisitState('turn.allEvents', false)
+  const [limit, more] = useVisitState('turn.eventLimit.' + turn.input.id, 60)
   const items = ordered(turn)
+  const byIntent = new Map<string, Turn['jobs']>()
+  for (const j of turn.jobs) {
+    const jobs = byIntent.get(j.intentId) ?? []
+    jobs.push(j)
+    byIntent.set(j.intentId, jobs)
+  }
   const positions = new Map(items.map((i, n) => [i.id, i.rank ?? n + 1]))
   const local = new Map(items.map((i) => [i.id, i]))
   const depth = new Map<string, number>()
@@ -78,6 +86,7 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
   }
   return (
     <>
+      <TurnTools turn={turn} state={state} go={go} />
       {!!items.length && (
         <section className="tm-sequence">
           <div className="td-heading">
@@ -93,9 +102,7 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
           <ol>
             {items.map((intent) => {
               const parent = intent.parentIntentId && local.get(intent.parentIntentId)
-              const jobs = turn.jobs
-                .filter((j) => j.intentId === intent.id)
-                .toSorted((a, b) => a.createdAt - b.createdAt)
+              const jobs = (byIntent.get(intent.id) ?? []).toSorted((a, b) => a.createdAt - b.createdAt)
               const name = intentName(state, intent)
               return (
                 <li
@@ -163,7 +170,12 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
                         <ArrowUpRight size={13} />
                       </button>
                     ))}
-                    {jobs.length > 1 && jobs.map((job) => jobButton(job, true))}
+                    {jobs.length > 1 && jobs.slice(0, 4).map((job) => jobButton(job, true))}
+                    {jobs.length > 4 && (
+                      <small>
+                        +{jobs.length - 4} · {tr('工具与预取')}
+                      </small>
+                    )}
                   </div>
                 </li>
               )
@@ -196,7 +208,7 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
           </button>
         )}
         <div className="tm-timeline">
-          {displayed.map((e) => {
+          {displayed.slice(0, limit).map((e) => {
             const delta = e.time - start
             const time = e.data.durationMs ?? e.data.latencyMs
             const item = local.get(owner(e) || '')
@@ -240,6 +252,11 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
               </button>
             )
           })}
+          {displayed.length > limit && (
+            <button className="btn sm" onClick={() => more(limit + 60)}>
+              {tr('加载更多')} · {displayed.length - limit}
+            </button>
+          )}
           {!displayed.length && (
             <p>
               {tr(

@@ -1,0 +1,470 @@
+import { useEffect, useState } from 'react'
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpRight,
+  AudioLines,
+  Cable,
+  Cloud,
+  Cpu,
+  PhoneCall,
+  PhoneOff,
+  RefreshCw,
+  RadioTower,
+} from 'lucide-react'
+import type { SimDevice } from '../sim'
+import { api, format, Modal, tenantPrefix, type PageProps } from './ui'
+import { useT } from './i18n'
+import './sim-devices.css'
+
+type Fleet = { devices: SimDevice[]; ready: boolean }
+const engines = { cascade: '级联', realtime: '端到端', parallel: '并行仲裁' }
+const disconnects: Record<string, string> = {
+  timeout: '连接超时',
+  protocol: '协议错误',
+  shutdown: '服务关闭',
+  storage: '存储异常',
+  disconnect: '连接断开',
+}
+const statuses = {
+  offline: '离线',
+  idle: '空闲',
+  ringing: '来电',
+  dialing: '拨号中',
+  answering: '接听中',
+  connected: '通话中',
+  ending: '挂断中',
+}
+const size = (n: number) =>
+  n >= 1048576 ? (n / 1048576).toFixed(2) + ' MiB' : (n / 1024).toFixed(1) + ' KiB'
+
+export default function SimDevices({ state, go }: PageProps) {
+  const tr = useT()
+  const [fleet, setFleet] = useState<Fleet>()
+  const [id, choose] = useState('')
+  const [error, fail] = useState('')
+  const [epoch, reload] = useState(0)
+  const [busy, lock] = useState(false)
+  const devices = fleet?.devices || []
+  const active = devices.find((d) => d.id === id) ?? devices[0]
+  const agent = state.agents.find((a) => a.id === active?.agentId)
+  const call = active?.sessionId ? state.sessions.find((s) => s.id === active.sessionId) : undefined
+  const utterance = call?.messages.findLast((m) => m.role === 'user')
+  const response = call?.messages.findLast((m) => m.role === 'assistant' || m.role === 'operator')
+  const [problem, warn] = useState('')
+  const refresh = () => reload((n) => n + 1)
+  useEffect(() => {
+    if (busy) return
+    const ctrl = new AbortController()
+    let timer: number
+    async function read() {
+      try {
+        const data = await api<Fleet>(
+          '/sim',
+          undefined,
+          'GET',
+          AbortSignal.any([ctrl.signal, AbortSignal.timeout(6000)]),
+        )
+        if (!ctrl.signal.aborted) {
+          setFleet(data)
+          fail('')
+        }
+      } catch (e) {
+        if (!ctrl.signal.aborted) fail((e as Error).message)
+      }
+      if (!ctrl.signal.aborted) timer = window.setTimeout(read, document.hidden ? 12000 : 2000)
+    }
+    void read()
+    return () => {
+      ctrl.abort()
+      clearTimeout(timer)
+    }
+  }, [epoch, busy])
+  async function command(payload: object) {
+    if (!active || busy || error) return
+    lock(true)
+    warn('')
+    try {
+      const result = await api<SimDevice>(
+        '/sim/' + encodeURIComponent(active.id),
+        payload,
+        'POST',
+        AbortSignal.timeout(10000),
+      )
+      setFleet((f) => f && { ...f, devices: f.devices.map((d) => (d.id === result.id ? result : d)) })
+    } catch (e) {
+      warn((e as Error).message)
+    } finally {
+      lock(false)
+    }
+  }
+  const online = devices.filter((d) => d.status !== 'offline').length
+  const connected = devices.filter((d) => d.status === 'connected').length
+  return (
+    <div className="page sd-page">
+      <header className="page-head">
+        <div>
+          <h1>{tr('SIM 终端')}</h1>
+          <p>{tr('管理蜂窝通话，查看网关与云端的双向音频。')}</p>
+        </div>
+        <div className="row">
+          <button className="btn" disabled={busy} onClick={refresh}>
+            <RefreshCw size={15} />
+            {tr('刷新')}
+          </button>
+          <button className="btn primary" onClick={() => go('trace', undefined, 'voice')}>
+            {tr('通话记录')}
+            <ArrowUpRight size={15} />
+          </button>
+        </div>
+      </header>
+      {error && (
+        <p role="alert" className="danger">
+          {tr('设备状态未更新')} · {tr(error)}
+        </p>
+      )}
+      {!fleet && !error && <p>{tr('正在加载')}</p>}
+      {fleet && (
+        <>
+          <section className="panel sd-path">
+            <div>
+              <Cloud />
+              <section>
+                <b>ServiceCat</b>
+                <small>{tr((active?.ready ?? fleet.ready) ? '语音模型已配置' : '待配置语音模型')}</small>
+              </section>
+            </div>
+            <span>WSS</span>
+            <div>
+              <Cpu />
+              <section>
+                <b>Linux {tr('网关')}</b>
+                <small>
+                  {tr('在线')} {online} / {devices.length}
+                </small>
+              </section>
+            </div>
+            <span>AT + ALSA</span>
+            <div>
+              <RadioTower />
+              <section>
+                <b>{tr('蜂窝网络')}</b>
+                <small>
+                  {tr('通话中')} {connected}
+                </small>
+              </section>
+            </div>
+          </section>
+          {!fleet.ready && active?.engine !== 'realtime' && (
+            <div className="sd-warning">
+              {tr('接打电话前请配置语音识别和语音合成。')}{' '}
+              <button className="tm-related" onClick={() => go('models', undefined, 'audio')}>
+                {tr('语音配置')} ↗
+              </button>
+            </div>
+          )}
+          {active && (
+            <section className="sd-columns">
+              <aside className="panel">
+                <h2>
+                  {tr('设备列表')} <small>{devices.length}</small>
+                </h2>
+                {devices.map((d) => (
+                  <button
+                    key={d.id}
+                    aria-pressed={active.id === d.id}
+                    disabled={busy}
+                    onClick={() => {
+                      choose(d.id)
+                      warn('')
+                    }}
+                  >
+                    <span>{d.id}</span>
+                    <small>{tr(statuses[d.status])}</small>
+                  </button>
+                ))}
+              </aside>
+              <div className="panel sd-station">
+                <div className="sd-heading">
+                  <h2>{active.id}</h2>
+                  <span className={'tag ' + (active.status === 'offline' ? '' : 'green')}>
+                    {tr(statuses[active.status])}
+                  </span>
+                  <small>
+                    {tr('智能体')} · {agent?.name ?? active.agentId} ·{' '}
+                    {tr(active.autoAnswer ? '自动接听' : '手动接听')}
+                  </small>
+                </div>
+                <div className="sd-pipeline">
+                  <strong>{tr(engines[active.engine])}</strong>
+                  {active.engine !== 'realtime' && <span>ASR → {tr('对话引擎')} → TTS</span>}
+                  {active.engine !== 'cascade' && (
+                    <span>{active.provider === 'dashscope' ? 'Qwen Omni Realtime' : 'OpenAI Realtime'}</span>
+                  )}
+                  {active.engine === 'parallel' && (
+                    <span>
+                      {tr('仲裁等待')} {active.arbitrationMs ?? 350} ms
+                    </span>
+                  )}
+                </div>
+                {!active.ready && active.engine !== 'cascade' && (
+                  <small>{tr('请核对端到端引擎的服务地址和密钥。')}</small>
+                )}
+                {['idle', 'offline'].includes(active.status) &&
+                  (active.engine === 'parallel' || (active.allowedEngines?.length ?? 0) > 1) && (
+                    <Engine
+                      key={active.id + ':' + active.engine + ':' + active.arbitrationMs}
+                      d={active}
+                      disabled={busy || !!error}
+                      apply={command}
+                    />
+                  )}
+                <div className="sd-traffic">
+                  <div>
+                    <ArrowUp size={16} />
+                    {tr('设备上行')} <b>{size(active.rxBytes)}</b>
+                  </div>
+                  <div>
+                    <ArrowDown size={16} />
+                    {tr('云端下行')} <b>{size(active.txBytes)}</b>
+                  </div>
+                </div>
+                {active.status === 'offline' && active.disconnectedAt && (
+                  <small>
+                    {tr(disconnects[active.disconnectReason || ''] || '连接断开')} ·{' '}
+                    {format(active.disconnectedAt)}
+                  </small>
+                )}
+                {!active.sessionId &&
+                  active.lastSessionId &&
+                  state.sessions.some((s) => s.id === active.lastSessionId) && (
+                    <button className="btn sm" onClick={() => go('sessions', active.lastSessionId)}>
+                      <AudioLines size={15} />
+                      {tr('上次通话')} ↗
+                    </button>
+                  )}
+                {!agent?.enabled && <p>{tr('请启用绑定的智能体。')}</p>}
+                <Controls
+                  device={active}
+                  key={active.id + ':' + active.status + ':' + active.callId}
+                  ready={active.ready}
+                  disabled={busy || !!error}
+                  run={(action, number) =>
+                    command(action === 'dial' ? { action, number } : { action, callId: active.callId })
+                  }
+                />
+                {problem && (
+                  <p className="danger" role="alert">
+                    {tr(problem)} · {tr('请先核对设备状态再重试。')}
+                  </p>
+                )}
+                {call && (
+                  <section className="sd-transcript">
+                    <div>
+                      <b>{tr('本机通话')}</b> <small>{call.name}</small>
+                    </div>
+                    {utterance && (
+                      <p>
+                        <b>{tr('客户')}</b>
+                        {utterance.text}
+                      </p>
+                    )}
+                    {response && (
+                      <p>
+                        <b>{tr(response.role === 'assistant' ? '智能体' : '坐席')}</b>
+                        {response.text}
+                      </p>
+                    )}
+                    {utterance?.caseInfo?.simDownlinkMs !== undefined && (
+                      <button className="btn sm" onClick={() => go('quality', utterance.id, 'metrics')}>
+                        Tvoice · {utterance.caseInfo.simDownlinkMs} ms ↗
+                      </button>
+                    )}
+                  </section>
+                )}
+                {active.sessionId && (
+                  <button className="btn sm" onClick={() => go('sessions', active.sessionId)}>
+                    <AudioLines size={15} />
+                    {tr('查看通话会话')} ↗
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+          <details className="panel sd-setup" open={!devices.length}>
+            <summary>
+              <Cable size={17} />
+              {tr('接入 Linux 网关')}
+            </summary>
+            <ol>
+              <li>
+                <b>{tr('注册设备')}</b>
+                <p>
+                  {tr(
+                    '在服务端通过 SERVICECAT_SIM_DEVICES 绑定租户、设备、智能体和独立令牌，按需设置可拨号码。',
+                  )}
+                </p>
+              </li>
+              <li>
+                <b>{tr('连接通话音频')}</b>
+                <p>{tr('在设备上配置 AT 串口和通话专用的 ALSA 录放设备，启动 sdk/sim 客户端。')}</p>
+              </li>
+              <li>
+                <b>{tr('核对连接')}</b>
+                <p>{tr('网关通过 WSS 连接云端。请替换为设备可达的 TLS 域名，空闲后用已授权的号码测试。')}</p>
+                <code>
+                  wss://{location.host}
+                  {tenantPrefix}/api/sim/{active?.id || '{deviceId}'}/stream
+                </code>
+              </li>
+            </ol>
+          </details>
+        </>
+      )}
+    </div>
+  )
+}
+type Action = (action: 'dial' | 'answer' | 'hangup', number?: string) => void
+function Controls({
+  device: d,
+  ready,
+  disabled,
+  run,
+}: {
+  device: SimDevice
+  ready: boolean
+  disabled: boolean
+  run: Action
+}) {
+  const tr = useT()
+  const [number, set] = useState('')
+  const [confirm, ask] = useState(false)
+  if (d.status === 'offline') return <p>{tr('等待网关连接')}</p>
+  if (d.status !== 'idle')
+    return (
+      <div className="row">
+        {d.status === 'ringing' && (
+          <button
+            className="btn primary"
+            disabled={disabled || !ready || !d.callId}
+            onClick={() => run('answer')}
+          >
+            <PhoneCall size={16} />
+            {tr('接听')}
+          </button>
+        )}
+        <button
+          className="btn danger"
+          disabled={disabled || !d.callId || d.status === 'ending'}
+          onClick={() => run('hangup')}
+        >
+          <PhoneOff size={16} />
+          {tr(d.status === 'ringing' ? '拒接' : '挂断')}
+        </button>
+      </div>
+    )
+  if (!d.canDial) return <p>{tr('仅接听，未配置可拨号码。')}</p>
+  return (
+    <div className="sd-dial">
+      <input
+        type="tel"
+        autoComplete="off"
+        aria-label={tr('被叫号码')}
+        placeholder={tr('已授权的号码（+国家码）')}
+        maxLength={16}
+        value={number}
+        onChange={(e) => set(e.target.value.trim())}
+      />
+      <button
+        className="btn primary"
+        disabled={!ready || disabled || !/^\+[1-9]\d{6,14}$/.test(number)}
+        onClick={() => ask(true)}
+      >
+        <PhoneCall size={15} />
+        {tr('拨号')}
+      </button>
+      {confirm && (
+        <Modal title={tr('确认拨打真实电话')} onClose={() => ask(false)}>
+          <p>
+            {d.id} → <b>{number}</b>
+          </p>
+          <p>{tr('将使用该设备的 SIM 卡呼出，可能产生运营商费用。')}</p>
+          <div className="sd-confirm">
+            <button className="btn" data-initial-focus onClick={() => ask(false)}>
+              {tr('取消')}
+            </button>
+            <button
+              className="btn primary"
+              disabled={disabled || !ready}
+              onClick={() => {
+                ask(false)
+                run('dial', number)
+                set('')
+              }}
+            >
+              {tr('确认拨号')}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+function Engine({ d, disabled, apply }: { d: SimDevice; disabled: boolean; apply: (v: object) => void }) {
+  const tr = useT()
+  const [engine, choose] = useState(d.engine)
+  const [ms, wait] = useState(String(d.arbitrationMs ?? 350))
+  return (
+    <details className="sd-engine">
+      <summary>{tr('调整语音路径')}</summary>
+      <div>
+        <label>
+          {tr('对话引擎')}
+          <select
+            value={engine}
+            disabled={disabled}
+            onChange={(e) => choose(e.target.value as SimDevice['engine'])}
+          >
+            {(d.allowedEngines ?? [d.engine]).map((v) => (
+              <option key={v} value={v}>
+                {tr(engines[v])}
+              </option>
+            ))}
+          </select>
+        </label>
+        {engine === 'parallel' && (
+          <label>
+            {tr('仲裁等待')} · ms
+            <input
+              type="number"
+              min={0}
+              max={2000}
+              step={1}
+              value={ms}
+              disabled={disabled}
+              onChange={(e) => wait(e.target.value)}
+            />
+          </label>
+        )}
+        <button
+          className="btn sm"
+          disabled={disabled || !ms || !Number.isInteger(+ms) || +ms < 0 || +ms > 2000}
+          onClick={() => apply({ action: 'configure', engine, arbitrationMs: +ms })}
+        >
+          {tr('应用到此终端')}
+        </button>
+      </div>
+      <small>
+        {tr(
+          engine === 'cascade'
+            ? '使用工作区语音识别、对话和语音合成。'
+            : engine === 'parallel'
+              ? '音频同时发送给两个引擎，只有一致的问候语可由端到端引擎回复。'
+              : '音频发送给端到端服务，此路径不执行业务工具。',
+        )}{' '}
+        {tr('重启后恢复部署配置。')}
+      </small>
+    </details>
+  )
+}

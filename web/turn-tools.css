@@ -1,0 +1,87 @@
+.tt-panel {
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.tt-panel code,
+.tt-reads code {
+  font: 11px var(--mono);
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+.tt-reads {
+  background: var(--soft);
+  border-radius: 9px;
+  padding: 5px 10px;
+  margin: 10px 0;
+  font-size: 12px;
+}
+.tt-reads > div,
+.tt-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  width: 100%;
+  padding-block: 7px;
+}
+.tt-reads > div + div,
+.tt-job {
+  border-top: 1px solid var(--line);
+}
+.tt-reads b,
+.tt-route {
+  color: var(--accent);
+}
+.tt-reads [data-state='discarded'] b,
+.tt-reads [data-state='stale'] b,
+.tt-reads [data-state='miss'] b {
+  color: var(--orange);
+}
+.tt-row {
+  padding: 10px 4px;
+}
+.tt-row:hover,
+.tt-row[aria-expanded='true'] {
+  background: var(--tint);
+}
+.tt-row code {
+  display: block;
+  margin-top: 2px;
+}
+.tt-data {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  padding: 12px 6px;
+}
+.tt-data > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.tt-data pre {
+  max-height: 230px;
+  margin: 0;
+  overflow: auto;
+  max-width: 100%;
+}
+.tt-route {
+  margin: 8px 0;
+  font-size: 12px;
+}
+@media (max-width: 580px) {
+  .tt-reads > div,
+  .tt-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+  .tt-reads small,
+  .tt-row small {
+    grid-column: 2/-1;
+  }
+  .tt-reads > div > span {
+    font-size: 11px;
+  }
+}

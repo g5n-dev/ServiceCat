@@ -161,6 +161,7 @@ export const channels: Record<Channel, string> = {
   chat: '网页聊天',
   voice: '实时语音',
   phone: '电话仿真',
+  sim: 'SIM 通话',
   avatar: '数字人仿真',
   wechat: '微信',
   webhook: 'Webhook',
@@ -169,6 +170,7 @@ export function ChannelIcon({ channel, size = 13 }: { channel: Channel; size?: n
   const Icon = {
     chat: Globe,
     phone: Phone,
+    sim: Phone,
     voice: Headphones,
     avatar: Contact,
     webhook: Webhook,

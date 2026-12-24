@@ -1,0 +1,258 @@
+.sd-page {
+  container: sim / inline-size;
+  overflow-wrap: anywhere;
+}
+.sd-page > * {
+  max-width: 1120px;
+  margin-inline: auto;
+}
+.sd-page small,
+.sd-setup p,
+.sd-station p {
+  color: var(--secondary);
+}
+.sd-path,
+.sd-station,
+.sd-setup,
+.sd-columns aside {
+  padding: clamp(16px, 2.1vw, 30px);
+  margin-bottom: 18px;
+}
+.sd-path {
+  display: grid;
+  grid-template-columns: auto 1fr auto 1fr auto;
+  align-items: center;
+  gap: 18px;
+  background: linear-gradient(107deg, var(--tint), var(--panel) 70%);
+}
+.sd-path div,
+.sd-heading,
+.sd-traffic > div,
+.sd-dial,
+.sd-confirm,
+.sd-setup summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sd-path div > svg {
+  color: var(--accent);
+  width: 40px;
+  height: 40px;
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 9px;
+  box-shadow: var(--shadow);
+}
+.sd-path small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+}
+.sd-path > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 11px var(--mono);
+  color: var(--secondary);
+}
+.sd-path > span:after,
+.sd-path > span:before {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--dim);
+}
+.sd-columns {
+  display: grid;
+  grid-template-columns: minmax(220px, 29%) minmax(0, 1fr);
+  gap: 16px;
+}
+.sd-columns aside {
+  padding: 12px;
+  max-height: 400px;
+  overflow: auto;
+}
+.sd-columns aside h2 {
+  padding: 6px 10px 12px;
+}
+.sd-columns aside button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  padding: 12px 10px;
+  border-radius: 8px;
+  text-align: left;
+}
+.sd-columns aside button:hover {
+  background: var(--soft);
+}
+.sd-columns aside small {
+  white-space: nowrap;
+  font-weight: 500;
+}
+.sd-columns aside button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 700;
+}
+.sd-station {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 20px;
+}
+.sd-heading {
+  flex-wrap: wrap;
+  width: 100%;
+}
+.sd-heading small {
+  margin-left: auto;
+}
+.sd-traffic {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+}
+.sd-traffic > div {
+  flex-wrap: wrap;
+  background: var(--soft);
+  padding: 16px;
+  border-radius: 10px;
+  gap: 8px;
+  color: var(--secondary);
+}
+.sd-traffic svg,
+.sd-setup svg {
+  color: var(--accent);
+}
+.sd-traffic b {
+  color: var(--text);
+  font: 600 15px var(--mono);
+  margin-left: auto;
+}
+.sd-dial {
+  width: 100%;
+}
+.sd-dial input {
+  flex: 1;
+  min-width: 0;
+}
+.sd-confirm {
+  justify-content: end;
+  margin-top: 24px;
+}
+.sd-setup summary {
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 700;
+}
+.sd-setup ol {
+  margin: 18px 0 0;
+  padding-left: 20px;
+}
+.sd-setup li + li {
+  margin-top: 16px;
+}
+.sd-setup p {
+  margin: 4px 0;
+}
+.sd-setup code {
+  display: inline-block;
+  background: var(--soft);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  max-width: 100%;
+}
+.sd-warning {
+  margin-bottom: 18px;
+  color: var(--orange);
+}
+@container sim (max-width:760px) {
+  .sd-path,
+  .sd-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .sd-path > span {
+    padding: 6px 0;
+    margin: 4px 0 4px 19px;
+    border-left: 1px dashed var(--dim);
+    padding-left: 12px;
+  }
+  .sd-path > span:before,
+  .sd-path > span:after {
+    display: none;
+  }
+  .sd-traffic > div {
+    display: grid;
+    padding: 10px;
+  }
+  .sd-traffic b {
+    margin-left: 0;
+    font-size: 13px;
+  }
+  .sd-columns aside {
+    max-height: 205px;
+  }
+}
+.sd-transcript {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+  padding-block: 14px;
+  border-block: 1px solid var(--line);
+  justify-items: start;
+}
+.sd-transcript p {
+  max-height: 100px;
+  overflow: auto;
+}
+.sd-transcript b {
+  margin-right: 8px;
+  color: var(--accent);
+}
+.sd-station p.danger {
+  color: var(--red);
+}
+.sd-pipeline {
+  display: flex;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.sd-pipeline strong {
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.sd-engine {
+  width: 100%;
+  font-size: 12px;
+}
+.sd-engine summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.sd-engine div {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+  flex-wrap: wrap;
+  margin-block: 10px;
+}
+.sd-engine label {
+  display: grid;
+  gap: 6px;
+  color: var(--secondary);
+  max-width: 100%;
+}
+.sd-engine input {
+  width: 115px;
+}

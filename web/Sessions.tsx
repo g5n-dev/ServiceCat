@@ -1,3 +1,5 @@
+import { ToolResult } from './ToolResult'
+import { PreparationLog } from './TurnTools'
 import { SessionPicker } from './SessionPicker'
 import { TopicDiagnosis } from './TopicControl'
 import { useWaitingReply } from './delivery'
@@ -155,6 +157,7 @@ export function IntentInfo({ session, state, go }: Pick<PageProps, 'go' | 'state
         </h3>
         {current && <Status value={current.status} />}
       </div>
+      {session.intents.at(-1)?.preloads && <PreparationLog {...session.intents.at(-1)!.preloads!} />}
       {current ? (
         <>
           {group.length > 1 && (
@@ -457,7 +460,13 @@ function Conversation({
         <div className="visitor">
           <div>
             <h2 className="ellipsis">{s.name}</h2>
-            {s.simulation?.sandbox && <span className="tag orange">{tr('沙盒')}</span>}
+            {s.fork ? (
+              <button className="tag orange" onClick={() => go('quality', s.fork!.messageId, 'metrics')}>
+                {tr('沙盒 · 原轮次')} ↗
+              </button>
+            ) : (
+              s.simulation?.sandbox && <span className="tag orange">{tr('沙盒')}</span>
+            )}
             <span className="live-status">
               <i className={'dot ' + s.status} />
               {tr(statuses[s.status])}
@@ -505,7 +514,7 @@ function Conversation({
               <Columns2 size={15} />
               {tr('对比会话')}
             </button>
-            {s.status !== 'ended' && (
+            {s.status !== 'ended' && s.channel !== 'sim' && (
               <button onClick={() => go('voice', s.id)}>
                 <AudioLines size={15} />
                 {tr('打开语音交互')}
@@ -630,7 +639,8 @@ function Conversation({
                     {user ? s.name : m.role === 'operator' ? state.settings.operator : assistant?.name}
                     {m.role === 'assistant' && <em>AI</em>}
                     <time>{stamp(m.createdAt)}</time>
-                    {user && (
+                    {m.inherited && <small>{tr('继承记录')}</small>}
+                    {user && !m.inherited && (
                       <span className="turn-links">
                         <button onClick={() => go('quality', m.id, 'metrics')}>{tr('查看轮次')}</button>
                         <button onClick={() => go('quality', 'm:' + s.id + ':' + m.id, 'cases')}>
@@ -712,7 +722,9 @@ function Conversation({
             </button>
           </div>
         ))}
-      {s.status === 'active' || human ? (
+      {s.channel === 'sim' && s.status === 'active' ? (
+        <div className="inactive">{tr('通话中，接管后可向此终端发送语音回复。')}</div>
+      ) : s.status === 'active' || human ? (
         <div className="composer">
           {entry.error && (
             <div role="alert" className="session-context send-error">
@@ -759,9 +771,11 @@ function Conversation({
             >
               <MessageSquareText size={17} />
             </button>
-            <button className="icon-btn" title={tr('进入语音交互')} onClick={() => go('voice', s.id)}>
-              <Mic size={17} />
-            </button>
+            {s.channel !== 'sim' && (
+              <button className="icon-btn" title={tr('进入语音交互')} onClick={() => go('voice', s.id)}>
+                <Mic size={17} />
+              </button>
+            )}
             <div className="space" />
             {pending && !last?.streaming && !list.some((m) => m.clientMessageId === entry.clientMessageId) ? (
               <span className="muted">{tr('正在发送…')}</span>
@@ -840,6 +854,7 @@ function Conversation({
         <Modal title={tr('能力调用')} onClose={() => view(undefined)}>
           <div className="form">
             <Json value={{ input: dialog.input, result: dialog.result, error: dialog.error }} />
+            {dialog.resultDeferred === true && <ToolResult id={dialog.id} />}
             <button className="btn" onClick={() => go('executions', dialog.id)}>
               {tr('查看业务操作')} <ExternalLink size={14} />
             </button>

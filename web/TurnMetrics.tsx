@@ -1,10 +1,16 @@
 import { DispatchDialog } from './DispatchDialog'
 import { RuleCases } from './RuleCases'
 import type { CaseScope } from '../ruleCases'
-import { Send, Tags } from 'lucide-react'
+import type { DashboardTurnScope } from '../dashboard'
 import { useMemo, useState } from 'react'
 import {
-  Activity,
+  Send,
+  Tags,
+  AudioLines,
+  Layers,
+  ListChecks,
+  PenLine,
+  X,
   CircleCheck,
   ChevronRight,
   Flag,
@@ -13,13 +19,15 @@ import {
   Search,
   SlidersHorizontal,
 } from 'lucide-react'
-import { buildTurns, percentile, problemTurn, turnStatus, type Turn } from '../turns'
+import { buildTurns, problemTurn, turnStatus, type Turn } from '../turns'
 import { useT } from './i18n'
 import { allTime, dateMatch, DateFields, PeriodFilter } from './DateFields'
 import { TurnDetail } from './TurnDetail'
 import { duration, intentName, ordered, phases, stage, messageText, unreviewed } from './turnView'
 import { channels, format, Modal, navigateHash, type PageProps } from './ui'
 import { seedVisitState, useVisitState, visit } from './navigation'
+import { turnSignals, signalPanels, diagnosticFilters, settled, downlink, type Panel } from '../turnSignals'
+import { sourceOf } from './trainingDraft'
 import './turns.css'
 
 const nested = (turn: Turn) => turn.intents.some((i) => i.parentIntentId)
@@ -43,12 +51,17 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
   const [selection, select] = useState<Turn[]>()
   const turns = useMemo(() => buildTurns(state), [state.sessions, state.events, state.tasks, state.badCases])
   const linked = useMemo(() => linkedIntents(turns), [turns])
+  const [snapshot, setSnapshot] = useVisitState<DashboardTurnScope | undefined>('turn.dashboard', undefined)
+  const sample = useMemo(() => snapshot && new Set(snapshot.ids), [snapshot])
   const [filter, set] = useVisitState('turn.filters', {
     q: '',
     agent: '',
     channel: '',
     view: 'all',
+    panel: (snapshot?.panel ?? 'overview') as Panel,
+    metric: String(snapshot?.metric ?? ''),
     demo: true,
+    sandbox: true,
     period: allTime,
   })
   const [count, more] = useVisitState('turn.count', 50)
@@ -64,9 +77,12 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
   const periodProps = { value: filter.period, change: (period: typeof allTime) => update({ period }) }
   const filtered = turns.filter(
     (t) =>
+      !t.input.inherited &&
+      (!sample || sample.has(t.input.id)) &&
       (!filter.agent || t.session.agentId === filter.agent) &&
       (!filter.channel || t.session.channel === filter.channel) &&
       (filter.demo || !t.session.demo) &&
+      (filter.sandbox || !t.session.simulation?.sandbox) &&
       inPeriod(t.input.createdAt) &&
       (!key ||
         [
@@ -78,24 +94,45 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
           ...t.intents.flatMap((i) => [i.type, i.id, i.ruleId, intentName(state, i)]),
         ].some((s) => s?.toLowerCase().includes(key))),
   )
-  const measured = filtered.filter((t) => t.latency !== undefined)
+  const signals = turnSignals(filtered, filter.panel)
+  const diagnostics = filter.panel === 'overview' ? diagnosticFilters(filtered) : []
+  const selected = [...signals, ...diagnostics].find((s) => s.label === filter.metric)
+  const scope = selected?.rows ?? filtered
+  const timing = selected && 'measure' in selected ? selected.measure : undefined
+  const column = timing
+    ? selected!.label.split(' P')[0]
+    : filter.panel === 'voice'
+      ? 'Tvoice'
+      : filter.panel === 'execution'
+        ? '规划耗时'
+        : '回复耗时'
+  const toggleMetric = (label: string) =>
+    update({ metric: filter.metric === label ? '' : label, view: 'all' })
   const groups = [
-    ['all', '全部轮次', filtered],
-    ['unreviewed', '未复核', filtered.filter(unreviewed)],
-    ['passed', '已通过', filtered.filter((t) => !!t.review && !t.issue)],
-    ['multi', '多意图', filtered.filter((t) => t.intents.length > 1)],
-    ['nested', '嵌套意图', filtered.filter(nested)],
-    ['linked', '跨轮衔接', filtered.filter((t) => t.intents.some((i) => linked.has(i.id)))],
-    ['problems', '需关注', filtered.filter(problemTurn)],
-    ['approval', '待审批', filtered.filter((t) => turnStatus(t) === '待审批')],
-    ['flag', '已收录', filtered.filter((t) => t.issue)],
+    ['all', '全部轮次', scope],
+    ['unreviewed', '未复核', scope.filter(unreviewed)],
+    ['passed', '已通过', scope.filter((t) => !!t.review && !t.issue)],
+    ['multi', '多意图', scope.filter((t) => t.intents.length > 1)],
+    ['nested', '嵌套意图', scope.filter(nested)],
+    ['linked', '跨轮衔接', scope.filter((t) => t.intents.some((i) => linked.has(i.id)))],
+    ['problems', '需关注', scope.filter(problemTurn)],
+    ['approval', '待审批', scope.filter((t) => turnStatus(t) === '待审批')],
+    ['flag', '已收录', scope.filter((t) => t.issue)],
   ] as const
-  const rows = groups.find(([k]) => k === filter.view)?.[2] || filtered
+  const rows = groups.find(([k]) => k === filter.view)?.[2] || scope
+  const batch = rows.filter((t) => settled(t) && t.input.text.trim())
+  function annotate() {
+    if (!batch.length) return
+    go('quality', undefined, 'training')
+    seedVisitState('training.queue', batch.map(sourceOf))
+    seedVisitState('training.source', sourceOf(batch[0]))
+  }
   // A detail opens a separate history entry. Carry the operator's filter
   // across without leaking the search text into URLs or browser history.
   const [fromList] = useVisitState('turn.fromList', false)
   function inspect(t: Turn) {
     go('quality', t.input.id, 'metrics')
+    if (snapshot) seedVisitState('turn.dashboard', snapshot)
     seedVisitState('turn.filters', filter)
     seedVisitState('turn.count', count)
     seedVisitState('turn.fromList', true)
@@ -135,9 +172,13 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
             <Flag size={15} />
             {tr('Badcase 管理')}
           </button>
-          <button className="btn primary" onClick={() => go('quality', undefined, 'policy')}>
+          <button className="btn" onClick={() => go('quality', undefined, 'policy')}>
             <SlidersHorizontal size={15} />
             {tr('策略对比评测')}
+          </button>
+          <button className="btn primary" onClick={annotate} disabled={!batch.length}>
+            <PenLine size={15} />
+            {tr('连续标注')} · {batch.length}
           </button>
         </div>
       </header>
@@ -181,39 +222,82 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
           <input type="checkbox" checked={filter.demo} onChange={(e) => update({ demo: e.target.checked })} />{' '}
           {tr('包含示例')}
         </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={filter.sandbox}
+            onChange={(e) => update({ sandbox: e.target.checked })}
+          />{' '}
+          {tr('包含沙盒')}
+        </label>
       </div>
       <DateFields {...periodProps} />
-      <div className="panel tm-summary">
-        {[
-          ['用户轮次', filtered.length],
-          ['回复耗时 P50', duration(percentile(measured, 0.5))],
-          ['回复耗时 P95', duration(percentile(measured, 0.95))],
-          ['策略拦截', filtered.filter((t) => t.intents.some((i) => i.status === 'blocked')).length],
-          [
-            '模型降级',
-            filtered.filter(
-              (t) => t.input.caseInfo?.model?.failed || t.events.some((e) => e.type === 'model.failed'),
-            ).length,
-          ],
-          [
-            '生成被打断',
-            filtered.filter(
-              (t) =>
-                t.input.caseInfo?.interrupted ||
-                t.events.some((e) => e.type === 'runtime.interrupted' && e.data.generation),
-            ).length,
-          ],
-        ].map(([label, value]) => (
-          <div key={label}>
-            <small>{tr(String(label))}</small>
-            <strong>{value}</strong>
+      <section className="panel tm-board">
+        <div className="tm-board-top">
+          <div>
+            {(['overview', 'voice', 'execution'] as const).map((key, i) => {
+              const Icon = [ListChecks, AudioLines, Layers][i]
+              return (
+                <button
+                  key={key}
+                  aria-pressed={filter.panel === key}
+                  onClick={() => update({ panel: key, metric: '', view: 'all' })}
+                >
+                  <Icon size={15} />
+                  {tr(signalPanels[key][0])}
+                </button>
+              )
+            })}
           </div>
-        ))}
-      </div>
-      <div className="tm-scope">
-        <Activity size={14} /> {tr('回复耗时从消息接收到生成结束，排除识别、合成和异步审批。有效样本')}{' '}
-        {measured.length} / {filtered.length}
-      </div>
+          <small>{tr('点击指标筛选轮次，耗时按降序排列')}</small>
+        </div>
+        <div className="tm-summary">
+          {signals.map(({ label, value, range, rows }) => (
+            <button
+              key={label}
+              disabled={!rows.length && label !== filter.metric}
+              aria-pressed={label === filter.metric}
+              onClick={() => toggleMetric(label)}
+            >
+              <small>{tr(label)}</small>
+              <strong>{value}</strong>
+              <small>{range || tr('轮次')}</small>
+            </button>
+          ))}
+        </div>
+        <div className="tm-scope">
+          <span>
+            {tr(signalPanels[filter.panel][1])}
+            {filter.panel === 'overview' && ' ' + signals[1].range}
+          </span>
+          {diagnostics.map(({ label, rows }) => (
+            <button
+              key={label}
+              aria-pressed={label === filter.metric}
+              onClick={() => toggleMetric(label)}
+              disabled={!rows.length && label !== filter.metric}
+            >
+              {tr(label)} <b>{rows.length}</b>
+            </button>
+          ))}
+        </div>
+      </section>
+      {sample && (
+        <button
+          className="tm-chip"
+          onClick={() => {
+            setSnapshot(undefined)
+            more(50)
+          }}
+        >
+          {tr('大盘样本')} · {sample.size} <X size={14} />
+        </button>
+      )}
+      {selected && (
+        <button className="tm-chip" onClick={() => toggleMetric(selected.label)}>
+          {tr(selected.label)} · {selected.rows.length} <X size={14} />
+        </button>
+      )}
       <section className="panel tm-table">
         <div className="tm-tabs">
           {groups.map(([k, label, items]) => (
@@ -223,7 +307,7 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
           ))}
         </div>
         <div className="tm-grid tm-head">
-          {['客户与轮序', '用户原话', '意图判定', '处理状态', '阶段记录', '回复耗时'].map((c) => (
+          {['客户与轮序', '用户原话', '意图判定', '处理状态', '阶段记录', column].map((c) => (
             <span key={c}>{tr(c)}</span>
           ))}
         </div>
@@ -236,6 +320,7 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
                 <b className="ellipsis">{t.session.name}</b>
                 <small>
                   {tr('轮次')} {t.ordinal} · {tr(channels[t.session.channel])} {t.session.demo && tr('示例')}
+                  {t.session.simulation?.sandbox && tr('沙盒')}
                 </small>
               </span>
               <span className="tm-col">
@@ -274,7 +359,17 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
                   <i key={v} data-stage={present.has(i) ? i : undefined} />
                 ))}
               </span>
-              <code>{duration(t.latency)}</code>
+              <code>
+                {duration(
+                  timing
+                    ? timing(t)
+                    : filter.panel === 'voice'
+                      ? downlink(t)
+                      : filter.panel === 'execution'
+                        ? t.input.caseInfo?.dispatch?.planMs
+                        : t.latency,
+                )}
+              </code>
               <ChevronRight size={15} />
             </button>
           )
@@ -286,7 +381,16 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
             <button
               className="btn sm"
               onClick={() =>
-                update({ agent: '', q: '', channel: '', view: 'all', period: allTime, demo: true })
+                update({
+                  agent: '',
+                  q: '',
+                  channel: '',
+                  view: 'all',
+                  metric: '',
+                  period: allTime,
+                  demo: true,
+                  sandbox: true,
+                })
               }
             >
               {tr('清除筛选')}

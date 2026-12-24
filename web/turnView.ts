@@ -1,3 +1,4 @@
+import { downlink } from '../turnSignals'
 import type { Turn } from '../turns'
 import type { Intent, State } from '../shared'
 import { navigateHash } from './navigation'
@@ -8,7 +9,7 @@ export const phases = ['识别', '意图', '策略', '工具', '模型', '回复
 export const stage = (type: string): number =>
   type.startsWith('asr.') || type.startsWith('audio.')
     ? 0
-    : type.startsWith('intent.')
+    : type.startsWith('intent.') || type.startsWith('planning.')
       ? 1
       : type.startsWith('policy.')
         ? 2
@@ -16,7 +17,7 @@ export const stage = (type: string): number =>
           ? 3
           : type.startsWith('model.')
             ? 4
-            : type.startsWith('tts.')
+            : type.startsWith('tts.') || type.startsWith('sim.')
               ? 6
               : 5
 
@@ -45,6 +46,8 @@ export function turnTimings(t: Turn) {
   }
   return [
     ['回复耗时', t.latency],
+    ['Tvoice', downlink(t)],
+    ['规划耗时', t.input.caseInfo?.dispatch?.planMs],
     ['识别耗时', asr?.data.latencyMs],
     ['识别排队', asr?.data.queueMs],
     ['模型首片', t.firstToken],

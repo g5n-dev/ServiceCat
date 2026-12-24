@@ -1,4 +1,12 @@
 export default {
+  包含沙盒: 'Include sandbox',
+  继承记录: 'Inherited',
+  连接超时: 'Connection timeout',
+  协议错误: 'Protocol error',
+  服务关闭: 'Service stopped',
+  存储异常: 'Storage error',
+  连接断开: 'Disconnected',
+  上次通话: 'Last call',
   // Device connections and live calls
   'SIM 终端': 'SIM devices',
   'SIM 通话': 'SIM call',

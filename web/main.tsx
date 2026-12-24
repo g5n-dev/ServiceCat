@@ -91,10 +91,50 @@ const QualityAutomation = lazy(() =>
   import('./QualityAutomation').then((x) => ({ default: x.QualityAutomation })),
 )
 const Challenges = lazy(() => import('./Challenges').then((x) => ({ default: x.Challenges })))
+const SimDevices = lazy(() => import('./SimDevices'))
 const TrainingDesk = lazy(() => import('./TrainingDesk'))
 const TurnMetrics = lazy(() => import('./TurnMetrics').then((x) => ({ default: x.TurnMetrics })))
 const SystemObservability = lazy(() => import('./SystemObservability'))
 const ABExperiment = lazy(() => import('./ABExperiment'))
+function resolveBody(page: Page, sub?: string) {
+  if (page === 'quality') {
+    switch (sub) {
+      case 'training':
+        return TrainingDesk
+      case 'challenges':
+      case 'annotations':
+        return Challenges
+      case 'cases':
+        return BadCases
+      case 'ab':
+        return ABExperiment
+      case 'policy':
+        return PolicyComparison
+      case 'automation':
+        return QualityAutomation
+      case 'metrics':
+        return TurnMetrics
+      default:
+        return PromptStudio
+    }
+  }
+  if (page === 'voice') {
+    if (sub === 'devices') return SimDevices
+    if (sub === 'interruptions') return Interruptions
+    return Voice
+  }
+  if (page === 'trace' && sub === 'system') return SystemObservability
+  if (page === 'evaluations' && sub === 'evidence') return Evidence
+  if (page === 'tenants') return Tenants
+  if (page === 'cards') return CardDesigner
+  if (page === 'knowledge') return Knowledge
+  if (page === 'models') return Models
+  if (page === 'sessions') return sub === 'compare' ? SessionCompare : Sessions
+  if (page === 'simulator') return Voice
+  if (['executions', 'evaluations', 'trace'].includes(page)) return Operations
+  if (['overview', 'insights', 'billing', 'settings'].includes(page)) return Admin
+  return Studio
+}
 const pages: Record<MenuPage, [string, LucideIcon]> = {
   overview: ['运营概览', LayoutDashboard],
   sessions: ['实时会话', Inbox],
@@ -328,48 +368,7 @@ function App({ user, state, logout, online, leaving }: Identity) {
     .filter((e) => e.type.endsWith('.failed'))
     .slice(-6)
     .reverse()
-  const Body =
-    page === 'trace' && sub === 'system'
-      ? SystemObservability
-      : page === 'evaluations' && sub === 'evidence'
-        ? Evidence
-        : page === 'quality'
-          ? sub === 'training'
-            ? TrainingDesk
-            : sub === 'challenges' || sub === 'annotations'
-              ? Challenges
-              : sub === 'cases'
-                ? BadCases
-                : sub === 'ab'
-                  ? ABExperiment
-                  : sub === 'policy'
-                    ? PolicyComparison
-                    : sub === 'automation'
-                      ? QualityAutomation
-                      : sub === 'metrics'
-                        ? TurnMetrics
-                        : PromptStudio
-          : page === 'tenants'
-            ? Tenants
-            : page === 'cards'
-              ? CardDesigner
-              : page === 'knowledge'
-                ? Knowledge
-                : page === 'voice' && sub === 'interruptions'
-                  ? Interruptions
-                  : page === 'models'
-                    ? Models
-                    : page === 'sessions'
-                      ? sub === 'compare'
-                        ? SessionCompare
-                        : Sessions
-                      : ['simulator', 'voice'].includes(page)
-                        ? Voice
-                        : ['executions', 'evaluations', 'trace'].includes(page)
-                          ? Operations
-                          : ['overview', 'insights', 'billing', 'settings'].includes(page)
-                            ? Admin
-                            : Studio
+  const Body = resolveBody(page, sub)
   const term = q.trim().toLowerCase()
   const sections = groups.flatMap((group) => group.items)
   const subResults = term

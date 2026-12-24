@@ -814,17 +814,6 @@ dialog.td-shell {
 .td-title small time {
   font-size: inherit;
 }
-.td-trial-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-.td-trial-row small {
-  flex-basis: 100%;
-  color: var(--orange);
-}
 .td-dialogue .td-tools .btn {
   padding-inline: 8px;
 }
@@ -835,4 +824,30 @@ dialog.td-shell {
   .td-title small time {
     display: block;
   }
+}
+.td-fork textarea {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+}
+.td-fork summary {
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+.td-fork,
+.td-fork details,
+.td-fork fieldset {
+  min-width: 0;
+  max-width: 100%;
+}
+.td-override {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.td-override input,
+.td-override select {
+  min-width: 0;
+  flex: 1 1 105px;
 }

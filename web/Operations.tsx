@@ -1,3 +1,4 @@
+import { ToolResult } from './ToolResult'
 import { isReadTransport } from '../capabilityRules.ts'
 import { ApprovalDag } from './ApprovalDag'
 import { ExplorationCard, ExplorationSettings, explorationKey } from './Exploration'
@@ -686,10 +687,10 @@ function TaskDetail({
       </div>
       <DetailHeading>{tr('输入参数')}</DetailHeading>
       <Json value={t.input} />
-      {t.result !== undefined && (
+      {(t.resultDeferred === true || t.result !== undefined) && (
         <>
           <DetailHeading>{tr('返回结果')}</DetailHeading>
-          <Json value={t.result} />
+          {t.resultDeferred === true ? <ToolResult id={t.id} /> : <Json value={t.result} />}
         </>
       )}
       {confirm && (
@@ -840,7 +841,9 @@ function Trace(props: PageProps) {
   const section = voice ? 'voice' : undefined
   const sessions = useMemo(
     () =>
-      voice ? state.sessions.filter((s) => ['voice', 'phone', 'avatar'].includes(s.channel)) : state.sessions,
+      voice
+        ? state.sessions.filter((s) => ['voice', 'phone', 'avatar', 'sim'].includes(s.channel))
+        : state.sessions,
     [state.sessions, voice],
   )
   const target = task?.sessionId || (direct ? direct.sessionId || 'workspace' : id)
@@ -936,7 +939,7 @@ function Trace(props: PageProps) {
           <h1>{voice ? tr('语音链路追踪') : tr('链路追踪')}</h1>
           <p>
             {voice
-              ? tr('查看实时语音、电话仿真和数字人的交互事件。')
+              ? tr('查看 SIM 通话、实时语音、电话仿真和数字人的交互事件。')
               : tr('按事件时间查看意图修订、策略命中、模型调用与执行结果。')}
           </p>
         </div>
@@ -1167,6 +1170,7 @@ function Trace(props: PageProps) {
                 {tr('事件数据')}
               </DetailHeading>
               <Json value={e.data} />
+              {e.data.resultDeferred === true && e.taskId && <ToolResult id={e.taskId} />}
               <div className="op-actions">
                 {e.sessionId && (
                   <>
