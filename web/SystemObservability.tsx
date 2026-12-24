@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowUpRight, Database } from 'lucide-react'
 import type { EvidenceIndex, EvidenceReport } from '../evidence'
 import { SystemApm } from './SystemApm'
+import { PerformancePanel } from './PerformancePanel'
 import { api, type PageProps } from './ui'
 import { useT } from './i18n'
 import { seedVisitState, useVisitState } from './navigation'
@@ -154,5 +155,15 @@ function ExternalCalls({ go }: Pick<PageProps, 'go'>) {
   )
 }
 export default function SystemObservability(props: PageProps) {
-  return <SystemApm {...props} external={<ExternalCalls go={props.go} />} />
+  return (
+    <SystemApm
+      {...props}
+      external={
+        <>
+          <PerformancePanel state={props.state} go={props.go} />
+          <ExternalCalls go={props.go} />
+        </>
+      }
+    />
+  )
 }
