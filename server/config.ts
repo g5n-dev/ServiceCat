@@ -3,6 +3,7 @@ export { check } from './check.ts'
 import { routeResult, validSequence } from '../routing.ts'
 import { guardDiscovery, retainedDiscoveryAssets } from './intentDiscovery.ts'
 import { additionalBadCases, type BadCase } from '../badcases.ts'
+import { topicVariantLimit, topicVariantError } from '../topic.ts'
 import { checkTopic } from './topic.ts'
 import { gated, rollbackRelease } from './release.ts'
 import { content, updateProfile } from './phrases.ts'
@@ -85,6 +86,16 @@ const clarification = z.strictObject({
   slots: promptLine,
   competing: promptLine,
 })
+const additionalReplies = z.array(z.string().trim().min(1).max(500)).max(topicVariantLimit - 1)
+const topicSettings = z.strictObject({
+  enabled: z.boolean(),
+  roots: z.array(id).max(100),
+  redirectAfter: z.int().min(1).max(10),
+  redirect: z.string().trim().max(500),
+  boundary: z.string().trim().max(500),
+  redirectVariants: additionalReplies.optional(),
+  boundaryVariants: additionalReplies.optional(),
+})
 const schemas = {
   agents: z.object({
     id,
@@ -101,16 +112,7 @@ const schemas = {
     flowId: text.optional(),
     capabilityIds: z.array(id),
     clarification: clarification.optional(),
-    topic: z
-      .object({
-        enabled: z.boolean(),
-        roots: z.array(id).max(100),
-        redirectAfter: z.int().min(1).max(10),
-        redirect: z.string().trim().max(500),
-        boundary: z.string().trim().max(500),
-      })
-      .strict()
-      .optional(),
+    topic: topicSettings.optional(),
     avatar: z.string().max(250).optional(),
   }),
   flows: flow,
@@ -168,6 +170,13 @@ function known(state: State, key: 'agents' | 'models' | 'flows' | 'capabilities'
 function references(state: State) {
   const chats = new Set(state.models.filter((model) => model.kind === 'chat').map((model) => model.id))
   for (const a of state.agents) {
+    // Restored versions bypass form parsing. Validate the merged group so
+    // an edit by a legacy client cannot duplicate an existing alternative.
+    if (a.topic && (a.topic.redirectVariants !== undefined || a.topic.boundaryVariants !== undefined)) {
+      const config = topicSettings.parse(a.topic)
+      const issue = topicVariantError(config)
+      if (issue) throw new Error(issue)
+    }
     checkTopic(a.topic, state.rules)
     if (a.clarification !== undefined) clarification.parse(a.clarification)
     check(!a.modelId || chats.has(a.modelId), '请检查智能体绑定的模型')
@@ -371,6 +380,12 @@ export function configuration(
       if ('prompt' in item && current && 'prompt' in current) {
         if (current.clarification && !item.clarification) item.clarification = current.clarification
         if (current.topic && !item.topic) item.topic = current.topic
+        else if (current.topic && item.topic) {
+          // Omission preserves stored choices. Send [] to return to one reply.
+          for (const key of ['boundaryVariants', 'redirectVariants'] as const) {
+            if (!item.topic[key] && current.topic[key]) item.topic[key] = current.topic[key]
+          }
+        }
         // A stale full form cannot undo a separate avatar edit, including a reset.
         // Keep explicit legacy avatar updates available to existing API clients.
         if (

@@ -4,6 +4,36 @@ export type TopicConfig = {
   redirectAfter: number
   redirect: string
   boundary: string
+  // The original fields remain the first choice for single-reply clients.
+  boundaryVariants?: string[]
+  redirectVariants?: string[]
+}
+
+export const topicVariantLimit = 8
+export type TopicAction = 'boundary' | 'redirect'
+export function topicVariants(config: TopicConfig, action: TopicAction): string[] {
+  return [config[action], ...(config[action === 'boundary' ? 'boundaryVariants' : 'redirectVariants'] ?? [])]
+}
+
+export function topicVariantKey(text: string) {
+  return text.trim().normalize('NFKC').replace(/\s+/gu, ' ')
+}
+
+export function topicVariantError(config: TopicConfig): string {
+  for (const action of ['boundary', 'redirect'] as const) {
+    const group = topicVariants(config, action)
+    if (group.length > topicVariantLimit) return '每组最多 8 条话术'
+    const seen = new Set<string>()
+    for (const value of group) {
+      const text = value.trim()
+      if (!text) return '话术不能为空'
+      if (text.length > 500) return '每条话术最多 500 字'
+      const key = topicVariantKey(text)
+      if (seen.has(key)) return '同组话术不能重复'
+      seen.add(key)
+    }
+  }
+  return ''
 }
 
 export type TopicDecision = {
@@ -13,6 +43,7 @@ export type TopicDecision = {
   action: 'allow' | 'filter' | 'boundary' | 'redirect'
   excluded: string[]
   next?: TopicNext
+  variant?: { index: number; total: number }
 }
 
 // Render only fixed questions. Never interpolate raw slot values, a previous
