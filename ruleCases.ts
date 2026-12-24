@@ -1,6 +1,7 @@
 import type { CaseTag, Ontology, OntologyNode } from './ontology.ts'
 import type { Turn } from './turns.ts'
 import { matchesTerm } from './intentTerms.ts'
+import { modelResult } from './modelEvents.ts'
 
 export type CaseKind = 'ontology' | 'intent' | 'capability' | 'prompt' | 'policy' | 'model'
 export type Citation = { source: 'platform' | 'tenant'; ref: string; liveRevision: string }
@@ -151,7 +152,7 @@ export function indexCases(turns: Turn[], graph?: Ontology) {
         add('prompt', e.data.promptVersion)
         add('policy', e.data.policyVersion)
       }
-      if (e.type === 'model.completed' || e.type === 'model.failed') add('model', e.data.modelId)
+      if (modelResult(e)) add('model', e.data.modelId)
     }
     if (!graph) continue
     for (const tag of confirmed.get(key) ?? []) direct.add(tag.nodeId)

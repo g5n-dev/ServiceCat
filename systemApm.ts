@@ -1,8 +1,9 @@
 import type { EventRecord } from './shared.ts'
+import { discardedModel, modelIdentity } from './modelEvents.ts'
 import { modelStats, ms } from './sessionApm.ts'
 import { tokenCounts, tokenScene, type TokenScene, type TokenCounts } from './usage.ts'
 
-export type CallState = 'success' | 'failed' | 'interrupted' | 'incomplete'
+export type CallState = 'success' | 'failed' | 'interrupted' | 'incomplete' | 'discarded'
 export type ModelCall = {
   event: EventRecord
   model: string
@@ -14,7 +15,7 @@ export type ModelCall = {
   first?: number
   usage?: TokenCounts
 }
-type Start = { event: EventRecord; first?: number }
+type Start = { event: EventRecord; first?: number; decision?: EventRecord }
 
 // Events are in commit order. A start or first token may be outside the
 // retained window. Never use elapsed event timestamps in place of model timing.
@@ -25,8 +26,7 @@ export function recentCalls(events: EventRecord[]) {
   let receipts = 0
   function add(status: CallState, start?: Start, end?: EventRecord) {
     const event = end ?? start!.event
-    const model = String(event.data.model || start?.event.data.model || '')
-    const modelId = String(event.data.modelId || start?.event.data.modelId || '')
+    const { model, modelId } = modelIdentity(start?.event, end, start?.decision)
     calls.push({
       event,
       model,
@@ -35,8 +35,8 @@ export function recentCalls(events: EventRecord[]) {
       status,
       scene: tokenScene(event),
       first: start?.first,
-      duration: ms(end?.data.durationMs),
-      usage: status === 'success' ? tokenCounts(event) : undefined,
+      duration: status === 'discarded' ? undefined : ms(end?.data.durationMs),
+      usage: status === 'success' || status === 'discarded' ? tokenCounts(event) : undefined,
     })
   }
   for (const event of events) {
@@ -58,12 +58,25 @@ export function recentCalls(events: EventRecord[]) {
       active.delete(key)
       continue
     }
-    if (!['model.started', 'model.first_token', 'model.completed', 'model.failed'].includes(type)) continue
+    if (
+      !['model.started', 'model.first_token', 'model.completed', 'model.failed', 'model.arbitrated'].includes(
+        type,
+      )
+    )
+      continue
+    if (discardedModel(event)) {
+      // Keep spend by actual model. Leave the generation and its first token
+      // available for the selected result or a subsequent interruption.
+      add('discarded', undefined, event)
+      continue
+    }
     const key = JSON.stringify([tenantId, sessionId, traceId])
     const jobs = active.get(key) ?? new Map<string, Start>()
     const id = intentId || ''
     const current = jobs.get(id)
-    if (type === 'model.started' || type === 'model.first_token') {
+    if (type === 'model.arbitrated') {
+      if (current) current.decision = event
+    } else if (type === 'model.started' || type === 'model.first_token') {
       if (type === 'model.started' && current) add('incomplete', current)
       const start: Start = type === 'model.first_token' && current ? current : { event }
       if (type === 'model.first_token') start.first ??= ms(data.durationMs)
@@ -87,8 +100,8 @@ function timings(calls: ModelCall[], field: 'duration' | 'first') {
 }
 
 export function callSummary(calls: ModelCall[]) {
-  const tokens = modelStats(calls.filter((c) => c.status === 'success').map((c) => c.event))
-  const counts = { success: 0, failed: 0, interrupted: 0, incomplete: 0 }
+  const tokens = modelStats(calls.filter((c) => c.usage).map((c) => c.event))
+  const counts = { success: 0, failed: 0, interrupted: 0, incomplete: 0, discarded: 0 }
   for (const c of calls) counts[c.status]++
   const resolved = counts.success + counts.failed
   return {

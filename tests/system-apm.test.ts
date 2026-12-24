@@ -22,6 +22,50 @@ function events() {
 const model = { modelId: 'm', model: 'service-1' }
 const standalone = { sessionId: '', intentId: undefined }
 
+test('并行回执保留实际候选的用量，不占用首字、延时样本和成功率', () => {
+  const event = events()
+  const start = event('model.started', { ...model, candidateCount: 3 })
+  const first = event('model.first_token', { durationMs: 70 })
+  const receipt = event('model.completed', {
+    modelId: 'unused',
+    routeDisposition: 'discarded',
+    durationMs: 15,
+    totalTokens: 12,
+  })
+  const decision = event('model.arbitrated', {
+    durationMs: 53,
+    candidates: [{ id: 'chosen', name: 'winner', status: 'selected' }],
+  })
+  const result = event('model.completed', { modelId: 'chosen', durationMs: 96, totalTokens: 4 })
+  const { calls } = recentCalls([start, first, receipt, decision, result])
+  assert.deepEqual(
+    calls.map((c) => [c.status, c.modelId, c.model, c.first, c.duration]),
+    [
+      ['success', 'chosen', 'winner', 70, 96],
+      ['discarded', 'unused', '', undefined, undefined],
+    ],
+  )
+  const report = callSummary(calls)
+  assert.equal(report.counts.success, 1)
+  assert.equal(report.counts.discarded, 1)
+  assert.equal(report.duration.n, 1)
+  assert.equal(report.duration.p50, 96)
+  assert.equal(report.tokens.total, 16)
+  assert.equal(callSummary([calls[1]]).successRate, null)
+  const interrupted = recentCalls([
+    start,
+    receipt,
+    decision,
+    first,
+    event('runtime.interrupted', { generation: true }),
+  ])
+  assert.equal(interrupted.calls.find((c) => c.status === 'interrupted')?.modelId, 'chosen')
+  assert.equal(callSummary(interrupted.calls).successRate, null)
+  const failed = recentCalls([start, receipt, event('model.failed', { modelId: 'other' })])
+  assert.equal(failed.calls[0].model, '')
+  assert.equal(callSummary(failed.calls).successRate, 0)
+})
+
 test('流式单次呼叫关联首字和终态，交错会话、分支、重试与同名配置互相独立', () => {
   const event = events()
   const calls = recentCalls([

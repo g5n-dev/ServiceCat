@@ -1,4 +1,5 @@
 import type { EventRecord } from '../shared.ts'
+import { discardedModel } from '../modelEvents.ts'
 import type { PerformanceSample, PerformanceReport, Phase, PhasePoint } from '../performanceSamples.ts'
 
 export type Traffic = Pick<
@@ -93,7 +94,7 @@ export function createSampler(
     duration('storage', ms)
     for (const e of events) {
       const d = e.data
-      if (d.sandbox === true) continue
+      if (d.sandbox === true || discardedModel(e)) continue
       if (e.type.endsWith('.failed') || e.type === 'execution.uncertain') ++failures
       switch (e.type) {
         case 'asr.completed': {

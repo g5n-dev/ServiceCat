@@ -1,7 +1,8 @@
-import { downlink } from '../turnSignals'
+import { downlink } from '../turnSignals.ts'
+import { discardedModel } from '../modelEvents.ts'
 import type { Turn } from '../turns'
 import type { Intent, State } from '../shared'
-import { navigateHash } from './navigation'
+import { navigateHash } from './navigation.ts'
 export const unreviewed = (t: Turn) => !t.issue && !t.review
 export const duration = (n?: number) => (n === undefined ? '—' : n + ' ms')
 export const messageText = (m: Turn['input']) => m.text || m.attachments?.map((a) => a.name).join('、') || '—'
@@ -41,7 +42,9 @@ export function jump(target: Turn) {
 export function turnTimings(t: Turn) {
   const asr = t.events.find((e) => e.type === 'asr.completed')
   const total = (type: string, field: string) => {
-    const events = t.events.filter((e) => e.type === type && typeof e.data[field] === 'number')
+    const events = t.events.filter(
+      (e) => e.type === type && !discardedModel(e) && typeof e.data[field] === 'number',
+    )
     return events.length ? events.reduce((n, e) => n + Number(e.data[field]), 0) : undefined
   }
   return [

@@ -161,6 +161,7 @@ test('按接收时的提示词和策略版本筛选，跨轮延迟结束、失�
   event('one', 'model.failed', { modelId: 'offline' })
   event('two', 'message.received', { messageId: 'again', promptVersion: 'p2', policyVersion: 'policy1' })
   event('two', 'model.started', { modelId: 'never-completed' })
+  event('two', 'model.completed', { modelId: 'unselected', routeDisposition: 'discarded' })
   event('two', 'model.completed', {
     modelId: 'fallback',
     promptVersion: 'not-from-input',

@@ -40,6 +40,9 @@ test('周期采样保留零值和长尾，排除沙盒并限制分位数样本�
       event('sim.downlink', { latencyMs: 999, sandbox: true }),
       event('sim.downlink', { latencyMs: -1 }),
       event('sim.interrupted', { waitMs: 2, stopMs: 1 }),
+      event('model.completed', { routeDisposition: 'discarded', durationMs: 35 }),
+      event('model.arbitrated', { durationMs: 45 }),
+      event('model.completed', { durationMs: 87 }),
       event('voice.failed', {}),
     ],
     0.6,
@@ -52,6 +55,8 @@ test('周期采样保留零值和长尾，排除沙盒并限制分位数样本�
   assert.equal(sample.values.http?.max, 1199)
   assert.equal(sample.values.http?.count, 1200)
   assert.equal(sample.values.localStop?.p95, 1)
+  assert.equal(sample.values.model?.count, 1)
+  assert.equal(sample.values.model?.p50, 87)
   assert.equal(sample.interruptions, 1)
   assert.equal(sample.failures, 1)
   assert.ok(sample.process!.rssBytes > 0)

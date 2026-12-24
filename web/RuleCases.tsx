@@ -13,6 +13,7 @@ import {
 } from '../ruleCases'
 import type { Ontology, OntologyNode } from '../ontology'
 import { turnStatus, type Turn } from '../turns'
+import { modelResult } from '../modelEvents'
 import { useT } from './i18n'
 import { api, format, Modal, type PageProps } from './ui'
 import { useVisitState, seedVisitState, visit } from './navigation'
@@ -332,7 +333,7 @@ export function RuleCases({ turns, scope, setScope, state, go }: Props) {
       '模型调用',
       (t) =>
         t.events
-          .filter((e) => e.type === 'model.completed' || e.type === 'model.failed')
+          .filter(modelResult)
           .map((e) => e.data.model || e.data.modelId)
           .join(' → ') ||
         t.input.caseInfo?.model?.name ||
