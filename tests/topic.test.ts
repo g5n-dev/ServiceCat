@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { test, type TestContext } from 'node:test'
 import { setImmediate as tick } from 'node:timers/promises'
 import type { Generate } from '../models.ts'
@@ -115,6 +116,98 @@ test('首次越界及偏离连续计数，partial 和附和不提交，不预取
   await send('查订单')
   assert.equal(last().entities.orderId, 'SC20260518')
   assert.equal(last().topic?.drift, 0)
+})
+
+test('边界和引导各自轮换，回到主题只重置偏离次数，预演和临时稿不占下一条', async (t) => {
+  const { state, agent, runtime, session, send, last, reply } = fixture(t, ['order.address'])
+  agent.topic!.boundaryVariants = ['继续{topic}。{next}']
+  agent.topic!.redirectVariants = ['先回来。{next}', '还需要办理{topic}吗？']
+  await send('修改地址')
+  await send('讲个故事')
+  assert.equal(reply(), '边界 修改地址')
+  assert.deepEqual(last().topic?.variant, { index: 1, total: 2 })
+  await send('今天天气呢')
+  assert.equal(reply(), '回到 修改地址')
+  assert.deepEqual(last().topic?.variant, { index: 1, total: 3 })
+  await send('SC20260519')
+  assert.equal(last().topic?.drift, 0)
+
+  for (const text of ['讲个故事', '讲个故事好吗']) {
+    const [preview] = planTurn(state, agent.id, text, session)
+    assert.equal(preview.reply, '继续修改地址。请提供新的收货地址。')
+    assert.deepEqual(runtime.partial(session.id, text)?.topic?.variant, { index: 2, total: 2 })
+  }
+  await send('讲个故事好吗')
+  assert.equal(reply(), '继续修改地址。请提供新的收货地址。')
+  assert.equal(last().topic?.next, 'address')
+  assert.deepEqual(last().topic?.variant, { index: 2, total: 2 })
+  await send('天气如何')
+  assert.equal(reply(), '先回来。请提供新的收货地址。')
+  assert.deepEqual(last().topic?.variant, { index: 2, total: 3 })
+  await send('最近有什么新闻')
+  assert.equal(reply(), '还需要办理修改地址吗？')
+  assert.equal('next' in last().topic!, false)
+  assert.deepEqual(last().topic?.variant, { index: 3, total: 3 })
+  await send('讲个故事')
+  assert.equal(reply(), '回到 修改地址')
+  assert.deepEqual(last().topic?.variant, { index: 1, total: 3 })
+  assert.equal(state.tasks.length, 0)
+})
+
+test('单条话术保持旧证据，增减备选后延续已用的序号', async (t) => {
+  const { agent, send, last, reply } = fixture(t, ['order.query'])
+  agent.topic!.redirectAfter = 1
+  await send('讲个故事')
+  assert.equal(reply(), '回到 订单查询')
+  assert.equal('variant' in last().topic!, false)
+  agent.topic!.redirectVariants = ['第二条', '第三条']
+  await send('天气如何')
+  assert.equal(reply(), '第二条')
+  assert.deepEqual(last().topic?.variant, { index: 2, total: 3 })
+  await send('讲个故事')
+  assert.equal(reply(), '第三条')
+  agent.topic!.redirectVariants = ['第二条']
+  await send('讲个故事')
+  assert.equal(reply(), '第二条')
+  assert.deepEqual(last().topic?.variant, { index: 2, total: 2 })
+})
+
+test('重试只计一次，重启后的分支从切点轮换，不受原会话后续影响', async (t) => {
+  const { admin, reopenWorkspace } = await environment(t)
+  const read = (): Promise<State> => admin.call('/state')
+  const [agent] = (await read()).agents
+  const topic = { ...config(['order.query']), redirectAfter: 5, boundaryVariants: ['第二条', '第三条'] }
+  await admin.call('/agents', { ...agent, topic })
+  const { id } = await admin.call('/sessions', { agentId: agent.id }, 201)
+  const send = (id: string, clientMessageId = randomUUID()) =>
+    admin.call('/sessions/' + id + '/messages', { text: '讲个故事', clientMessageId })
+  const key = randomUUID()
+  await send(id, key)
+  assert.ok((await send(id, key)).duplicate)
+  await send(id)
+  await reopenWorkspace()
+  const source = (await read()).sessions.find((s) => s.id === id)!
+  assert.deepEqual(
+    source.intents.map((i) => i.topic?.variant?.index),
+    [1, 2],
+  )
+  const messageId = source.messages.find((m) => m.role === 'user')!.id
+  const child = await admin.call('/sessions/' + id + '/fork', { messageId }, 201)
+  await send(child.id)
+  await send(id)
+  await send(id)
+  const { sessions } = await read()
+  const original = sessions.find((s) => s.id === id)!
+  const branch = sessions.find((s) => s.id === child.id)!
+  assert.equal(branch.messages.at(-1)!.text, '第二条')
+  assert.deepEqual(
+    branch.intents.map((i) => i.topic?.variant?.index),
+    [1, 2],
+  )
+  assert.deepEqual(
+    original.intents.map((i) => i.topic?.variant?.index),
+    [1, 2, 3, 1],
+  )
 })
 
 test('高优先级先锁定，显式换题、纠正、停止均不把历史实体带给新主题', async (t) => {

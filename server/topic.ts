@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { matchesTerm } from '../intentTerms.ts'
 import type { Agent, Intent, IntentRule, Session, State } from '../shared.ts'
-import { topicReply, type TopicConfig, type TopicDecision, type TopicNext } from '../topic.ts'
+import { topicReply, topicVariants, type TopicConfig, type TopicDecision, type TopicNext } from '../topic.ts'
 import { openRequests } from './intentOrder.ts'
 import type { Plan } from './intentPlan.ts'
 
@@ -159,8 +159,20 @@ export function scopedTurn(
         .filter(Boolean)
         .join('、') ||
       '当前业务'
-    if (config[action].includes('{next}')) topic.next = nextQuestion(context)
-    const reply = topicReply(config[action], name, topic.next)
+    const variants = topicVariants(config, action)
+    let template = variants[0]
+    if (variants.length > 1) {
+      // Rotation follows the committed branch, independent of the active scope
+      // and drift. A single-template decision always used the first option.
+      const previous = session?.intents.findLast(
+        (i) => i.status !== 'provisional' && i.topic?.action === action,
+      )?.topic
+      const offset = previous ? (previous.variant?.index ?? 1) % variants.length : 0
+      topic.variant = { index: offset + 1, total: variants.length }
+      template = variants[offset]
+    }
+    if (template.includes('{next}')) topic.next = nextQuestion(context)
+    const reply = topicReply(template, name, topic.next)
     const intent: Intent = {
       id: randomUUID(),
       type: 'unknown',
