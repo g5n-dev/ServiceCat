@@ -1,0 +1,61 @@
+# SIM 语音引擎接入与仲裁
+
+适用入口是[实时语音 → SIM 终端](http://127.0.0.1:4318/studio#voice?tab=devices)。浏览器的仿真通话仍走原有语音流程。终端只需要实现一种网关协议，云端选择本轮回复走哪条路径。[Linux 设备接线、启动和协议](sim.md)与[级联模型配置](models.md)分别说明硬件和租户模型。
+
+## 先选路径
+
+| 目标 | 设置 | 能力与代价 |
+| --- | --- | --- |
+| 处理业务、核验客户信息、查单、人工审批 | `cascade` | 选定的 ASR 转写，统一会话运行时判断意图、调用工具或生成回答，工作区 TTS 下行。可组合百炼 ASR、工作区模型和 MiniMax TTS |
+| 验证模型的自然对话、语气、发音 | `realtime` | 上行话段交给一个音频模型，直接使用返回的语音，记录输入转写和回复。没有业务执行权，也不跑工作区话术、主题限制及工具策略。需要强约束时选择级联 |
+| 评估简单问候的两路效果，同时保留业务流程 | `parallel` | 同一话段并行发给工作区 ASR 和实时服务，两路都可能计费。只有一份回复能进入下行队列。业务执行只发生在级联路径 |
+
+模型端 WebSocket 和网关 WebSocket 是两条独立连接。设备长连接承载控制、上行 PCM 和下行音频。云端目前按话段建立模型连接，先收齐本轮模型语音与两端文字，再决定播放，避免把候选语音泄漏给通话对端。这会增加首帧时间。级联模式支持 TTS 分块到达即下发。双向实时传送并不意味着每个模型都能边听边答。
+
+## 注入配置
+
+外部接口使用 `wss://`。请用凭据系统向服务进程注入真实值，示例中的占位符均需替换。以下两组实时模型按需任选。密钥在服务进程内按提供商共享。设备令牌、会话和工作区 ASR/TTS 配置按租户隔离。如果不同租户需要独立的实时模型密钥或数据区域，请分别部署实例。
+
+```sh
+export SERVICECAT_REALTIME_URL='wss://api.openai.com/v1/realtime?model=gpt-realtime'
+export SERVICECAT_REALTIME_KEY='<OpenAI API Key>'
+export SERVICECAT_REALTIME_VOICE='marin'
+
+export SERVICECAT_DASHSCOPE_REALTIME_URL='wss://<WorkspaceId>.cn-beijing.maas.aliyuncs.com/api-ws/v1/realtime?model=qwen3.5-omni-flash-realtime'
+export SERVICECAT_DASHSCOPE_REALTIME_KEY='<百炼 API Key>'
+
+export SERVICECAT_SIM_DEVICES='[{"tenant":"default","id":"front-01","agentId":"mia","token":"<独立随机设备令牌>","engine":"cascade","allowedEngines":["cascade","parallel","realtime"],"provider":"dashscope","arbitrationMs":350,"greetings":["您好","你好"],"allowDial":[],"autoAnswer":false}]'
+```
+
+- 按百炼控制台实际开通的区域、工作空间域名和模型 ID 填写 URL。选填 `SERVICECAT_DASHSCOPE_REALTIME_VOICE`，省略时使用服务默认音色。切换到 OpenAI 时修改设备的 `provider` 为 `openai`。仅在服务启动时读取设备注册表。管理员可在终端空闲或离线时切换授权模式和等待时间，重启后按环境配置恢复。
+- 公网需要 TLS，开发测试允许本机回环 `ws://`。地址必须带 `?model=...`，禁止 URL 用户名、密码和片段。密钥通过 Authorization 请求头发送。生产环境仅配置受信任、获准接收音频的域名。设备页“已配置”只检查配置是否具备，无法证明云端余额、模型权限或协议版本。
+- 设备令牌请按[网关手册](sim.md)逐台生成。测试前确认语音传输授权、允许的被叫号码和计费方式。坐席接管需要另外配置工作区 ASR 和 TTS。管理员切换模式须等本次通话结束。
+
+## 模型接口
+
+[协议适配器](../server/realtime.ts)等到 `session.updated` 再发送数据。使用手动提交，避免本地和服务端各切一次话段。模型收不到工作区工具或调用权限。
+
+| 项目 | OpenAI Realtime GA | 阿里云百炼 Qwen Omni Realtime |
+| --- | --- | --- |
+| 消息 | `session.update` 使用 `type=realtime`、`output_modalities` | `modalities=["text","audio"]`，`turn_detection=null` |
+| 输入 | 设备 16 kHz 单声道 PCM16 线性插值至 24 kHz，转写使用 `gpt-4o-mini-transcribe` | 16 kHz 单声道 PCM16，转写使用 `qwen3-asr-flash-realtime`。Qwen3-Omni 使用旧格式字段，Qwen3.5-Omni 使用 `audio.input.format` 与 `audio.output.format` |
+| 历史 | 从最近八条消息选取最多六条已完成的用户和助手文字，实际每条最多 600 个字符，按原角色写入会话 | 逐话段，当前未注入历史消息。需要跨轮业务指代时使用级联 |
+| 音频与文字 | `response.output_audio.delta`、`response.output_audio_transcript.*` | `response.audio.delta`、`response.audio_transcript.*` |
+| 返回终端 | 两者都使用 24 kHz PCM16，封装 WAV | 相同 |
+
+每段按约 100 ms 分块送入 `input_audio_buffer.append`，然后发送一次 `input_audio_buffer.commit` 和一次 `response.create`。输入转写可能晚于 `response.done`。只有文字、语音和成功的结束事件齐全才接受结果。出错、取消或超限时关闭该连接，不向界面回传模型错误原文。握手上限 5 秒，整次请求上限 30 秒，输入 WAV 与单条 WebSocket 消息各限 1 MiB，接收最多 4096 帧，音频合计最多 4 MiB。以上是模型适配器上限，设备侧还有独立的流量和队列限制。
+
+参考 [OpenAI Realtime](https://developers.openai.com/api/docs/guides/realtime/)、[百炼实时交互](https://help.aliyun.com/zh/model-studio/realtime)、[百炼客户端事件](https://help.aliyun.com/zh/model-studio/client-events)。兼容服务须支持表中消息、输入转写与 PCM 输出。只兼容 Chat Completions 的网关无法使用此路径。
+
+## 并行仲裁及故障演练
+
+1. [仲裁器](../server/simArbitration.ts)同时启动识别和候选语音。工作区 ASR 决定是否有资格使用候选。在人工接管、待补参数、未结束回复、启用主题限制、命中规则或超出问候语清单时，保留工作区路径。
+2. 仅对合格问候等待 `arbitrationMs`，从 ASR 完成后计算，允许 0–2000 ms。双方转写归一化后须一致，提交前再次检查业务条件。超时、失败或分歧都走级联。若主识别失败，不能拿未经核验的候选代替业务输入。
+3. 在轮次详情查看 `voice.arbitrated` 的实际路径与原因，检查 `voice.failed`、`sim.downlink` 和 `sim.interrupted`。纯实时模式失败时停止本次呼叫，避免擅自把音频发往另一家服务。并行模式向两个服务发出数据后，即便最终取消也可能已计费。
+4. 先在无外网的本地服务执行下列测试。实机验收时分别测试问候、查单、沉默、打断、拔网线、重新上线及两台设备同时通话。对照会话 ID、设备 ID、通话 ID，确认上一通电话没有向下一通播报。
+
+```sh
+node_modules/.bin/tsx --test tests/realtime-provider.test.ts tests/sim-realtime.test.ts tests/sim.test.ts
+```
+
+本地验证使用回环协议服务和占位数据，覆盖请求格式、晚到转写、竞争、取消及设备隔离。真实模型的可用性、语音质量、运营商回声和首帧分布需要独立验收。

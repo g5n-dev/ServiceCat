@@ -111,8 +111,8 @@ function signalFor(res: Response) {
   return controller.signal
 }
 
-// A zero-filled mono S16LE 16 kHz WAV, shared by the silent probe and SIM capture.
-export function pcmWave(length: number) {
+// A zero-filled mono S16LE WAV, shared by the silent probe and SIM capture.
+export function pcmWave(length: number, rate = 16000) {
   const data = Buffer.alloc(length + 44)
   data.write('RIFF')
   data.writeUInt32LE(length + 36, 4)
@@ -120,8 +120,8 @@ export function pcmWave(length: number) {
   data.writeUInt32LE(16, 16)
   data.writeUInt16LE(1, 20)
   data.writeUInt16LE(1, 22)
-  data.writeUInt32LE(16000, 24)
-  data.writeUInt32LE(32000, 28)
+  data.writeUInt32LE(rate, 24)
+  data.writeUInt32LE(rate * 2, 28)
   data.writeUInt16LE(2, 32)
   data.writeUInt16LE(16, 34)
   data.write('data', 36)
