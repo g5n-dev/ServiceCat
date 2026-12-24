@@ -40,6 +40,9 @@ export function simPlayback({
   event,
   failed,
 }: Output) {
+  // Capture the negotiated startup policy once. Live telemetry is overwritten
+  // by each ACK and must never become the next clip's initial credit.
+  const initialBytes = d.flow?.targetBytes
   const queue: Clip[] = []
   let active: Active | undefined
   let interruptedClip: Pick<Active, 'id' | 'turnId'> | undefined
@@ -68,6 +71,7 @@ export function simPlayback({
       if (interrupted) d.flow.stops++
       if (localMs !== undefined) d.flow.stopMs = localMs
       Object.assign(data, {
+        initialBytes,
         peakBytes: stats.peakBytes,
         targetBytes: stats.targetBytes,
         adjustments: stats.adjustments,
@@ -93,6 +97,7 @@ export function simPlayback({
       abort = new AbortController()
     const flow = createDownlink({
       windowBytes: d.flow?.windowBytes ?? 0,
+      initialBytes,
       adaptive: !!d.flow,
       signal: abort.signal,
       stallMs: 30000,
@@ -109,6 +114,7 @@ export function simPlayback({
         }
       },
     })
+    update(flow)
     const clip: Active = {
       id,
       turnId,

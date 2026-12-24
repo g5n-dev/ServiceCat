@@ -14,7 +14,7 @@ npm pack
 生成的压缩包包含 ESM JavaScript、类型声明与本文档。下游应用可安装本地压缩包。
 
 ```sh
-npm install ./servicecat-media-flow-0.1.0.tgz
+npm install ./servicecat-media-flow-0.2.0.tgz
 ```
 
 ## 在应用中接线
@@ -28,6 +28,7 @@ const clip = new AbortController()
 const stream = createDownlink({
   windowBytes: 8192,
   adaptive: true,
+  initialBytes: 2048,
   signal: clip.signal,
   write: (chunk) =>
     new Promise<void>((resolve, reject) => {
@@ -64,7 +65,9 @@ console.log(stream.stats())
 
 ## 自适应下行
 
-`adaptive` 默认关闭。设置为 `true` 后，发送端以 `windowBytes` 作为起始目标和硬上限。在正窗口下，发送端仅在窗口填满时记录一次累计末端位置及提交时间，等接收方确认到该位置后再调节。测量包含传输、排队、下游消费和确认返回的时间。整个过程只保留一个测量点，不为每帧建表。
+`windowBytes` 是协商的硬上限。SDK 默认关闭 `adaptive`，省略 `initialBytes` 时沿用从上限起步的行为。启用 `adaptive` 后，可将 `initialBytes` 设为 `min(2048, windowBytes)` 到 `windowBytes` 之间的安全整数，包含两端。它限制允许在途的字节数。即使首个输入只有几十字节，发送端也会立即提交。
+
+在正窗口下，发送端仅在窗口填满时记录一次累计末端位置及提交时间，等接收方确认到该位置后再调节。测量包含传输、排队、下游消费和确认返回的时间。整个过程只保留一个测量点，不为每帧建表。
 
 | 满窗末端的确认耗时 | 下一目标 |
 | --- | --- |
@@ -72,16 +75,21 @@ console.log(stream.stats())
 | 超过 80 ms 且不足 240 ms | 保持原值 |
 | 至多 80 ms | 增加 1024 字节，最高为 `windowBytes` |
 
-例如 8192 字节的窗口在连续两次慢确认后降到 2048 字节。已经发出的数据不会撤回。若在途字节暂时超过新目标，发送端等待累计确认继续向前推进。有空余才允许提交下一块。只有新的满窗样本才会触发下一次调整。重复、滞后回执以及没有填满窗口的零星消息不会独立调节目标。暂停时取消当前计时，避免将人为暂停记成慢链路。
+上述示例从 2 KiB 起步，连续六次满窗快确认后依次升至 3、4、5、6、7、8 KiB。随后两次慢确认可降回 2 KiB。已经发出的数据不会撤回。若在途字节暂时超过新目标，发送端等待累计确认继续向前推进。有空余才允许提交下一块。只有新的满窗样本才会触发下一次调整。重复、滞后回执以及没有填满窗口的零星消息不会独立调节目标。暂停时取消当前计时，避免将人为暂停记成慢链路。
 
 **接收方必须能够在最小目标内推进确认。** 建议每次成功写入有界消费管道后立即报告累计字节数，包括尾部小块。若必须攒满 8192 字节才能确认，保持固定窗口或先调整回执策略。无消费确认的兼容模式不参与自适应。
 
 `stats().targetBytes` 表示当前发送目标，`adjustments` 表示目标实际变化的次数。`ackMs` 是最近一次完整测量的毫秒数，按整数显示，尚无样本时省略。阈值判断使用取整前的值。高往返延迟、持续高码率的线路需要额外检查播放是否断续，必要时对照固定窗口。
+
+ServiceCat 的 SIM 服务对 `flow-v1` 默认每个片段从 2 KiB 起步，协商上限仍为 8 KiB。`sim.delivery` 和 `sim.interrupted` 事件提供 `initialBytes`、`targetBytes` 和 `adjustments`。设置服务端 `SERVICECAT_SIM_PROGRESSIVE=0` 可恢复从 8 KiB 起步，仍允许慢确认触发缩窗。这个开关也会关闭渐进式文本分批。独立 SDK 不读取此环境变量。
 
 ## 验证
 
 在 ServiceCat 仓库根目录运行以下命令。
 
 ```sh
-node_modules/.bin/tsx --test tests/media-flow.test.ts
+node_modules/.bin/tsx --test tests/media-flow.test.ts tests/sim-flow.test.ts
+node --import tsx scripts/bench-media-flow.ts --full-start --runs 3
 ```
+
+`--full-start` 在同一版服务上分别用 8 KiB 和 2 KiB 起步，两侧都开启消费确认、关闭文本分批。默认对照组为无确认的旧协议。比较峰值积压、首帧时间和打断时间时，同时检查已消费量。小窗口能限制首段积压，也可能减少快端在短时间内收到的数据。脚本使用本地模拟终端，测量不到真实声卡的停播时间。

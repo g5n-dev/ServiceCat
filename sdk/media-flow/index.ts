@@ -4,6 +4,8 @@ export interface DownlinkOptions {
   windowBytes: number
   /** Adapt the target to full-window ACK latency, never above windowBytes. Disabled by default. */
   adaptive?: boolean
+  /** Optional first target for adaptive mode. Defaults to windowBytes. */
+  initialBytes?: number
   signal: AbortSignal
   /** Resolve once the transport accepts the view. Never mutate it or retain it after resolution. */
   write: (chunk: Uint8Array) => Promise<void>
@@ -34,6 +36,7 @@ export interface Downlink {
 
 export function createDownlink({
   windowBytes,
+  initialBytes = windowBytes,
   signal,
   write,
   adaptive = false,
@@ -44,7 +47,14 @@ export function createDownlink({
     throw new RangeError('Invalid stallMs')
   const frameBytes = windowBytes ? 2048 : 16384
   const minimum = Math.min(frameBytes, windowBytes)
-  let targetBytes = windowBytes,
+  if (
+    !Number.isSafeInteger(initialBytes) ||
+    initialBytes < minimum ||
+    initialBytes > windowBytes ||
+    (!adaptive && initialBytes !== windowBytes)
+  )
+    throw new RangeError('Invalid initialBytes')
+  let targetBytes = initialBytes,
     adjustments = 0
   let ackMs: number | undefined
   let probeEnd = 0,

@@ -20,7 +20,7 @@ async function listen(server: Server) {
   return '127.0.0.1:' + address.port
 }
 
-async function connect(t: TestContext) {
+async function connect(t: TestContext, fullStart = false) {
   const dataDir = mkdtempSync(join(tmpdir(), 'sc-sim-flow-'))
   const token = randomUUID(),
     password = credential()
@@ -29,10 +29,12 @@ async function connect(t: TestContext) {
       { id: 'test', token, agentId: 'mia', tenant: 'default', autoAnswer: true },
     ]),
     SERVICECAT_ADMIN_PASSWORD: password,
+    SERVICECAT_SIM_PROGRESSIVE: fullStart ? '0' : undefined,
   }
   for (const [key, value] of Object.entries(config)) {
     const prior = process.env[key]
-    process.env[key] = value
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
     t.after(() => {
       if (prior === undefined) delete process.env[key]
       else process.env[key] = prior
@@ -157,10 +159,23 @@ async function connect(t: TestContext) {
   async function start(priorStop?: string) {
     await utterance(priorStop)
     const { clipId } = await control('play')
-    await bytes(0, flow.windowBytes)
+    await bytes(0, fullStart ? flow.windowBytes : 2048)
     return clipId as string
   }
+  // Return exact cumulative credits after each frame, just as the gateway
+  // does after its downstream write. Keep the last ACK under test control.
+  async function drain(clipId: string) {
+    let at = 2048
+    while (at < payload.length) {
+      report('consumed', { clipId, bytes: at })
+      const part = await read(true)
+      assert.ok(part.length > 0 && part.length <= 2048)
+      assert.deepEqual(part, payload.subarray(at, at + part.length))
+      at += part.length
+    }
+  }
   return {
+    drain,
     state,
     store: service.store,
     traffic: service.sim.traffic,
@@ -177,8 +192,8 @@ async function connect(t: TestContext) {
   }
 }
 
-test('SIM · 累计消费回执精确归还窗口，停读时上行和控制继续工作', async (t) => {
-  const call = await connect(t)
+test('SIM · 关闭渐进启动后按 8 KiB 起步，累计回执精确归还，停读时上行和控制继续工作', async (t) => {
+  const call = await connect(t, true)
   const clipId = await call.start()
   await call.frames()
   assert.equal((await call.device()).txBytes, 8192)
@@ -243,14 +258,13 @@ test('SIM · 云端先停播时迟到的本地打断仅补记原轮次，不释�
   assert.notEqual(current, old)
   call.report('barge', { clipId: old, stopMs: 7 })
   call.report('barge', { clipId: old, stopMs: 88 })
-  call.report('consumed', { clipId: old, bytes: 8192 })
+  call.report('consumed', { clipId: old, bytes: 2048 })
   call.report('played', { clipId: old })
   await call.frames()
   const pending = await call.device()
   assert.equal(pending.flow?.stops, 1)
-  assert.equal(pending.flow?.pendingBytes, 8192)
-  call.report('consumed', { clipId: current, bytes: 8192 })
-  await call.bytes(8192, 8192)
+  assert.equal(pending.flow?.pendingBytes, 2048)
+  await call.drain(current)
   assert.equal((await call.control('playEnd')).clipId, current)
   const late = call.state.events.filter((e) => e.type === 'sim.local_stop')
   assert.equal(late.length, 1)
@@ -271,7 +285,7 @@ test(
     const first = await call.start()
     await call.api(path + '/interrupt', {})
     assert.equal((await call.control('stop')).clipId, first)
-    call.report('consumed', { clipId: first, bytes: 8192 })
+    call.report('consumed', { clipId: first, bytes: 2048 })
     call.report('played', { clipId: first })
     await call.frames()
     assert.equal((await call.device()).flow?.pendingBytes, 0)
@@ -309,10 +323,10 @@ test(
     await call.api(path + '/messages', { text: '坐席接管' })
     assert.equal(session.messages.at(-1)?.turnId, turn)
     const { clipId } = await call.control('play')
-    await call.bytes(0, 8192)
+    await call.bytes(0, 2048)
     await call.api(path + '/takeover', {})
     await call.frames()
-    assert.equal((await call.device()).flow?.pendingBytes, 8192)
+    assert.equal((await call.device()).flow?.pendingBytes, 2048)
     await call.api(path + '/interrupt', {})
     assert.equal((await call.control('stop')).clipId, clipId)
     assert.equal((await call.device()).flow?.stops, 2)
@@ -323,7 +337,7 @@ test('SIM · 越过已发送范围的确认导致协议断开，释放在途任�
   const call = await connect(t)
   const clipId = await call.start()
   const closed = once(call.ws, 'close', { signal: AbortSignal.timeout(3000) })
-  call.report('consumed', { clipId, bytes: 8193 })
+  call.report('consumed', { clipId, bytes: 2049 })
   await closed
   const device = await call.device()
   assert.equal(device.status, 'offline')
@@ -333,7 +347,7 @@ test('SIM · 越过已发送范围的确认导致协议断开，释放在途任�
   assert.equal(call.store.speechListeners.size, 0)
   assert.equal(call.traffic().calls, 0)
   assert.equal(call.state.sessions[0].status, 'ended')
-  assert.equal(call.state.events.find((e) => e.type === 'sim.ended')?.data.txBytes, 8192)
+  assert.equal(call.state.events.find((e) => e.type === 'sim.ended')?.data.txBytes, 2048)
 })
 
 test('SIM · 通话中热更新打断策略，关闭即时模式后新起话不再触发停播', async (t) => {
@@ -347,14 +361,13 @@ test('SIM · 通话中热更新打断策略，关闭即时模式后新起话不�
   await call.frames(true)
   const device = await call.device()
   assert.equal(device.flow?.stops, 0)
-  assert.equal(device.flow?.pendingBytes, 8192)
-  call.report('consumed', { clipId, bytes: 8192 })
-  await call.bytes(8192, 8192)
+  assert.equal(device.flow?.pendingBytes, 2048)
+  await call.drain(clipId)
   await call.control('playEnd')
 })
 
-test('SIM · 慢消费减半下行目标并记录终端的上行反馈，重复 ACK 不会扩大窗口', async (t) => {
-  const call = await connect(t)
+test('SIM · 回退至满窗启动时慢消费仍减半，重复 ACK 不会扩大窗口', async (t) => {
+  const call = await connect(t, true)
   const clipId = await call.start()
   call.report('uplink', { frames: 6 })
   await new Promise((resolve) => setTimeout(resolve, 265))
@@ -373,12 +386,57 @@ test('SIM · 慢消费减半下行目标并记录终端的上行反馈，重复 
 test('SIM · 未消费完末段时的 played 回执不能清空积压或伪造成功投递', async (t) => {
   const call = await connect(t)
   const clipId = await call.start()
-  call.report('consumed', { clipId, bytes: 8192 })
-  await call.bytes(8192, 8192)
+  await call.drain(clipId)
   await call.control('playEnd')
   const closed = once(call.ws, 'close', { signal: AbortSignal.timeout(1800) })
   call.report('played', { clipId })
   await closed
   assert.equal((await call.device()).disconnectReason, 'protocol')
   assert.ok(!call.state.events.some((e) => e.type === 'sim.delivery'))
+})
+
+test('SIM · 片段独立地小窗起步，快确认逐步放大，打断后立刻回到初始额度', async (t) => {
+  const call = await connect(t)
+  let now = performance.now()
+  t.mock.method(performance, 'now', () => now)
+  assert.equal((await call.device()).flow?.targetBytes, 2048)
+  const clipId = await call.start()
+  await call.frames()
+  const initial = (await call.device()).flow!
+  assert.equal(initial.pendingBytes, 2048)
+  assert.equal(initial.windowBytes, 8192)
+  assert.equal(initial.adjustments, 0)
+  now += 35
+  call.report('consumed', { clipId, bytes: 2048 })
+  await call.bytes(2048, 3072)
+  call.report('consumed', { clipId, bytes: 2048 })
+  await call.frames()
+  const after = (await call.device()).flow!
+  assert.equal(after.targetBytes, 3072)
+  assert.equal(after.ackMs, 35)
+  assert.equal(after.adjustments, 1)
+  now += 50
+  call.report('consumed', { clipId, bytes: 5120 })
+  await call.bytes(5120, 4096)
+  await call.frames()
+  const next = await call.start(clipId)
+  const first = call.state.events.find((e) => e.type === 'sim.interrupted' && e.data.clipId === clipId)?.data
+  assert.equal(first?.initialBytes, 2048)
+  assert.equal(first?.targetBytes, 4096)
+  assert.equal(first?.adjustments, 2)
+  call.report('consumed', { clipId, bytes: 9216 })
+  await call.frames()
+  const reset = (await call.device()).flow!
+  assert.equal(reset.targetBytes, 2048)
+  assert.equal(reset.pendingBytes, 2048)
+  assert.equal(reset.ackMs, undefined)
+  assert.equal(reset.adjustments, 0)
+  await call.drain(next)
+  await call.control('playEnd')
+  call.report('consumed', { clipId: next, bytes: 16384 })
+  call.report('played', { clipId: next })
+  await call.frames()
+  const delivered = call.state.events.find((e) => e.type === 'sim.delivery' && e.data.clipId === next)?.data
+  assert.equal(delivered?.initialBytes, 2048)
+  assert.equal(delivered?.consumedBytes, 16384)
 })

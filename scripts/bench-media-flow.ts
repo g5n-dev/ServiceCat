@@ -1,4 +1,4 @@
-// node --import tsx scripts/bench-media-flow.ts [--baseline-dir PATH] [--runs 3]
+// node --import tsx scripts/bench-media-flow.ts [--baseline-dir PATH | --full-start] [--runs 3]
 // A full ServiceCat instance per trial. Only load a trusted local checkout.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -14,8 +14,14 @@ import { parseArgs } from 'node:util'
 import { WebSocket } from 'ws'
 
 const { values } = parseArgs({
-  options: { 'baseline-dir': { type: 'string' }, runs: { type: 'string', default: '3' } },
+  options: {
+    'baseline-dir': { type: 'string' },
+    'full-start': { type: 'boolean' },
+    runs: { type: 'string', default: '3' },
+  },
 })
+const fullStart = values['full-start']
+assert(!fullStart || !values['baseline-dir'], 'Choose only one baseline')
 const runs = Number(values.runs)
 assert(Number.isInteger(runs) && runs > 0 && runs <= 50)
 const host = '127.0.0.1'
@@ -28,11 +34,13 @@ const cases = [
   { name: 'large', bytes: 2 * 1024 * KiB, rate: 0, consumer: 0 },
   { name: 'slow-consumer', bytes: 2 * 1024 * KiB, rate: 0, consumer: 16 * KiB },
   { name: 'slow-link', bytes: 2 * 1024 * KiB, rate: 512 * KiB, consumer: 16 * KiB },
-  // The first full-window ACK takes about 500 ms with this consumer. Allow
+  // The first 8 KiB window ACK takes about 500 ms with this consumer. Allow
   // several samples so that the 320 ms control isn't mistaken for adaptation.
   { name: 'sustained', bytes: 2 * 1024 * KiB, rate: 512 * KiB, consumer: 16 * KiB, interruptMs: 1450 },
   { name: 'short-weak-link', bytes: 32 * KiB, rate: 64 * KiB, consumer: 16 * KiB },
 ]
+// A separate fast consumer exercises the climb to the negotiated cap.
+if (fullStart) cases.push({ name: 'fast-consumer', bytes: 256 * KiB, rate: 0, consumer: 256 * KiB })
 type Case = (typeof cases)[number]
 
 async function listen(server: Server) {
@@ -74,8 +82,12 @@ function relay(port: number, rate: number) {
   })
 }
 
-type Feedback = { targetBytes: number; adjustments: number; ackMs?: number }
-async function trial(setup: Case, feedback?: Feedback[]) {
+type Feedback = { initialBytes: number; targetBytes: number; adjustments: number; ackMs?: number }
+async function trial(setup: Case, feedback?: Feedback[], largeStart = false) {
+  // Isolate the media window from text batching in both arms.
+  process.env.SERVICECAT_SIM_PHRASES = '0'
+  process.env.SERVICECAT_SIM_PROGRESSIVE = largeStart ? '0' : '1'
+  const ackRate = setup.name === 'fast-consumer' ? 32 : 8
   const flow = !!feedback
   const dir = (!flow && values['baseline-dir']) || '.'
   const load = (file: string) => import(pathToFileURL(resolve(dir, 'server', file)).href)
@@ -114,9 +126,9 @@ async function trial(setup: Case, feedback?: Feedback[]) {
     if (setup.consumer)
       consumer = setInterval(() => {
         if (read === received || trigger) return
-        read += Math.min(received - read, setup.consumer / 8)
+        read += Math.min(received - read, setup.consumer / ackRate)
         if (flow) send({ type: 'consumed', callId, clipId, bytes: read })
-      }, 125)
+      }, 1000 / ackRate)
     interrupt = setTimeout(() => {
       atTrigger = received - read
       trigger = performance.now()
@@ -224,11 +236,12 @@ async function trial(setup: Case, feedback?: Feedback[]) {
               (e) => e.type === 'sim.interrupted' && e.data.clipId === clipId,
             )?.data
             assert(data && data.consumedBytes === read)
-            const { targetBytes, adjustments, ackMs } = data
+            const { initialBytes, targetBytes, adjustments, ackMs } = data
+            assert(typeof initialBytes === 'number' && initialBytes === (largeStart ? 8192 : 2048))
             assert(typeof targetBytes === 'number' && targetBytes >= 2048 && targetBytes <= window)
             assert(typeof adjustments === 'number' && Number.isSafeInteger(adjustments) && adjustments >= 0)
             assert(ackMs === undefined || (typeof ackMs === 'number' && ackMs >= 0))
-            feedback.push({ targetBytes, adjustments, ackMs })
+            feedback.push({ initialBytes, targetBytes, adjustments, ackMs })
           }
           return {
             firstMs: first - start,
@@ -272,10 +285,13 @@ const result = []
 for (const setup of cases) {
   const baseline: Sample[] = [],
     candidate: Sample[] = [],
+    baselineFeedback: Feedback[] = [],
     feedback: Feedback[] = []
   for (let i = 0; i < runs; i++) {
-    for (const flow of i % 2 ? [true, false] : [false, true])
-      (flow ? candidate : baseline).push(await trial(setup, flow ? feedback : undefined))
+    for (const next of i % 2 ? [true, false] : [false, true]) {
+      if (next) candidate.push(await trial(setup, feedback))
+      else baseline.push(await trial(setup, fullStart ? baselineFeedback : undefined, fullStart))
+    }
   }
   const summary = Object.fromEntries(
     (Object.keys(baseline[0]) as (keyof Sample)[]).map((key) => {
@@ -284,7 +300,7 @@ for (const setup of cases) {
       return [key, { before, after, ratio: after === 0 ? null : before / after }]
     }),
   )
-  result.push({ setup, summary, baseline, candidate, feedback })
+  result.push({ setup, summary, baseline, candidate, feedback, ...(fullStart && { baselineFeedback }) })
 }
 console.log(
   JSON.stringify(
@@ -292,7 +308,9 @@ console.log(
       node: process.version,
       runs,
       interruptMs,
-      baseline: values['baseline-dir'] ?? 'same-server-legacy-client',
+      baseline: fullStart
+        ? 'same-server-adaptive-8192-start'
+        : (values['baseline-dir'] ?? 'same-server-legacy-client'),
       result,
     },
     (_, v) => (typeof v === 'number' ? Number(v.toFixed(3)) : v),

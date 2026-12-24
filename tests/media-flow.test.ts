@@ -291,3 +291,100 @@ test('自适应窗口 · 不把暂停、断续上游和小块传输误判为慢�
   assert.equal(tiny.stats().targetBytes, 97)
   assert.equal(tiny.stats().adjustments, 0)
 })
+
+test('渐进窗口 · 逐次满窗快确认从 2 KiB 到 8 KiB，慢时减半，停顿不回填多份额度', async (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const sizes: number[] = []
+  const flow = createDownlink({
+    windowBytes: 8192,
+    initialBytes: 2048,
+    adaptive: true,
+    signal: new AbortController().signal,
+    write: async (b) => {
+      sizes.push(b.byteLength)
+    },
+  })
+  const cycle = async (ms: number, expected: number) => {
+    const { sentBytes, targetBytes } = flow.stats()
+    await flow.send(Buffer.alloc(targetBytes))
+    now += ms
+    flow.consumed(sentBytes + targetBytes)
+    assert.equal(flow.stats().targetBytes, expected)
+    const state = flow.stats()
+    flow.consumed(sentBytes + targetBytes)
+    flow.consumed(sentBytes)
+    assert.deepEqual(flow.stats(), state)
+  }
+  assert.equal(flow.stats().targetBytes, 2048)
+  await cycle(240, 2048)
+  await cycle(120, 2048)
+  await cycle(80, 3072)
+  await cycle(0, 4096)
+  await cycle(80, 5120)
+  await cycle(70, 6144)
+  await cycle(5, 7168)
+  await cycle(60, 8192)
+  await cycle(30, 8192)
+  await cycle(240, 4096)
+  await cycle(300, 2048)
+  assert.equal(flow.stats().adjustments, 8)
+  assert.ok(sizes.every((size) => size > 0 && size <= 2048))
+})
+
+test('渐进窗口 · 不足一帧立即发，半窗确认不加速，终止后不能复活排队的帧', async (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const controller = new AbortController()
+  const writes: number[] = []
+  const flow = createDownlink({
+    windowBytes: 8192,
+    initialBytes: 2048,
+    adaptive: true,
+    signal: controller.signal,
+    write: async (part) => {
+      writes.push(part.byteLength)
+    },
+  })
+  await flow.send(Buffer.alloc(32))
+  assert.deepEqual(writes, [32])
+  now += 600
+  assert.ok(flow.consumed(32))
+  assert.equal(flow.stats().ackMs, undefined)
+  const pending = flow.send(Buffer.alloc(16384))
+  await tick()
+  assert.deepEqual(writes, [32, 2048])
+  now += 20
+  flow.consumed(1056)
+  await tick()
+  assert.deepEqual(writes, [32, 2048, 1024])
+  assert.equal(flow.stats().targetBytes, 2048)
+  flow.hold(true)
+  now += 800
+  flow.consumed(3104)
+  flow.hold(false)
+  await tick()
+  assert.equal(flow.stats().ackMs, undefined)
+  assert.equal(flow.stats().targetBytes, 2048)
+  assert.equal(flow.stats().peakBytes, 2048)
+  controller.abort()
+  await assert.rejects(pending, { name: 'AbortError' })
+  assert.equal(flow.consumed(5152), false)
+  assert.deepEqual(writes, [32, 2048, 1024, 2048])
+})
+
+test('渐进窗口 · 仅接受自适应范围内的起步额度，零窗口和固定模式保留旧语义', () => {
+  const opts = { windowBytes: 8192, signal: new AbortController().signal, write: async () => {} }
+  for (const initialBytes of [NaN, 0, -1, 2047, 3000.5, 8193, Infinity])
+    assert.throws(() => createDownlink({ ...opts, initialBytes, adaptive: true }), RangeError)
+  assert.throws(() => createDownlink({ ...opts, initialBytes: 2048 }), RangeError)
+  assert.throws(
+    () => createDownlink({ ...opts, windowBytes: 0, initialBytes: 2048, adaptive: true }),
+    RangeError,
+  )
+  assert.equal(
+    createDownlink({ ...opts, windowBytes: 97, initialBytes: 97, adaptive: true }).stats().targetBytes,
+    97,
+  )
+  assert.equal(createDownlink({ ...opts, windowBytes: 0, initialBytes: 0 }).stats().targetBytes, 0)
+})

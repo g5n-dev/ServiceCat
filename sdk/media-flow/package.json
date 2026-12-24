@@ -1,6 +1,6 @@
 {
   "name": "@servicecat/media-flow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Ordered byte-window flow control for an interruptible transport",
   "type": "module",
   "exports": {
