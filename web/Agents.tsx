@@ -18,6 +18,7 @@ import {
   PackageSearch,
   Headset,
   LayoutTemplate,
+  MessageCircleQuestion,
 } from 'lucide-react'
 import type { Agent } from '../shared.ts'
 import { api, Modal, toast } from './ui'
@@ -31,6 +32,7 @@ import {
   type StudioProps,
   dismissStudioDetail,
 } from './StudioControls'
+import { ClarificationControl, clarificationIssue, savedClarification } from './ClarificationControl'
 import { TopicControl, topicError, savedTopic } from './TopicControl'
 import { modelRouteIssue } from '../modelRouteRules'
 import { AgentModels } from './AgentModels'
@@ -205,6 +207,7 @@ export default function Agents(props: StudioProps) {
                         name: a.name + ' 副本',
                         enabled: false,
                         modelRoute: undefined,
+                        clarification: admin ? a.clarification : undefined,
                       })
                     }
                   >
@@ -318,6 +321,7 @@ function AgentEditor({
   const invalidRoute = modelRouteIssue(draft, new Set(chats.map((m) => m.id)))
   const locked = !!base?.modelRoute && !admin
   const selectedFlow = state.flows.find((f) => f.id === draft.flowId)
+  const invalidClarification = admin && clarificationIssue(draft.clarification)
   const invalidTopic = topicError(draft.topic, state.rules)
   const unauthorized = selectedFlow?.nodes.filter(
     (n) => n.type === 'capability' && n.value && !draft.capabilityIds.includes(n.value),
@@ -338,12 +342,17 @@ function AgentEditor({
             setTab('topic')
             return
           }
+          if (invalidClarification) {
+            setTab('clarification')
+            return
+          }
           run(async () => {
             await api('/agents', {
               ...draft,
               name: draft.name.trim(),
               modelRoute: draft.modelRoute ?? (base?.modelRoute ? null : undefined),
               topic: savedTopic(draft.topic),
+              clarification: savedClarification(draft.clarification),
               previous: base,
             })
             if (!isCurrent()) return
@@ -352,7 +361,7 @@ function AgentEditor({
           })
         }}
       >
-        <div className="st-tabs st-agent-tabs">
+        <div className={'st-tabs st-agent-tabs' + (admin ? ' has-clarification' : '')}>
           <button type="button" aria-pressed={tab === 'base'} onClick={() => setTab('base')}>
             <Bot size={15} />
             {tr('基础配置')}
@@ -369,7 +378,23 @@ function AgentEditor({
             <Target size={15} />
             {tr('主题约束')}
           </button>
+          {admin && (
+            <button
+              type="button"
+              aria-pressed={tab === 'clarification'}
+              onClick={() => setTab('clarification')}
+            >
+              <MessageCircleQuestion size={15} />
+              {tr('消歧话术')}
+            </button>
+          )}
         </div>
+        {admin && tab === 'clarification' && (
+          <ClarificationControl
+            value={draft.clarification}
+            onChange={(clarification) => update({ clarification })}
+          />
+        )}
         {tab === 'topic' && (
           <TopicControl topic={draft.topic} rules={state.rules} update={(topic) => update({ topic })} />
         )}
@@ -511,9 +536,19 @@ function AgentEditor({
             )}
           </div>
         )}
+        {invalidClarification && (
+          <div className="st-error" role="alert">
+            {tr(invalidClarification)}
+            {tab !== 'clarification' && (
+              <button type="button" className="st-link" onClick={() => setTab('clarification')}>
+                {tr('消歧话术')}
+              </button>
+            )}
+          </div>
+        )}
         {alert}
         <footer className="st-submit">
-          {exists && !locked && (
+          {exists && !locked && (admin || !base?.clarification) && (
             <Remove path={'/agents/' + encodeURIComponent(agent.id)} name={agent.name} onClose={onClose} />
           )}
           <button type="button" className="btn" onClick={onClose}>
@@ -521,7 +556,9 @@ function AgentEditor({
           </button>
           <button
             className="btn primary"
-            disabled={busy || !draft.name.trim() || !!invalidTopic || !!invalidRoute}
+            disabled={
+              busy || !draft.name.trim() || !!invalidTopic || !!invalidRoute || !!invalidClarification
+            }
           >
             <Save size={15} />
             {tr('保存智能体')}
