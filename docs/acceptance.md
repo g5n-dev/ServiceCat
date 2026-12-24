@@ -1,6 +1,8 @@
 # ServiceCat 功能验收清单
 
-2026 年 12 月 15 日 · 本机工作台 · [验证方法与原始记录](verification.md)
+[本轮回归命令与性能门槛](interaction-performance.md) · [消歧和偏题验收](clarification.md) · [听评与任务标注](training.md)
+
+历史验证 · 2026 年 12 月 15 日 · 本机工作台 · [验证方法与原始记录](verification.md)
 
 ## 可以在本机验收的流程
 

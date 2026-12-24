@@ -24,6 +24,8 @@
 
 [聞き返しと話題誘導](docs/clarification.md) · [タスク評価と音声の自然さ](docs/training.md) · [設計と性能の検証](docs/interaction-performance.md)（中国語）
 
+「轮次观测」で「有分支」を選ぶと、分岐点のあるターンだけを表示できます。子分岐を開き、スライダーで分岐後の応答、意図、ツールの実行状況、Tvoice を比較します。Esc で元のレビューに戻ります。引き継いだ履歴は読み取り専用です。[比較画面](docs/showcase/branch-evidence.png)
+
 ## クイックスタート
 
 チャットのデモに必要なのは **Node.js 22.16 以上** と npm です。以下のコマンドは macOS と Linux で実行できます。初回起動時は Ollama の自動検出を無効にし、組み込みルールとサンプル注文を使います。API キーは不要です。

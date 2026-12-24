@@ -15,12 +15,57 @@
 
 <p align="center">
   <a href="#快速开始"><b>快速开始</b></a> · <a href="#设计说明">设计说明</a> · <a href="#人工审批">人工审批</a> · <a href="#工作台">工作台</a> · <a href="#指标与对比">指标与对比</a> · <a href="#训练标注">训练标注</a> · <a href="#性能实测">性能实测</a> · <a href="#验证结果">验证结果</a>
-  <br><sub><a href="docs/metrics.md">11 层评测 · 43 项指标</a>　·　<a href="docs/training.md">8 种训练标注 · 10 种 JSONL 格式</a>　·　<a href="docs/guide.md">完整手册</a></sub>
+  <br><sub><a href="docs/metrics.md">11 层评测 · 43 项指标</a>　·　<a href="docs/training.md">8 种训练标注 · 2 项附加评测 · 12 种 JSONL 格式</a>　·　<a href="docs/guide.md">完整手册</a></sub>
 </p>
 
 ![语音查单实录，字幕随说话更新，识别到订单查询后显示订单状态卡片](docs/showcase/voice.gif)
 
 <p align="center"><sub>Chrome 实录 · 合成中文录音通过虚拟麦克风输入 · 本机 Whisper 识别 · 示例订单 · GIF 无声</sub></p>
+
+## 从分叉点调试和编排
+
+在 [轮次观测](http://127.0.0.1:4318/studio#quality?tab=metrics) 点 **有分支**，按「分支 · 2」找到有两条直接分支的轮次。展开原话就能看到每条路径的第一句新问题。点「对比分支」进入分支树，拖动滑杆逐轮核对原话、回复、意图、工具与状态、Tvoice。按 Esc 回到原轮次。实时会话的原话下也有同一个入口。
+
+<p align="center">
+  <a href="docs/clarification.md"><img src="docs/showcase/turn-branches.png" width="49%" alt="查单原话的两个分支，右侧核对预取与实际调用"></a>
+  <a href="docs/showcase/branch-evidence.png"><img src="docs/showcase/branch-evidence.png" width="49%" alt="树状对比查物流与待澄清的取消或退款请求"></a>
+</p>
+
+[筛选分叉点](docs/showcase/turn-filters.png) · [轮次内的分支](docs/showcase/turn-branches.png) · [嵌套路径对比](docs/showcase/branch.png) · [编排与验收手册](docs/clarification.md)
+
+| 需要调整的行为 | 工作台入口 | 验收方式 |
+| --- | --- | --- |
+| 听错、同音或意图冲突 | 智能体 → 配置 → [消歧话术](docs/showcase/clarification.png) | 管理员可调 ASR 阈值（默认 0.70）、只读候选合并与六类追问。说「取消订单还是申请退款」，确认先追问、无任务。低置信度也不会撤销原审批 |
+| 偏题后接着办理 | 智能体 → 配置 → [主题约束](docs/showcase/guidance.png) | 指定受理主题、连续偏离轮数、首次提醒及引导。用 `{topic}` 和 `{next}` 接回待补问题。改址缺单号时偏题，回来应继续核实单号 |
+| 复用上下文 | 轮次详情 → 分支调试 | 覆盖沙盒状态，继续提问或再分叉。按父会话和原消息 ID 归属，重复原话、继承历史和隔代分支不重复计数 |
+| 核对音色 | 模型接入 → 语音合成，训练标注 → TTS 拟人度听评 | 级联采用所选 TTS 模型的音色，MiniMax 使用 `voice_setting.voice_id`。端到端看实时模型配置。听评可从「本轮合成」选取历史快照，修改评语和音色标签不会改变通话 |
+
+以上逐字追问和工具拦截适用于服务端级联链路。纯 OpenAI / 千问 Realtime 由模型依据提示直接出声，没有服务端业务工具执行权，无法逐字保证话术。
+
+## 交互与架构实测
+
+从顶栏可直接打开**标注、评测、星图、轮次**。窄屏点搜索，或按 `Ctrl / ⌘ + K` 输入「标注」「评测」「本体」「轮次」后回车。多维标注聚焦一个分值按钮后，连续按 `4`、`5`、`3` 即可填三行。标注表单里的 `Ctrl / ⌘ + Enter` 保存标注，评估编辑框里同一组合键只试跑。回到原访问记录可继续编辑草稿。
+
+| 同机验证项目 | 实测变化 | 限制 |
+| --- | --- | --- |
+| 中文入口 JS 和 CSS，gzip | 261,886 → 142,395 B，减少 45.6% | 英文词条另需 127,320 B，英文合计比基线多 7,829 B |
+| 工作台检索，200 次 / 版 | P50 3.5 → 1.3 ms，P95 5.7 → 2.1 ms | 从输入事件到首条结果可测量 |
+| 切换标注、评估、星图，60 次 / 版 | P50 17.9 → 18.4 ms，P95 42.1 → 37.4 ms | 页面预热后测量，不能推算首次网络加载 |
+| 实时字幕和会话，连续 60 次增量 | 每个视图写入滚动位置 60 → 2 次，上翻后停在 100 px | 属性写入次数不能换算为语音时延 |
+| 受限链路，起始窗口 8192 → 2048 B | 峰值积压减少 75%。320 ms 打断时停播控制 4.26 → 3.73 ms，1450 ms 时 4.04 → 5.15 ms | 每组 3 次取中位数，测模拟网关控制消息，未测扬声器 |
+
+[复测命令、原始读数和验收条件](docs/interaction-performance.md) · [依赖检查](docs/benchmarks/workspace-architecture.json) · [多维评分截图](docs/showcase/workspace-scores.png) · [星图联动截图](docs/showcase/workspace-graph.png)
+
+### 从一轮对话看架构
+
+| 过去容易重复或互相阻塞的工作 | 现在由谁负责 | 已有证据与限制 |
+| --- | --- | --- |
+| 多个候选同时回复，可能混入共享历史或重复执行工具 | [模型仲裁](server/modelRace.ts)只选择一条交付路径，[轮次运行时](server/runtime.ts)负责状态与业务执行。工具、审批等受限场景保留原路径 | [路由测试](tests/model-race.test.ts)覆盖选择和取消。并行会增加请求与费用，尚未证明回答准确率提升 |
+| 等待整段回复才有声音，打断时旧音频仍在排队 | [语音交付](server/turnVoice.ts)控制可用短语，[SIM 播放](server/simPlayback.ts)维护顺序，[流控 SDK](sdk/media-flow/)按终端消费回执调整在途量。实时线路可增量交付 PCM | [回环实验](docs/streaming-runtime.md)中首次可读 593.141 → 5.269 ms，全部读完 593.150 → 616.503 ms。[渐进窗口](docs/compute-windows.md)在指定弱网下峰值 8192 → 2048 B，快速消费器起步吞吐有代价 |
+| 打开工作台就加载全部工具结果 | 默认摘要与按需详情分开，预取来源、状态和实际调用可按轮次查看 | [工具负载实验](docs/tool-memory.md)中，100 个 128 KiB 结果及其事件，完整状态 26,281,572 B，摘要 69,572 B。单条详情仍能读回原值 |
+| 路由、搜索、消息流和图表相互触发刷新 | [搜索状态](web/WorkspaceSearch.tsx)独立，菜单只看相关数据。[实时跟随](web/useLiveMotion.ts)复用尺寸观察，性能曲线按样本和时间窗缓存。星图并行读文档和关系，两份到齐才可操作 | [检查](docs/interaction-performance.md#架构复查)覆盖 422 个生产 JS/TS 模块，未见依赖违规或环。仍有 10 个千行以上的 Web 模块，会话、证据导入和模型配置值得继续拆分 |
+
+不同实验使用各自的历史版本和输入条件。无法用局部倍率推算整体提速 100 倍。真实 SIM 线路的首声、打断后残余播放、长通话内存及运营人员的处理效率仍需实测。
 
 ## 轮次调试和 SIM 接入
 
@@ -152,10 +197,18 @@ node --import tsx docs/examples/compare.mjs
 | 两两偏好、多条排序 | 胜负对或有序回答。四条排序可生成六个偏好对，平局跳过 | Reward Model、DPO |
 | 多轮轨迹 | 原始消息、逐轮判断、关键轮、建议回复、结果和总分 | 多轮 Agent 评测与复盘 |
 | 单次奖励、组内奖励 | 策略、采样 ID、回复、原始奖励及组内标准化奖励 | PPO-RLHF、GRPO 数据准备 |
+| [附加任务评测](docs/showcase/task-review.png) | 目标、预期与实际工具序列、终态和逐轮 Tvoice | 参考 τ-bench / τ²-bench 的任务判定思路。人工核实终态，证据不足保留未知 |
+| [附加 TTS 听评](docs/showcase/tts-review.png) | 录音指纹或编号、音色、合成文本、五维评分、缺陷和混音条件 | 原声与八种环境切换试听，音频留在本机，按条件保留不同评审记录 |
+
+标准答案、单条评分、偏好、排序和多维评分可以按需生成 1–3 条 AI 候选，点选采用，再单独保存。生成会向所选模型发送原话，生成理由还会发送待评回复。任务评测按实际派发顺序核对工具，未执行的预取单列。Tvoice 从 SIM 语音段结束计到云端首块下行音频写完，缺测导出 `null`。
 
 管理员可预览并下载 JSONL。工作台负责采样、标注和导出，模型权重训练由外部训练器完成。[标注指南](docs/training.md) · [查看这条 JSONL](docs/examples/trajectory.jsonl) · [标注详情](docs/screenshots/trajectory-summary.png)
 
 ## 性能实测
+
+本轮 Linux 实测见[交互、语音与消歧](docs/interaction-performance.md)。下表保留历史机器上的业务吞吐基线。
+
+### 历史业务请求压测
 
 2026-12-16 · Apple M2 Pro · 10 核 · 32 GiB · macOS 26.3 · Node.js 25.8.0
 
@@ -192,6 +245,10 @@ node --import tsx docs/examples/compare.mjs
 | [接入工具](sdk/) | 评测数据采集、目录同步、操作回执和运营助手 |
 
 ### 验证结果
+
+`PW_CHANNEL=chromium npm run verify:iteration` 串行运行架构检查、生产构建、七组性能对照、Node 测试和指定 Chromium 回归。本轮 Node 通过 1,077 项，跳过 11 项可选语音与 Ollama 集成。最终选测的 145 项 Chromium 用例全部通过。结果按次写到 `artifacts/iteration.*`。[本轮结果和已知限制](docs/interaction-performance.md#复测)
+
+#### 早期版本
 
 从 [`7d25ecb`](https://github.com/g5n-dev/ServiceCat/commit/7d25ecbc1e7258d657b2385cfd257becaede1e39) 导出干净副本，安装锁定依赖后验证。[查看环境、命令、构建警告和逐项记录](docs/benchmarks/verification.json)
 

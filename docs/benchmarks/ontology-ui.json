@@ -17,120 +17,120 @@
       "edges": 96,
       "matchingLayouts": 153,
       "before": {
-        "medianMsPerLayout": 0.032083,
-        "medianCpuMsPerLayout": 0.043796,
+        "medianMsPerLayout": 0.02332,
+        "medianCpuMsPerLayout": 0.023448,
         "sortedIndexReadsAcrossChecks": 7803,
         "samplesPerLayout": [
           {
-            "wallMs": 0.080677,
-            "cpuMs": 0.132226
+            "wallMs": 0.02905,
+            "cpuMs": 0.044576
           },
           {
-            "wallMs": 0.035936,
-            "cpuMs": 0.045038
+            "wallMs": 0.038425,
+            "cpuMs": 0.046552
           },
           {
-            "wallMs": 0.045732,
-            "cpuMs": 0.09448
+            "wallMs": 0.027759,
+            "cpuMs": 0.053228
           },
           {
-            "wallMs": 0.033692,
-            "cpuMs": 0.046826
+            "wallMs": 0.023965,
+            "cpuMs": 0.024044
           },
           {
-            "wallMs": 0.028545,
-            "cpuMs": 0.043796
+            "wallMs": 0.022065,
+            "cpuMs": 0.02213
           },
           {
-            "wallMs": 0.046751,
-            "cpuMs": 0.05249
+            "wallMs": 0.02367,
+            "cpuMs": 0.023742
           },
           {
-            "wallMs": 0.039661,
-            "cpuMs": 0.076274
+            "wallMs": 0.022588,
+            "cpuMs": 0.022668
           },
           {
-            "wallMs": 0.032083,
-            "cpuMs": 0.032172
+            "wallMs": 0.02332,
+            "cpuMs": 0.023452
           },
           {
-            "wallMs": 0.024527,
-            "cpuMs": 0.024592
+            "wallMs": 0.022222,
+            "cpuMs": 0.02229
           },
           {
-            "wallMs": 0.024458,
-            "cpuMs": 0.0245
+            "wallMs": 0.023376,
+            "cpuMs": 0.023448
           },
           {
-            "wallMs": 0.023282,
-            "cpuMs": 0.023354
+            "wallMs": 0.022736,
+            "cpuMs": 0.022804
           },
           {
-            "wallMs": 0.029824,
-            "cpuMs": 0.029906
+            "wallMs": 0.022443,
+            "cpuMs": 0.02251
           },
           {
-            "wallMs": 0.023341,
-            "cpuMs": 0.023416
+            "wallMs": 0.022073,
+            "cpuMs": 0.022138
           }
         ]
       },
       "after": {
-        "medianMsPerLayout": 0.019596,
-        "medianCpuMsPerLayout": 0.023084,
+        "medianMsPerLayout": 0.019879,
+        "medianCpuMsPerLayout": 0.020098,
         "sortedIndexReadsAcrossChecks": 607,
         "samplesPerLayout": [
           {
-            "wallMs": 0.157538,
-            "cpuMs": 0.293598
+            "wallMs": 0.019536,
+            "cpuMs": 0.04361
           },
           {
-            "wallMs": 0.022888,
-            "cpuMs": 0.023084
+            "wallMs": 0.031088,
+            "cpuMs": 0.038416
           },
           {
-            "wallMs": 0.019445,
-            "cpuMs": 0.036618
+            "wallMs": 0.021035,
+            "cpuMs": 0.04054
           },
           {
-            "wallMs": 0.019338,
-            "cpuMs": 0.019488
+            "wallMs": 0.020781,
+            "cpuMs": 0.02113
           },
           {
-            "wallMs": 0.025953,
-            "cpuMs": 0.057498
+            "wallMs": 0.019207,
+            "cpuMs": 0.019258
           },
           {
-            "wallMs": 0.020911,
-            "cpuMs": 0.025904
+            "wallMs": 0.019407,
+            "cpuMs": 0.01949
           },
           {
-            "wallMs": 0.033356,
-            "cpuMs": 0.040168
+            "wallMs": 0.019879,
+            "cpuMs": 0.019948
           },
           {
-            "wallMs": 0.022926,
-            "cpuMs": 0.023128
+            "wallMs": 0.01905,
+            "cpuMs": 0.019424
           },
           {
-            "wallMs": 0.01914,
-            "cpuMs": 0.019184
+            "wallMs": 0.019259,
+            "cpuMs": 0.019328
           },
           {
-            "wallMs": 0.018673,
-            "cpuMs": 0.018748
+            "wallMs": 0.020004,
+            "cpuMs": 0.020098
           },
           {
-            "wallMs": 0.019596,
-            "cpuMs": 0.019642
+            "wallMs": 0.020719,
+            "cpuMs": 0.020792
           },
           {
-            "wallMs": 0.019256,
-            "cpuMs": 0.01914
+            "wallMs": 0.020552,
+            "cpuMs": 0.020616
           },
           {
-            "wallMs": 0.018233,
-            "cpuMs": 0.018292
+            "wallMs": 0.019173,
+            "cpuMs": 0.019298
           }
         ]
       }
@@ -140,120 +140,120 @@
       "edges": 5000,
       "matchingLayouts": 180,
       "before": {
-        "medianMsPerLayout": 0.128353,
-        "medianCpuMsPerLayout": 0.128434,
+        "medianMsPerLayout": 0.128019,
+        "medianCpuMsPerLayout": 0.12809,
         "sortedIndexReadsAcrossChecks": 360000,
         "samplesPerLayout": [
           {
-            "wallMs": 0.12466,
-            "cpuMs": 0.124742
+            "wallMs": 0.144706,
+            "cpuMs": 0.144636
           },
           {
-            "wallMs": 0.126574,
-            "cpuMs": 0.12667
+            "wallMs": 0.131431,
+            "cpuMs": 0.13153
           },
           {
-            "wallMs": 0.131285,
-            "cpuMs": 0.131414
+            "wallMs": 0.130539,
+            "cpuMs": 0.130658
           },
           {
-            "wallMs": 0.135646,
-            "cpuMs": 0.135508
+            "wallMs": 0.130205,
+            "cpuMs": 0.130308
           },
           {
-            "wallMs": 0.136873,
-            "cpuMs": 0.136964
+            "wallMs": 0.128019,
+            "cpuMs": 0.12809
           },
           {
-            "wallMs": 0.128353,
-            "cpuMs": 0.128434
+            "wallMs": 0.134511,
+            "cpuMs": 0.134664
           },
           {
-            "wallMs": 0.128668,
-            "cpuMs": 0.128806
+            "wallMs": 0.125103,
+            "cpuMs": 0.125234
           },
           {
-            "wallMs": 0.127448,
-            "cpuMs": 0.127542
+            "wallMs": 0.126302,
+            "cpuMs": 0.12641
           },
           {
-            "wallMs": 0.128288,
-            "cpuMs": 0.127928
+            "wallMs": 0.1271,
+            "cpuMs": 0.126986
           },
           {
-            "wallMs": 0.12926,
-            "cpuMs": 0.129358
+            "wallMs": 0.123854,
+            "cpuMs": 0.123942
           },
           {
-            "wallMs": 0.124858,
-            "cpuMs": 0.12496
+            "wallMs": 0.124123,
+            "cpuMs": 0.124242
           },
           {
-            "wallMs": 0.136376,
-            "cpuMs": 0.136496
+            "wallMs": 0.1253,
+            "cpuMs": 0.125396
           },
           {
-            "wallMs": 0.127697,
-            "cpuMs": 0.12779
+            "wallMs": 0.135127,
+            "cpuMs": 0.135276
           }
         ]
       },
       "after": {
-        "medianMsPerLayout": 0.025625,
-        "medianCpuMsPerLayout": 0.025652,
+        "medianMsPerLayout": 0.025337,
+        "medianCpuMsPerLayout": 0.02542,
         "sortedIndexReadsAcrossChecks": 180,
         "samplesPerLayout": [
           {
-            "wallMs": 0.02521,
-            "cpuMs": 0.025372
+            "wallMs": 0.025964,
+            "cpuMs": 0.026286
           },
           {
-            "wallMs": 0.024222,
-            "cpuMs": 0.024264
+            "wallMs": 0.024998,
+            "cpuMs": 0.025104
           },
           {
-            "wallMs": 0.029964,
-            "cpuMs": 0.03005
+            "wallMs": 0.029507,
+            "cpuMs": 0.029582
           },
           {
-            "wallMs": 0.02626,
-            "cpuMs": 0.02636
+            "wallMs": 0.036671,
+            "cpuMs": 0.03686
           },
           {
-            "wallMs": 0.025625,
-            "cpuMs": 0.025652
+            "wallMs": 0.025962,
+            "cpuMs": 0.026026
           },
           {
-            "wallMs": 0.024804,
-            "cpuMs": 0.024908
+            "wallMs": 0.025543,
+            "cpuMs": 0.025674
           },
           {
-            "wallMs": 0.025122,
-            "cpuMs": 0.02519
+            "wallMs": 0.025337,
+            "cpuMs": 0.02542
           },
           {
-            "wallMs": 0.024422,
-            "cpuMs": 0.024464
+            "wallMs": 0.024597,
+            "cpuMs": 0.024644
           },
           {
-            "wallMs": 0.027032,
-            "cpuMs": 0.027148
+            "wallMs": 0.024569,
+            "cpuMs": 0.024702
           },
           {
-            "wallMs": 0.025775,
-            "cpuMs": 0.025826
+            "wallMs": 0.024366,
+            "cpuMs": 0.024426
           },
           {
-            "wallMs": 0.069794,
-            "cpuMs": 0.070486
+            "wallMs": 0.025019,
+            "cpuMs": 0.025162
           },
           {
-            "wallMs": 0.063159,
-            "cpuMs": 0.063594
+            "wallMs": 0.024088,
+            "cpuMs": 0.024146
           },
           {
-            "wallMs": 0.02502,
-            "cpuMs": 0.025096
+            "wallMs": 0.025438,
+            "cpuMs": 0.0255
           }
         ]
       }
