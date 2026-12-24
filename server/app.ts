@@ -239,6 +239,12 @@ export function createWorkspace({
     api.use('/tenants', (_req, res) => {
       res.status(403).json({ error: '仅平台管理员可以管理租户' })
     })
+  api.get('/tasks/:id/result', (req, res) => {
+    const task = store.getTask(req.params.id)
+    if (!task || !['admin', 'operator'].includes(res.locals.user.role))
+      return res.status(404).json({ error: '任务不存在' })
+    res.set('Cache-Control', 'no-store').json({ id: task.id, updatedAt: task.updatedAt, result: task.result })
+  })
   api.get('/state', (_req, res) => res.json(project(state, res.locals.user)))
   api.get('/usage/tokens', (req, res) => {
     const { scope } = req.query

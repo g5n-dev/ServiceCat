@@ -1,3 +1,4 @@
+import { streamTask, streamEvent } from './lazyResult.ts'
 import type { Request } from 'express'
 import type { CardSnapshot } from '../cards.ts'
 import type { User } from './auth.ts'
@@ -36,6 +37,7 @@ export function permit(user: User, req: Request, get: (id: string) => Session | 
     return role === 'operator' || (role === 'customer' && mayUse(user, get(req.body?.sessionId)))
   }
   if (role !== 'operator') return false
+  if (method === 'GET' && /^\/tasks\/[a-zA-Z0-9_-]+\/result$/.test(path)) return true
   if (method === 'GET' && /^\/training(?:\/[\da-f-]{36})?\/?$/.test(path)) return true
   if (method === 'POST' && /^\/training(?:\/(?:sample|remove))?\/?$/.test(path)) return true
   if (method === 'POST' && /^\/copilot\/(?:pair|status|cancel|suggest)$/.test(path)) return true
@@ -158,7 +160,8 @@ export function project(state: State, user: User, changes?: Changes, streamRoot?
       })),
     }
   }
-  const { events, tasks } = rows
+  const tasks = streamRoot ? rows.tasks.map(streamTask) : rows.tasks
+  const events = streamRoot ? rows.events.map(streamEvent) : rows.events
   if (changes) {
     const delta = {
       modelUsage:

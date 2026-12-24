@@ -1,3 +1,4 @@
+import { resultReader } from './lazyResult.ts'
 import type { AuditEntry } from './auditOutbox.ts'
 import { recordWorkspaceVersion } from './workspaceVersions.ts'
 import type { Token } from '../workspaceContracts.ts'
@@ -24,10 +25,12 @@ export type { Token } from '../workspaceContracts.ts'
 
 // This is the UI/trace replay window only. Usage migrations read the original
 // events independently and must still fail if a counter cannot be rebuilt.
-function recentEvents(db: DatabaseSync) {
-  const rows = db.prepare('SELECT body FROM events ORDER BY time DESC,rowid DESC LIMIT 3000').all()
+function recentEvents(db: DatabaseSync, reader: ReturnType<typeof resultReader>) {
+  const rows = db.prepare('SELECT body FROM events ORDER BY time DESC,rowid DESC LIMIT 3000').iterate()
   const events: EventRecord[] = []
-  for (const row of rows.reverse()) {
+  let count = 0
+  for (const row of rows) {
+    count++
     let event: EventRecord
     try {
       event = JSON.parse(String(row.body))
@@ -42,14 +45,16 @@ function recentEvents(db: DatabaseSync) {
       event.data &&
       typeof event.data === 'object' &&
       !Array.isArray(event.data)
-    )
+    ) {
+      reader.event(event, String(row.body).length)
       events.push(event)
+    }
   }
-  if (events.length !== rows.length)
+  if (events.length !== count)
     console.warn(
-      `ServiceCat 载入近期事件时跳过 ${rows.length - events.length} 条损坏记录，原记录仍按留存策略保留。`,
+      `ServiceCat 载入近期事件时跳过 ${count - events.length} 条损坏记录，原记录仍按留存策略保留。`,
     )
-  return events
+  return events.reverse()
 }
 
 export function openStore(dir: string, demos: boolean, tenantId = 'default') {
@@ -68,6 +73,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
  CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, time INTEGER, body TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS by_time ON events(time);`)
+  const reader = resultReader(db)
   const doc = db.prepare('SELECT body FROM workspace WHERE id=1').get()
   const state: State = doc ? JSON.parse(String(doc.body)) : seed(demos, tenantId)
   state.interruption ??= structuredClone(defaultInterruption)
@@ -78,12 +84,15 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       .prepare('SELECT body FROM sessions ORDER BY rowid DESC')
       .all()
       .map((e) => JSON.parse(String(e.body)))
-    state.tasks = db
-      .prepare('SELECT body FROM jobs ORDER BY rowid DESC')
-      .all()
-      .map((e) => JSON.parse(String(e.body)))
+    state.tasks = []
+    for (const { body } of db.prepare('SELECT body FROM jobs ORDER BY rowid DESC').iterate()) {
+      const serialized = String(body)
+      const task = JSON.parse(serialized)
+      reader.task(task, serialized.length)
+      state.tasks.push(task)
+    }
   }
-  if (doc) state.events = recentEvents(db)
+  if (doc) state.events = recentEvents(db, reader)
   const meter = openUsage(db)
   state.modelUsage = meter.read()
   const migrateCards = !Array.isArray(state.cards)
@@ -204,6 +213,8 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     const cutoff = pending.some((e) => e.type === 'config.settings.saved')
       ? Date.now() - state.settings.retentionDays * 86400000
       : undefined
+    const savedTasks: [Task, number][] = []
+    const savedEvents: [EventRecord, number][] = []
     // A committed action, its task, customer feedback and audit events share a transaction.
     let usage = state.modelUsage
     db.exec('BEGIN IMMEDIATE')
@@ -220,9 +231,15 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       if (cutoff !== undefined) deleteExpired(cutoff)
       for (const s of sessions) saveSession.run(s.id, JSON.stringify(s))
       if (reviewed && !sessions.has(reviewed)) saveSession.run(reviewed.id, JSON.stringify(reviewed))
-      for (const t of tasks) saveTask.run(t.id, JSON.stringify(t))
+      for (const t of tasks) {
+        const body = JSON.stringify(t)
+        saveTask.run(t.id, body)
+        savedTasks.push([t, body.length])
+      }
       for (const event of pending) {
-        if (!insert.run(event.id, event.time, JSON.stringify(event)).changes) throw Error('事件未保存')
+        const body = JSON.stringify(event)
+        savedEvents.push([event, body.length])
+        if (!insert.run(event.id, event.time, body).changes) throw Error('事件未保存')
         if (event.type === 'model.completed') meter.record(event)
       }
       if (pending.some((e) => e.type === 'model.completed')) usage = meter.read()
@@ -232,7 +249,11 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       db.exec('ROLLBACK')
       throw err
     }
-    for (const task of tasks) jobs.set(task.id, task)
+    for (const [t, length] of savedTasks) {
+      jobs.set(t.id, t)
+      reader.task(t, length)
+    }
+    for (const [e, length] of savedEvents) reader.event(e, length)
     if (cutoff !== undefined) trimMemory(cutoff)
     // A staged message must not evict an unrelated conversation's trace if its write rolls back.
     while (traces.size > 30000) traces.delete(traces.keys().next().value!)
@@ -693,6 +714,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     trim,
     stream,
     getSession,
+    getTask: (id: string) => jobs.get(id),
     hasSession: (id: string) => lookup.has(id),
     close() {
       clearInterval(timer)
