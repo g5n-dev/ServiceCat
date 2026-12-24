@@ -33,7 +33,14 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   process.env.SERVICECAT_SIM_DEVICES = JSON.stringify([
     { token, tenant: 'default', id: 'phone', agentId: 'mia', allowDial: [number] },
     { token: tokenOther, tenant: 'support', id: 'phone', agentId: 'mia' },
-    { token: tokenA, tenant: 'default', id: 'phone-a', agentId: 'mia', autoAnswer: true },
+    {
+      token: tokenA,
+      tenant: 'default',
+      id: 'phone-a',
+      agentId: 'mia',
+      autoAnswer: true,
+      allowedEngines: ['cascade', 'parallel'],
+    },
   ])
   const service = await createApp({ dataDir: dir, demos: false, detect: false })
   t.after(() => {
@@ -109,12 +116,22 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   await api('/sim', undefined, 401)
   await api('/client/auth/guest', {})
   await api('/client/sim', undefined, 403)
+  const configure = { action: 'configure', engine: 'parallel', arbitrationMs: 120 }
+  await api('/client/sim/phone-a', configure, 403)
   cookie = ''
   await api('/auth/login', { name: 'admin', password })
   await api('/sessions', { channel: 'sim', agentId: 'mia' }, 400)
   const fleet = await api('/sim')
   assert.equal(fleet.devices[0].status, 'offline')
   assert.ok(!JSON.stringify(fleet).includes(token) && !JSON.stringify(fleet).includes(number))
+  await api('/sim/phone', configure, 403)
+  await api('/sim/phone-a', { ...configure, arbitrationMs: 2001 }, 400)
+  const offline = await api('/sim/phone-a', configure)
+  assert.equal(offline.engine, 'parallel')
+  assert.deepEqual(offline.allowedEngines, ['cascade', 'parallel'])
+  assert.equal(offline.arbitrationMs, 120)
+  assert.equal(offline.status, 'offline')
+  assert.ok(!JSON.stringify(offline).includes(tokenA))
   const dial = { action: 'dial', number }
   await api('/sim/phone', dial, 409)
   function connect(key: string, path = '/sim/phone/stream', tenant = '') {
@@ -165,12 +182,15 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   const socketA = connect(tokenA, '/sim/phone-a/stream')
   const readA = reader(socketA)
   assert.equal((await readA()).type, 'ready')
+  assert.equal((await api('/sim/phone-a', { ...configure, engine: 'cascade' })).engine, 'cascade')
+  assert.equal(service.store.state.events.filter((e) => e.type === 'sim.configure').length, 2)
   socketA.send(JSON.stringify({ type: 'ring' }))
   const ring = await readA()
   assert.equal(ring.type, 'ringing')
   assert.deepEqual(await readA(), { type: 'answer', callId: ring.callId })
   socketA.send(JSON.stringify({ type: 'connected', callId: ring.callId }))
   assert.equal((await readA()).type, 'stream')
+  await api('/sim/phone-a', configure, 409)
   const sessionA = (await api('/sim')).devices[1].sessionId
   const { callId } = await api('/sim/phone', dial)
   assert.deepEqual(await read(), { type: 'dial', number, callId })
@@ -179,6 +199,13 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   socket.send(JSON.stringify({ type: 'connected', callId }))
   assert.deepEqual(await read(), { type: 'stream', callId })
   const { sessionId } = (await api('/sim')).devices[0]
+  await api('/sessions/' + sessionId + '/partial', { text: '网页测试' }, 400)
+  await api('/sessions/' + sessionId + '/messages', { text: '网页测试' }, 400)
+  const browser = new WebSocket(base.replace('http:', 'ws:') + '/voice/' + sessionId + '?rate=16000', {
+    origin: new URL(base).origin,
+    headers: { cookie },
+  })
+  await once(browser, 'error')
   function uplink() {
     for (let i = 0; i < 30; i++) socket.send(Buffer.alloc(640, i < 4 ? 17 : 0))
   }
@@ -194,6 +221,7 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   assert.ok(service.store.state.events.some((e) => e.type === 'sim.downlink'))
   assert.equal(typeof session.messages[0].caseInfo?.simDownlinkMs, 'number')
   await api('/sessions/' + sessionId + '/takeover', {})
+  await api('/sessions/' + sessionId + '/messages', { role: 'user', text: '网页测试' }, 400)
   uplink()
   assert.equal((await read()).type, 'stop')
   await canceled

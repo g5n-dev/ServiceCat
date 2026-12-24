@@ -1,0 +1,201 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { on, once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer, type Server } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { WebSocket, WebSocketServer } from 'ws'
+import { createApp } from '../server/app.ts'
+import { mountVoice } from '../server/voice.ts'
+
+async function listen(server: Server) {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  return '127.0.0.1:' + address.port
+}
+
+test('SIM · 端到端回传原始模型数据，并行模式只让一条路径回复或创建任务', { timeout: 30000 }, async (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'sc-sim-realtime-'))
+  const token = randomUUID(),
+    skillToken = randomUUID(),
+    key = randomUUID()
+  let utterance = '你好',
+    transcriptions = 0,
+    syntheses = 0,
+    answers = 0
+  let submitted: Promise<void>, onSubmit: () => void
+  const model = createServer(async (req, res) => {
+    req.resume()
+    if (req.url === '/v1/audio/transcriptions') {
+      transcriptions++
+      await submitted // Both providers have started. Neither needs to finish first.
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({ text: utterance }))
+    } else {
+      syntheses++
+      res.setHeader('content-type', 'audio/mpeg')
+      res.end(Buffer.alloc(5))
+    }
+  })
+  const endpoint = await listen(model)
+  const provider = new WebSocketServer({ server: model })
+  const previous: string[] = []
+  let closeLosing!: () => void
+  const canceled = new Promise<void>((resolve) => {
+    closeLosing = resolve
+  })
+  provider.on('connection', (peer, req) => {
+    assert.equal(req.headers.authorization, 'Bearer ' + key)
+    peer.on('message', (data) => {
+      const packet = JSON.parse(String(data))
+      if (packet.type === 'session.update') peer.send(JSON.stringify({ type: 'session.updated' }))
+      if (packet.type === 'conversation.item.create') previous.push(packet.item.content[0].text)
+      if (packet.type !== 'response.create') return
+      onSubmit()
+      if (utterance === '喂') return
+      if (utterance.includes('订单')) {
+        peer.once('close', closeLosing)
+        return
+      }
+      answers++
+      for (const event of [
+        { type: 'conversation.item.input_audio_transcription.completed', transcript: utterance },
+        { type: 'response.output_audio.delta', delta: 'AAAAAA==' },
+        { type: 'response.output_audio_transcript.done', transcript: '你好，请问有什么需要？' },
+        { type: 'response.done', response: { status: 'completed' } },
+      ])
+        peer.send(JSON.stringify(event))
+    })
+  })
+  const opts = {
+    SERVICECAT_SIM_DEVICES: JSON.stringify([
+      { tenant: 'default', id: 'a', token, agentId: 'mia', autoAnswer: true, engine: 'realtime' },
+      {
+        tenant: 'default',
+        id: 'b',
+        token: skillToken,
+        agentId: 'mia',
+        autoAnswer: true,
+        engine: 'parallel',
+        arbitrationMs: 500,
+        greetings: ['您好', '喂'],
+        provider: 'dashscope',
+      },
+    ]),
+    SERVICECAT_REALTIME_KEY: key,
+    SERVICECAT_REALTIME_URL: 'ws://' + endpoint + '/?model=test',
+    SERVICECAT_DASHSCOPE_REALTIME_KEY: key,
+    SERVICECAT_DASHSCOPE_REALTIME_URL: 'ws://' + endpoint + '/?model=qwen',
+  }
+  for (const [name, value] of Object.entries(opts)) {
+    const old = process.env[name]
+    process.env[name] = value
+    t.after(() => {
+      if (old === undefined) delete process.env[name]
+      else process.env[name] = old
+    })
+  }
+  const service = await createApp({ dataDir, detect: false, demos: false })
+  const { state } = service.store
+  const server = createServer(service.app)
+  const root = await listen(server)
+  const stop = mountVoice(server, service)
+  t.after(() => {
+    stop()
+    for (const ws of provider.clients) ws.terminate()
+    provider.close()
+    for (const s of [model, server]) {
+      s.closeAllConnections()
+      s.close()
+    }
+    service.close()
+    rmSync(dataDir, { recursive: true, force: true })
+  })
+
+  async function connect(id: string, secret: string) {
+    const socket = new WebSocket('ws://' + root + '/api/sim/' + id + '/stream', {
+      headers: { Authorization: 'Bearer ' + secret },
+    })
+    const messages = on(socket, 'message', { close: ['close'] })
+    const read = async () => {
+      const next = await messages.next()
+      assert.ok(!next.done)
+      return JSON.parse(String(next.value[0]))
+    }
+    assert.equal((await read()).type, 'ready')
+    socket.send(JSON.stringify({ type: 'ring' }))
+    const { callId } = await read()
+    assert.equal((await read()).type, 'answer')
+    socket.send(JSON.stringify({ type: 'connected', callId }))
+    assert.equal((await read()).type, 'stream')
+    const session = state.sessions[0]
+    async function turn(text: string, mime: string) {
+      utterance = text
+      submitted = new Promise<void>((resolve) => {
+        onSubmit = resolve
+      })
+      for (let i = 0; i < 30; i++) socket.send(Buffer.alloc(640, i < 4 ? 17 : 0))
+      const start = await read()
+      assert.equal(start.type, 'play')
+      assert.equal(start.mime, mime)
+      const binary = await messages.next()
+      assert.ok(!binary.done)
+      assert.equal(binary.value[1], true)
+      const bytes = binary.value[0] as Buffer
+      if (mime === 'audio/wav') {
+        assert.equal(bytes.readUInt32LE(24), 24000)
+        assert.deepEqual(bytes.subarray(44), Buffer.alloc(4))
+      } else assert.equal(bytes.length, 5)
+      const end = await read()
+      assert.deepEqual(end, { type: 'playEnd', bytes: bytes.length, clipId: start.clipId, callId })
+      socket.send(JSON.stringify({ type: 'played', clipId: end.clipId, callId }))
+    }
+    return { turn, session, socket }
+  }
+  const a = await connect('a', token)
+  await a.turn('你好', 'audio/wav')
+  await a.turn('在吗', 'audio/wav')
+  assert.equal(a.session.messages.length, 4)
+  assert.deepEqual(previous, ['你好', '你好，请问有什么需要？'])
+  assert.equal(transcriptions, 0)
+  assert.equal(syntheses, 0)
+  a.socket.terminate()
+  for (const kind of ['asr', 'tts'] as const)
+    state.models.push({
+      id: kind,
+      name: kind,
+      kind,
+      model: kind,
+      active: true,
+      baseUrl: 'http://' + endpoint + '/v1',
+      hasKey: false,
+      stream: false,
+      timeoutMs: 4000,
+      provider: 'openai',
+      maxTokens: 100,
+    })
+  const b = await connect('b', skillToken)
+  await b.turn('您好', 'audio/wav')
+  assert.equal(state.tasks.length, 0)
+  await b.turn('喂', 'audio/mpeg')
+  assert.ok(
+    state.events.some(
+      (e) => e.type === 'voice.failed' && e.data.stage === 'realtime' && e.data.reason === 'timeout',
+    ),
+  )
+  await b.turn('你好', 'audio/mpeg') // Not in the selected subset.
+  await b.turn('查询订单 SC20260519', 'audio/mpeg')
+  await canceled
+  assert.equal(answers, 4)
+  assert.equal(transcriptions, 4)
+  assert.equal(syntheses, 3)
+  assert.equal(b.session.messages.length, 8)
+  assert.equal(state.tasks.filter((t) => t.capabilityId === 'order.query').length, 1)
+  const decisions = state.events.filter((e) => e.type === 'voice.arbitrated').map((e) => e.data.reason)
+  assert.deepEqual(decisions, ['configured', 'configured', 'greeting', 'timeout', 'policy', 'policy'])
+  b.socket.terminate()
+})

@@ -2,15 +2,19 @@ import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { Router } from 'express'
 import { WebSocket } from 'ws'
 import { z } from 'zod'
-import type { SimDevice } from '../sim.ts'
+import { simGreetings, type SimDevice } from '../sim.ts'
 import type { Session } from '../shared.ts'
 import type { openStore } from './store.ts'
 import type { createRuntime } from './runtime.ts'
 import type { createGateway } from './gateway.ts'
 import type { voiceQueue } from './voiceQueue.ts'
+import { realtimeConfigured } from './realtime.ts'
 import { simMedia } from './simMedia.ts'
 
 const number = z.string().regex(/^\+[1-9]\d{6,14}$/)
+const engine = z.enum(['cascade', 'realtime', 'parallel'])
+const arbitrationMs = z.number().int().min(0).max(2000)
+const configure = z.strictObject({ action: z.literal('configure'), engine, arbitrationMs })
 const bindings = z
   .array(
     z.strictObject({
@@ -19,6 +23,11 @@ const bindings = z
       agentId: z.string().min(1).max(128),
       token: z.string().regex(/^[a-zA-Z0-9_-]{32,128}$/),
       autoAnswer: z.boolean().default(false),
+      arbitrationMs: arbitrationMs.default(350),
+      greetings: z.array(z.enum(simGreetings)).max(simGreetings.length).optional(),
+      engine: engine.default('cascade'),
+      allowedEngines: z.array(engine).min(1).max(3).optional(),
+      provider: z.enum(['openai', 'dashscope']).default('openai'),
       allowDial: z.array(number).max(100).default([]),
     }),
   )
@@ -38,7 +47,12 @@ function loadBindings(tenant: string) {
     const rows = bindings.parse(JSON.parse(process.env.SERVICECAT_SIM_DEVICES || '[]'))
     if (
       new Set(rows.map((x) => x.tenant + '/' + x.id)).size !== rows.length ||
-      new Set(rows.map((x) => x.token)).size !== rows.length
+      new Set(rows.map((x) => x.token)).size !== rows.length ||
+      rows.some(
+        ({ engine, allowedEngines }) =>
+          allowedEngines &&
+          (!allowedEngines.includes(engine) || new Set(allowedEngines).size !== allowedEngines.length),
+      )
     )
       throw new Error()
     return rows.filter((x) => x.tenant === tenant)
@@ -82,6 +96,12 @@ export function createSim(
         id,
         agentId,
         autoAnswer: config.autoAnswer,
+        engine: config.engine,
+        allowedEngines: config.allowedEngines ?? [config.engine],
+        arbitrationMs: config.arbitrationMs,
+        greetings: config.greetings,
+        provider: config.provider,
+        ready: false,
         status: 'offline',
         canDial: !!config.allowDial.length,
         rxBytes: 0,
@@ -92,17 +112,40 @@ export function createSim(
   const ready = () =>
     ['asr', 'tts'].every((kind) => store.state.models.some((m) => m.kind === kind && m.active))
   const available = (d: SimDevice) =>
-    ready() && store.state.agents.some((a) => a.id === d.agentId && a.enabled)
+    (d.engine === 'realtime' || ready()) &&
+    (d.engine === 'cascade' || realtimeConfigured(d.provider)) &&
+    store.state.agents.some((a) => a.id === d.agentId && a.enabled)
+  const view = (d: SimDevice) => ({ ...d, ready: available(d) })
   const router = Router()
   router.get('/', (_req, res) =>
-    res.json({ devices: [...peers.values()].map((p) => p.device), ready: ready() }),
+    res.json({ devices: [...peers.values()].map((p) => view(p.device)), ready: ready() }),
   )
   router.post('/:id', (req, res) => {
-    const action = command.parse(req.body)
     const peer = peers.get(req.params.id)
-    if (!peer || peer.socket?.readyState !== WebSocket.OPEN)
-      return res.status(409).json({ error: '设备离线' })
+    if (!peer) return res.status(404).json({ error: '设备不存在' })
     const d = peer.device
+    if (req.body?.action === 'configure') {
+      const next = configure.parse(req.body)
+      if (!d.allowedEngines?.includes(next.engine))
+        return res.status(403).json({ error: '设备未授权此语音路径' })
+      if (!['idle', 'offline'].includes(d.status))
+        return res.status(409).json({ error: '请在设备空闲或离线时调整语音路径' })
+      store.commitConfig(() =>
+        store.emit('sim.configure', '', {
+          operator: res.locals.user.name,
+          deviceId: d.id,
+          previousEngine: d.engine,
+          engine: next.engine,
+          previousArbitrationMs: d.arbitrationMs,
+          arbitrationMs: next.arbitrationMs,
+        }),
+      )
+      d.engine = next.engine
+      d.arbitrationMs = next.arbitrationMs
+      return res.json(view(d))
+    }
+    const action = command.parse(req.body)
+    if (peer.socket?.readyState !== WebSocket.OPEN) return res.status(409).json({ error: '设备离线' })
     if (action.action === 'dial' && !peer.config.allowDial.includes(action.number))
       return res.status(403).json({ error: '号码未获此设备授权' })
     if (
@@ -114,10 +157,10 @@ export function createSim(
     )
       return res.status(409).json({ error: '通话状态已变化' })
     if (action.action !== 'hangup' && !available(d))
-      return res.status(409).json({ error: '请启用绑定的智能体、语音识别和合成模型' })
+      return res.status(409).json({ error: '请启用绑定的智能体并检查设备的语音模型配置' })
     const callId = action.action === 'dial' ? randomUUID() : action.callId
     execute(peer, action, callId, res.locals.user.name)
-    res.json(d)
+    res.json(view(d))
   })
 
   function execute(peer: Peer, action: z.infer<typeof command>, callId: string, operator: string) {
@@ -297,6 +340,7 @@ export function createSim(
   }
   return {
     router,
+    canTakeover: ready,
     authorize,
     close() {
       for (const peer of peers.values()) peer.end?.('shutdown')
