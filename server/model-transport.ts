@@ -41,7 +41,12 @@ function requestHeaders({ config, key }: Connection): Record<string, string> {
   return key ? { Authorization: `Bearer ${key}` } : {}
 }
 
-type ModelResponse = { headers: Headers; body: AsyncIterable<Uint8Array>; signal: AbortSignal }
+type ModelResponse = {
+  headers: Headers
+  body: AsyncIterable<Uint8Array>
+  signal: AbortSignal
+  waitForConsumer: (write: () => void | Promise<void>) => Promise<void>
+}
 
 // Bind the reader itself to the request deadline. After headers arrive,
 // aborting fetch alone may leave a locked body waiting for the next frame.
@@ -91,7 +96,32 @@ async function request<T>(
   const controller = new AbortController()
   const cancel = () => controller.abort(signal.reason)
   signal.addEventListener('abort', cancel, { once: true })
-  const timer = setTimeout(() => controller.abort(), connection.config.timeoutMs).unref()
+  const expire = () => controller.abort()
+  let expiresAt = performance.now() + connection.config.timeoutMs
+  let timer = setTimeout(expire, connection.config.timeoutMs).unref()
+
+  // Only a flow-controlled sink has its own stall watchdog. Preserve the
+  // cumulative provider budget across fragments, even on a very slow link.
+  async function waitForConsumer(write: () => void | Promise<void>) {
+    const remaining = expiresAt - performance.now()
+    if (remaining <= 0) expire()
+    controller.signal.throwIfAborted()
+    clearTimeout(timer)
+    let interrupt: (reason: unknown) => void
+    const stop = () => interrupt(controller.signal.reason)
+    try {
+      await new Promise<void>((resolve, reject) => {
+        interrupt = reject
+        controller.signal.addEventListener('abort', stop, { once: true })
+        Promise.resolve(write()).then(resolve, reject)
+      })
+    } finally {
+      controller.signal.removeEventListener('abort', stop)
+    }
+    controller.signal.throwIfAborted()
+    expiresAt = performance.now() + remaining
+    timer = setTimeout(expire, Math.ceil(remaining)).unref()
+  }
   try {
     const response = await fetch(connection.config.baseUrl + path, {
       method: body ? 'POST' : 'GET',
@@ -120,6 +150,7 @@ async function request<T>(
     }
     const result = await read({
       headers: response.headers,
+      waitForConsumer,
       signal: controller.signal,
       body: responseBytes(response.body, controller.signal),
     })
@@ -520,11 +551,16 @@ export function streamSpeech(
   signal: AbortSignal,
   write: (data: Uint8Array, mime: string, signal: AbortSignal) => void | Promise<void>,
   limit = 8 * 1024 * 1024,
+  pauseDuringWrite = false,
 ) {
+  function deliver(response: ModelResponse): typeof write {
+    if (!pauseDuringWrite) return write
+    return (data, mime, deadline) => response.waitForConsumer(() => write(data, mime, deadline))
+  }
   if (connection.config.provider === 'minimax') {
     checkMiniMax(connection)
     return request(connection, '/t2a_v2', miniMaxRequest(connection.config, input), signal, (response) =>
-      miniMaxAudio(frames(response, false), response.signal, write, limit),
+      miniMaxAudio(frames(response, false), response.signal, deliver(response), limit),
     )
   }
   const { model, voice } = connection.config
@@ -541,7 +577,8 @@ export function streamSpeech(
       )
         throw new ModelError('语音合成服务未返回音频', 502)
       const mime = type.startsWith('audio/') ? type : 'audio/mpeg'
-      const bytes = await consumeBody(response, limit, (chunk) => write(chunk, mime, response.signal))
+      const send = deliver(response)
+      const bytes = await consumeBody(response, limit, (chunk) => send(chunk, mime, response.signal))
       if (!bytes) throw new ModelError('语音合成服务返回空音频', 502)
       return { bytes, mime }
     },
