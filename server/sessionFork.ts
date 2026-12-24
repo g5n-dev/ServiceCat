@@ -6,6 +6,10 @@ import { dialogueAct, orderNumbers, planTurn, refusedIntents } from './intent.ts
 import { switchesTopic } from './topic.ts'
 import { sandboxSchema } from './sandbox.ts'
 
+// Only explicit overrides need a second copy. Keep their initial values
+// independent of mutable sandbox orders for a nested fork after a write.
+type Branch = Session & { sandboxSeeds?: Order[] }
+
 const overrides = z.strictObject({
   id: z
     .string()
@@ -31,7 +35,7 @@ const request = z.strictObject({
 // built-in response at the cut to today's potentially changed order.
 function orderView(
   state: State,
-  source: Session,
+  source: Branch,
   kept: Set<string>,
   before: number,
   edits: Order[],
@@ -39,6 +43,7 @@ function orderView(
 ) {
   const base = source.simulation?.sandbox ? (source.sandboxOrders ?? state.orders) : state.orders
   const rows = new Map((base ?? []).map(({ id, status, address }) => [id, { id, status, address }]))
+  const seeds = new Map(source.sandboxSeeds?.map((row) => [row.id, row]))
   const observed = new Map<string, number>()
   const later = new Set<string>()
   const local = new Set(
@@ -70,11 +75,22 @@ function orderView(
       address: result.address ?? rows.get(id)?.address ?? '',
     })
   }
-  // A newer write without an earlier recorded observation cannot be reversed
-  // reliably. Let an explicit sandbox override supply that row.
-  for (const id of later) if (!observed.has(id)) rows.delete(id)
-  for (const edit of edits) rows.set(edit.id, edit)
-  return [...rows.values()]
+  // A branch may have changed an injected order without ever reading it.
+  // Restore the initial value for an earlier cut. With no such evidence
+  // omit the row, since reversing a write from its result would be a guess.
+  for (const id of later) {
+    if (observed.has(id)) continue
+    const seed = seeds.get(id)
+    if (seed) rows.set(id, { ...seed })
+    else rows.delete(id)
+  }
+  for (const edit of edits) {
+    rows.set(edit.id, edit)
+    seeds.set(edit.id, edit)
+  }
+  const sandboxOrders = [...rows.values()]
+  const sandboxSeeds = sandboxOrders.filter((row) => seeds.has(row.id)).map((row) => ({ ...row }))
+  return { sandboxOrders, ...(sandboxSeeds.length && { sandboxSeeds }) }
 }
 
 function contextIntent(i: Intent, id: string, messageId: string): Intent {
@@ -108,7 +124,7 @@ function contextIntent(i: Intent, id: string, messageId: string): Intent {
 
 // This constructor deliberately has no store, transport, task or model handle.
 // Persist the complete new session once through the normal session transaction.
-export function forkSession(state: State, source: Session, body: unknown, tasks: Iterable<Task>): Session {
+export function forkSession(state: State, source: Branch, body: unknown, tasks: Iterable<Task>): Session {
   const { messageId, context, orders, sandbox: override } = request.parse(body)
   const at = source.messages.findIndex((m) => m.id === messageId && m.role === 'user')
   if (at < 0) throw Error('请选择本会话的用户轮次')
@@ -158,7 +174,7 @@ export function forkSession(state: State, source: Session, body: unknown, tasks:
       inherited: true,
       text: m.text,
       createdAt: m.createdAt,
-      turnId: m.role === 'user' ? id : turnId,
+      turnId: m.role === 'user' ? id : m.injected ? undefined : turnId,
       ...(m.injected && { injected: true }),
     })
     if (m.role !== 'user' && !m.injected) continue
@@ -191,13 +207,9 @@ export function forkSession(state: State, source: Session, body: unknown, tasks:
       branch.intents.push(copy)
     }
   }
-  branch.sandboxOrders = orderView(
-    state,
-    source,
-    new Set(intents.keys()),
-    source.messages[end]?.createdAt ?? now,
-    orders,
-    tasks,
+  Object.assign(
+    branch,
+    orderView(state, source, new Set(intents.keys()), source.messages[end]?.createdAt ?? now, orders, tasks),
   )
   if (context) {
     const id = randomUUID()
