@@ -25,6 +25,7 @@ export type TurnCall = {
   phase: 'partial' | 'final' | 'binding' | 'direct'
   outcome: 'prepared' | 'reused' | 'discarded' | 'stale' | 'dispatched' | 'miss'
   revision: number
+  sourceRevision?: number
   durationMs: number
   taskId?: string
 }

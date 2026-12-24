@@ -307,3 +307,52 @@ test('并发假设超过内存预算时，最早的快照被淘汰，保留诊�
   await runtime.send('other-128', text)
   assert.equal(state.sessions.at(-1)?.messages[0].caseInfo?.dispatch?.partial, 1)
 })
+
+test('连续假设共用原始快照，重复转写不刷新五秒有效期，确认只执行一次', async (t) => {
+  const { state, send, partial, last } = setup(t)
+  const query = '查订单 SC20260518'
+  let lookups = 0
+  state.orders = new Proxy(state.orders!, {
+    get(target, key, receiver) {
+      if (key === 'findIndex') lookups++
+      return Reflect.get(target, key, receiver)
+    },
+  })
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const first = partial(query)!
+  for (let i = 0; i < 39; i++) {
+    now += 100
+    const current = partial(query)!.preloads!.calls.at(-1)!
+    assert.equal(current.sourceRevision, 1)
+  }
+  assert.equal(first.preloads!.calls[0].outcome, 'prepared')
+  assert.equal(lookups, 1)
+  now += 1100
+  const next = partial(query)!
+  assert.equal(next.preloads!.calls.at(-1)?.sourceRevision, undefined)
+  assert.equal(lookups, 2)
+  const reused = partial(query)!
+  assert.equal(reused.preloads!.calls.at(-1)?.sourceRevision, 41)
+  assert.equal(state.tasks.length, 0)
+  await send(query)
+  assert.equal(last().partial, 1)
+  assert.equal(last().calls?.at(-2)?.sourceRevision, 41)
+  assert.equal(state.tasks.length, 1)
+})
+
+test('修改订单或撤销预测权限立即中止假设复用，恢复权限后重新预取', async (t) => {
+  const { state, partial, send, last } = setup(t)
+  const text = '查订单 SC20260518'
+  partial(text)
+  state.orders![0].status = '备货中'
+  const fresh = partial(text)!
+  assert.equal(fresh.preloads!.calls.at(-2)?.outcome, 'stale')
+  assert.equal(fresh.preloads!.calls.at(-1)?.sourceRevision, undefined)
+  state.policy.allowPredict = false
+  assert.equal(partial(text)?.preview, undefined)
+  state.policy.allowPredict = true
+  await send(text)
+  assert.equal(last().partial, 0)
+  assert.equal(last().calls?.at(-2)?.phase, 'final')
+})

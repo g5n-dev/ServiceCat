@@ -100,16 +100,23 @@ export function draftCache() {
   function prune() {
     timer = undefined
     const now = Date.now()
+    // Revisions borrow their original expiry. The newest draft may therefore
+    // contain the oldest read, and one draft may have several expiry times.
+    let next = Infinity
     for (const [intent, reads] of active) {
-      const remaining = reads[0].expires - now
-      if (remaining > 0) {
-        timer = setTimeout(prune, remaining).unref()
-        return
+      const live = reads.filter((read) => read.expires > now)
+      if (!live.length) active.delete(intent)
+      else {
+        if (live.length !== reads.length) active.set(intent, live)
+        for (const read of live) next = Math.min(next, read.expires)
       }
-      active.delete(intent)
     }
+    if (Number.isFinite(next)) timer = setTimeout(prune, next - now).unref()
   }
   return {
+    peek(draft?: Intent) {
+      return draft && active.get(draft)
+    },
     save(draft: Intent, values: Iterable<Preparation>) {
       const reads = [...values]
       if (!reads.length) return
@@ -125,6 +132,7 @@ export function draftCache() {
     },
     clear() {
       clearTimeout(timer)
+      timer = undefined
       active.clear()
     },
   }
@@ -181,15 +189,27 @@ export function prefetch(
     for (const plan of plans) {
       const capabilityId = localRead(state, policy, plan)
       if (!capabilityId || plan.intent.status !== 'matched') continue
+      const started = performance.now()
       const job = { capabilityId, input: functionInput(plan, text) }
       const index = draft?.findIndex((read) => sameInput(read, job)) ?? -1
       const prior = index >= 0 ? currentRead(draft!.splice(index, 1)[0], job) : undefined
       if (prior) {
-        prior.call.outcome = 'prepared'
-        reads.set(plan, { ...prior, partial: true })
+        if (phase === 'partial') {
+          const call = record(trace, {
+            capabilityId,
+            phase,
+            revision: plans[0].intent.revision,
+            sourceRevision: prior.call.sourceRevision ?? prior.call.revision,
+            outcome: 'prepared',
+            durationMs: elapsed(started),
+          })
+          reads.set(plan, { ...prior, call })
+        } else {
+          prior.call.outcome = 'prepared'
+          reads.set(plan, { ...prior, partial: true })
+        }
         continue
       }
-      const started = performance.now()
       const result = snapshot(state, session, job)
       const call = record(trace, {
         capabilityId,

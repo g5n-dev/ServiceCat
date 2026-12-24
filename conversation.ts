@@ -7,6 +7,7 @@ export type Attachment = { name: string; mime: string; url: string }
 // Compact staff-only references on the original input survive trace rotation.
 // No prompt text, generated content, endpoint, credentials or error payload.
 export type TurnCaseInfo = {
+  voiceRouting?: import('./sim.ts').VoiceDecision
   dispatch?: {
     calls?: TurnCall[]
     dropped?: number

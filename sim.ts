@@ -55,3 +55,23 @@ export const simGreetings = [
   'good morning',
   'good evening',
 ] as const
+
+// Staff-only decision metadata. Excludes transcript, speculative response, device token and endpoint.
+export type VoiceCandidate = {
+  engine: 'cascade' | 'realtime'
+  provider: string
+  model?: string
+  status: 'selected' | 'discarded' | 'skipped' | 'failed' | 'timeout' | 'cancelled'
+  durationMs?: number
+}
+export type VoiceRouting = {
+  durationMs: number
+  historyMessages: number
+  candidates: VoiceCandidate[]
+}
+export type VoiceDecision = VoiceRouting & {
+  mode: SimDevice['engine']
+  engine: VoiceCandidate['engine']
+  provider: string
+  reason: string
+}
