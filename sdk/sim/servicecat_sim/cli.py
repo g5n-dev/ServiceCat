@@ -1,0 +1,62 @@
+"""Connect a dedicated Linux modem to its registered gateway endpoint."""
+import asyncio
+import contextlib
+import os
+import signal
+from urllib.parse import urlsplit
+
+import serial
+from websockets.asyncio.client import connect
+
+from .bridge import PHONE, bridge
+from .modem import Modem
+
+
+class Direct(connect):
+    def process_redirect(self, exc):
+        return exc  # Never forward the bearer or accept commands after a redirect.
+
+
+async def main():
+    url = os.environ["SIM_URL"]
+    target = urlsplit(url)
+    if target.scheme != "wss" and not (
+        target.scheme == "ws" and target.hostname in {"127.0.0.1", "::1", "localhost"}
+    ):
+        raise ValueError("WSS required")
+    token = os.environ.pop("SIM_TOKEN")
+    allowed = {s for s in os.environ.pop("SIM_ALLOW_DIAL", "").split(",") if s}
+    if not all(PHONE.fullmatch(s) for s in allowed):
+        raise ValueError("expected E.164 allowlist")
+    for name in ("SIM_AT", "SIM_CAPTURE", "SIM_PLAYBACK"):
+        if not os.environ[name]:
+            raise ValueError(name + " required")
+    task = asyncio.current_task()
+    asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, task.cancel)
+    while True:
+        try:
+            with serial.Serial(os.environ["SIM_AT"], int(os.getenv("SIM_BAUD", "115200")),
+                               timeout=0.2, write_timeout=1, exclusive=True) as port:
+                modem = Modem(port)
+                await modem.at("AT")
+                if "+CPIN: READY" not in await modem.at("AT+CPIN?"):
+                    raise ConnectionError("SIM unavailable")
+                await modem.at("ATS0=0")  # No autonomous answer.
+                if await modem.status() not in (None, 4):
+                    raise ConnectionError("modem busy")
+                async with Direct(url, compression=None, max_size=16384, ping_interval=5,
+                                  ping_timeout=8, close_timeout=2,
+                                  max_queue=4, write_limit=4096,
+                                  additional_headers={"Authorization": "Bearer " + token,
+                                                      "X-ServiceCat-Media": "flow-v1"}) as ws:
+                    await ws.send('{"type":"capabilities","pause":true}')
+                    await bridge(ws, modem, allowed)
+        except Exception as error:
+            # Exception details can contain bearer headers or numbers.
+            print("SIM disconnected:", type(error).__name__, flush=True)
+        await asyncio.sleep(3)
+
+
+def run():
+    with contextlib.suppress(asyncio.CancelledError):
+        asyncio.run(main())
