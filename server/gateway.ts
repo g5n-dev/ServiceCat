@@ -109,9 +109,8 @@ function signalFor(res: Response) {
   return controller.signal
 }
 
-// A short silent PCM clip exercises the configured endpoint without user recordings.
-function silence() {
-  const length = 16000
+// A zero-filled mono S16LE 16 kHz WAV, shared by the silent probe and SIM capture.
+export function pcmWave(length: number) {
   const data = Buffer.alloc(length + 44)
   data.write('RIFF')
   data.writeUInt32LE(length + 36, 4)
@@ -297,7 +296,7 @@ export function createGateway({
     const signal = signalFor(res)
     let text = ''
     if (connection.config.kind === 'asr') {
-      await transcribe(connection, silence(), 'audio/wav', signal)
+      await transcribe(connection, pcmWave(16000), 'audio/wav', signal)
       text = '语音识别接口已接受测试音频'
     } else if (connection.config.kind === 'tts') {
       const { audio } = await speech(connection, '你好，客服喵。', signal)

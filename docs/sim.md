@@ -1,0 +1,91 @@
+# 让真实 SIM 终端接听、外呼和接收指定回复
+
+一张支持语音的 SIM 卡和一台专用 Linux 网关组成一个终端。网关主动连到 ServiceCat，蜂窝网侧的通话始终由这台设备建立。ServiceCat 按租户和设备 ID 寻址，每次接通创建独立的 `sim` 会话，智能体回复和接管后的坐席消息都只回到该通话。网关无需开放入站端口。
+
+## 1. 确认硬件
+
+- 猫池或蜂窝模块需要已注册的语音业务、适配运营商的语音固件及可用的语音卡。确认模块在当前运营商下能打电话，若需 VoLTE 请先完成注册。
+- Linux 应能独占 AT 串口。参考客户端要求支持 `AT+CPIN?`、`ATS0=0`、`AT+CLCC`、`ATD<number>;`、`ATA`、`ATH`。调制解调器收到命令后应在 4 秒内返回 OK，并允许用 CLCC 查询实际进度。使用单通话模式，禁用呼叫等待，避免其他程序同时操作串口。
+- 用 `arecord -l` 和 `aplay -l` 找到**蜂窝通话专用**的双向 USB 音频通道。采集端读到远端声音，播放端把声音送给远端。用 `plughw` 转成 16 kHz 单声道。按模块手册先完成 USB 语音路由、增益与回声消除设置。只有数据网卡、短信口或电脑麦克风无法传输蜂窝通话。如果模块只暴露数字 PCM 引脚，需先通过硬件适配和驱动将它们映射到 ALSA。
+- 以专用的非特权账号运行网关，授予对应串口和声卡的权限。Debian 常用 `dialout` 和 `audio` 组。拔插 USB 后核对设备名，优先使用 `/dev/serial/by-id/...` 与稳定的声卡名。
+
+## 2. 配置云端
+
+在「模型接入」启用并测试本租户的 ASR 和 TTS。选择启用中的智能体，核对可调用的业务能力与审批规则。电话中的客户口述信息会触发同一套意图和业务流程，身份校验应由业务系统执行。
+
+用 `node -p 'require("node:crypto").randomBytes(32).toString("base64url")'` 为每台设备生成不同的令牌。把下例占位符替换后，通过密钥管理服务向 Node 进程注入环境变量并重启服务。令牌为 32–128 个字母、数字、下划线或短横线，禁止把令牌写进仓库、URL 或浏览器。
+
+```sh
+SERVICECAT_SIM_DEVICES='[{"tenant":"default","id":"front-01","agentId":"mia","token":"<独立令牌>","allowDial":[],"autoAnswer":false}]'
+```
+
+- 未设置变量时默认没有任何设备。最多 64 个绑定，每台设备一个连接、一路通话，与浏览器语音共享 64 个 WebSocket 名额。控制台和设备入口指向同一 Node 进程，尚未实现跨副本路由。
+- `allowDial` 是 E.164 格式的完整号码数组，须含加号和国家码。默认空数组只接听。只有云端和网关本地均明确允许的号码才能拨打。仅使用已获许可的目的号码并核对通话费用。
+- 默认由管理员手动接听。业务明确允许自动接听时，单独为该设备配置 `"autoAnswer":true`。设备来电、智能体与语音模型已启用时，云端发送带通话编号的接听指令。网关自身保持自动接听关闭。更换令牌时重启服务并更新设备端，已接通的电话会被中断。
+
+ServiceCat 默认只监听回环地址。远程网关使用受信任证书和 WSS，建议通过专用域名只反代设备升级路径。下面的 Nginx 配置放在已启用 TLS 的独立 server 块中，替换本机端口与路径。保留 Authorization，不记录请求头。保持管理界面与普通 API 在本机或受控通道内。
+
+```nginx
+location = /api/sim/front-01/stream {
+    proxy_pass http://127.0.0.1:4318;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Authorization $http_authorization;
+    proxy_read_timeout 40s;
+}
+location / { return 404; }
+```
+
+平台工作区使用 `/api/sim/front-01/stream`，独立租户如 `acme` 则改为 `/t/acme/api/sim/front-01/stream`。两处路径必须一致。管理页显示的是当前页面主机，单独部署设备入口时应改用实际 WSS 域名。
+
+## 3. 启动网关
+
+安装 Python 3.11 以上版本、venv、`alsa-utils` 和 `ffmpeg`。复制 [sdk/sim](../sdk/sim) 到设备，在该目录下运行以下命令。通过设备的凭据管理工具注入环境变量 `SIM_TOKEN`，值与该设备绑定的令牌一致。
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+export SIM_URL=wss://voice.example.com/api/sim/front-01/stream
+export SIM_AT=/dev/ttyUSB2
+export SIM_BAUD=115200
+export SIM_CAPTURE=plughw:CARD=Modem,DEV=0
+export SIM_PLAYBACK=plughw:CARD=Modem,DEV=0
+export SIM_ALLOW_DIAL=''
+.venv/bin/python gateway.py
+```
+
+`SIM_ALLOW_DIAL` 接受逗号分隔的完整号码。程序只允许回环地址用明文 ws，拒绝 HTTP 重定向。离线后每 3 秒重新尝试连接，断开时对正在处理的电话尝试执行 ATH，重连后不重拨。若设备断电、串口故障或进程遭强制终止，需在硬件端确认通话真实状态。建议为专用设备设置独立的最长通话时限与硬件看门狗。
+
+## 4. 在指定终端收发音频
+
+1. 管理员打开[实时语音 → SIM 终端](http://127.0.0.1:4318/studio#voice?tab=devices)。选择目标设备，确认状态为「空闲」。设备在线表示串口检查和云端握手成功，仍需实机验证声音方向和网络注册。
+2. 用一部获准的电话呼入，按「接听」。外呼时选择**要出线的设备**，输入完整授权号码并二次确认。只有 CLCC 报告已接通后才建立会话并打开双向音频。
+3. 对端说话，核对上行字节、识别文本、下行字节及实际声音。默认由对端先开口。需要主动下发指定内容时，从设备进入本次会话，接管后发送文字。系统用该租户的 TTS 合成并定向发送给此设备。需要时再交还智能体。播放回执表示设备端播放器已结束，不能证明对方实际听到。
+4. 挂断后查看会话记录。语音门控确认说完到服务端写出首个音频分块之间的毫秒数记在 `sim.downlink` 和输入消息的 `caseInfo.simDownlinkMs`，包括识别、对话处理、等待播放及合成，不含终端解码或运营商延迟。人工接管时也可能包含等待坐席回复的时间。原始 PCM 只在内存中做分段，文本与业务事件受工作区留存设置管理。使用外部语音模型前应确认授权和数据传输范围。
+
+## 协议与排查
+
+设备使用 `Authorization: Bearer <token>` 发起 WebSocket 升级，不发送 Origin、查询参数或 Cookie。设备 ID 与租户来自路径，设备不能自行指定会话或智能体。每条控制消息为 JSON 文本。下表中从 ringing 或 dial 起的控制消息均携带同一个 `callId`，播放与中断另带 `clipId`，两个 ID 都由服务端生成。
+
+| 阶段 | 云端 → 终端 | 终端 → 云端 |
+| --- | --- | --- |
+| 就绪 | `ready` 带 `version: 1` | 响应 WebSocket Ping |
+| 呼入 | `ringing` 分配通话编号，然后 `answer` 或 `hangup` | 先发 `ring`，仅在确认接通后发 `connected` |
+| 呼出 | `dial` 带 `number` | 实际接通发 `connected`，忙线、拒接或结束后发 `ended` |
+| 通话 | `stream` 启动采集 | 每 20 ms 一个 640 字节二进制帧，单声道、16 kHz、16 位有符号小端 PCM，静音也发送 |
+| 回传 | `play` 带 `bytes`、`mime`，随后依次发送不超过 16 KiB 的二进制分块。打断时发 `stop` | 按总长度合并或边收边解码，播放完成发 `played`。收到 stop 时丢弃未播放的同编号数据 |
+| 结束 | `hangup` | 挂断后发 `ended`，已结束会话的音频不得转入下一通 |
+
+云端使用工作区语音门限在内存中切段，最长连续语音约 20 秒，最多保留 3 段待识别内容。TTS 接口按句段返回完整音频后才开始按块发送，每段不超过 8 MiB。同一时刻只播放一段，最多缓存 8 段文字。10 秒没有采集帧、15 秒无心跳回应、60 秒未接通、120 秒没有播放完成或单通话达 30 分钟时，服务将结束对应通话或断开连接。网关应在网络中断时主动释放话路。
+
+遇到仅有单向声音，先分清故障发生在本地设备、模型还是网络。上行计数为零时检查录音设备和 `stream` 事件。上行持续增加却没有语音片段时检查远端是否接入录音通道、音量和语音门限。有下行流量却没有声音时检查 FFmpeg 解码与 ALSA 播放通道、蜂窝模块音频路由。如状态反复离线，检查 WSS 证书和反代路径、独立令牌、串口独占与 AT 响应格式。
+
+## 离线回归测试
+
+在仓库根目录运行下列命令。Node 测试走真实 HTTP、WebSocket、业务运行时和本地模型接口桩，验证两台设备并发呼入和呼出时的音频隔离。Python 测试使用 Linux 伪终端验证 AT 拨号、拒绝未授权号码、接听及断线挂断。两套测试都不触发真实外呼，无法替代具体型号、运营商和声卡的实机验收。
+
+```sh
+node --import tsx --test tests/sim.test.ts
+sdk/sim/.venv/bin/python -B tests/sim_gateway.py -v
+```

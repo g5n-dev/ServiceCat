@@ -1,3 +1,4 @@
+import { createSim } from './sim.ts'
 import { evidenceRoutes } from './evidence.ts'
 import { createExploration } from './exploration.ts'
 import { createCopilot } from './copilot.ts'
@@ -190,6 +191,9 @@ export function createWorkspace({
     res.set('Cache-Control', 'no-store')
     next()
   })
+  const sim = createSim(tenantId, store, gateway, runtime, (deviceId, agentId) =>
+    startSession({ channel: 'sim', agentId, name: 'SIM · ' + deviceId }, 'sim:' + deviceId),
+  )
   const entry = createEntry(dataDir, tenantId, store, newSession, runtime)
   const evidence = evidenceRoutes(
     dataDir,
@@ -228,6 +232,7 @@ export function createWorkspace({
   api.use('/exploration', exploration.router)
   api.use('/copilot', copilot.router)
   api.use('/evidence', evidence.router)
+  api.use('/sim', sim.router)
   api.use('/entry-settings', entry.settings)
   if (platform) api.use('/tenants', platform)
   else
@@ -359,7 +364,14 @@ export function createWorkspace({
     return s
   }
   function newSession(body: unknown, ownerId?: string, reservedId?: string) {
-    const args = create.parse(body)
+    return startSession(create.parse(body), ownerId, reservedId)
+  }
+  // Only the authenticated device bridge can create a SIM session.
+  function startSession(
+    args: z.infer<typeof create> | { channel: 'sim'; agentId: string; name: string; simulation?: never },
+    ownerId?: string,
+    reservedId?: string,
+  ) {
     check(
       state.agents.some((a) => a.id === args.agentId && a.enabled),
       '请选择可用的智能体',
@@ -590,7 +602,9 @@ export function createWorkspace({
     auth,
     store,
     gateway,
+    sim,
     close() {
+      sim.close()
       exploration.close()
       copilot.close()
       evidence.close()

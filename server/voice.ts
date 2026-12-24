@@ -15,6 +15,16 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
   const active = new Set<() => void>()
   function upgrade(request: IncomingMessage, socket: Duplex, head: Buffer) {
     const url = new URL(request.url || '/', 'http://localhost')
+    const device = /^(?:\/t\/([a-z0-9-]+))?\/api\/sim\/([a-z0-9-]+)\/stream$/.exec(url.pathname)
+    if (device) {
+      const workspace = device[1] === 'default' ? undefined : service.resolveTenant(device[1] || 'default')
+      const connect = workspace?.sim.authorize(device[2], request.headers.authorization)
+      if (!connect || request.headers.origin || url.search || wss.clients.size >= 64) {
+        socket.destroy()
+        return
+      }
+      return wss.handleUpgrade(request, socket, head, (socket) => connect(socket, schedule))
+    }
     const match = /^(?:\/t\/([a-z0-9-]+))?\/api\/(?:client\/)?voice\/([a-z0-9-]+)$/i.exec(url.pathname)
     if (!match) {
       if (!process.argv.includes('--dev')) socket.destroy()

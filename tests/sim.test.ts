@@ -1,0 +1,215 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { on, once } from 'node:events'
+import { randomUUID } from 'node:crypto'
+import { createServer, type Server } from 'node:http'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { WebSocket } from 'ws'
+import { credential } from './httpFixture.ts'
+import { createApp } from '../server/app.ts'
+import { mountVoice } from '../server/voice.ts'
+
+async function start(server: Server) {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  return 'http://127.0.0.1:' + address.port
+}
+
+test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及断线清理', { timeout: 30000 }, async (t) => {
+  const token = randomUUID(),
+    tokenA = randomUUID(),
+    tokenOther = randomUUID()
+  const number = '+15550100123'
+  const dir = mkdtempSync(join(tmpdir(), 'sc-sim-'))
+  const prev = process.env.SERVICECAT_SIM_DEVICES
+  const password = credential(),
+    oldPassword = process.env.SERVICECAT_ADMIN_PASSWORD
+  process.env.SERVICECAT_ADMIN_PASSWORD = password
+  process.env.SERVICECAT_SIM_DEVICES = JSON.stringify([
+    { token, tenant: 'default', id: 'phone', agentId: 'mia', allowDial: [number] },
+    { token: tokenOther, tenant: 'support', id: 'phone', agentId: 'mia' },
+    { token: tokenA, tenant: 'default', id: 'phone-a', agentId: 'mia', autoAnswer: true },
+  ])
+  const service = await createApp({ dataDir: dir, demos: false, detect: false })
+  t.after(() => {
+    if (prev === undefined) delete process.env.SERVICECAT_SIM_DEVICES
+    else process.env.SERVICECAT_SIM_DEVICES = prev
+  })
+  if (oldPassword === undefined) delete process.env.SERVICECAT_ADMIN_PASSWORD
+  else process.env.SERVICECAT_ADMIN_PASSWORD = oldPassword
+  const server = createServer(service.app)
+  const base = (await start(server)) + '/api'
+  const stop = mountVoice(server, service)
+  // Opaque transport bytes. No modem, provider or phone network used.
+  const response = Buffer.alloc(17000)
+  const speech: string[] = []
+  const engine = createServer(async (req, res) => {
+    const chunks: Buffer[] = []
+    for await (const chunk of req) chunks.push(chunk)
+    const body = Buffer.concat(chunks)
+    if (req.url === '/v1/audio/transcriptions') {
+      assert.ok(body.includes('RIFF'))
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({ text: '查询订单 SC20260519 的物流' }))
+    } else {
+      assert.equal(req.url, '/v1/audio/speech')
+      speech.push(JSON.parse(body.toString()).input)
+      res.setHeader('content-type', 'audio/mpeg')
+      res.end(speech.at(-1) === '仅送至 A' ? Buffer.alloc(19) : response)
+    }
+  })
+  const baseUrl = (await start(engine)) + '/v1'
+  t.after(() => {
+    stop()
+    server.closeAllConnections()
+    server.close()
+    engine.closeAllConnections()
+    engine.close()
+    service.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  let cookie = ''
+  async function api(path: string, body?: object, status = 200, method = body ? 'POST' : 'GET') {
+    const res = await fetch(base + path, {
+      headers: { cookie, 'content-type': 'application/json' },
+      method,
+      body: JSON.stringify(body),
+    })
+    const json = await res.json()
+    assert.equal(res.status, status, JSON.stringify(json))
+    cookie = res.headers.get('set-cookie')?.split(';')[0] ?? cookie
+    return json
+  }
+  await api('/sim', undefined, 401)
+  await api('/client/auth/guest', {})
+  await api('/client/sim', undefined, 403)
+  cookie = ''
+  await api('/auth/login', { name: 'admin', password })
+  await api('/sessions', { channel: 'sim', agentId: 'mia' }, 400)
+  const fleet = await api('/sim')
+  assert.equal(fleet.devices[0].status, 'offline')
+  assert.ok(!JSON.stringify(fleet).includes(token) && !JSON.stringify(fleet).includes(number))
+  const dial = { action: 'dial', number }
+  await api('/sim/phone', dial, 409)
+  function connect(key: string, path = '/sim/phone/stream', tenant = '') {
+    const root = tenant ? base.replace('/api', '/t/' + tenant + '/api') : base
+    return new WebSocket(root.replace('http:', 'ws:') + path, { headers: { Authorization: 'Bearer ' + key } })
+  }
+  await once(connect('bad'), 'error')
+  await once(connect(token, '/sim/other/stream'), 'error')
+  function reader(socket: WebSocket) {
+    const messages = on(socket, 'message', { close: ['close'] })
+    return async function read(binary = false) {
+      const msg = await messages.next()
+      assert.ok(!msg.done)
+      assert.equal(msg.value[1], binary)
+      return binary ? msg.value[0] : JSON.parse(String(msg.value[0]))
+    }
+  }
+  await api('/tenants', { slug: 'support', name: '客服', password: credential() }, 201)
+  await once(connect(token, undefined, 'support'), 'error')
+  const other = connect(tokenOther, undefined, 'support')
+  const readOther = reader(other)
+  assert.equal((await readOther()).type, 'ready')
+  const closed = once(other, 'close')
+  await api('/tenants/support', { enabled: false }, 200, 'PATCH')
+  await closed
+  await once(connect(tokenOther, undefined, 'support'), 'error')
+  const socket = connect(token)
+  const read = reader(socket)
+  assert.equal((await read()).type, 'ready')
+  await once(connect(token), 'error')
+  await api('/sim/phone', dial, 409)
+  for (const kind of ['asr', 'tts'])
+    await api(
+      '/models',
+      {
+        name: kind,
+        kind,
+        provider: 'openai',
+        baseUrl,
+        model: kind,
+        active: true,
+      },
+      201,
+    )
+  await api('/sim/phone', { action: 'dial', number: '+15550100111' }, 403)
+  // A auto-answers an inbound ring. B is independently selected for outbound.
+  await once(connect(token, '/sim/phone-a/stream'), 'error')
+  const socketA = connect(tokenA, '/sim/phone-a/stream')
+  const readA = reader(socketA)
+  assert.equal((await readA()).type, 'ready')
+  socketA.send(JSON.stringify({ type: 'ring' }))
+  const ring = await readA()
+  assert.equal(ring.type, 'ringing')
+  assert.deepEqual(await readA(), { type: 'answer', callId: ring.callId })
+  socketA.send(JSON.stringify({ type: 'connected', callId: ring.callId }))
+  assert.equal((await readA()).type, 'stream')
+  const sessionA = (await api('/sim')).devices[1].sessionId
+  const { callId } = await api('/sim/phone', dial)
+  assert.deepEqual(await read(), { type: 'dial', number, callId })
+  await api('/sim/phone', dial, 409)
+  await api('/sim/phone', { action: 'hangup', callId: randomUUID() }, 409)
+  socket.send(JSON.stringify({ type: 'connected', callId }))
+  assert.deepEqual(await read(), { type: 'stream', callId })
+  const { sessionId } = (await api('/sim')).devices[0]
+  function uplink() {
+    for (let i = 0; i < 30; i++) socket.send(Buffer.alloc(640, i < 4 ? 17 : 0))
+  }
+  uplink()
+  const play = await read()
+  assert.equal(play.type, 'play')
+  assert.equal(play.bytes, response.byteLength)
+  assert.deepEqual(Buffer.concat([await read(true), await read(true)]), response)
+  const session = service.store.getSession(sessionId)!
+  assert.equal(session.channel, 'sim')
+  assert.match(session.messages[0].text, /SC20260519/)
+  assert.equal(speech[0], session.messages.at(-1)?.text)
+  assert.ok(service.store.state.events.some((e) => e.type === 'sim.downlink'))
+  assert.equal(typeof session.messages[0].caseInfo?.simDownlinkMs, 'number')
+  await api('/sessions/' + sessionId + '/takeover', {})
+  uplink()
+  assert.equal((await read()).type, 'stop')
+  await api('/sessions/' + sessionId + '/messages', { text: '坐席回复' })
+  const second = await read()
+  assert.equal(second.type, 'play')
+  assert.deepEqual(Buffer.concat([await read(true), await read(true)]), response)
+  socket.send(JSON.stringify({ type: 'played', clipId: second.clipId, callId }))
+  assert.equal(speech[1], '坐席回复')
+  assert.notEqual(sessionA, sessionId)
+  assert.equal(service.store.getSession(sessionA)?.messages.length, 0)
+  assert.equal((await api('/sim')).devices[1].txBytes, 0)
+  await api('/sessions/' + sessionA + '/takeover', {})
+  await api('/sessions/' + sessionA + '/messages', { text: '仅送至 A' })
+  const aClip = await readA()
+  assert.equal(aClip.callId, ring.callId)
+  assert.equal(aClip.bytes, 19)
+  assert.equal((await readA(true)).byteLength, 19)
+  assert.equal((await api('/sim')).devices[0].txBytes, response.length * 2)
+  socketA.send(JSON.stringify({ type: 'ended', callId: ring.callId }))
+  socketA.close()
+  await once(socketA, 'close')
+  await api('/sim/phone', { action: 'hangup', callId })
+  assert.equal((await read()).type, 'hangup')
+  assert.equal(session.status, 'ended')
+  socket.send(JSON.stringify({ type: 'ended', callId }))
+  socket.send(JSON.stringify({ type: 'ring' }))
+  const incoming = await read()
+  assert.equal(incoming.type, 'ringing')
+  assert.notEqual(incoming.callId, callId)
+  await api('/sim/phone', { action: 'answer', callId: incoming.callId })
+  assert.equal((await read()).type, 'answer')
+  socket.send(JSON.stringify({ type: 'connected', callId: incoming.callId }))
+  assert.equal((await read()).type, 'stream')
+  const incomingId = (await api('/sim')).devices[0].sessionId
+  socket.terminate()
+  await once(socket, 'close')
+  for (let i = 0; i < 10; i++) if ((await api('/sim')).devices[0].status === 'offline') break
+  assert.equal(service.store.getSession(incomingId)?.status, 'ended')
+  assert.equal(service.store.listeners.size, 0)
+  assert.ok(!JSON.stringify(service.store.state.events).includes(number))
+})
