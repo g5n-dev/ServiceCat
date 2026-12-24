@@ -123,14 +123,16 @@ export function simMedia({
     event,
     failed: failure,
   })
-  function cancel(stopMs?: number) {
+  function skipCommitted() {
     while (nextMessage < session.messages.length && !session.messages[nextMessage].streaming) nextMessage++
-    playback.cancel(stopMs)
   }
   function interrupt(stopMs?: number) {
     recognition.abort()
     recognition = new AbortController()
-    cancel(stopMs)
+    skipCommitted()
+    playback.interrupt(stopMs)
+    // A handoff can happen mid-sentence. Keep listening and respect this live onset.
+    if (started && canPause && mode() === 'semantic') playback.hold(started)
     if (session.pendingReply) runtime.interrupt(session.id)
   }
   // Subscribe to committed messages, including seat replies after a human takeover.
@@ -147,7 +149,13 @@ export function simMedia({
       if (m.streaming) break
       nextMessage++
       if ((m.role !== 'assistant' && m.role !== 'operator') || !m.text.trim()) continue
-      if (m.turnId && session.messages.findLast((u) => u.id === m.turnId)?.caseInfo?.interrupted) continue
+      // The operator can reply to the same input whose AI generation was interrupted.
+      if (
+        m.role === 'assistant' &&
+        m.turnId &&
+        session.messages.findLast((u) => u.id === m.turnId)?.caseInfo?.interrupted
+      )
+        continue
       const endpoint = m.turnId ? endpoints.get(m.turnId) : undefined
       if (m.turnId) endpoints.delete(m.turnId)
       if (direct?.id === m.id) {
@@ -173,7 +181,10 @@ export function simMedia({
     gateway,
     runtime,
     schedule,
-    cancel,
+    discardReplies() {
+      skipCommitted()
+      playback.discard()
+    },
     resume: playback.resume,
     event,
     failure,
@@ -224,6 +235,7 @@ export function simMedia({
   }
   return {
     frame,
+    interrupt,
     begin() {
       send({ type: 'stream', ...(flow && { flow: config }) })
     },

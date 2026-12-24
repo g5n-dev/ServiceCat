@@ -573,6 +573,8 @@ export function createWorkspace({
     check(s.status !== 'ended', '会话已结束')
     if (s.channel === 'sim' && act === 'takeover')
       check(sim.canTakeover(), '人工接管前请启用语音识别和合成模型')
+    const stopMedia =
+      s.channel === 'sim' && (act === 'interrupt' || (act === 'takeover' && s.status !== 'human'))
     if (act === 'interrupt') runtime.interrupt(s.id)
     else {
       const actions = { pause: 'paused', resume: 'active', takeover: 'human', end: 'ended' } as const
@@ -590,6 +592,8 @@ export function createWorkspace({
       if (act === 'resume') store.commitSession(s, transition)
       else runtime.interrupt(s.id, transition)
     }
+    // Stop only after commit. A failed or repeated takeover must not silence the current speaker.
+    if (stopMedia) sim.interrupt(s.id)
     res.json({ ok: true })
   })
   api.post('/tasks/:id/:action', (req, res) => {

@@ -319,6 +319,7 @@ test('SIM · 直通 PCM24 必须协商双头，输入转写和回复完成前绝
       return m.value[1] ? m.value[0] : JSON.parse(String(m.value[0]))
     }
     assert.equal((await next()).type, 'ready')
+    socket.send(JSON.stringify({ type: 'capabilities', pause: true }))
     socket.send(JSON.stringify({ type: 'ring' }))
     const { callId } = await next()
     assert.equal((await next()).type, 'answer')
@@ -332,17 +333,29 @@ test('SIM · 直通 PCM24 必须协商双头，输入转写和回复完成前绝
       for (let i = 1; i <= 8; i++) assert.equal((await next()).frames, i * 4)
     }
     assert.equal(service.store.state.sessions[0].messages.length, 0)
-    for (const ws of provider.clients)
-      if (ws.readyState === WebSocket.OPEN)
-        ws.send(
-          JSON.stringify({
-            type: 'conversation.item.input_audio_transcription.completed',
-            transcript: '您好',
-          }),
-        )
+    const direct = flow && raw
+    if (direct) {
+      // B starts while A still awaits its transcript. A cannot release B's hold.
+      for (let i = 0; i < 4; i++) socket.send(Buffer.alloc(640, 17))
+      assert.equal((await next()).frames, 36)
+    }
+    const current = [...provider.clients].find((ws) => ws.readyState === WebSocket.OPEN)!
+    const finished = direct && once(current, 'close')
+    current.send(
+      JSON.stringify({
+        type: 'conversation.item.input_audio_transcription.completed',
+        transcript: '您好',
+      }),
+    )
+    if (direct) {
+      await finished
+      assert.equal(service.store.state.sessions[0].messages.length, 2)
+      for (let i = 0; i < 4; i++) socket.send(Buffer.alloc(640))
+      assert.equal((await next()).frames, 40) // No play control or bytes yet.
+      report('gap', { dropped: 1 }) // Abandon B. A is now clear to play.
+    }
     const play = await next()
     assert.equal(play.type, 'play')
-    const direct = flow && raw
     assert.equal(play.mime, direct ? 'audio/pcm;rate=24000' : 'audio/wav')
     const chunks: Buffer[] = []
     let length = 0

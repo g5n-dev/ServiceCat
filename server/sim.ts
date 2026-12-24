@@ -308,6 +308,10 @@ export function createSim(
     router,
     traffic,
     canTakeover: ready,
+    interrupt(sessionId: string) {
+      for (const peer of peers.values())
+        if (peer.device.sessionId === sessionId) return peer.media?.interrupt()
+    },
     authorize,
     close() {
       for (const peer of peers.values()) peer.end?.('shutdown')

@@ -261,6 +261,64 @@ test('SIM · 云端先停播时迟到的本地打断仅补记原轮次，不释�
   assert.equal(late[0].traceId, source.traceId)
 })
 
+test(
+  'SIM · 手动打断释放堵塞窗口，接管后同轮坐席回复不被过滤或被重复接管误停',
+  { timeout: 10000 },
+  async (t) => {
+    const call = await connect(t)
+    const session = call.state.sessions[0]
+    const path = '/sessions/' + session.id
+    const first = await call.start()
+    await call.api(path + '/interrupt', {})
+    assert.equal((await call.control('stop')).clipId, first)
+    call.report('consumed', { clipId: first, bytes: 8192 })
+    call.report('played', { clipId: first })
+    await call.frames()
+    assert.equal((await call.device()).flow?.pendingBytes, 0)
+
+    // Take over during generation, before either a message or a clip can be delivered.
+    const base = { x: 0, y: 0, label: '' }
+    call.state.agents.find((agent) => agent.id === session.agentId)!.flowId = 'waiting'
+    call.state.flows.push({
+      id: 'waiting',
+      name: '等待',
+      enabled: true,
+      nodes: [
+        { ...base, id: 'start', type: 'trigger', value: 'order.query' },
+        { ...base, id: 'wait', type: 'wait', value: '2500' },
+        { ...base, id: 'reply', type: 'reply', value: '自动回复' },
+      ],
+      edges: [
+        { id: '1', source: 'start', target: 'wait' },
+        { id: '2', source: 'wait', target: 'reply' },
+      ],
+    })
+    const accepted = new Promise<void>((resolve) => {
+      const observe = () => {
+        if (!session.pendingReply) return
+        call.store.commitListeners.delete(observe)
+        resolve()
+      }
+      call.store.commitListeners.add(observe)
+    })
+    await call.utterance()
+    await accepted
+    const turn = session.pendingReply!.turnId
+    await call.api(path + '/takeover', {})
+    assert.equal(session.messages.find((m) => m.id === turn)?.caseInfo?.interrupted, true)
+    await call.api(path + '/messages', { text: '坐席接管' })
+    assert.equal(session.messages.at(-1)?.turnId, turn)
+    const { clipId } = await call.control('play')
+    await call.bytes(0, 8192)
+    await call.api(path + '/takeover', {})
+    await call.frames()
+    assert.equal((await call.device()).flow?.pendingBytes, 8192)
+    await call.api(path + '/interrupt', {})
+    assert.equal((await call.control('stop')).clipId, clipId)
+    assert.equal((await call.device()).flow?.stops, 2)
+  },
+)
+
 test('SIM · 越过已发送范围的确认导致协议断开，释放在途任务与监听器', async (t) => {
   const call = await connect(t)
   const clipId = await call.start()

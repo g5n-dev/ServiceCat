@@ -43,7 +43,9 @@ export function simPlayback({
   const queue: Clip[] = []
   let active: Active | undefined
   let interruptedClip: Pick<Active, 'id' | 'turnId'> | undefined
-  let held: string | undefined
+  // At most three pending recognitions plus the segment still being captured.
+  // Each owns its pause until its own decision, gap or cancellation.
+  const holds = new Set<string>()
   let closed = false
   function update(flow: Downlink) {
     if (!d.flow) return
@@ -83,7 +85,7 @@ export function simPlayback({
     } else if (d.flow) event('sim.delivery', data)
   }
   async function pump() {
-    if (closed || active || held) return
+    if (closed || active || holds.size) return
     const item = queue.shift()
     if (!item) return
     const { turnId, endpoint } = item
@@ -127,7 +129,7 @@ export function simPlayback({
       if (!clip.started) {
         clip.started = true
         control({ type: 'play', clipId: id, mime })
-        if (held) control({ type: 'hold', clipId: id })
+        if (holds.size) control({ type: 'hold', clipId: id })
       }
       await flow.send(data, deadline)
       writing = false
@@ -161,6 +163,10 @@ export function simPlayback({
       if (!abort.signal.aborted) failed(writing || item.audio ? 'downlink' : 'tts', turnId)
     }
   }
+  function discard(localMs?: number) {
+    queue.length = 0
+    if (active) finish(active, true, localMs)
+  }
   return {
     enqueue(item: Clip) {
       if (closed) return
@@ -170,24 +176,23 @@ export function simPlayback({
       void pump()
     },
     hold(key: string) {
-      if (!held && active) {
+      if (!holds.size && active) {
         active.flow.hold(true)
         if (active.started) control({ type: 'hold', clipId: active.id })
       }
-      held = key
+      holds.add(key)
     },
     resume(key: string) {
-      if (held !== key) return
-      held = undefined
+      if (!holds.delete(key) || holds.size) return
       if (active) {
         if (active.started) control({ type: 'resume', clipId: active.id })
         active.flow.hold(false)
       } else void pump()
     },
-    cancel(localMs?: number) {
-      held = undefined
-      queue.length = 0
-      if (active) finish(active, true, localMs)
+    discard,
+    interrupt(localMs?: number) {
+      holds.clear()
+      discard(localMs)
     },
     lateStop(id: string, stopMs?: number) {
       if (interruptedClip?.id !== id || !d.flow || stopMs === undefined) return
@@ -223,6 +228,7 @@ export function simPlayback({
       closed = true
       active?.abort.abort()
       active = undefined
+      holds.clear()
       queue.length = 0
     },
   }

@@ -21,7 +21,7 @@ export type CallContext = {
 type Dialogue = CallContext & {
   pcm24: boolean
   remember: (speechId: string, endpoint: number) => void
-  cancel: () => void
+  discardReplies: () => void
   resume: (speechId: string) => void
   event: (name: string, data: Record<string, unknown>) => void
   failure: (stage: 'dispatch', turnId: string) => void
@@ -39,7 +39,7 @@ export function simDialogue({
   runtime,
   schedule,
   remember,
-  cancel,
+  discardReplies,
   resume,
   event,
   failure,
@@ -103,7 +103,7 @@ export function simDialogue({
       })
     }
     const decision = speechDecision(store.state, session.agentId, text, false)
-    if (decision.mode !== 'off' && decision.kind !== 'backchannel') cancel()
+    if (decision.mode !== 'off' && decision.kind !== 'backchannel') discardReplies()
     resume(speechId)
     remember(speechId, endpoint)
     if (human || choice.engine === 'realtime') {
@@ -153,7 +153,7 @@ export function simDialogue({
       if (decision.mode === 'off') await result
       else
         void result.catch(() => {
-          failure('dispatch', speechId)
+          if (!signal.aborted) failure('dispatch', speechId)
         })
     }
   }
