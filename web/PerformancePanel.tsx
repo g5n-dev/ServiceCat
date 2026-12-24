@@ -1,7 +1,12 @@
 import { memo, useEffect, useId, useState, type PointerEvent } from 'react'
 import { ArrowUpRight, ChartSpline, ChevronDown } from 'lucide-react'
-import { phases, type PerformanceReport, type PerformanceSample, type Phase } from '../performanceSamples'
-import { buildTurns } from '../turns'
+import {
+  phases,
+  turnsInSample,
+  type PerformanceReport,
+  type PerformanceSample,
+  type Phase,
+} from '../performanceSamples'
 import { api, Modal, stamp, type PageProps } from './ui'
 import { useVisitState } from './navigation'
 import { useT } from './i18n'
@@ -355,20 +360,10 @@ const Chart = memo(function Chart({
   )
 })
 
-// A percentile does not identify its own contributing event. Show matching
-// time intervals and preserve late task ownership via the usual turn index.
 function Nearby({ sample, state, go, close }: { sample: Sample; close: () => void } & Props) {
   const tr = useT()
   const [count, more] = useState(20)
-  const [rows] = useState(() => {
-    const within = (n: number) => n > sample.time - sample.elapsedMs && n <= sample.time
-    return buildTurns(state).filter(
-      (t) =>
-        !t.input.inherited &&
-        !t.session.simulation?.sandbox &&
-        (within(t.input.createdAt) || t.events.some((e) => within(e.time))),
-    )
-  })
+  const [rows] = useState(() => turnsInSample(state, sample))
   return (
     <Modal title={tr('同期轮次')} onClose={close}>
       <div className="pf-nearby">
@@ -377,11 +372,11 @@ function Nearby({ sample, state, go, close }: { sample: Sample; close: () => voi
           {tr('按原话或关联事件时间匹配，不表示该轮等于 P95。')}
         </p>
         {rows.slice(0, count).map((t) => (
-          <button key={t.input.id} onClick={() => go('quality', t.input.id, 'metrics')}>
+          <button key={t.id} onClick={() => go('quality', t.id, 'metrics')}>
             <small>
-              {t.session.name} · {tr('轮次')} {t.ordinal}
+              {t.name} · {tr('轮次')} {t.ordinal}
             </small>
-            <span>{t.input.text || tr('查看轮次')}</span>
+            <span>{t.text || tr('查看轮次')}</span>
           </button>
         ))}
         {!rows.length && <p>{tr('此周期没有可关联的轮次')}</p>}

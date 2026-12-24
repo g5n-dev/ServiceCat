@@ -6,8 +6,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { createOtel } from '../server/otel.ts'
 import { createSampler } from '../server/performance.ts'
 import { environment } from './httpFixture.ts'
-import type { EventRecord } from '../shared.ts'
-import type { PerformanceReport } from '../performanceSamples.ts'
+import type { EventRecord, Message, Session, Task } from '../shared.ts'
+import { turnsInSample, type PerformanceReport } from '../performanceSamples.ts'
 
 const traffic = () => ({
   calls: 2,
@@ -251,4 +251,71 @@ test('媒体事件独立提交失败后清理未提交的观察和轨迹，再�
     env.store.state.events.filter((e) => e.sessionId === id && e.type === 'sim.delivery').length,
     1,
   )
+})
+
+test('同期轮次保留跨周期 trace、任务和原话归属，跳过无关会话的轮次构建', () => {
+  const input = (id: string, createdAt: number): Message => ({ role: 'user', text: id, id, createdAt })
+  function session(id: string, ...messages: Message[]): Session {
+    return {
+      id,
+      name: id,
+      messages,
+      agentId: 'mia',
+      channel: 'voice',
+      status: 'active',
+      createdAt: 0,
+      updatedAt: 0,
+      intents: [],
+    }
+  }
+  const idle = session('idle', input('old', 1), input('edge', 90), input('later', 101), {
+    ...input('copy', 99),
+    inherited: true,
+  })
+  Object.defineProperty(idle, 'intents', {
+    get() {
+      throw Error('无关会话被构建')
+    },
+  })
+  const active = session('private-session', input('task', 2), input('trace', 3), input('ignored', 4))
+  active.intents.push({
+    id: 'intent',
+    messageId: 'task',
+    type: 'order',
+    confidence: 1,
+    revision: 1,
+    status: 'matched',
+    entities: {},
+    risk: 'low',
+    createdAt: 2,
+  })
+  const task: Task = {
+    id: 'late',
+    intentId: 'intent',
+    sessionId: active.id,
+    capabilityId: 'order',
+    status: 'completed',
+    createdAt: 2,
+    updatedAt: 95,
+    input: {},
+    attempts: 1,
+  }
+  const state = {
+    sessions: [idle, active, session('fresh', input('new', 100))],
+    tasks: [task],
+    events: [
+      { ...event('message.received', { messageId: 'trace' }), time: 3 },
+      { ...event('execution.completed', {}), time: 95, taskId: task.id, traceId: 'independent' },
+      { ...event('tts.completed', {}), time: 99 },
+    ],
+  }
+  assert.deepEqual(
+    turnsInSample(state, { time: 100, elapsedMs: 10 }).map((t) => [t.id, t.ordinal]),
+    [
+      ['new', 1],
+      ['trace', 2],
+      ['task', 1],
+    ],
+  )
+  assert.deepEqual(turnsInSample(state, { time: 150, elapsedMs: 10 }), [])
 })
