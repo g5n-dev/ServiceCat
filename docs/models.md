@@ -1,5 +1,7 @@
 # ServiceCat 模型与语音接入
 
+[SIM 终端实时模型](realtime.md)支持千问 Omni Realtime 与 OpenAI Realtime WebSocket，按设备选择语音路径。以下工作区模型用于级联和人工接管。
+
 ## 从工作台开始
 
 1. 启动 Studio，使用管理员账号登录，进入「模型接入」。顶部依次列出语音识别、对话模型、语音合成。每种用途可独立设置一个工作区默认模型。

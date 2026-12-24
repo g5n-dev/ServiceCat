@@ -22,6 +22,12 @@
 
 <p align="center"><sub>Chrome 实录 · 合成中文录音通过虚拟麦克风输入 · 本机 Whisper 识别 · 示例订单 · GIF 无声</sub></p>
 
+## 轮次调试和 SIM 接入
+
+[架构与操作手册](docs/architecture-loop.md) · [历史分支与状态注入](docs/turn-runtime.md) · [Linux SIM 网关](docs/sim.md) · [千问与 OpenAI Realtime](docs/realtime.md) · [MiniMax 与级联语音](docs/models.md) · [HTTP 与只读 SQL](docs/connectors.md) · [工具内存实测](docs/tool-memory.md)
+
+先从「链路追踪 → 轮次观测」打开一条原话，查看预取和实际工具调用，点「分支调试」覆盖沙盒状态，继续提问。已有分支也能再次分叉。需要接听和拨号时，在「语音交互 → SIM 终端」选择已授权的实体网关。个人大盘可添加 Tvoice P95 和预取复用率，点击回到对应样本。
+
 ## 快速开始
 
 文字演示只需 **Node.js 22.16 或更高版本** 和 npm。以下命令适用于 macOS 和 Linux，首次启动关闭 Ollama 探测，使用内置规则和示例订单，无需 API 密钥。
