@@ -1,4 +1,4 @@
-import { resultReader } from './lazyResult.ts'
+import { resultReader, unchangedResult } from './lazyResult.ts'
 import type { AuditEntry } from './auditOutbox.ts'
 import { recordWorkspaceVersion } from './workspaceVersions.ts'
 import type { Token } from '../workspaceContracts.ts'
@@ -232,6 +232,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       for (const s of sessions) saveSession.run(s.id, JSON.stringify(s))
       if (reviewed && !sessions.has(reviewed)) saveSession.run(reviewed.id, JSON.stringify(reviewed))
       for (const t of tasks) {
+        if (unchangedResult(t)) continue
         const body = JSON.stringify(t)
         saveTask.run(t.id, body)
         savedTasks.push([t, body.length])

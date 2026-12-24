@@ -5,8 +5,20 @@ import type { Task, EventRecord } from '../shared.ts'
 // snapshot must always be independent of the SQLite read path.
 const deferred = new WeakSet<object>()
 const threshold = 8192
+// A long prompt must not suppress a short answer or a knowledge reference.
+const metadata = new WeakMap<Task, string>()
+export function unchangedResult(t: Task) {
+  const saved = metadata.get(t)
+  return (
+    saved !== undefined &&
+    deferred.has(t) &&
+    Object.hasOwn(t, 'result') &&
+    saved === JSON.stringify(summary(t))
+  )
+}
 function defer(target: Record<string, unknown>, read: () => unknown) {
   if (deferred.has(target) || !Object.hasOwn(target, 'result')) return
+  if ((JSON.stringify(target.result)?.length ?? 0) <= threshold) return
   Object.defineProperty(target, 'result', {
     enumerable: true,
     configurable: true,
@@ -23,9 +35,14 @@ export function resultReader(db: DatabaseSync) {
   const event = db.prepare('SELECT body FROM events WHERE id=?')
   return {
     task(t: Task, length: number) {
-      if (t.status === 'completed' && length > threshold) {
+      if (t.status === 'completed' && t.capabilityId !== 'knowledge.query' && length > threshold) {
         const id = t.id
         defer(t, () => JSON.parse(String(job.get(id)!.body)).result)
+        if (deferred.has(t)) {
+          const snapshot = JSON.stringify(summary(t))
+          if (snapshot.length <= 4096) metadata.set(t, snapshot)
+          else metadata.delete(t)
+        }
       }
     },
     event(e: EventRecord, length: number) {

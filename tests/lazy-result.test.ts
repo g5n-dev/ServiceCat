@@ -30,6 +30,19 @@ test('大工具结果按需读取，工作台快照不传正文，重启可查�
     assert.deepEqual((await operator.call(path)).result, value)
     assert.deepEqual((await admin.call(path)).result, value)
     assert.deepEqual((await admin.call('/state')).tasks[0].result, value)
+    assert.equal((await admin.call('/state?view=summary')).tasks[0].resultDeferred, true)
+    const original = Object.getOwnPropertyDescriptor(fresh, 'result')!
+    let reads = 0
+    Object.defineProperty(fresh, 'result', {
+      ...original,
+      get() {
+        reads++
+        return original.get!()
+      },
+    })
+    env.store.save(true)
+    assert.equal(reads, 0)
+    Object.defineProperty(fresh, 'result', original)
     await guest.call(path, undefined, 403)
     await agent.call(path, undefined, 403)
   }

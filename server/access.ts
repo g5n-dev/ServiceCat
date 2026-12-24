@@ -127,7 +127,13 @@ function forStream(session: ReturnType<typeof projectSession>, root: string) {
     }),
   }
 }
-export function project(state: State, user: User, changes?: Changes, streamRoot?: string) {
+export function project(
+  state: State,
+  user: User,
+  changes?: Changes,
+  streamRoot?: string,
+  compact = !!streamRoot,
+) {
   const rows = changes || state
   const sessions = rows.sessions
     .filter((s) => mayUse(user, s))
@@ -160,8 +166,8 @@ export function project(state: State, user: User, changes?: Changes, streamRoot?
       })),
     }
   }
-  const tasks = streamRoot ? rows.tasks.map(streamTask) : rows.tasks
-  const events = streamRoot ? rows.events.map(streamEvent) : rows.events
+  const tasks = compact ? rows.tasks.map(streamTask) : rows.tasks
+  const events = compact ? rows.events.map(streamEvent) : rows.events
   if (changes) {
     const delta = {
       modelUsage:
