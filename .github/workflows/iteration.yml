@@ -1,0 +1,38 @@
+name: Architecture and performance
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iteration-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    # Same-repository branch pushes already run the identical suite.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PW_CHANNEL: chromium
+      SERVICECAT_DETECT: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run verify:iteration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iteration-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/iteration.*/*.json
+          if-no-files-found: warn
+          retention-days: 14
