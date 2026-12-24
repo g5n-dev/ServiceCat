@@ -6,7 +6,8 @@ import type { Duplex } from 'node:stream'
 import type { Request } from 'express'
 import { mayUse } from './access.ts'
 import { voiceQueue } from './voiceQueue.ts'
-import { transcribe } from './model-transport.ts'
+import type { RecognitionEvidence } from '../recognition.ts'
+import { transcribeWithEvidence } from './model-transport.ts'
 import type { createApp } from './app.ts'
 
 export function mountVoice(server: Server, service: Awaited<ReturnType<typeof createApp>>) {
@@ -106,12 +107,14 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
           fail()
         }
       }
-      function send(type: string, text = '', speechId?: string) {
+      function send(type: string, text = '', speechId?: string, recognition?: RecognitionEvidence) {
         if (browser.readyState !== WebSocket.OPEN) return
         // Cap the return path as well as the upstream PCM buffer.
         if (browser.bufferedAmount > 256000) return finish()
         const { mode, kind } = speechDecision(store.state, s!.agentId, text, type === 'partial', config)
-        browser.send(JSON.stringify({ type, text, mode, kind, speechId: linkTurns ? speechId : undefined }))
+        browser.send(
+          JSON.stringify({ type, text, mode, kind, speechId: linkTurns ? speechId : undefined, recognition }),
+        )
       }
       function fail(message = '实时语音服务暂不可用') {
         if (!controller.signal.aborted) {
@@ -238,7 +241,12 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
               if (!check()) return finish()
               const start = performance.now()
               const bytes = new Uint8Array(wav)
-              const text = await transcribe(gateway.resolve('asr'), bytes, 'audio/wav', signal)
+              const { text, recognition } = await transcribeWithEvidence(
+                gateway.resolve('asr'),
+                bytes,
+                'audio/wav',
+                signal,
+              )
               if (signal.aborted || !check()) return
               // The message endpoint accepts at most 12,000 characters.
               if (text.length > 12000) throw new Error('transcript too long')
@@ -249,7 +257,7 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
                 queueMs: Math.round(start - received),
                 latencyMs: Math.round(performance.now() - start),
               })
-              send(partial ? 'partial' : 'final', text, speechId)
+              send(partial ? 'partial' : 'final', text, speechId, recognition)
             })
           } catch {
             if (!signal.aborted && !partial) {

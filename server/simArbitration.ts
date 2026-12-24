@@ -1,3 +1,4 @@
+import { uncertainRecognition, type Transcription } from '../recognition.ts'
 import type { Session, State } from '../shared.ts'
 import { simGreetings, type SimDevice } from '../sim.ts'
 import { voiceHistory, voiceRouting } from './voiceRouting.ts'
@@ -6,14 +7,14 @@ import { planTurn } from './intent.ts'
 import type { RealtimeReply } from './realtime.ts'
 
 type Decision =
-  | { engine: 'cascade'; text: string; reason: string }
+  | ({ engine: 'cascade'; reason: string } & Transcription)
   | { engine: 'realtime'; text: string; reason: string; reply: RealtimeReply }
 type Request = {
   device: SimDevice
   state: State
   session: Session
   signal: AbortSignal
-  recognize: (model: (name: string) => void) => Promise<string>
+  recognize: (model: (name: string) => void) => Promise<string | Transcription>
   realtime: (
     signal: AbortSignal,
     context: { role: 'user' | 'assistant'; text: string }[],
@@ -64,20 +65,21 @@ async function select(
 ): Promise<Decision> {
   async function recognize() {
     route.cascade.begin()
-    const text = await transcribe(route.cascade.submitted)
-    route.cascade.finish(!!text)
-    return text
+    const result = await transcribe(route.cascade.submitted)
+    const transcript = typeof result === 'string' ? { text: result } : result
+    route.cascade.finish(!!transcript.text)
+    return transcript
   }
   signal.throwIfAborted()
   if (device.engine === 'cascade' || session.status === 'human') {
     return {
       engine: 'cascade',
       reason: session.status === 'human' ? 'human' : 'configured',
-      text: await recognize(),
+      ...(await recognize()),
     }
   }
   if (device.engine === 'parallel' && !eligible(device, state, session))
-    return { engine: 'cascade', reason: 'policy', text: await recognize() }
+    return { engine: 'cascade', reason: 'policy', ...(await recognize()) }
   const own = new AbortController()
   const context = voiceHistory(session, device)
   const last = session.messages.at(-1)
@@ -116,11 +118,12 @@ async function select(
     }
     // The primary recognizer is authoritative. Never wait on speculative audio
     // before a business turn, a transfer, a correction or an ambiguous request.
-    const text = await recognize()
+    const transcript = await recognize()
+    const { text, recognition } = transcript
     signal.throwIfAborted()
-    if (changed()) return { engine: 'cascade', text, reason: 'changed' }
-    if (!text || !canUseRealtime(device, state, session, text))
-      return { engine: 'cascade', text, reason: 'policy' }
+    if (changed()) return { engine: 'cascade', ...transcript, reason: 'changed' }
+    if (!text || uncertainRecognition(recognition) || !canUseRealtime(device, state, session, text))
+      return { engine: 'cascade', ...transcript, reason: 'policy' }
     let timeout = false
     const reply = await Promise.race([
       pending,
@@ -133,11 +136,11 @@ async function select(
     ])
     signal.throwIfAborted()
     if (!reply || ('stream' in reply && reply.stream.invalid()))
-      return { engine: 'cascade', text, reason: timeout ? 'timeout' : 'unavailable' }
+      return { engine: 'cascade', ...transcript, reason: timeout ? 'timeout' : 'unavailable' }
     if (changed() || !canUseRealtime(device, state, session, text))
-      return { engine: 'cascade', text, reason: 'changed' }
+      return { engine: 'cascade', ...transcript, reason: 'changed' }
     if (speechKey(text) !== speechKey(reply.transcript))
-      return { engine: 'cascade', text, reason: 'disagreement' }
+      return { engine: 'cascade', ...transcript, reason: 'disagreement' }
     streaming = 'stream' in reply
     return { engine: 'realtime', text, reply, reason: 'greeting' }
   } finally {

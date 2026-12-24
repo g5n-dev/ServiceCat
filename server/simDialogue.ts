@@ -10,7 +10,8 @@ import type { voiceQueue } from './voiceQueue.ts'
 import { speechDecision } from './speechDecision.ts'
 import { realtimeTurn } from './realtime.ts'
 import { arbitrate } from './simArbitration.ts'
-import { transcribe } from './model-transport.ts'
+import type { Transcription } from '../recognition.ts'
+import { transcribeWithEvidence } from './model-transport.ts'
 
 export type CallContext = {
   d: SimDevice
@@ -80,12 +81,13 @@ export function simDialogue({
         selected(model.config.model)
         const url = new URL(model.config.baseUrl)
         const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
-        let text = ''
+        let result: Transcription = { text: '' }
         await schedule(local ? url.protocol + '//' + url.port : '', false, signal, async () => {
           const start = performance.now()
-          text = (await transcribe(model, wav, 'audio/wav', signal)).trim()
+          result = await transcribeWithEvidence(model, wav, 'audio/wav', signal)
+          result.text = result.text.trim()
           signal.throwIfAborted()
-          if (text.length > 12000) throw new Error('transcript too long')
+          if (result.text.length > 12000) throw new Error('transcript too long')
           event('asr.completed', {
             speechId,
             model: model.config.model,
@@ -94,7 +96,7 @@ export function simDialogue({
             latencyMs: Math.round(performance.now() - start),
           })
         })
-        return text
+        return result
       },
     })
     const live = choice.engine === 'realtime' && 'stream' in choice.reply ? choice.reply.stream : undefined
@@ -144,6 +146,7 @@ export function simDialogue({
           { id: speechId, clientMessageId: speechId },
           voiceRouting,
           voicePhrase,
+          choice.recognition,
         )
         if (decision.mode === 'off') await result
         else

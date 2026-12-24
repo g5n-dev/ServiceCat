@@ -7,6 +7,7 @@ import {
   type ModelConfig,
 } from '../models.ts'
 
+import { normalizeRecognition, type Transcription } from '../recognition.ts'
 import { ModelError } from './modelError.ts'
 import { checkMiniMax, miniMaxAudio, miniMaxRequest } from './minimax.ts'
 export { ModelError }
@@ -495,6 +496,11 @@ function checkWavDuration(audio: Uint8Array<ArrayBuffer>) {
     throw new ModelError('百炼语音识别每段录音不能超过 5 分钟')
 }
 
+function transcription(result: { text: string }): Transcription {
+  const recognition = normalizeRecognition(result.text, result)
+  return recognition ? { text: result.text, recognition } : { text: result.text }
+}
+
 function dashScopeASR(
   connection: Connection,
   audio: Uint8Array<ArrayBuffer>,
@@ -523,12 +529,21 @@ function dashScopeASR(
       const result = await readJson(response)
       if (result?.error || result?.code || typeof result?.output?.text !== 'string')
         throw new ModelError('百炼语音识别未返回有效结果，请检查工作空间、录音格式和时长', 502)
-      return result.output.text as string
+      return transcription(result.output)
     },
   )
 }
 
 export function transcribe(
+  connection: Connection,
+  audio: Uint8Array<ArrayBuffer>,
+  mime: string,
+  signal: AbortSignal,
+) {
+  return transcribeWithEvidence(connection, audio, mime, signal).then(({ text }) => text)
+}
+
+export function transcribeWithEvidence(
   connection: Connection,
   audio: Uint8Array<ArrayBuffer>,
   mime: string,
@@ -557,7 +572,7 @@ export function transcribe(
   return request(connection, '/audio/transcriptions', form, signal, async (response) => {
     const result = await readJson(response)
     if (typeof result?.text !== 'string') throw new ModelError('语音识别服务未返回有效结果', 502)
-    return result.text as string
+    return transcription(result)
   })
 }
 

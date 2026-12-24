@@ -17,6 +17,7 @@ import {
   ModelError,
   speech,
   transcribe,
+  transcribeWithEvidence,
   type Connection,
 } from './model-transport.ts'
 
@@ -355,13 +356,13 @@ export function createGateway({
     const connection = voiceRoute('asr', res, req.body)
     const started = performance.now()
     const speechId = req.body?.linkTurn === true ? randomUUID() : undefined
-    const text = await transcribe(connection, audio, mime, signalFor(res))
+    const result = await transcribeWithEvidence(connection, audio, mime, signalFor(res))
     observe(res, req.body.partial === true ? 'asr.preview' : 'asr.completed', {
       ...(speechId ? { speechId } : {}),
       bytes: audio.length,
       latencyMs: Math.round(performance.now() - started),
     })
-    res.json({ text, speechId })
+    res.json({ ...result, speechId })
   })
   router.post('/speech', async (req, res) => {
     const { text } = req.body || {}
