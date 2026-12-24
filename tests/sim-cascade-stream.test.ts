@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { json } from 'node:stream/consumers'
 import { test, type TestContext } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
 import { WebSocket } from 'ws'
 import { createApp } from '../server/app.ts'
 import { mountVoice } from '../server/voice.ts'
@@ -28,7 +29,13 @@ async function listen(server: Server) {
   return '127.0.0.1:' + address.port
 }
 
-async function connect(t: TestContext, mode: 'early' | 'disabled' | 'legacy' = 'early') {
+async function connect(
+  t: TestContext,
+  mode: 'early' | 'fixed' | 'disabled' | 'legacy' = 'early',
+  opening = ['您好，', '欢迎致电', '服务中心，'],
+) {
+  const prefix = opening.join('')
+  const incremental = mode === 'early' || mode === 'fixed'
   const dataDir = mkdtempSync(join(tmpdir(), 'sc-cascade-'))
   const token = randomUUID()
   for (const [key, value] of Object.entries({
@@ -36,6 +43,7 @@ async function connect(t: TestContext, mode: 'early' | 'disabled' | 'legacy' = '
       { id: 'phone', token, tenant: 'default', agentId: 'mia', autoAnswer: true, engine: 'cascade' },
     ]),
     SERVICECAT_SIM_PHRASES: mode === 'disabled' ? undefined : '1',
+    SERVICECAT_SIM_PROGRESSIVE: mode === 'fixed' ? '0' : undefined,
   })) {
     const previous = process.env[key]
     if (value === undefined) delete process.env[key]
@@ -70,9 +78,7 @@ async function connect(t: TestContext, mode: 'early' | 'disabled' | 'legacy' = '
       assert.ok(!chat, 'a turn must not retry generation after speech has started')
       chat = res
       res.writeHead(200, { 'content-type': 'text/event-stream' })
-      res.write(delta('您好，'))
-      res.write(delta('欢迎致电'))
-      res.write(delta('服务中心，'))
+      for (const text of opening) res.write(delta(text))
       // Early mode cannot receive the tail until the device confirms actual downlink bytes.
       return
     }
@@ -179,8 +185,8 @@ async function connect(t: TestContext, mode: 'early' | 'disabled' | 'legacy' = '
     if (flow) assert.equal((await read('captured')).frames, frames)
   }
   const preview =
-    mode !== 'early' &&
-    waitForUpdate(() => state.sessions[0].messages.some((m) => m.streaming && m.text === phrase))
+    !incremental &&
+    waitForUpdate(() => state.sessions[0].messages.some((m) => m.streaming && m.text === prefix))
   await upload(true)
   for (let i = 0; i < 6; i++) await upload()
 
@@ -203,10 +209,10 @@ async function connect(t: TestContext, mode: 'early' | 'disabled' | 'legacy' = '
   assert.ok(firstCheckpoint)
   assert.ok(chat)
   const checkpoint = firstCheckpoint.messages.find((m) => m.role === 'assistant')!
-  if (mode === 'early') {
+  if (incremental) {
     assert.equal(chat.writableEnded, false)
-    assert.deepEqual(spoken, [phrase])
-    assert.equal(checkpoint.text, phrase)
+    assert.deepEqual(spoken, [prefix])
+    assert.equal(checkpoint.text, prefix)
     assert.equal(checkpoint.streaming, true)
     assert.equal(firstCheckpoint.pendingReply?.turnId, checkpoint.turnId)
   }
@@ -384,3 +390,142 @@ for (const mode of ['disabled', 'legacy'] as const)
     assert.equal(call.checkpoint.streaming, false)
     call.report('played', { clipId: call.first })
   })
+
+const short = '您好啊，'
+
+test('SIM 级联 · 每次只给出一组短停顿，计算窗口逐步扩展后只补读未交付的结尾', async (t) => {
+  // The first request must reach the gateway while the provider is blocked
+  // after four characters, before it can supply another word or final event.
+  const call = await connect(t, 'early', ['您', '好啊', '，'])
+  const stages = [
+    short,
+    '请放心，我在听，',
+    '先打开，主界面，往下滑，找服务，',
+    '点进去，选帮助，找客服，选在线，点开始，说需求，等片刻，就好了，',
+    '也可以，去首页，选我的，找订单，点详情，看记录，查物流，看状态，有疑问，随时说，我帮您，接着查，',
+  ]
+  assert.deepEqual(
+    stages.map((s) => s.length),
+    [4, 8, 16, 32, 48],
+  )
+  let current = call.first
+  for (let i = 1; i < stages.length; i++) {
+    // No played ACK yet. Generate the next batch as independent four-character
+    // deltas. Thus underflow cannot mask an erroneously fixed-size window.
+    const ready = call.waitForUpdate(
+      () => call.state.events.filter((e) => e.type === 'voice.phrase_ready').length >= i + 1,
+    )
+    for (let j = 0; j < stages[i].length; j += 4) call.chat.write(delta(stages[i].slice(j, j + 4)))
+    await ready
+    const prefix = stages.slice(0, i + 1).join('')
+    assert.equal(call.saved().messages.at(-1)?.text, prefix)
+    assert.deepEqual(call.spoken, stages.slice(0, i))
+    call.report('played', { clipId: current })
+    current = await call.clip(i + 1)
+    assert.equal(call.chat.writableEnded, false)
+    assert.deepEqual(call.spoken, stages.slice(0, i + 1))
+    const draft = call.checkpoints[i].messages.find((m) => m.id === call.checkpoint.id)
+    assert.equal(draft?.text, prefix)
+    assert.equal(draft.streaming, true)
+  }
+  call.report('played', { clipId: current })
+  const done = call.settled()
+  call.finish('stop')
+  await done
+  const last = await call.clip(stages.length + 1)
+  call.report('played', { clipId: last })
+  await call.upload()
+  assert.deepEqual(call.spoken, [...stages, tail.trim()])
+  const { messages } = call.saved()
+  assert.equal(messages[1].id, call.checkpoint.id)
+  assert.equal(messages[1].text, stages.join('') + tail)
+  const metrics = messages[0].caseInfo?.voicePhrase
+  assert.ok(metrics)
+  assert.equal(metrics.count, stages.length)
+  assert.equal(metrics.characters, stages.join('').length)
+  assert.deepEqual(
+    metrics.windows,
+    stages.map(({ length }) => ({ target: length, characters: length, reason: 'target' })),
+  )
+  assert.equal(call.state.events.filter((e) => e.type === 'sim.downlink').length, 1)
+  assert.equal(call.state.events.filter((e) => e.type === 'response.generated').length, 1)
+})
+
+test('SIM 级联 · 关闭渐进计算后仍可增量合成，起始四字停顿与下一段合并', async (t) => {
+  const call = await connect(t, 'fixed', [short, '请放心，'])
+  call.report('played', { clipId: call.first })
+  call.finish('stop')
+  const last = await call.clip(2)
+  call.report('played', { clipId: last })
+  await call.upload()
+  assert.deepEqual(call.spoken, [short + '请放心，', tail.trim()])
+})
+
+test('SIM 级联 · 中断同时丢弃已排队窗口和不足下一窗口的短停顿，旧 played 不触发合成', async (t) => {
+  const call = await connect(t, 'early', [short])
+  const queued = call.waitForUpdate(
+    () => call.state.events.filter((e) => e.type === 'voice.phrase_ready').length >= 2,
+  )
+  const second = '请放心，我在听，'
+  call.chat.write(delta(second + '别着急，'))
+  await queued
+  assert.equal(call.saved().messages.at(-1)?.text, short + second)
+  const done = call.settled()
+  call.report('barge', { clipId: call.first, stopMs: 3 })
+  assert.equal((await call.read('stop')).clipId, call.first)
+  await done
+  call.report('played', { clipId: call.first })
+  await delay(180) // Wait past the drain deadline to catch a late wake-up after cancellation.
+  await call.upload()
+  assert.deepEqual(call.spoken, [short])
+  const { messages } = call.saved()
+  assert.equal(messages[0].caseInfo?.interrupted, true)
+  assert.equal(messages[1].text, short + second)
+  assert.equal(messages[1].streaming, false)
+  assert.ok(!call.state.events.some((e) => e.type === 'response.generated'))
+})
+
+for (const pending of [false, true])
+  test(
+    'SIM 级联 · ' +
+      (pending ? '首段未播完时不提前释放，收到 played 后' : '终端已播空，') +
+      '模型停顿时可合成不足目标的完整短语',
+    async (t) => {
+      const call = await connect(t, 'early', [short])
+      const played = () => call.report('played', { clipId: call.first })
+      if (!pending) {
+        played()
+        await call.upload()
+      }
+      const complete = '请放心，'
+      call.chat.write(delta(complete + '我'))
+      if (pending) {
+        // consumed has returned all credit, but without played the next short
+        // fragment must not become a committed prefix even after the deadline.
+        await delay(200)
+        assert.equal(call.saved().messages.at(-1)?.text, short)
+        assert.equal(call.state.events.filter((e) => e.type === 'voice.phrase_ready').length, 1)
+        played()
+      }
+      // No further model output is allowed until this clip reaches the device.
+      const second = await call.clip(2)
+      assert.equal(call.chat.writableEnded, false)
+      assert.deepEqual(call.spoken, [short, complete])
+      assert.equal(call.saved().messages.at(-1)?.text, short + complete)
+      call.report('played', { clipId: second })
+      const done = call.settled()
+      call.chat.write(delta('可以帮忙'))
+      call.finish('stop')
+      await done
+      const last = await call.clip(3)
+      call.report('played', { clipId: last })
+      await call.upload()
+      const { messages } = call.saved()
+      assert.equal(messages[1].text, short + complete + '我可以帮忙' + tail)
+      assert.equal(compact(call.spoken.join('')), compact(messages[1].text))
+      assert.deepEqual(messages[0].caseInfo?.voicePhrase?.windows, [
+        { target: 4, characters: 4, reason: 'target' },
+        { target: 8, characters: 4, reason: 'drain' },
+      ])
+    },
+  )
