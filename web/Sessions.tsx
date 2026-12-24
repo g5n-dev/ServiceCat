@@ -1,3 +1,5 @@
+import { handlesPolicy } from './BriefFields'
+import { NewSession } from './NewSession'
 import { ToolResult } from './ToolResult'
 import { PreparationLog } from './TurnTools'
 import { SessionPicker } from './SessionPicker'
@@ -10,7 +12,16 @@ import { IntentMeteors, EffectSwitch, useIntentEffect } from './IntentMeteors'
 import { ResultCard } from './ResultCard'
 import { AttachmentDraft, AttachmentPicker, encodeFiles } from './Attachments'
 import { getSessionMemory, draftKey, threadKey, type SessionMemory } from './sessionMemory'
-import { useEffect, useLayoutEffect, useSyncExternalStore, useRef, useState, type PointerEvent } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useSyncExternalStore,
+  useRef,
+  useState,
+  type PointerEvent,
+} from 'react'
 import {
   Activity,
   ArrowLeft,
@@ -49,7 +60,6 @@ import {
 import type { EventRecord, Session, Task } from '../shared'
 import {
   action,
-  api,
   Avatar,
   ChannelIcon,
   channels,
@@ -66,6 +76,7 @@ import {
 } from './ui'
 import './sessions.css'
 
+const PolicyCandidate = lazy(() => import('./PolicyCandidate'))
 export function EventDetails({ event, onClose }: { event: EventRecord; onClose: () => void }) {
   const tr = useT()
   return (
@@ -231,9 +242,12 @@ function Inspector({
   state,
   go,
   memory,
-}: { session: Session; memory: SessionMemory } & PageProps) {
+  user,
+  onBranch,
+}: { session: Session; memory: SessionMemory; onBranch: (id: string) => void } & PageProps) {
   const tr = useT()
-  const [tab, select] = useState(memory.inspectorTab)
+  const policyAccess = handlesPolicy(user)
+  const [tab, select] = useState(!policyAccess && memory.inspectorTab === 2 ? 0 : memory.inspectorTab)
   const panel = useRef<HTMLDivElement>(null)
   const key = threadKey(s) + ':inspector:' + tab
   useLayoutEffect(() => {
@@ -245,9 +259,14 @@ function Inspector({
   const jobs = state.tasks.filter((t) => t.sessionId === s.id)
   return (
     <>
-      <div className="ins-tabs">
-        {[tr('运行状态'), tr('会话信息')].map((name, i) => (
-          <button key={i} onClick={() => select(i)} className={i === tab ? 'chosen' : ''}>
+      <div className={policyAccess ? 'ins-tabs sb-tabs' : 'ins-tabs'}>
+        {[tr('运行状态'), tr('会话信息'), ...(policyAccess ? [tr('候选策略')] : [])].map((name, i) => (
+          <button
+            key={i}
+            aria-pressed={i === tab}
+            onClick={() => select(i)}
+            className={i === tab ? 'chosen' : ''}
+          >
             {name}
           </button>
         ))}
@@ -257,7 +276,11 @@ function Inspector({
         ref={panel}
         onScroll={(e) => memory.positions.set(key, e.currentTarget.scrollTop)}
       >
-        {tab === 0 ? (
+        {tab === 2 && policyAccess ? (
+          <Suspense fallback={<p>{tr('正在加载')}</p>}>
+            <PolicyCandidate key={s.id} state={state} session={s} onBranch={onBranch} />
+          </Suspense>
+        ) : tab === 0 ? (
           <>
             <IntentInfo session={s} state={state} go={go} />
             <Timeline state={state} session={s} go={go} />
@@ -864,110 +887,6 @@ function Conversation({
     </div>
   )
 }
-function NewSession({ state, go, onClose }: PageProps & { onClose: () => void }) {
-  const tr = useT()
-  const [name, setName] = useState(''),
-    [agentId, choose] = useState(state.agents.find((a) => a.enabled)?.id || ''),
-    [channel, setChannel] = useState('chat')
-  const [pending, wait] = useState(false)
-  const [error, warn] = useState('')
-  const active = useRef(false)
-  const attempt = useRef<{ signature: string; id: string } | undefined>(undefined)
-  const enabled = state.agents.some((a) => a.enabled && a.id === agentId)
-  const close = () => {
-    if (!pending) onClose()
-  }
-  return (
-    <Modal title={tr('新建会话')} onClose={close}>
-      <form
-        className="form"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          if (active.current || !enabled) return
-          active.current = true
-          wait(true)
-          warn('')
-          const origin = visit()?.key
-          const signature = JSON.stringify([agentId, name, channel])
-          if (attempt.current?.signature !== signature)
-            attempt.current = { signature, id: crypto.randomUUID() }
-          try {
-            const s = await api<Session>(
-              '/sessions',
-              { agentId, name, channel, clientSessionId: attempt.current.id },
-              'POST',
-              AbortSignal.timeout(12000),
-            )
-            if (visit()?.key !== origin) return
-            onClose()
-            go(channel === 'chat' ? 'sessions' : 'voice', s.id)
-          } catch (error) {
-            warn(
-              error instanceof TypeError || (error as Error).name === 'TimeoutError'
-                ? '创建失败，请重试'
-                : (error as Error).message,
-            )
-          } finally {
-            active.current = false
-            wait(false)
-          }
-        }}
-      >
-        <label className="field">
-          {tr('访客名称')}
-          <input
-            data-initial-focus
-            disabled={pending}
-            maxLength={60}
-            placeholder={tr('留空自动生成')}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          {tr('接待智能体')}
-          <select disabled={pending} value={agentId} onChange={(e) => choose(e.target.value)}>
-            {state.agents.map((a) => (
-              <option key={a.id} value={a.id} disabled={!a.enabled}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          {tr('交互方式')}
-          <select disabled={pending} value={channel} onChange={(e) => setChannel(e.target.value)}>
-            <option value="chat">{tr('网页聊天')}</option>
-            <option value="voice">{tr('实时语音')}</option>
-            <option value="phone">{tr('电话仿真')}</option>
-            <option value="avatar">{tr('数字人仿真')}</option>
-          </select>
-        </label>
-        {error && (
-          <div role="alert" className="danger">
-            {tr(error)}
-          </div>
-        )}
-        {!enabled && (
-          <div className="session-context">
-            {tr('未启用任何智能体')}
-            <button type="button" onClick={() => go('agents')}>
-              {tr('配置智能体')}
-            </button>
-          </div>
-        )}
-        <div className="foot">
-          <button type="button" className="btn" disabled={pending} onClick={close}>
-            {tr('取消')}
-          </button>
-          <button className="btn primary" disabled={pending || !enabled}>
-            {pending ? tr('正在创建…') : tr('开始会话')}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  )
-}
 function Divider({ side }: { side: 'left' | 'right' }) {
   function resize(e: PointerEvent<HTMLDivElement>) {
     const parent = e.currentTarget.parentElement!,
@@ -1222,7 +1141,15 @@ export function Sessions(props: PageProps) {
             >
               <X size={16} />
             </button>
-            <Inspector {...props} memory={memory} session={s} />
+            <Inspector
+              {...props}
+              memory={memory}
+              session={s}
+              onBranch={(id) => {
+                toggle(false)
+                go('sessions', id)
+              }}
+            />
           </aside>
         </>
       ) : (
