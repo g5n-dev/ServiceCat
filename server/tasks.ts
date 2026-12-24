@@ -930,6 +930,15 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     revoke,
     historyText,
     flushReceipts,
+    // Walk one conversation newest first without scanning
+    // unrelated task history or loading deferred connector payloads.
+    *sessionTasks(session: Session): Generator<Task> {
+      for (let n = session.intents.length - 1; n >= 0; n--) {
+        const jobs = group.get(session.intents[n].id)
+        if (!jobs) continue
+        for (let j = jobs.length - 1; j >= 0; j--) if (jobs[j].sessionId === session.id) yield jobs[j]
+      }
+    },
     close() {
       closed = true
       for (const timer of timers.values()) clearTimeout(timer)

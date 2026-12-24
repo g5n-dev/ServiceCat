@@ -820,6 +820,7 @@ export function createRuntime(
     partial,
     interrupt,
     task: tasks.task,
+    sessionTasks: tasks.sessionTasks,
     reportReceipt: tasks.reportReceipt,
     close() {
       closed = true

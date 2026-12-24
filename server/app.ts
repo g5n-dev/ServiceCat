@@ -17,6 +17,7 @@ import { mayUse, permit, project, projectSession } from './access.ts'
 import type { Changes, Token } from './store.ts'
 import { openStore } from './store.ts'
 import { createRuntime } from './runtime.ts'
+import { forkSession } from './sessionFork.ts'
 import { actionReceipt, receiptDecision, ReceiptConflict } from './tasks.ts'
 import { speechDecision } from './speechDecision.ts'
 import { badCaseRoutes } from './badcases.ts'
@@ -245,7 +246,9 @@ export function createWorkspace({
       return res.status(404).json({ error: '任务不存在' })
     res.set('Cache-Control', 'no-store').json({ id: task.id, updatedAt: task.updatedAt, result: task.result })
   })
-  api.get('/state', (_req, res) => res.json(project(state, res.locals.user)))
+  api.get('/state', (req, res) =>
+    res.json(project(state, res.locals.user, undefined, undefined, req.query.view === 'summary')),
+  )
   api.get('/usage/tokens', (req, res) => {
     const { scope } = req.query
     if (scope === undefined || scope === 'current') return res.json(store.tokenUsage())
@@ -438,6 +441,12 @@ export function createWorkspace({
     }
     const s = newSession(args, customer ? user.id : undefined, reservedId)
     res.status(201).json(projectSession(user, s))
+  })
+  api.post('/sessions/:id/fork', (req, res) => {
+    const source = session(req.params.id)
+    const branch = forkSession(state, source, req.body, runtime.sessionTasks(source))
+    store.startSession(branch)
+    res.status(201).json(projectSession(res.locals.user, branch))
   })
   api.post('/sessions/:id/speech', (req, res) => {
     const s = session(req.params.id)

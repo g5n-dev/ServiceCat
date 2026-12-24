@@ -1,0 +1,223 @@
+import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
+import type { Intent, Session, State, Task } from '../shared.ts'
+import type { Order } from '../execution.ts'
+import { dialogueAct, orderNumbers, planTurn, refusedIntents } from './intent.ts'
+import { switchesTopic } from './topic.ts'
+import { sandboxSchema } from './sandbox.ts'
+
+const overrides = z.strictObject({
+  id: z
+    .string()
+    .trim()
+    .regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{2,36}$/)
+    .toUpperCase(),
+  address: z.string().trim().max(150),
+  status: z.enum(['未发货', '已发货', '已退款', '已取消']),
+})
+
+const request = z.strictObject({
+  messageId: z.string().trim().min(1).max(128),
+  context: z.string().trim().max(2000).optional(),
+  sandbox: sandboxSchema.optional(),
+  orders: z
+    .array(overrides)
+    .max(32)
+    .default([])
+    .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length),
+})
+
+// Never run a task to reconstruct an earlier order. Prefer the observed
+// built-in response at the cut to today's potentially changed order.
+function orderView(
+  state: State,
+  source: Session,
+  kept: Set<string>,
+  before: number,
+  edits: Order[],
+  tasks: Iterable<Task>,
+) {
+  const base = source.simulation?.sandbox ? (source.sandboxOrders ?? state.orders) : state.orders
+  const rows = new Map((base ?? []).map(({ id, status, address }) => [id, { id, status, address }]))
+  const observed = new Map<string, number>()
+  const later = new Set<string>()
+  const local = new Set(
+    state.capabilities
+      .filter((c) => c.kind === 'builtin' && /^(order|logistics)\./.test(c.id))
+      .map((c) => c.id),
+  )
+  for (const task of tasks) {
+    if (
+      task.sessionId !== source.id ||
+      task.status !== 'completed' ||
+      !local.has(task.capabilityId) ||
+      task.receipt
+    )
+      continue
+    const id = task.input.orderId
+    if (typeof id !== 'string') continue
+    if (!kept.has(task.intentId) || task.updatedAt > before) {
+      if (!task.capabilityId.endsWith('.query')) later.add(id)
+      continue
+    }
+    if ((observed.get(id) ?? -1) >= task.updatedAt) continue
+    const result = task.result as (Partial<Order> & { orderId?: string }) | undefined
+    if (result?.orderId !== id || !result.status) continue
+    observed.set(id, task.updatedAt)
+    rows.set(id, {
+      id,
+      status: result.status === '运输中' ? '已发货' : result.status,
+      address: result.address ?? rows.get(id)?.address ?? '',
+    })
+  }
+  // A newer write without an earlier recorded observation cannot be reversed
+  // reliably. Let an explicit sandbox override supply that row.
+  for (const id of later) if (!observed.has(id)) rows.delete(id)
+  for (const edit of edits) rows.set(edit.id, edit)
+  return [...rows.values()]
+}
+
+function contextIntent(i: Intent, id: string, messageId: string): Intent {
+  // A later clarification or stop may already have cancelled an earlier
+  // missing slot. Reconstruct closure boundaries from the retained prefix.
+  const missing =
+    i.status === 'missing' || (i.status === 'cancelled' && (i.missingSlot || i.competing === true))
+  return {
+    id,
+    messageId,
+    type: i.type,
+    revision: i.revision,
+    status: missing
+      ? 'missing'
+      : ['matched', 'waiting_approval', 'executing', 'provisional'].includes(i.status)
+        ? 'context'
+        : i.status,
+    createdAt: i.createdAt,
+    confidence: i.confidence,
+    entities: { ...i.entities },
+    risk: i.risk,
+    capabilityId: i.capabilityId,
+    ruleId: i.ruleId,
+    priority: i.priority,
+    rank: i.rank,
+    ...(i.topic && { topic: structuredClone(i.topic) }),
+    ...(i.orderIdConfirmed === true && { orderIdConfirmed: true }),
+    ...(missing && { missingSlot: i.missingSlot, reason: i.reason, competing: i.competing === true }),
+  }
+}
+
+// This constructor deliberately has no store, transport, task or model handle.
+// Persist the complete new session once through the normal session transaction.
+export function forkSession(state: State, source: Session, body: unknown, tasks: Iterable<Task>): Session {
+  const { messageId, context, orders, sandbox: override } = request.parse(body)
+  const at = source.messages.findIndex((m) => m.id === messageId && m.role === 'user')
+  if (at < 0) throw Error('请选择本会话的用户轮次')
+  if (source.pendingReply?.turnId === messageId) throw Error('本轮尚未结束，请稍后再试')
+  const agent = state.agents.find((a) => a.id === source.agentId && a.enabled)
+  if (!agent) throw Error('原会话智能体未启用')
+  const next = source.messages.findIndex((m, i) => i > at && m.role === 'user')
+  const end = next === -1 ? source.messages.length : next
+  const now = Date.now()
+  const sandbox =
+    override ?? (source.simulation?.sandbox ? sandboxSchema.parse(source.simulation.sandbox) : { tools: {} })
+  const branch: Session = {
+    id: 'SC-' + randomUUID().toUpperCase(),
+    agentId: agent.id,
+    name: ('调试 · ' + source.name).slice(0, 60),
+    channel: 'chat',
+    status: 'active',
+    createdAt: now,
+    updatedAt: now,
+    messages: [],
+    intents: [],
+    fork: { sessionId: source.id, messageId, ...(context && { context }) },
+    simulation: { delayMs: 0, fail: false, sandbox },
+  }
+  const byMessage = new Map<string, Intent[]>()
+  const lastUser = source.demo ? source.messages.findLast((m) => m.role === 'user')?.id : undefined
+  for (const intent of source.intents) {
+    const owner = intent.messageId ?? lastUser
+    if (!owner || intent.status === 'provisional') continue
+    const group = byMessage.get(owner) ?? []
+    group.push(intent)
+    byMessage.set(owner, group)
+  }
+  const messages = new Map<string, string>()
+  const intents = new Map<string, Intent>()
+  let active: string | undefined
+  for (let n = 0; n < end; n++) {
+    const m = source.messages[n]
+    if (m.streaming || (m.role === 'system' && !m.injected)) continue
+    const id = randomUUID()
+    if (m.role === 'user') active = id
+    const turnId = m.turnId ? messages.get(m.turnId) : active
+    messages.set(m.id, id)
+    branch.messages.push({
+      id,
+      role: m.role,
+      inherited: true,
+      text: m.text,
+      createdAt: m.createdAt,
+      turnId: m.role === 'user' ? id : turnId,
+      ...(m.injected && { injected: true }),
+    })
+    if (m.role !== 'user' && !m.injected) continue
+    const act = dialogueAct(m.text, state.interruption)
+    const switching = agent.topic?.enabled && switchesTopic(m.text)
+    if (!m.injected && (act === 'stop' || act === 'correct' || switching)) {
+      const scoped = !switching && act === 'correct' ? refusedIntents(m.text, branch) : undefined
+      for (const prior of branch.intents) {
+        if (scoped && !scoped.has(prior.id)) continue
+        if (prior.status === 'missing') prior.status = 'cancelled'
+        if (!scoped) prior.contextClosed = true
+        if (switching || act === 'stop') prior.topicClosed = true
+      }
+    }
+    // Fixture sessions predate turn IDs. Only fill missing fixture context
+    // with the local parser. A real transcript is never reclassified.
+    const rows =
+      byMessage.get(m.id) ??
+      (source.demo ? planTurn(state, agent.id, m.text, branch).map((p) => p.intent) : [])
+    for (const original of rows) {
+      const copy = contextIntent(original, randomUUID(), id)
+      const resumed = original.resumesId && intents.get(original.resumesId)
+      if (resumed) {
+        copy.resumesId = resumed.id
+        if (resumed.status === 'missing') resumed.status = 'cancelled'
+      }
+      if (original.parentIntentId) copy.parentIntentId = intents.get(original.parentIntentId)?.id
+      if (original.interruptedId) copy.interruptedId = intents.get(original.interruptedId)?.id
+      intents.set(original.id, copy)
+      branch.intents.push(copy)
+    }
+  }
+  branch.sandboxOrders = orderView(
+    state,
+    source,
+    new Set(intents.keys()),
+    source.messages[end]?.createdAt ?? now,
+    orders,
+    tasks,
+  )
+  if (context) {
+    const id = randomUUID()
+    branch.messages.push({ id, role: 'system', text: context, injected: true, createdAt: now })
+    const candidates = orderNumbers(context)
+    // Context may select a single order but never propose a write or give
+    // approvals. Free-form notes remain visible even without recognized slots.
+    if (candidates.length === 1)
+      branch.intents.push({
+        id: randomUUID(),
+        messageId: id,
+        type: 'context',
+        status: 'context',
+        confidence: 1,
+        revision: 1,
+        entities: { orderId: candidates[0] },
+        orderIdConfirmed: true,
+        risk: 'low',
+        createdAt: now,
+      })
+  }
+  return branch
+}

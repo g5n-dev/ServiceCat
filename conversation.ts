@@ -27,6 +27,8 @@ export type TurnCaseInfo = {
   backchannel?: true
 }
 export type Message = {
+  inherited?: true
+  injected?: true
   caseInfo?: TurnCaseInfo
   id: string
   clientMessageId?: string
@@ -42,6 +44,7 @@ export type Message = {
 }
 export type TurnReview = { at: number; by: string }
 export type Session = {
+  fork?: { sessionId: string; messageId: string; context?: string }
   sandbox?: boolean
   turnReviews?: Record<string, TurnReview>
   pendingReply?: { turnId: string; startedAt: number; text: string }
