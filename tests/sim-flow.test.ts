@@ -1,0 +1,293 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { on, once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer, type Server } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import { WebSocket } from 'ws'
+import { createApp } from '../server/app.ts'
+import { mountVoice } from '../server/voice.ts'
+import type { SimDevice } from '../sim.ts'
+import { credential } from './httpFixture.ts'
+
+async function listen(server: Server) {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  return '127.0.0.1:' + address.port
+}
+
+async function connect(t: TestContext) {
+  const dataDir = mkdtempSync(join(tmpdir(), 'sc-sim-flow-'))
+  const token = randomUUID(),
+    password = credential()
+  const config = {
+    SERVICECAT_SIM_DEVICES: JSON.stringify([
+      { id: 'test', token, agentId: 'mia', tenant: 'default', autoAnswer: true },
+    ]),
+    SERVICECAT_ADMIN_PASSWORD: password,
+  }
+  for (const [key, value] of Object.entries(config)) {
+    const prior = process.env[key]
+    process.env[key] = value
+    t.after(() => {
+      if (prior === undefined) delete process.env[key]
+      else process.env[key] = prior
+    })
+  }
+  let requests = 0
+  // Distinguish successive byte ranges without touching a real audio device.
+  const payload = Buffer.alloc(16384)
+  payload.fill(1, 8192, 10240)
+  payload.fill(2, 10240)
+  const model = createServer((req, res) => {
+    req.resume()
+    if (req.url === '/v1/audio/transcriptions') {
+      requests++
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify({ text: '查订单 SC20260519' }))
+      return
+    }
+    assert.equal(req.url, '/v1/audio/speech')
+    res.setHeader('Content-Type', 'application/octet-stream')
+    res.end(payload)
+  })
+  const baseUrl = 'http://' + (await listen(model)) + '/v1'
+  const service = await createApp({ dataDir, demos: false, detect: false })
+  const { state } = service.store
+  state.interruption.mode = 'immediate'
+  for (const kind of ['asr', 'tts'] as const)
+    state.models.push({
+      id: kind,
+      kind,
+      name: kind,
+      model: kind,
+      active: true,
+      baseUrl,
+      hasKey: false,
+      stream: false,
+      timeoutMs: 8000,
+      provider: 'openai',
+      maxTokens: 100,
+    })
+  const app = createServer(service.app)
+  const host = await listen(app)
+  const stop = mountVoice(app, service)
+  const ws = new WebSocket('ws://' + host + '/api/sim/test/stream', {
+    headers: { Authorization: 'Bearer ' + token, 'X-ServiceCat-Media': 'flow-v1' },
+  })
+  t.after(() => {
+    ws.terminate()
+    stop()
+    for (const server of [model, app]) {
+      server.closeAllConnections()
+      server.close()
+    }
+    service.close()
+    rmSync(dataDir, { recursive: true, force: true })
+  })
+  let cookie = ''
+  async function api(path: string, body?: object) {
+    const response = await fetch('http://' + host + '/api' + path, {
+      headers: { 'content-type': 'application/json', cookie },
+      method: body ? 'POST' : 'GET',
+      body: JSON.stringify(body),
+    })
+    cookie = response.headers.get('set-cookie')?.split(';')[0] ?? cookie
+    assert.equal(response.status, 200)
+    return response.json()
+  }
+  const device = async (): Promise<SimDevice> => (await api('/sim')).devices[0]
+  const messages = on(ws, 'message', { close: ['close'], signal: AbortSignal.timeout(10000) })
+  let callId = ''
+  async function read(binary: boolean) {
+    const item = await messages.next()
+    assert.ok(!item.done)
+    const [data, isBinary] = item.value
+    assert.equal(isBinary, binary)
+    return data as Buffer
+  }
+  async function control(type: string) {
+    const packet = JSON.parse(String(await read(false)))
+    assert.equal(packet.type, type)
+    if (callId) assert.equal(packet.callId, callId)
+    return packet
+  }
+  function report(type: string, data: object = {}) {
+    ws.send(JSON.stringify({ type, ...(callId && { callId }), ...data }))
+  }
+  await control('ready')
+  report('capabilities', { pause: true })
+  report('ring')
+  callId = (await control('ringing')).callId
+  await control('answer')
+  report('connected')
+  const { flow } = await control('stream')
+  assert.equal(flow.windowBytes, 8192)
+  assert.equal(flow.uploadFrames, 16)
+  assert.equal(flow.mode, 'immediate')
+  await api('/auth/login', { name: 'admin', password })
+
+  // A four-frame ACK is also an ordering barrier. Unwanted downlink data or
+  // stale control frames would arrive before this ACK on the same socket.
+  let uploaded = 0
+  async function frames(loud = false, priorStop?: string) {
+    for (let i = 0; i < 4; i++) ws.send(Buffer.alloc(640, loud ? 17 : 0))
+    if (priorStop) assert.equal((await control('stop')).clipId, priorStop)
+    uploaded += 4
+    assert.equal((await control('captured')).frames, uploaded)
+  }
+  async function utterance(priorStop?: string) {
+    await frames(true, priorStop)
+    for (let i = 0; i < 6; i++) await frames()
+  }
+  async function bytes(at: number, size: number) {
+    const end = at + size
+    while (at < end) {
+      const part = await read(true)
+      assert.ok(part.length > 0 && part.length <= 2048 && at + part.length <= end)
+      assert.deepEqual(part, payload.subarray(at, at + part.length))
+      at += part.length
+    }
+  }
+  async function start(priorStop?: string) {
+    await utterance(priorStop)
+    const { clipId } = await control('play')
+    await bytes(0, flow.windowBytes)
+    return clipId as string
+  }
+  return {
+    state,
+    store: service.store,
+    traffic: service.sim.traffic,
+    api,
+    device,
+    ws,
+    report,
+    control,
+    frames,
+    utterance,
+    bytes,
+    start,
+    requests: () => requests,
+  }
+}
+
+test('SIM · 累计消费回执精确归还窗口，停读时上行和控制继续工作', async (t) => {
+  const call = await connect(t)
+  const clipId = await call.start()
+  await call.frames()
+  assert.equal((await call.device()).txBytes, 8192)
+  const ack = (bytes: number) => call.report('consumed', { clipId, bytes })
+  ack(2048)
+  await call.bytes(8192, 2048)
+  ack(2048)
+  ack(1024)
+  await call.frames()
+  const blocked = await call.device()
+  assert.equal(blocked.txBytes, 10240)
+  assert.equal(blocked.flow?.pendingBytes, 8192)
+  const point = call.traffic()
+  assert.equal(point.pendingBytes, 8192)
+  assert.equal(point.peakBytes, 8192)
+  assert.equal(point.flowCalls, 1)
+  assert.equal(point.calls, 1)
+  const next = call.traffic()
+  assert.equal(next.pendingBytes, 8192)
+  assert.equal(next.rxBytes, 0)
+  assert.equal(next.txBytes, 0)
+  ack(8192)
+  await call.bytes(10240, 6144)
+  assert.equal((await call.control('playEnd')).bytes, 16384)
+  ack(16384)
+  call.report('played', { clipId })
+  await call.frames()
+  const completed = await call.device()
+  assert.equal(completed.flow?.pendingBytes, 0)
+  assert.equal(completed.flow?.peakBytes, 8192)
+  assert.equal(completed.txBytes, 16384)
+  const delivery = call.state.events.find((e) => e.type === 'sim.delivery')?.data
+  assert.equal(delivery?.clipId, clipId)
+  assert.equal(delivery?.consumedBytes, 16384)
+})
+
+test('SIM · 上行缺帧丢弃残句，静音恢复后只派发下一条完整请求', async (t) => {
+  const call = await connect(t)
+  await call.frames(true)
+  call.report('gap', { dropped: 19 })
+  await call.utterance()
+  assert.equal((await call.device()).flow?.droppedFrames, 19)
+  assert.equal(call.requests(), 0)
+  assert.equal(call.state.tasks.length, 0)
+  const clipId = await call.start()
+  assert.equal(call.requests(), 1)
+  assert.equal(call.state.tasks.filter((x) => x.capabilityId === 'order.query').length, 1)
+  call.report('barge', { clipId, stopMs: 9 })
+  assert.equal((await call.control('stop')).clipId, clipId)
+  await call.frames()
+  const device = await call.device()
+  assert.equal(device.flow?.pendingBytes, 0)
+  assert.equal(device.flow?.stops, 1)
+  assert.equal(device.flow?.stopMs, 9)
+})
+
+test('SIM · 云端先停播时迟到的本地打断仅补记原轮次，不释放或中断新片段', async (t) => {
+  const call = await connect(t)
+  const old = await call.start()
+  const turn = call.state.sessions[0].messages[0].id
+  const current = await call.start(old)
+  assert.notEqual(current, old)
+  call.report('barge', { clipId: old, stopMs: 7 })
+  call.report('barge', { clipId: old, stopMs: 88 })
+  call.report('consumed', { clipId: old, bytes: 8192 })
+  call.report('played', { clipId: old })
+  await call.frames()
+  const pending = await call.device()
+  assert.equal(pending.flow?.stops, 1)
+  assert.equal(pending.flow?.pendingBytes, 8192)
+  call.report('consumed', { clipId: current, bytes: 8192 })
+  await call.bytes(8192, 8192)
+  assert.equal((await call.control('playEnd')).clipId, current)
+  const late = call.state.events.filter((e) => e.type === 'sim.local_stop')
+  assert.equal(late.length, 1)
+  assert.equal(late[0].data.turnId, turn)
+  assert.equal(late[0].data.clipId, old)
+  assert.equal(late[0].data.stopMs, 7)
+})
+
+test('SIM · 越过已发送范围的确认导致协议断开，释放在途任务与监听器', async (t) => {
+  const call = await connect(t)
+  const clipId = await call.start()
+  const closed = once(call.ws, 'close', { signal: AbortSignal.timeout(3000) })
+  call.report('consumed', { clipId, bytes: 8193 })
+  await closed
+  const device = await call.device()
+  assert.equal(device.status, 'offline')
+  assert.equal(device.disconnectReason, 'protocol')
+  assert.equal(device.flow, undefined)
+  assert.equal(call.store.listeners.size, 0)
+  assert.equal(call.store.speechListeners.size, 0)
+  assert.equal(call.traffic().calls, 0)
+  assert.equal(call.state.sessions[0].status, 'ended')
+  assert.equal(call.state.events.find((e) => e.type === 'sim.ended')?.data.txBytes, 8192)
+})
+
+test('SIM · 通话中热更新打断策略，关闭即时模式后新起话不再触发停播', async (t) => {
+  const call = await connect(t)
+  const clipId = await call.start()
+  await call.api('/interruption', { ...call.state.interruption, mode: 'off', attackMs: 80, threshold: 0.018 })
+  const { flow } = await call.control('flow')
+  assert.equal(flow.mode, 'off')
+  assert.equal(flow.threshold, 0.018)
+  assert.equal(flow.attackMs, 80)
+  await call.frames(true)
+  const device = await call.device()
+  assert.equal(device.flow?.stops, 0)
+  assert.equal(device.flow?.pendingBytes, 8192)
+  call.report('consumed', { clipId, bytes: 8192 })
+  await call.bytes(8192, 8192)
+  await call.control('playEnd')
+})
