@@ -220,14 +220,20 @@ export function frequencyFacts(state: Corpus, query: FrequencyQuery, from: numbe
           )
         }
         return
-      case 'model':
-        if (info?.model) add('chat/' + info.model.id, info.model.name || info.model.id)
+      case 'model': {
+        // A failed race has a primary error for diagnostics, but no chosen
+        // model. A winning stream can also be interrupted before completion.
+        const selected = info?.modelDecision
+          ? info.modelDecision.candidates.find((candidate) => candidate.status === 'selected')
+          : info?.model
+        if (selected) add('chat/' + selected.id, selected.name || selected.id)
         for (const c of info?.voiceRouting?.candidates ?? []) {
           if (c.status !== 'selected' || !c.model) continue
           const type = c.engine === 'cascade' ? 'ASR' : c.provider
           add(type + '/' + c.model, type + ' · ' + c.model)
         }
         return
+      }
       case 'knowledge':
         for (const ref of turn.citations) add(ref.scope + '/' + ref.title, ref.title)
     }

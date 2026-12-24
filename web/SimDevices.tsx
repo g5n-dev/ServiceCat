@@ -200,6 +200,21 @@ export default function SimDevices({ state, go }: PageProps) {
                 <div className="sd-pipeline">
                   <strong>{tr(engines[active.engine])}</strong>
                   {active.engine !== 'realtime' && <span>ASR → {tr('对话引擎')} → TTS</span>}
+                  {active.engine !== 'realtime' && agent?.modelRoute && (
+                    <span>
+                      {tr('对话模型上限')} × {1 + agent.modelRoute.alternatives.length}
+                    </span>
+                  )}
+                  {active.engine !== 'realtime' && active.computeWindows && (
+                    <span>
+                      {tr('合成目标字数')} {active.computeWindows.join(' → ')}
+                    </span>
+                  )}
+                  {active.initialBytes !== undefined && (
+                    <span>
+                      {tr('流控起始窗口')} {size(active.initialBytes)}
+                    </span>
+                  )}
                   {active.engine !== 'cascade' && (
                     <span>{active.provider === 'dashscope' ? 'Qwen Omni Realtime' : 'OpenAI Realtime'}</span>
                   )}

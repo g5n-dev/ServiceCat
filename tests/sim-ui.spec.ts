@@ -67,6 +67,8 @@ test('终端流控按设备刷新窗口、积压、丢帧和停播回执，兼�
   const active = gateway('adaptive', {
     status: 'connected',
     callId: randomUUID(),
+    initialBytes: 3072,
+    computeWindows: [5, 10, 15],
     rxBytes: 2097152,
     txBytes: 65536,
     flow: {
@@ -82,6 +84,8 @@ test('终端流控按设备刷新窗口、积压、丢帧和停播回执，兼�
   })
   const legacy = gateway('legacy', { status: 'connected', callId: randomUUID() })
   const { station, commands, checkWidth, select, button } = await openFleet(page, [active, legacy], 320)
+  await expect(station).toContainText('合成目标字数 5 → 10 → 15')
+  await expect(station).toContainText('流控起始窗口 3.0 KiB')
   const progress = station.getByRole('progressbar', { name: '下行在途' })
   const flow = station.locator('.sd-flow')
   const metric = (label: string) => flow.locator('.sd-flow-meta span').filter({ hasText: label }).locator('b')

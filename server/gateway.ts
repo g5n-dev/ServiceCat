@@ -234,7 +234,12 @@ export function createGateway({
 
   const generate: Generate = async (input) => {
     const start = input.startedAt ?? performance.now()
-    const raw = await chat(resolve('chat', input.modelId), input)
+    let raw
+    try {
+      raw = await chat(resolve('chat', input.modelId), input)
+    } finally {
+      input.onGenerationEnd?.(raw)
+    }
     const durationMs = Math.round(performance.now() - start)
     const result = await meterGeneration(input, raw)
     // Local counting is not part of provider response latency.

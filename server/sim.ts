@@ -11,6 +11,7 @@ import type { createRuntime } from './runtime.ts'
 import type { createGateway } from './gateway.ts'
 import type { voiceQueue } from './voiceQueue.ts'
 import { realtimeConfigured } from './realtime.ts'
+import { defaultWindows } from './voiceWindow.ts'
 import { simMedia } from './simMedia.ts'
 
 type Peer = ControlPeer & {
@@ -59,6 +60,7 @@ export function createSim(
       counters.peakBytes = Math.max(counters.peakBytes, device.flow?.pendingBytes ?? 0)
     return point
   }
+  const progressive = process.env.SERVICECAT_SIM_PROGRESSIVE !== '0'
   for (const config of loadBindings(tenant)) {
     const { id, agentId } = config
     if (config.handoff && !registry) throw Error('跨节点通话恢复需要配置 SIM 租约服务')
@@ -71,6 +73,11 @@ export function createSim(
         engine: config.engine,
         allowedEngines: config.allowedEngines ?? [config.engine],
         arbitrationMs: config.arbitrationMs,
+        initialBytes: progressive ? (config.initialBytes ?? 2048) : 8192,
+        computeWindows:
+          progressive && process.env.SERVICECAT_SIM_PHRASES === '1'
+            ? (config.computeWindows ?? defaultWindows)
+            : undefined,
         greetings: config.greetings,
         historyLimit: config.historyLimit,
         provider: config.provider,

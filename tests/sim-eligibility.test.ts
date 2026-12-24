@@ -198,3 +198,24 @@ test('落选候选直到取消后才返回，不会改写已提交的路由快�
   await new Promise<void>((resolve) => setImmediate(resolve))
   assert.deepEqual(decision.routing, copy)
 })
+
+test('每台 SIM 设备的计算窗口与发送起始额度独立校验，拒绝无界或倒序配置', async (t) => {
+  const { loadBindings } = await import('../server/simProtocol.ts')
+  const previous = process.env.SERVICECAT_SIM_DEVICES
+  t.after(() => {
+    if (previous === undefined) delete process.env.SERVICECAT_SIM_DEVICES
+    else process.env.SERVICECAT_SIM_DEVICES = previous
+  })
+  function read(computeWindows: number[], initialBytes = 3072) {
+    process.env.SERVICECAT_SIM_DEVICES = JSON.stringify([
+      { agentId: 'mia', id: 'a', tenant: 'default', token: 'x'.repeat(40), computeWindows, initialBytes },
+    ])
+    return loadBindings('default')[0]
+  }
+  const config = read([5, 8, 30])
+  assert.equal(config.initialBytes, 3072)
+  assert.deepEqual(config.computeWindows, [5, 8, 30])
+  for (const windows of [[], [0], [3, 8], [5, 4], [5.2], [5, 50], [4, 5, 6, 7, 8, 9]])
+    assert.throws(() => read(windows), /配置无效/)
+  for (const initial of [0, 1024, 2048.5, 8193]) assert.throws(() => read([4], initial), /配置无效/)
+})

@@ -208,3 +208,26 @@ test('第六名以后的关联问法仍可通过范围筛选查看，跨工具�
   assert.equal(next.related.tool[0].key, within.key)
   assert.equal(report(state, { within: { ...within, key: 'missing' } }).groups, 0)
 })
+
+test('并行轮次只统计实际采用的对话模型，排除全失败时的主路错误记录', () => {
+  const input = message('m', '您好')
+  const state = corpus(session('a', [input]))
+  input.caseInfo = {
+    modelDecision: {
+      preferMs: 0,
+      durationMs: 5,
+      reason: 'first',
+      candidates: [
+        { id: 'big', name: 'larger', provider: 'openai', status: 'cancelled', durationMs: 5 },
+        { id: 'small', name: 'smaller', provider: 'ollama', status: 'selected', durationMs: 5 },
+      ],
+    },
+    interrupted: true,
+  }
+  const keys = () => report(state, { dimension: 'model' }).rows.map((x) => x.key)
+  assert.deepEqual(keys(), ['chat/small'])
+  input.caseInfo.modelDecision!.reason = 'failed'
+  for (const candidate of input.caseInfo.modelDecision!.candidates) candidate.status = 'failed'
+  input.caseInfo.model = { id: 'big', name: 'larger', failed: true }
+  assert.deepEqual(keys(), [])
+})

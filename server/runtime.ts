@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import type { Attachment, Intent, Message, Session } from '../shared.ts'
 import { generationFields, type Generate } from '../models.ts'
 import { refreshReplies, decideReply } from './turnReply.ts'
+import { raceModels, modelRoute } from './modelRace.ts'
 import { turnModelInput } from './turnModelInput.ts'
 import { plainVoiceTurn, turnVoice, type VoicePhrase } from './turnVoice.ts'
 import { dialogueAct, effectivePolicy, planTurn, planWithdrawal, type Plan } from './intent.ts'
@@ -43,6 +44,7 @@ export function createRuntime(
 ) {
   const { state, emit, save } = ctx
   const turns = new Map<string, AbortController>()
+  const pendingModels = new WeakMap<AbortController, () => void>()
   const sessions = new Map(state.sessions.map((s) => [s.id, s]))
   const streaming = new Map<string, Message>()
   const tasks = createTasks(ctx, sessions)
@@ -107,6 +109,7 @@ export function createRuntime(
       : []
     const stage = () => {
       if (current && turnId) {
+        pendingModels.get(current)?.()
         markInterrupted(session, turnId)
         const snapshot = harness.snapshot(session, turnId)
         if (snapshot && input?.caseInfo) input.caseInfo.dispatch = snapshot
@@ -437,7 +440,37 @@ export function createRuntime(
           prompt,
           historyText: tasks.historyText,
         })
-        emit('model.started', id, { modelId: model.id, model: model.model }, undefined, node.intent.id)
+        let selected = model
+        const plain =
+          voiceRouting?.engine !== 'realtime' && !controlled && !card && !source && !responses.length
+        const eligible = () => {
+          const live = state.agents.find((a) => a.id === session.agentId)
+          return (
+            plain &&
+            !attachments.length &&
+            !agent.topic?.enabled &&
+            !!live?.enabled &&
+            !live.topic?.enabled &&
+            policy.approval !== 'all' &&
+            effectivePolicy(state, agent.id, session.brief).approval !== 'all' &&
+            plainVoiceTurn(session, plans)
+          )
+        }
+        const route =
+          agent.modelRoute && eligible()
+            ? modelRoute(
+                agent,
+                state.agents.find((a) => a.id === session.agentId),
+                state.models,
+              )
+            : undefined
+        emit(
+          'model.started',
+          id,
+          { modelId: model.id, model: model.model, ...(route && { candidateCount: route.models.length }) },
+          undefined,
+          node.intent.id,
+        )
         const prefix = controlled ? compose('') : ''
         draft = append(session, 'assistant', prefix, {
           streaming: true,
@@ -450,41 +483,23 @@ export function createRuntime(
         saveReply()
         // Keep the initial draft commit outside first-token latency.
         const startedAt = performance.now()
+        const background = new AbortController()
         const elapsed = () => Math.round(performance.now() - startedAt)
         // SIM downlink telemetry can replace caseInfo while generation is live.
         const refreshCase = () => {
           if (voice) caseInfo = session.messages.findLast((m) => m.id === messageId)?.caseInfo ?? caseInfo
         }
-        if (
-          voicePhrase &&
-          session.channel === 'sim' &&
-          voiceRouting?.engine !== 'realtime' &&
-          !controlled &&
-          !card &&
-          !source &&
-          !responses.length
-        ) {
+        if (voicePhrase && session.channel === 'sim' && plain) {
           const answer = draft
           voice = turnVoice({
             answer,
             turnId: messageId,
-            eligible: () => {
-              const live = state.agents.find((a) => a.id === session.agentId)
-              return (
-                model.stream &&
-                !attachments.length &&
-                !agent.topic?.enabled &&
-                !!live?.enabled &&
-                !live.topic?.enabled &&
-                policy.approval !== 'all' &&
-                effectivePolicy(state, agent.id, session.brief).approval !== 'all' &&
-                plainVoiceTurn(session, plans)
-              )
-            },
+            eligible: () => selected.stream && eligible(),
             promptFilter: ctx.promptFilter,
             signal,
             elapsed,
             deliver: voicePhrase,
+            failed: (error) => background.abort(error),
             checkpoint(characters, declined) {
               emit(declined ? 'voice.phrase_declined' : 'voice.phrase_ready', id, {
                 messageId: answer.id,
@@ -501,12 +516,43 @@ export function createRuntime(
           })
         }
         try {
-          const output = await ctx.generate({
+          const generate = route
+            ? raceModels(route, ctx.generate, {
+                voice: voice ? (voicePhrase?.progressive?.windows ?? 'fixed') : undefined,
+                onPending: (capture) => pendingModels.set(controller, capture),
+                report(decision, winner) {
+                  refreshCase()
+                  caseInfo.modelDecision = decision
+                  if (winner && draft) {
+                    selected = winner
+                    draft.model = winner.model
+                  }
+                  emit('model.arbitrated', id, { ...decision, turnId: messageId }, undefined, node.intent.id)
+                },
+                discarded(candidate, result, durationMs) {
+                  emit(
+                    'model.completed',
+                    id,
+                    {
+                      modelId: candidate.id,
+                      model: candidate.model,
+                      routeDisposition: 'discarded',
+                      ...generationFields(candidate.provider, result),
+                      durationMs: result.modelDurationMs ?? durationMs,
+                    },
+                    undefined,
+                    node.intent.id,
+                  )
+                },
+              })
+            : ctx.generate
+          const output = await generate({
             modelId: model.id,
             startedAt,
             messages,
-            signal,
+            signal: voice ? AbortSignal.any([signal, background.signal]) : signal,
             images,
+            onGenerationEnd: voice?.dispose,
             onToken(token, mode) {
               if (signal.aborted || !draft?.streaming || rejected) return
               if (
@@ -525,19 +571,20 @@ export function createRuntime(
             },
           })
           signal.throwIfAborted()
+          background.signal.throwIfAborted()
           if (rejected) throw Error('回复保存失败')
           refreshCase()
           voice?.verify(output.text)
-          caseInfo.model = { id: model.id, name: model.model, failed: false }
+          caseInfo.model = { id: selected.id, name: selected.model, failed: false }
           draft.text = compose(output.text)
           draft.streaming = false
           emit(
             'model.completed',
             id,
             {
-              modelId: model.id,
-              model: model.model,
-              ...generationFields(model.provider, output),
+              modelId: selected.id,
+              model: selected.model,
+              ...generationFields(selected.provider, output),
               durationMs: output.modelDurationMs ?? elapsed(),
             },
             undefined,
@@ -548,15 +595,15 @@ export function createRuntime(
           signal.throwIfAborted()
           if (rejected) throw error
           refreshCase()
-          caseInfo.model = { id: model.id, name: model.model, failed: true }
+          caseInfo.model = { id: selected.id, name: selected.model, failed: true }
           const message = error instanceof Error ? error.message : '模型服务不可用'
           emit(
             'model.failed',
             id,
             {
-              modelId: model.id,
-              model: model.model,
-              provider: model.provider,
+              modelId: selected.id,
+              model: selected.model,
+              provider: selected.provider,
               durationMs: elapsed(),
               error: message,
             },
@@ -604,6 +651,8 @@ export function createRuntime(
     } catch (err) {
       if (!signal.aborted) throw err
     } finally {
+      voice?.dispose()
+      pendingModels.delete(controller)
       if (turns.get(id) === controller) {
         turns.delete(id)
         streaming.delete(id)

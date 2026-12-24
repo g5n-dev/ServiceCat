@@ -31,16 +31,25 @@ async function listen(server: Server) {
 
 async function connect(
   t: TestContext,
-  mode: 'early' | 'fixed' | 'disabled' | 'legacy' = 'early',
+  mode: 'race' | 'early' | 'fixed' | 'disabled' | 'legacy' = 'early',
   opening = ['您好，', '欢迎致电', '服务中心，'],
+  computeWindows?: number[],
 ) {
   const prefix = opening.join('')
-  const incremental = mode === 'early' || mode === 'fixed'
+  const incremental = mode === 'race' || mode === 'early' || mode === 'fixed'
   const dataDir = mkdtempSync(join(tmpdir(), 'sc-cascade-'))
   const token = randomUUID()
   for (const [key, value] of Object.entries({
     SERVICECAT_SIM_DEVICES: JSON.stringify([
-      { id: 'phone', token, tenant: 'default', agentId: 'mia', autoAnswer: true, engine: 'cascade' },
+      {
+        id: 'phone',
+        token,
+        tenant: 'default',
+        agentId: 'mia',
+        autoAnswer: true,
+        engine: 'cascade',
+        computeWindows,
+      },
     ]),
     SERVICECAT_SIM_PHRASES: mode === 'disabled' ? undefined : '1',
     SERVICECAT_SIM_PROGRESSIVE: mode === 'fixed' ? '0' : undefined,
@@ -61,6 +70,15 @@ async function connect(
 
   const spoken: string[] = []
   const checkpoints: Session[] = []
+  const candidates: string[] = []
+  let primaryStarted!: () => void
+  const started = new Promise<void>((resolve) => {
+    primaryStarted = resolve
+  })
+  let primaryClosed!: () => void
+  const closed = new Promise<void>((resolve) => {
+    primaryClosed = resolve
+  })
   let chat: ServerResponse | undefined
   function finish(reason: 'stop' | (typeof failedReasons)[number]) {
     assert.ok(chat && !chat.writableEnded)
@@ -74,7 +92,19 @@ async function connect(
       return res.end(JSON.stringify({ text: '我想咨询你们的服务' }))
     }
     if (req.url === '/v1/chat/completions') {
-      assert.equal(((await json(req)) as { stream: boolean }).stream, true)
+      const body = (await json(req)) as { stream: boolean; model: string }
+      assert.equal(body.stream, true)
+      if (mode === 'race') {
+        candidates.push(body.model)
+        if (body.model === 'chat') {
+          res.on('close', primaryClosed)
+          res.writeHead(200, { 'content-type': 'text/event-stream' })
+          res.write(delta('尚'))
+          primaryStarted()
+          return
+        }
+        await started
+      }
       assert.ok(!chat, 'a turn must not retry generation after speech has started')
       chat = res
       res.writeHead(200, { 'content-type': 'text/event-stream' })
@@ -105,6 +135,16 @@ async function connect(
       provider: 'openai',
       maxTokens: 128,
     })
+  if (mode === 'race') {
+    state.models.push({
+      ...state.models.find((m) => m.kind === 'chat')!,
+      id: 'fast',
+      model: 'fast',
+      active: false,
+    })
+    state.agents[0].modelId = 'chat'
+    state.agents[0].modelRoute = { alternatives: ['fast'], preferMs: 0 }
+  }
   state.agents[0].flowId = 'model-only'
   state.flows.push({
     id: 'model-only',
@@ -222,6 +262,8 @@ async function connect(
     commits: service.store.commitListeners,
     chat,
     spoken,
+    candidates,
+    closed,
     first,
     checkpoint,
     checkpoints,
@@ -529,3 +571,42 @@ for (const pending of [false, true])
       ])
     },
   )
+
+test('SIM 级联 · 两路真实 SSE 争用时首个安全前缀立即合成，落选连接随即关闭', { timeout: 9000 }, async (t) => {
+  const call = await connect(t, 'race', ['请稍', '等。'])
+  assert.deepEqual(call.candidates.sort(), ['chat', 'fast'])
+  await call.closed
+  assert.equal(call.checkpoint.model, 'fast')
+  const decision = call.checkpoints[0].messages[0].caseInfo?.modelDecision
+  assert.deepEqual(
+    decision?.candidates.map((c) => c.status),
+    ['cancelled', 'selected'],
+  )
+  assert.deepEqual(call.spoken, ['请稍等。'])
+  call.report('played', { clipId: call.first })
+  const done = call.settled()
+  call.finish('stop')
+  await done
+  const next = await call.clip(2)
+  call.report('played', { clipId: next })
+  await call.upload()
+  assert.equal(compact(call.spoken.join('')), compact('请稍等。' + tail))
+  assert.equal(call.saved().messages[0].caseInfo?.model?.id, 'fast')
+  assert.equal(call.state.events.filter((e) => e.type === 'model.completed').length, 1)
+})
+
+test('级联 · 设备自定义首个计算窗口，两句合并并按配置限制提前段数', async (t) => {
+  const call = await connect(t, 'early', ['请稍等。', '现在继续。'], [9])
+  call.report('played', { clipId: call.first })
+  call.chat.write(delta('这一段要留到最后。'))
+  await delay(160)
+  assert.deepEqual(call.spoken, ['请稍等。现在继续。'])
+  const done = call.settled()
+  call.finish('stop')
+  await done
+  await call.clip(2)
+  assert.deepEqual(call.saved().messages[0].caseInfo?.voicePhrase?.windows, [
+    { target: 9, characters: 9, reason: 'target' },
+  ])
+  assert.equal(compact(call.spoken.join('')), compact('请稍等。现在继续。这一段要留到最后。' + tail))
+})

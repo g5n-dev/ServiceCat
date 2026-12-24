@@ -10,6 +10,8 @@ export type SimDevice = {
   autoAnswer?: boolean
   allowedEngines?: SimDevice['engine'][]
   arbitrationMs?: number
+  initialBytes?: number
+  computeWindows?: readonly number[]
   greetings?: string[]
   historyLimit?: number
   callId?: string

@@ -51,7 +51,7 @@ export function simMedia({
     d.flow = {
       pcm24,
       windowBytes: 8192,
-      targetBytes: 8192,
+      targetBytes: d.initialBytes ?? 2048,
       adjustments: 0,
       pendingBytes: 0,
       peakBytes: 0,
@@ -214,6 +214,21 @@ export function simMedia({
     playback.enqueue({ turnId, text: phrase, endpoint })
     return true
   }
+  let wake: (() => void) | undefined
+  if (flow && d.computeWindows) {
+    Object.assign(voicePhrase, {
+      progressive: {
+        windows: d.computeWindows,
+        idle: () => !signal.aborted && !playback.busy(),
+        onDrain(fn: () => void) {
+          wake = fn
+          return () => {
+            if (wake === fn) wake = undefined
+          }
+        },
+      },
+    })
+  }
   store.listeners.add(watch)
   store.speechListeners.add(refresh)
   const recognize = simDialogue({
@@ -306,7 +321,9 @@ export function simMedia({
       // A provider failure may have committed before batched listeners run.
       // Observe it before an ACK can release the next queued phrase.
       if (spoken) flush()
-      return playback.played(id)
+      const ok = playback.played(id)
+      if (ok && !playback.busy()) wake?.()
+      return ok
     },
     consumed: playback.consumed,
     gap(dropped: number) {

@@ -6,7 +6,22 @@ export type Channel = 'sim' | 'chat' | 'voice' | 'phone' | 'avatar' | 'webhook' 
 export type Attachment = { name: string; mime: string; url: string }
 // Compact staff-only references on the original input survive trace rotation.
 // No prompt text, generated content, endpoint, credentials or error payload.
+export type VoiceWindow = { target: number; characters: number; reason: 'target' | 'limit' | 'drain' }
+export type ModelDecision = {
+  preferMs: number
+  durationMs: number
+  reason: 'first' | 'primary' | 'timeout' | 'fallback' | 'failed' | 'cancelled'
+  candidates: {
+    id: string
+    name: string
+    provider: string
+    status: 'selected' | 'failed' | 'cancelled' | 'discarded'
+    durationMs: number
+    readyMs?: number
+  }[]
+}
 export type TurnCaseInfo = {
+  modelDecision?: ModelDecision
   voiceRouting?: import('./sim.ts').VoiceDecision
   dispatch?: {
     calls?: TurnCall[]
@@ -26,7 +41,7 @@ export type TurnCaseInfo = {
   // Peak decoded PCM waiting in the elected model queue, excluding transport buffers.
   modelQueuePeakBytes?: number
   // Cumulative SIM queue handoff, before playback ACKs. durationMs measures the first phrase.
-  voicePhrase?: { characters: number; count: number; durationMs: number }
+  voicePhrase?: { characters: number; count: number; durationMs: number; windows?: VoiceWindow[] }
   firstToken?: number
   interrupted?: true
   backchannel?: true

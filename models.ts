@@ -100,6 +100,9 @@ export type Generate = (args: {
   // A provider may return one buffered JSON document even when streaming
   // was requested. Keep delivering its text, without treating it as a delta.
   onToken: (token: string, mode?: 'stream' | 'buffered') => void
+  // Called when transport ends, before local token accounting. A successful
+  // response is already usable even when the provider omits its counters.
+  onGenerationEnd?: (response?: Generation) => void
   images?: string[]
   ollamaSchema?: Record<string, unknown>
 }) => Promise<Generation>

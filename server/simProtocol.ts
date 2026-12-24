@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { simGreetings } from '../sim.ts'
+import { maxPhrases } from './voiceWindow.ts'
 import { briefSchema } from './brief.ts'
 
 // Dispatch on the discriminator before validating the payload. In particular
@@ -18,6 +19,13 @@ const bindings = z
       autoAnswer: z.boolean().default(false),
       handoff: z.boolean().default(false),
       arbitrationMs: arbitrationMs.default(350),
+      initialBytes: z.int().min(2048).max(8192).optional(),
+      computeWindows: z
+        .array(z.int().min(4).max(48))
+        .min(1)
+        .max(maxPhrases)
+        .refine((sizes) => sizes.every((size, i) => i === 0 || size >= sizes[i - 1]))
+        .optional(),
       historyLimit: z.int().min(0).max(6).optional(),
       greetings: z.array(z.enum(simGreetings)).max(simGreetings.length).optional(),
       engine: engine.default('cascade'),
