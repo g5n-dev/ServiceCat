@@ -628,5 +628,80 @@ class TestGateway(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.commands.count("ATH"), 1)
 
 
+    async def test_recover_current_line_without_redial(self):
+        from contextlib import asynccontextmanager
+        from websockets.exceptions import ConnectionClosedError
+        from servicecat_sim.cli import serve
+
+        other = Wire()
+        other.inbox.put_nowait({"type": "ready", "version": 1})
+        call = self.dial["callId"]
+        headers = []
+        started = asyncio.Queue()
+
+        @asynccontextmanager
+        async def direct(_url, **opts):
+            headers.append(opts["additional_headers"])
+            yield self.wire if len(headers) == 1 else other
+
+        async def capture(ws, _flow):
+            started.put_nowait(ws)
+            await asyncio.Future()
+
+        async def through_loss():
+            item = await self.wire.inbox.get()
+            if item == "broken":
+                raise ConnectionClosedError(None, None)
+            return json.dumps(item)
+
+        self.wire.recv = through_loss
+        async with asyncio.timeout(6):
+            with patch("servicecat_sim.cli.Direct", direct), patch("servicecat_sim.bridge.capture", capture):
+                task = asyncio.create_task(serve("ws://127.0.0.1", "test", self.modem,
+                                                 {self.dial["number"]}, False, True))
+                self.wire.inbox.put_nowait(self.dial)
+                while not (await self.sent.get()).startswith("ATD"):
+                    pass
+                self.status = 0
+                await self.wire.outbox.get()  # capabilities
+                self.assertEqual(await self.wire.outbox.get(), {"type": "connected", "callId": call})
+                for idx, ws in enumerate([self.wire, other]):
+                    ws.inbox.put_nowait({"type": "recovery", "callId": call,
+                                        "ticket": str(idx) * 64, "resumed": bool(idx)})
+                    ws.inbox.put_nowait({"type": "stream", "callId": call})
+                    self.assertIs(await started.get(), ws)
+                    if not idx:
+                        self.wire.inbox.put_nowait("broken")
+                self.assertEqual(len(headers), 2)
+                self.assertNotIn("X-ServiceCat-Resume", headers[0])
+                self.assertEqual(headers[1]["X-ServiceCat-Resume"], "0" * 64)
+                self.assertEqual(self.commands.count("ATH"), 0)
+                self.assertEqual(self.commands.count("ATD" + self.dial["number"] + ";"), 1)
+                other.inbox.put_nowait({"type": "hangup", "callId": call})
+                await other.outbox.get()
+                self.assertEqual(await other.outbox.get(), {"type": "ended", "callId": call})
+                task.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+                self.assertEqual(self.commands.count("ATH"), 1)
+
+    async def test_handoff_rejects_changed_call_or_duplicate_ticket(self):
+        from servicecat_sim.handoff import Handoff
+        handoff = Handoff()
+        self.status = 0
+        await self.modem.status()
+        msg = {"type": "recovery", "ticket": "a" * 64, "callId": "x", "resumed": False}
+        handoff.accept(msg, "x", self.modem.active_line, resumed=False)
+        handoff.disconnected()
+        self.assertTrue(await handoff.still_connected(self.modem))
+        old = {**msg, "resumed": True}
+        with self.assertRaises(ValueError):
+            handoff.accept(old, "x", self.modem.active_line, resumed=True)
+        with self.assertRaises(ValueError):
+            handoff.accept({**old, "ticket": "b" * 64}, "x", "another-line", resumed=True)
+        self.status = 4
+        self.assertFalse(await handoff.still_connected(self.modem))
+
+
 if __name__ == "__main__":
     unittest.main()

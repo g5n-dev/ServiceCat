@@ -1,7 +1,9 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto'
+import { leaseClient } from './simLease.ts'
+import { simCommands, type ControlPeer } from './simCommands.ts'
 import { simControl } from './simControl.ts'
 import { WebSocket } from 'ws'
-import { report, loadBindings, type Action, type Binding } from './simProtocol.ts'
+import { report, loadBindings, type Binding } from './simProtocol.ts'
 import type { SimDevice } from '../sim.ts'
 import type { Session } from '../shared.ts'
 import type { openStore } from './store.ts'
@@ -11,14 +13,10 @@ import type { voiceQueue } from './voiceQueue.ts'
 import { realtimeConfigured } from './realtime.ts'
 import { simMedia } from './simMedia.ts'
 
-type Peer = {
-  brief?: Session['brief']
+type Peer = ControlPeer & {
   config: Binding
-  device: SimDevice
-  socket?: WebSocket
-  deadline?: number
+  claiming?: WebSocket
   media?: ReturnType<typeof simMedia>
-  end?: (reason: string) => void
 }
 
 export function createSim(
@@ -28,7 +26,10 @@ export function createSim(
   runtime: ReturnType<typeof createRuntime>,
   open: (deviceId: string, agentId: string, brief?: Session['brief']) => Session,
 ) {
-  // Calls are bound to live sockets. Never resume or re-dial on restart.
+  const registry = leaseClient(tenant)
+  // The old session cannot keep dispatching after restart. An opt-in gateway
+  // can attach the existing physical call to a new, human-only session.
+  let closed = false
   for (const s of store.state.sessions) {
     if (s.channel !== 'sim' || s.status === 'ended') continue
     runtime.interrupt(s.id, () => {
@@ -60,6 +61,7 @@ export function createSim(
   }
   for (const config of loadBindings(tenant)) {
     const { id, agentId } = config
+    if (config.handoff && !registry) throw Error('跨节点通话恢复需要配置 SIM 租约服务')
     peers.set(id, {
       config,
       device: {
@@ -86,42 +88,23 @@ export function createSim(
     (d.engine === 'realtime' || ready()) &&
     (d.engine === 'cascade' || realtimeConfigured(d.provider)) &&
     store.state.agents.some((a) => a.id === d.agentId && a.enabled)
+  const execute = simCommands<Peer>(
+    available,
+    (type, data) => store.commitConfig(() => store.emit(type, '', data)),
+    hangup,
+  )
   const router = simControl({
     state: store.state,
     peers,
     ready,
     available,
     execute,
-    online: (peer) => peer.socket?.readyState === WebSocket.OPEN,
+    online: (peer) =>
+      peer.socket?.readyState === WebSocket.OPEN && !peer.dispatching && (!peer.lease || peer.lease.valid()),
+    busy: (peer) => !!peer.claiming || !!peer.dispatching,
     canDial: (peer, number) => peer.config.allowDial.includes(number),
     audit: (data) => store.commitConfig(() => store.emit('sim.configure', '', data)),
   })
-  function execute(peer: Peer, action: Action, callId: string, operator: string) {
-    const d = peer.device
-    // Record administrative authorization durably before releasing a command.
-    store.commitConfig(() =>
-      store.emit('sim.' + action.action, '', {
-        operator,
-        deviceId: d.id,
-        callId,
-      }),
-    )
-    if (action.action === 'hangup') hangup(peer, 'admin')
-    else {
-      peer.brief = action.brief
-      d.callId = callId
-      d.status = action.action === 'dial' ? 'dialing' : 'answering'
-      peer.deadline = Date.now() + 60000
-      peer.socket!.send(
-        JSON.stringify({
-          type: action.action,
-          callId,
-          ...(action.action === 'dial' && { number: action.number }),
-        }),
-      )
-    }
-  }
-
   function finish(peer: Peer, reason: string) {
     const d = peer.device
     const media = peer.media
@@ -156,6 +139,7 @@ export function createSim(
     if (!d.callId || d.status === 'ending') return
     d.status = 'ending'
     peer.deadline = Date.now() + 5000
+    if (peer.lease && !peer.lease.valid()) return peer.end?.('lease')
     peer.socket?.send(JSON.stringify({ type: 'hangup', callId: d.callId }))
     try {
       finish(peer, reason)
@@ -167,12 +151,45 @@ export function createSim(
 
   function authorize(id: string, bearer: string | undefined) {
     const peer = peers.get(id)
-    if (!peer || peer.socket || !bearer) return
+    if (closed || !peer || peer.socket || peer.claiming || !bearer) return
     const expected = Buffer.from('Bearer ' + peer.config.token)
     const input = Buffer.from(bearer)
     if (expected.length !== input.length || !timingSafeEqual(expected, input)) return
-    return (socket: WebSocket, schedule: ReturnType<typeof voiceQueue>, flow = false, pcm24 = false) => {
-      if (peer.socket) return socket.terminate()
+    return async (
+      socket: WebSocket,
+      schedule: ReturnType<typeof voiceQueue>,
+      flow = false,
+      pcm24 = false,
+      recover = false,
+      ticket?: string | string[],
+    ) => {
+      if (peer.socket || peer.claiming || closed) return socket.terminate()
+      const handoff = recover && peer.config.handoff && !!registry && ready()
+      if (ticket !== undefined && (!handoff || typeof ticket !== 'string' || !/^[a-f0-9]{64}$/.test(ticket)))
+        return socket.terminate()
+      const leaseLost = () => {
+        if (peer.socket === socket) peer.end?.('lease')
+      }
+      if (registry) {
+        peer.claiming = socket
+        socket.pause()
+        socket.on('error', () => socket.terminate())
+        try {
+          const grant = await registry(id, leaseLost, ticket)
+          if (closed || socket.readyState !== WebSocket.OPEN) {
+            void grant.close(false)
+            return socket.terminate()
+          }
+          peer.lease = grant
+        } catch {
+          return socket.terminate()
+        } finally {
+          delete peer.claiming
+        }
+      }
+      const lease = peer.lease
+      const live = () => peer.socket === socket && (!lease || lease.valid())
+
       peer.socket = socket
       const d = peer.device
       function reset(status: 'idle' | 'offline') {
@@ -188,6 +205,7 @@ export function createSim(
       }
       reset('idle')
       let canPause = false
+      peer.reserved = lease?.resumed?.call
       let lastPong = Date.now()
       d.lastSeenAt = lastPong
       let nextPing = lastPong + 5000
@@ -195,6 +213,7 @@ export function createSim(
         if (peer.socket === socket) d.lastSeenAt = lastPong = Date.now()
       })
       const timer = setInterval(() => {
+        if (!live()) return end('lease')
         const now = Date.now()
         if (now - lastPong >= 15000 || socket.bufferedAmount > 256000) return end('timeout')
         if (now >= nextPing) {
@@ -214,6 +233,13 @@ export function createSim(
         d.disconnectReason = reason
         delete peer!.end
         delete peer!.socket
+        delete peer!.lease
+        delete peer!.dispatching
+        void lease?.close(
+          handoff &&
+            d.status === 'connected' &&
+            ['disconnect', 'shutdown', 'timeout', 'lease'].includes(reason),
+        )
         socket.terminate()
         try {
           finish(peer!, reason)
@@ -227,7 +253,7 @@ export function createSim(
       socket.on('close', () => end('disconnect'))
       socket.on('error', () => end('disconnect'))
       socket.on('message', (raw, binary) => {
-        if (peer.socket !== socket) return
+        if (!live()) return end('lease')
         try {
           d.lastSeenAt = Date.now()
           // Frames already in flight while hanging up belong to the old call.
@@ -248,12 +274,16 @@ export function createSim(
             peer.deadline = Date.now() + 60000
             socket.send(JSON.stringify({ type: 'ringing', callId: d.callId }))
             if (peer.config.autoAnswer && available(d))
-              execute(peer, { action: 'answer', callId: d.callId }, d.callId, 'SIM 自动接听')
+              void execute(peer, { action: 'answer', callId: d.callId }, d.callId, 'SIM 自动接听').catch(() =>
+                end('storage'),
+              )
             return
           }
           if (msg.callId !== d.callId) return end('protocol')
           if (msg.type === 'ended') {
             finish(peer, 'remote')
+            if (lease && peer.reserved === msg.callId) void lease.clear(msg.callId)
+            delete peer.reserved
             reset('idle')
             return
           }
@@ -275,34 +305,83 @@ export function createSim(
             return
           }
           if (!['dialing', 'answering'].includes(d.status) || !available(d)) return end('protocol')
-          const session = open(d.id, d.agentId, peer.brief)
-          delete peer.brief
-          d.sessionId = session.id
-          d.status = 'connected'
-          d.startedAt = Date.now()
-          peer.deadline = d.startedAt + 30 * 60000
-          peer.media = simMedia({
-            d,
-            session,
-            store,
-            runtime,
-            gateway,
-            socket,
-            schedule,
-            counters,
-            canPause,
-            flow,
-            pcm24: flow && pcm24,
-            fail: () => hangup(peer, 'media'),
-          })
-          store.emit('sim.connected', session.id, { deviceId: d.id, callId: d.callId })
-          store.save()
-          peer.media.begin()
+          if (lease && handoff && !peer.brief) {
+            const call = d.callId!
+            socket.pause()
+            void lease
+              .connect(call)
+              .then((next) => {
+                if (!next || !live() || d.callId !== call || !['dialing', 'answering'].includes(d.status))
+                  return end('lease')
+                connected(next)
+                socket.resume()
+              })
+              .catch(() => end('storage'))
+          } else connected()
         } catch {
           end('protocol')
         }
       })
-      socket.send(JSON.stringify({ type: 'ready', version: 1 }))
+      function connected(next?: string) {
+        if (!live() || !available(d)) return end('lease')
+        const session = open(d.id, d.agentId, peer!.brief)
+        delete peer!.brief
+        d.sessionId = session.id
+        d.status = 'connected'
+        const resumed = lease?.resumed && d.callId === lease.resumed.call ? lease.resumed : undefined
+        d.startedAt = Date.now() - (resumed?.elapsedMs ?? 0)
+        peer!.deadline = d.startedAt + 30 * 60000
+        if (resumed) {
+          session.status = 'human'
+          session.unread = 1
+          store.emit('sim.recovered', session.id, { deviceId: d.id, callId: d.callId, epoch: lease!.epoch })
+        }
+        peer!.media = simMedia({
+          d,
+          session,
+          store,
+          runtime,
+          gateway,
+          socket: lease
+            ? {
+                send(data, callback) {
+                  if (!live()) {
+                    end('lease')
+                    callback?.(Error('expired'))
+                    return
+                  }
+                  socket.send(data, callback)
+                },
+              }
+            : socket,
+          schedule,
+          counters,
+          canPause,
+          flow,
+          pcm24: flow && pcm24,
+          fail: () => {
+            if (peer!.socket === socket) hangup(peer!, 'media')
+          },
+        })
+        store.emit('sim.connected', session.id, { deviceId: d.id, callId: d.callId })
+        store.save()
+        if (!live()) return end('lease')
+        if (next)
+          socket.send(
+            JSON.stringify({ type: 'recovery', callId: d.callId, ticket: next, resumed: !!resumed }),
+          )
+        peer!.media.begin()
+      }
+      try {
+        socket.send(JSON.stringify({ type: 'ready', version: 1 }))
+        if (lease?.resumed) {
+          d.callId = lease.resumed.call
+          connected(lease.resumed.ticket)
+        }
+        if (lease) socket.resume()
+      } catch {
+        end('storage')
+      }
     }
   }
   return {
@@ -315,7 +394,11 @@ export function createSim(
     },
     authorize,
     close() {
-      for (const peer of peers.values()) peer.end?.('shutdown')
+      closed = true
+      for (const peer of peers.values()) {
+        peer.claiming?.terminate()
+        peer.end?.('shutdown')
+      }
     },
   }
 }

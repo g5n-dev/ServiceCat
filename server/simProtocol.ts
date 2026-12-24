@@ -16,6 +16,7 @@ const bindings = z
       agentId: z.string().min(1).max(128),
       token: z.string().regex(/^[a-zA-Z0-9_-]{32,128}$/),
       autoAnswer: z.boolean().default(false),
+      handoff: z.boolean().default(false),
       arbitrationMs: arbitrationMs.default(350),
       historyLimit: z.int().min(0).max(6).optional(),
       greetings: z.array(z.enum(simGreetings)).max(simGreetings.length).optional(),

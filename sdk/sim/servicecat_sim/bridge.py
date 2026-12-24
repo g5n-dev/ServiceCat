@@ -5,11 +5,20 @@ import json
 import re
 import time
 
+from websockets.exceptions import ConnectionClosedError
+
 from .media import Flow, capture
 from .playback import MAX_CLIP, PCM24, Clip, play
 from .transport import send
 
 PHONE = re.compile(r"\+[1-9][0-9]{6,14}")
+
+
+def _broken_link(error):
+    if isinstance(error, BaseExceptionGroup):
+        return all(_broken_link(item) for item in error.exceptions)
+    return (isinstance(error, ConnectionClosedError) and error.rcvd is None
+            and (error.sent is None or error.sent.code == 1011))
 
 
 class _EndedCall:
@@ -27,7 +36,7 @@ class _EndedCall:
         elif action in ("playEnd", "stop"):
             if self.clip_id == msg["clipId"]:
                 self.clip_id = None
-        elif action not in ("captured", "flow", "hold", "resume", "stream", "answer", "hangup"):
+        elif action not in ("captured", "flow", "hold", "resume", "stream", "answer", "hangup", "recovery"):
             raise ValueError("unexpected message for ended call")
 
     def discard(self, raw):
@@ -38,13 +47,22 @@ class _EndedCall:
         self.received += len(raw)
 
 
-async def bridge(ws, modem, allowed, *, pcm24=False):
+async def bridge(ws, modem, allowed, *, pcm24=False, handoff=None, timeout=None):
     if json.loads(await asyncio.wait_for(ws.recv(), 5)) != {"type": "ready", "version": 1}:
         raise ValueError("unsupported protocol")
     state = "idle"
     call = retired = None
     recording = playback = chunks = clip = current = flow = None
     missing_since = None
+
+    if handoff and handoff.deadline is not None:
+        grant = json.loads(await asyncio.wait_for(ws.recv(), 3))
+        if not await handoff.still_connected(modem):
+            raise ConnectionError("line changed")
+        call, state = handoff.call, "connected"
+        handoff.accept(grant, call, modem.active_line, resumed=True)
+        if timeout is not None:
+            timeout.reschedule(None)
 
     async def halt(task):
         if task:
@@ -55,6 +73,8 @@ async def bridge(ws, modem, allowed, *, pcm24=False):
 
     async def ended():
         nonlocal state, call, retired, recording, playback, chunks, current, flow, clip
+        if handoff:
+            handoff.clear()
         retired = _EndedCall(call, chunks)
         if current:
             current.interrupt()
@@ -135,6 +155,8 @@ async def bridge(ws, modem, allowed, *, pcm24=False):
                     if await modem.status() is not None:
                         raise ConnectionError("hangup not confirmed")
                     await ended()
+                elif action == "recovery" and handoff and state == "connected" and not recording:
+                    handoff.accept(msg, call, modem.active_line, resumed=False)
                 elif action == "stream" and state == "connected" and not recording:
                     if "flow" in msg:
                         flow = Flow(ws, tasks, call, msg["flow"])
@@ -170,6 +192,13 @@ async def bridge(ws, modem, allowed, *, pcm24=False):
                             flow.clip = None
                 else:
                     raise ValueError("unexpected message")
+    except BaseExceptionGroup as errors:
+        # A clean close, protocol error, cancelled process or failed child must
+        # still hang up. Only a broken transport can enter bounded recovery.
+        if (handoff and state == "connected" and handoff.call == call
+                and _broken_link(errors)):
+            handoff.disconnected()
+        raise
     finally:
-        if state != "idle":
+        if state != "idle" and not (handoff and handoff.deadline is not None):
             await modem.at("ATH")

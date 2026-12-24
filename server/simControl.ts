@@ -13,9 +13,10 @@ type Fleet<P> = {
   ready: () => boolean
   available: (device: SimDevice) => boolean
   online: (peer: P) => boolean
+  busy: (peer: P) => boolean
   canDial: (peer: P, number: string) => boolean
   audit: (data: Record<string, unknown>) => void
-  execute: (peer: P, action: Action, callId: string, operator: string) => void
+  execute: (peer: P, action: Action, callId: string, operator: string) => Promise<boolean>
 }
 export function simControl<P extends { device: SimDevice }>({
   state,
@@ -23,6 +24,7 @@ export function simControl<P extends { device: SimDevice }>({
   ready,
   available,
   online,
+  busy,
   canDial,
   audit,
   execute,
@@ -32,10 +34,11 @@ export function simControl<P extends { device: SimDevice }>({
   router.get('/', (_req, res) =>
     res.json({ devices: [...peers.values()].map((p) => view(p.device)), ready: ready() }),
   )
-  router.post('/:id', (req, res) => {
+  router.post('/:id', async (req, res) => {
     const peer = peers.get(req.params.id)
     if (!peer) return res.status(404).json({ error: '设备不存在' })
     const d = peer.device
+    if (busy(peer)) return res.status(409).json({ error: '设备正在确认连接或指令' })
     if (req.body?.action === 'configure') {
       const next = configure.parse(req.body)
       if (!d.allowedEngines?.includes(next.engine))
@@ -73,7 +76,8 @@ export function simControl<P extends { device: SimDevice }>({
       checkBrief(state, action.brief)
     }
     const callId = action.action === 'dial' ? randomUUID() : action.callId
-    execute(peer, action, callId, res.locals.user.name)
+    if (!(await execute(peer, action, callId, res.locals.user.name)))
+      return res.status(409).json({ error: '设备归属或通话状态已变化' })
     res.json(view(d))
   })
 

@@ -29,6 +29,8 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
           schedule,
           request.headers['x-servicecat-media'] === 'flow-v1',
           request.headers['x-servicecat-audio'] === 'pcm24-v1',
+          request.headers['x-servicecat-handoff'] === 'v1',
+          request.headers['x-servicecat-resume'],
         ),
       )
     }

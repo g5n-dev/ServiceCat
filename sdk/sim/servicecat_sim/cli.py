@@ -9,6 +9,7 @@ import serial
 from websockets.asyncio.client import connect
 
 from .bridge import PHONE, bridge
+from .handoff import Handoff
 from .modem import Modem
 from .transport import send
 
@@ -23,6 +24,36 @@ def media_headers(token, pcm24):
 class Direct(connect):
     def process_redirect(self, exc):
         return exc  # Never forward the bearer or accept commands after a redirect.
+
+
+async def serve(url, token, modem, allowed, pcm24, recover):
+    # Keep exclusive serial ownership throughout recovery. The same trusted
+    # endpoint may route a reconnect to a different application instance.
+    handoff = Handoff() if recover else None
+    try:
+        while True:
+            headers = media_headers(token, pcm24)
+            if handoff:
+                headers["X-ServiceCat-Handoff"] = "v1"
+                if handoff.deadline is not None:
+                    if (asyncio.get_running_loop().time() >= handoff.deadline
+                            or not await handoff.still_connected(modem)):
+                        raise ConnectionError("handoff expired")
+                    headers["X-ServiceCat-Resume"] = handoff.ticket
+            try:
+                async with asyncio.timeout_at(handoff and handoff.deadline) as limit:
+                    async with Direct(url, compression=None, max_size=16384, ping_interval=5,
+                                      ping_timeout=8, close_timeout=2, max_queue=4, write_limit=4096,
+                                      additional_headers=headers) as ws:
+                        await send(ws, '{"type":"capabilities","pause":true}')
+                        await bridge(ws, modem, allowed, pcm24=pcm24, handoff=handoff, timeout=limit)
+            except Exception:
+                if not handoff or handoff.deadline is None:
+                    raise
+                await asyncio.sleep(.5)
+    finally:
+        if handoff and handoff.deadline is not None and await handoff.still_connected(modem):
+            await modem.at("ATH")
 
 
 async def main():
@@ -53,12 +84,7 @@ async def main():
                 await modem.at("ATS0=0")  # No autonomous answer.
                 if await modem.status() not in (None, 4):
                     raise ConnectionError("modem busy")
-                async with Direct(url, compression=None, max_size=16384, ping_interval=5,
-                                  ping_timeout=8, close_timeout=2,
-                                  max_queue=4, write_limit=4096,
-                                  additional_headers=media_headers(token, pcm24)) as ws:
-                    await send(ws, '{"type":"capabilities","pause":true}')
-                    await bridge(ws, modem, allowed, pcm24=pcm24)
+                await serve(url, token, modem, allowed, pcm24, os.getenv("SIM_HANDOFF") == "1")
         except Exception as error:
             # Exception details can contain bearer headers or numbers.
             print("SIM disconnected:", type(error).__name__, flush=True)

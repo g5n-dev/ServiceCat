@@ -20,13 +20,13 @@ export SIM_ALLOW_DIAL=''
 .venv/bin/servicecat-sim
 ```
 
-通过服务管理器的私密环境配置注入 `SIM_TOKEN`，与云端设备令牌保持一致。独立工作区使用带租户前缀的终端 URL。默认不允许外呼。确有授权时，用逗号分隔 E.164 号码配置 `SIM_ALLOW_DIAL`，云端设备也须授权相同的号码。测试先使用获准的入呼。断线后终端尝试挂断，并每三秒重新连接，不自动重拨。意外断电时需要独立确认硬件通话状态。
+通过服务管理器的私密环境配置注入 `SIM_TOKEN`，与云端设备令牌保持一致。独立工作区使用带租户前缀的终端 URL。默认不允许外呼。确有授权时，用逗号分隔 E.164 号码配置 `SIM_ALLOW_DIAL`，云端设备也须授权相同的号码。测试先使用获准的入呼。默认断线后终端尝试挂断，并每三秒重新连接，不自动重拨。意外断电时需要独立确认硬件通话状态。
 
 如果已收到独立安装包，使用下列命令安装并检查环境。在配好上述参数和令牌后运行 `.venv/bin/servicecat-sim`。离线部署还需要在安装目录准备兼容的 pyserial 和 websockets 依赖包。
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install ./servicecat_sim-0.4.0-py3-none-any.whl
+.venv/bin/python -m pip install ./servicecat_sim-0.5.0-py3-none-any.whl
 .venv/bin/python -m pip check
 ```
 
@@ -34,7 +34,7 @@ python3 -m venv .venv
 
 ## 24 kHz PCM 直通
 
-0.4.0 命令行默认发送 `X-ServiceCat-Media: flow-v1` 和 `X-ServiceCat-Audio: pcm24-v1` 两个升级请求头。代理需要保留两者。嵌入时，连接方也要发送这两个头并调用 `await bridge(ws, modem, allowed_numbers, pcm24=True)`。没有协商窗口或未声明直通能力时，终端拒绝裸 PCM。
+0.5.0 命令行默认发送 `X-ServiceCat-Media: flow-v1` 和 `X-ServiceCat-Audio: pcm24-v1` 两个升级请求头。代理需要保留两者。嵌入时，连接方也要发送这两个头并调用 `await bridge(ws, modem, allowed_numbers, pcm24=True)`。没有协商窗口或未声明直通能力时，终端拒绝裸 PCM。
 
 云端使用 `play.mime=audio/pcm;rate=24000` 表示无容器的 24 kHz 单声道、16 位有符号小端数据，整段长度必须为偶数。终端将数据直接写入一个 `aplay` 进程，沿用暂停、打断、流控和完成回执。第一批数据抵达即可写入播放管道，无需等待 `playEnd`。旧服务端可忽略该请求头，WAV 及其他编码的回复继续经过 FFmpeg，转换成 16 kHz 交给 ALSA。
 
@@ -65,3 +65,9 @@ python3 -m venv .venv
 在源码的 `sdk/sim` 目录运行 `.venv/bin/python -B bench_playback.py`，需安装 FFmpeg 和本包依赖。程序使用一秒单声道 24 kHz、16 位全零数据，分别以 WAV 和裸 PCM 投递，8 KiB 固定窗口，每块最多 2 KiB，收到累计确认后续发。两组均用读取标准输入的同一个 Python 子进程替换 `aplay`，不接入声卡或电话。WAV 路径用真实 FFmpeg 转为 16 kHz，直通路径保留 24 kHz。每条路径预热一次，再交替测十对，逐次检查完成回执、确认的输入字节与收到的输出字节。
 
 在 Python 3.12.14、FFmpeg 7.1.5 的测试环境中，从调用 `play` 到接收子进程首次从管道读到数据的中位数为 WAV 81.615 毫秒、PCM 直通 9.316 毫秒。原始读数见同目录 `bench_playback.json`。该时间包含子进程启动开销，不含模型、网络、声卡和蜂窝线路。实际在 `plughw` 做转换的成本须另行测试。
+
+## 已接通线路的故障转移
+
+0.5.0 增加可选的 `SIM_HANDOFF=1`。仅在云端所有实例已连接同一租约服务、设备绑定开启 `handoff` 且业务允许人工接管时启用。WSS 代理须转发 `X-ServiceCat-Handoff` 和 `X-ServiceCat-Resume`，禁止在代理日志记录任何凭据。
+
+收到一次性票据后，已接通的物理线路遇到网络中断时可以在 12 秒内尝试重连接入另一节点。网关保持 AT 串口独占，重新核对 CLCC 活动行。票据、旧媒体和通话身份不会写入本地文件。恢复成功后进入新节点的人工会话，旧音频和工具不会重放。没有票据、不支持恢复、超时或验证失败时不会发起新拨号。硬件断电、网关进程退出或串口故障无法靠此功能恢复。
