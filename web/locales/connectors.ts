@@ -67,6 +67,11 @@ export default {
   选为回复并返回草稿: 'Use a field for replies and return to setup',
   选择返回字段: 'Select a response field',
   未找到可用的回复字段: 'The configured reply field is empty or missing.',
+  '仅加载当前页。点「发现工具」可回到首页。':
+    'Only this page is loaded. Discover tools again to return to the first page.',
+  下一页工具: 'Next tool page',
+  '分页已失效，请重新发现工具': 'Page expired. Discover tools again.',
+  'MCP 分页标识无效': 'Invalid MCP page cursor.',
   'SQL 接入': 'Connect SQL',
   'SQL 查询': 'SQL queries',
   只读查询与命名参数: 'Read-only parameterized lookups',

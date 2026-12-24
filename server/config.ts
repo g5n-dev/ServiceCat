@@ -19,7 +19,7 @@ import { planPreview, planTurn } from './intent.ts'
 import { evaluateSandbox, mockResult, sandboxSchema } from './sandbox.ts'
 import { resolveCapability } from './connections.ts'
 import { saveConnection, deleteConnection, discoveryConnection } from './connectionConfig.ts'
-import { callTool, discoverA2A, discoverMCP, prepare } from './tools.ts'
+import { callTool, discoverA2A, discoverMCP, discoverMCPPage, prepare } from './tools.ts'
 import type { State, Capability } from '../shared.ts'
 import type { openStore } from './store.ts'
 import type { createGateway } from './gateway.ts'
@@ -510,9 +510,47 @@ export function configuration(
     }
     return { url, token, connection: undefined }
   }
+  // Store no pages or sessions in the workspace. Resume an authenticated
+  // upstream session only under the original tenant, operator and credentials.
+  const directoryScope = randomUUID()
+  const pagedDiscovery = discovery.extend({
+    paged: z.literal(true),
+    pageToken: z.string().min(1).max(24000).optional(),
+  })
   router.post('/mcp/discover', async (req, res) => {
-    const { url, token, connection } = discoveryAuth('mcp', req.body)
-    res.json({ tools: await discoverMCP(url, token, connection) })
+    if (req.body?.paged !== true) {
+      const { url, token, connection } = discoveryAuth('mcp', req.body)
+      res.json({ tools: await discoverMCP(url, token, connection) })
+      return
+    }
+    const { paged: _, pageToken, ...body } = pagedDiscovery.parse(req.body)
+    const { url, token, connection } = discoveryAuth('mcp', body)
+    const scope = JSON.stringify([
+      'mcp-directory',
+      directoryScope,
+      res.locals.user.id,
+      url,
+      token,
+      connection,
+    ])
+    let resume
+    if (pageToken) {
+      try {
+        const page = JSON.parse(gateway.decrypt(pageToken, scope))
+        if (page.expires <= Date.now()) throw Error()
+        resume = page.next
+      } catch {
+        throw Error('分页已失效，请重新发现工具')
+      }
+    }
+    const { tools, continuation } = await discoverMCPPage(url, token, connection, resume)
+    let nextPageToken
+    if (continuation) {
+      const payload = JSON.stringify({ expires: Date.now() + 180000, next: continuation })
+      check(Buffer.byteLength(payload) <= 16384, 'MCP 分页标识无效')
+      nextPageToken = gateway.encrypt(payload, scope)
+    }
+    res.json({ tools, nextPageToken })
   })
   router.post('/a2a/discover', async (req, res) => {
     const { url, token, connection } = discoveryAuth('a2a', req.body)

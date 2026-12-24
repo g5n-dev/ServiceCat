@@ -1,30 +1,13 @@
 import { prepareSql, sqlLookup } from './sql.ts'
-import { Ajv, type ValidateFunction } from 'ajv'
-import addFormats from 'ajv-formats'
+import { checkInput } from './toolValidation.ts'
 import { overridesMethod } from '../capabilityRules.ts'
 import type { Capability, Connection } from '../shared.ts'
 import { agentCard, a2aRequest, a2aResponse } from './a2a.ts'
-import { checkPath, checkTarget, schemaKey, serviceUrl, ToolError } from './connections.ts'
+import { checkPath, checkTarget, serviceUrl, ToolError } from './connections.ts'
 
 export { ToolError }
 
 type Values = Record<string, unknown>
-const validators = new WeakMap<object, { source: string; validate: ValidateFunction }>()
-const ajv = addFormats(
-  new Ajv({ strict: false, validateFormats: true, logger: false, ownProperties: true, addUsedSchema: false }),
-)
-function validator(cap: Capability, source: string) {
-  const key = schemaKey(cap)
-  const cached = validators.get(key)
-  if (cached?.source === source) return cached.validate
-  const schema = JSON.parse(source)
-  if (schema.$async) throw new ToolError('输入 Schema 不支持异步校验')
-  const validate = ajv.compile(schema)
-  // Hold validators only while their owning capability is registered.
-  ajv.removeSchema(schema)
-  validators.set(key, { source, validate })
-  return validate
-}
 export function interpolate(template: string, values: Values, url = false) {
   return template.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_match, key: string) => {
     const v = Object.hasOwn(values, key) ? values[key] : undefined
@@ -62,16 +45,7 @@ function parameters(cap: Capability, input: Values): Values {
   }
   if (!payload || typeof payload !== 'object' || Array.isArray(payload))
     throw new ToolError('请求参数必须为 JSON 对象')
-  if (cap.schema?.trim()) {
-    try {
-      const validate = validator(cap, cap.schema)
-      if (!validate(payload))
-        throw new ToolError('输入未通过 Schema 校验 · ' + ajv.errorsText(validate.errors))
-    } catch (error) {
-      if (error instanceof ToolError) throw error
-      throw new ToolError('输入 Schema 定义无效')
-    }
-  }
+  checkInput(cap, payload)
   return payload as Values
 }
 
@@ -205,11 +179,18 @@ export async function discoverA2A(address: string, token = '', connection?: Conn
   return { ...card, url: target.href }
 }
 
-async function mcp(url: URL, token: string, signal: AbortSignal, connection?: Connection) {
+type Continuation = { cursor: string; session: string | null; protocol: string | null; seq: number }
+async function mcp(
+  url: URL,
+  token: string,
+  signal: AbortSignal,
+  connection?: Connection,
+  resume?: Continuation,
+) {
   const { headers: common, secrets } = credentials(token, connection)
   common.set('Content-Type', 'application/json')
   common.set('Accept', 'application/json, text/event-stream')
-  let seq = 0
+  let seq = resume?.seq ?? 0
   async function rpc(method: string, params?: Values, notify = false, key?: string) {
     const id = notify ? undefined : ++seq
     const h = new Headers(common)
@@ -231,35 +212,65 @@ async function mcp(url: URL, token: string, signal: AbortSignal, connection?: Co
     if (msg.error || !msg.result || msg.result.isError) throw new ToolError('MCP 调用失败 · ' + method)
     return msg.result
   }
-  const hello = await rpc('initialize', {
-    protocolVersion: '2025-06-18',
-    capabilities: {},
-    clientInfo: { name: 'ServiceCat', version: '1.0' },
-  })
-  if (hello.protocolVersion) common.set('MCP-Protocol-Version', hello.protocolVersion)
-  await rpc('notifications/initialized', undefined, true)
-  return rpc
+  if (resume) {
+    if (resume.session) common.set('MCP-Session-Id', resume.session)
+    if (resume.protocol) common.set('MCP-Protocol-Version', resume.protocol)
+  } else {
+    const hello = await rpc('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'ServiceCat', version: '1.0' },
+    })
+    if (hello.protocolVersion) common.set('MCP-Protocol-Version', hello.protocolVersion)
+    await rpc('notifications/initialized', undefined, true)
+  }
+  return {
+    rpc,
+    next: (cursor: string) => ({
+      cursor,
+      seq,
+      session: common.get('MCP-Session-Id'),
+      protocol: common.get('MCP-Protocol-Version'),
+    }),
+  }
 }
 
-export async function discoverMCP(url: string, token = '', connection?: Connection) {
+type McpTool = { name: string; description: string; inputSchema?: unknown }
+export async function discoverMCPPage(
+  url: string,
+  token: string,
+  connection?: Connection,
+  resume?: Continuation,
+  signal = AbortSignal.timeout(15000),
+) {
   const target = validateUrl(url, {})
   if (connection) checkTarget(connection, 'mcp', target)
-  const rpc = await mcp(target, token, AbortSignal.timeout(15000), connection)
-  const tools: { name: string; description?: string; inputSchema?: unknown }[] = []
-  let cursor: string | undefined
+  const { rpc, next } = await mcp(target, token, signal, connection, resume)
+  const res = await rpc('tools/list', resume ? { cursor: resume.cursor } : {})
+  if (!Array.isArray(res.tools)) throw new ToolError('MCP 服务没有返回工具列表')
+  const tools: McpTool[] = []
+  for (const tool of res.tools) {
+    if (typeof tool?.name === 'string')
+      tools.push({
+        name: tool.name,
+        description: typeof tool.description === 'string' ? tool.description : '',
+        inputSchema: tool.inputSchema,
+      })
+  }
+  if (res.nextCursor && typeof res.nextCursor !== 'string') throw new ToolError('MCP 分页标识无效')
+  return { tools, continuation: res.nextCursor ? next(res.nextCursor) : undefined }
+}
+
+// Preserve the original bounded batch API for non-interactive clients.
+export async function discoverMCP(url: string, token = '', connection?: Connection) {
+  const tools: McpTool[] = []
+  const signal = AbortSignal.timeout(15000)
+  let resume: Continuation | undefined
   for (let page = 0; page < 8; page++) {
-    const res = await rpc('tools/list', cursor ? { cursor } : {})
-    if (!Array.isArray(res.tools)) throw new ToolError('MCP 服务没有返回工具列表')
-    for (const tool of res.tools) {
-      if (typeof tool?.name === 'string')
-        tools.push({
-          name: tool.name,
-          description: typeof tool.description === 'string' ? tool.description : '',
-          inputSchema: tool.inputSchema,
-        })
-    }
-    if (!res.nextCursor) break
-    cursor = res.nextCursor
+    const result = await discoverMCPPage(url, token, connection, resume, signal)
+    tools.push(...result.tools)
+    if (!result.continuation) break
+    resume = result.continuation
   }
   return tools
 }
@@ -294,7 +305,7 @@ export async function callTool(
     throw new ToolError('请选择可用的低风险只读 HTTP GET 能力')
   if (connection) checkTarget(connection, cap.kind, url)
   if (cap.kind === 'mcp') {
-    const rpc = await mcp(url, token, signal, connection)
+    const { rpc } = await mcp(url, token, signal, connection)
     const res = await rpc('tools/call', { name: cap.tool, arguments: payload }, false, key)
     return res.structuredContent ?? res.content
   }

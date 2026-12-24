@@ -518,7 +518,8 @@ function CapabilityEditor({
 
   const [draft, setDraft] = useState(original)
   const [clearSecret, setClearSecret] = useState(false)
-  const [tools, setTools] = useState<McpTool[]>([])
+  const [directory, setDirectory] = useState<{ tools: McpTool[]; nextPageToken?: string }>({ tools: [] })
+  const { tools, nextPageToken } = directory
   const [card, setCard] = useState<AgentCard>()
   const [credentialReset, resetCredential] = useState(false)
   const [bindingChanged, setBindingChanged] = useState(false)
@@ -547,7 +548,7 @@ function CapabilityEditor({
   const agents = state.agents.filter((a) => a.capabilityIds.includes(original.id))
   const mappings = state.rules.filter((r) => r.capabilityId === original.id)
   function resetResults() {
-    setTools([])
+    setDirectory({ tools: [] })
     setCard(undefined)
     discovery.setError('')
     saving.setError('')
@@ -630,9 +631,9 @@ function CapabilityEditor({
     if (builtin) delete item.secret
     return item
   }
-  function discover() {
+  function discover(pageToken?: string) {
     if (busy) return
-    resetResults()
+    if (!pageToken) resetResults()
     discovery.run(async () => {
       if (unavailable) throw Error('请选择已启用的连接器')
       const current = serviceURL(endpoint)
@@ -645,9 +646,14 @@ function CapabilityEditor({
           }
       const signal = AbortSignal.timeout(20000)
       if (mcp) {
-        const res = await api<{ tools: McpTool[] }>('/mcp/discover', args, 'POST', signal)
-        if (!res.tools.length) throw Error('此服务未返回工具')
-        setTools(res.tools)
+        const res = await api<typeof directory>(
+          '/mcp/discover',
+          { ...args, paged: true, pageToken },
+          'POST',
+          signal,
+        )
+        if (!res.tools.length && !res.nextPageToken) throw Error('此服务未返回工具')
+        setDirectory(res)
       } else if (a2a) {
         const result = await api<AgentCard>('/a2a/discover', args, 'POST', signal)
         const target = serviceURL(result.url)
@@ -861,7 +867,7 @@ function CapabilityEditor({
                 <button
                   type="button"
                   className="btn"
-                  onClick={discover}
+                  onClick={() => discover()}
                   disabled={busy || !endpoint || unavailable || !!needsToken}
                 >
                   <CloudDownload size={15} />
@@ -899,7 +905,7 @@ function CapabilityEditor({
                   disabled={clearSecret}
                   value={draft.secret || ''}
                   onChange={(e) => {
-                    if (mcp) setTools([])
+                    if (mcp) setDirectory({ tools: [] })
                     discovery.setError('')
                     resetCredential(false)
                     update({ secret: e.target.value })
@@ -931,7 +937,7 @@ function CapabilityEditor({
                 onChange={(value) => {
                   setClearSecret(value)
                   resetCredential(false)
-                  setTools([])
+                  setDirectory({ tools: [] })
                   update({ secret: '' })
                 }}
               >
@@ -954,13 +960,26 @@ function CapabilityEditor({
                     type="button"
                     className="btn"
                     disabled={busy || !endpoint || unavailable || !!needsToken}
-                    onClick={discover}
+                    onClick={() => discover()}
                   >
                     <CloudDownload size={15} />
                     {tr('发现工具')}
                   </button>
                 </div>
                 {discovery.alert}
+                {nextPageToken && (
+                  <div className="connector-discovery">
+                    <p>{tr('仅加载当前页。点「发现工具」可回到首页。')}</p>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={busy || unavailable || !!needsToken}
+                      onClick={() => discover(nextPageToken)}
+                    >
+                      {tr('下一页工具')} <ChevronRight size={14} />
+                    </button>
+                  </div>
+                )}
                 {!!tools.length && (
                   <label className="field">
                     {tr('选择工具')}

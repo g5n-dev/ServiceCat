@@ -52,3 +52,43 @@ test('连接器按注册能力复用 Schema 编译，地址和凭据每次重读
   c.enabled = false
   assert.throws(resolve, /停用/)
 })
+
+test('多能力 Schema 按最近使用回收，持续访问的能力复用，定义较大时先受字节预算约束', async (t) => {
+  const { schemaCacheLimits } = await import('../server/toolValidation.ts')
+  const compile = t.mock.method(Ajv.prototype, 'compile')
+  const prototype: Capability = {
+    id: 'hot',
+    name: 'hot',
+    description: '',
+    kind: 'http',
+    method: 'GET',
+    url: 'https://example.org',
+    enabled: true,
+    risk: 'low',
+    timeoutMs: 5000,
+    schema: '{"type":"object"}',
+  }
+  const caps = Array.from({ length: schemaCacheLimits.entries + 1 }, (_, n) => ({
+    ...prototype,
+    id: 'query' + n,
+  }))
+  for (const cap of caps) {
+    prepare(cap, {})
+    prepare(prototype, {})
+  }
+  assert.equal(compile.mock.callCount(), caps.length + 1)
+  prepare(caps.at(-1)!, {})
+  assert.equal(compile.mock.callCount(), caps.length + 1)
+  prepare(caps[0], {})
+  assert.equal(compile.mock.callCount(), caps.length + 2)
+  const large = JSON.stringify({ type: 'object', description: '查'.repeat(16000) })
+  const total = Math.ceil(schemaCacheLimits.sourceBytes / Buffer.byteLength(large))
+  assert.ok(total < schemaCacheLimits.entries)
+  const before = compile.mock.callCount()
+  for (const cap of caps.slice(0, total)) {
+    cap.schema = large
+    prepare(cap, {})
+  }
+  prepare(caps[0], {})
+  assert.equal(compile.mock.callCount(), before + total + 1)
+})
