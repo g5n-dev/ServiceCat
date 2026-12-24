@@ -5,6 +5,7 @@ import type { Attachment, Intent, Message, Session } from '../shared.ts'
 import { generationFields, type Generate } from '../models.ts'
 import { refreshReplies, decideReply } from './turnReply.ts'
 import { turnModelInput } from './turnModelInput.ts'
+import { plainVoiceTurn, turnVoice, type VoicePhrase } from './turnVoice.ts'
 import { dialogueAct, effectivePolicy, planTurn, planWithdrawal, type Plan } from './intent.ts'
 import { createTasks, type RuntimeContext } from './tasks.ts'
 import { deliveryJob, toolAnswer } from './taskReply.ts'
@@ -200,6 +201,7 @@ export function createRuntime(
     attachments: Attachment[] = [],
     receipt?: Pick<Message, 'id' | 'clientMessageId'>,
     voiceRouting?: import('../sim.ts').VoiceDecision,
+    voicePhrase?: VoicePhrase,
   ) {
     const session = active(id)
     const sandbox = session.simulation?.sandbox
@@ -225,7 +227,7 @@ export function createRuntime(
     const intentChange: IntentChange = {
       policyVersion: digest([policy, state.interruption, agent.topic]).slice(0, 12),
     }
-    const caseInfo: NonNullable<Message['caseInfo']> = acknowledgement
+    let caseInfo: NonNullable<Message['caseInfo']> = acknowledgement
       ? { backchannel: true }
       : {
           promptVersion: digest(content(agent)).slice(0, 12),
@@ -263,6 +265,14 @@ export function createRuntime(
     const { signal } = controller
     turns.set(id, controller)
     let draft: Message | undefined
+    let voice: ReturnType<typeof turnVoice> | undefined
+    function interruptedVoice() {
+      const saved = voice?.interrupt(session)
+      if (saved) {
+        emit('runtime.interrupted', id, { turnId: messageId, generation: true, incremental: true })
+        return saved
+      }
+    }
     let plans: Plan[] = []
     let rejected = false
     const provisional = lastDraft(session)
@@ -273,13 +283,16 @@ export function createRuntime(
           // The final input consumed this hypothesis. Leave a newer partial
           // from the next utterance intact if it arrived while we streamed.
           if (provisional && lastDraft(session)?.id === provisional.id) stopDraft(session)
+          const interrupted = interruptedVoice()
           session.messages = session.messages.filter((m) => m.turnId !== messageId || !m.streaming)
           for (const intent of session.intents)
             if (intent.messageId === messageId && intent.status === 'matched') intent.status = 'cancelled'
           delete session.pendingReply
-          const message = append(session, 'system', '回复保存失败，请联系人工客服核实处理结果。', {
-            turnId: messageId,
-          })
+          const message =
+            interrupted ??
+            append(session, 'system', '回复保存失败，请联系人工客服核实处理结果。', {
+              turnId: messageId,
+            })
           emit('response.failed', id, { messageId: message.id, turnId: messageId })
         })
       } catch (error) {
@@ -435,9 +448,58 @@ export function createRuntime(
         })
         streaming.set(id, draft)
         saveReply()
-        // Persistence belongs to the turn, not the model's response time.
+        // Keep the initial draft commit outside first-token latency.
         const startedAt = performance.now()
         const elapsed = () => Math.round(performance.now() - startedAt)
+        // SIM downlink telemetry can replace caseInfo while generation is live.
+        const refreshCase = () => {
+          if (voice) caseInfo = session.messages.findLast((m) => m.id === messageId)?.caseInfo ?? caseInfo
+        }
+        if (
+          voicePhrase &&
+          session.channel === 'sim' &&
+          voiceRouting?.engine !== 'realtime' &&
+          !controlled &&
+          !card &&
+          !source &&
+          !responses.length
+        ) {
+          const answer = draft
+          voice = turnVoice({
+            answer,
+            turnId: messageId,
+            eligible: () => {
+              const live = state.agents.find((a) => a.id === session.agentId)
+              return (
+                model.stream &&
+                !attachments.length &&
+                !agent.topic?.enabled &&
+                !!live?.enabled &&
+                !live.topic?.enabled &&
+                policy.approval !== 'all' &&
+                effectivePolicy(state, agent.id, session.brief).approval !== 'all' &&
+                plainVoiceTurn(session, plans)
+              )
+            },
+            promptFilter: ctx.promptFilter,
+            signal,
+            elapsed,
+            deliver: voicePhrase,
+            checkpoint(characters, declined) {
+              emit(declined ? 'voice.phrase_declined' : 'voice.phrase_ready', id, {
+                messageId: answer.id,
+                turnId: messageId,
+                characters,
+              })
+              saveReply()
+            },
+            accepted(stats) {
+              refreshCase()
+              caseInfo.voicePhrase = stats
+              emit('voice.phrase_accepted', id, { messageId: answer.id, turnId: messageId, ...stats })
+            },
+          })
+        }
         try {
           const output = await ctx.generate({
             modelId: model.id,
@@ -446,17 +508,26 @@ export function createRuntime(
             signal,
             images,
             onToken(token, mode) {
-              if (signal.aborted || !draft) return
-              if (mode === 'stream' && draft.text.length === prefix.length && token) {
+              if (signal.aborted || !draft?.streaming || rejected) return
+              if (
+                mode === 'stream' &&
+                draft.text.length === prefix.length &&
+                token &&
+                caseInfo.firstToken === undefined
+              ) {
                 caseInfo.firstToken = elapsed()
                 emit('model.first_token', id, { durationMs: caseInfo.firstToken }, undefined, node.intent.id)
               }
+              if (voice) return voice.token(token, mode)
               draft.text += token
               if (ctx.stream) ctx.stream(id, draft.id, draft.text)
               else save()
             },
           })
           signal.throwIfAborted()
+          if (rejected) throw Error('回复保存失败')
+          refreshCase()
+          voice?.verify(output.text)
           caseInfo.model = { id: model.id, name: model.model, failed: false }
           draft.text = compose(output.text)
           draft.streaming = false
@@ -475,6 +546,8 @@ export function createRuntime(
           for (const p of modelNodes) if (p.intent.status === 'matched') p.intent.status = 'completed'
         } catch (error) {
           signal.throwIfAborted()
+          if (rejected) throw error
+          refreshCase()
           caseInfo.model = { id: model.id, name: model.model, failed: true }
           const message = error instanceof Error ? error.message : '模型服务不可用'
           emit(
@@ -490,15 +563,16 @@ export function createRuntime(
             undefined,
             node.intent.id,
           )
-          draft.streaming = false
-          draft.text = local
-          draft.model = '本地规则'
-          append(session, 'system', '模型调用失败，已使用本地规则回复。' + message, { turnId: messageId })
           for (const p of modelNodes)
             if (p.intent.status === 'matched') {
               p.intent.status = 'failed'
               p.intent.reason = message
             }
+          if (interruptedVoice()) return
+          draft.streaming = false
+          draft.text = local
+          draft.model = '本地规则'
+          append(session, 'system', '模型调用失败，已使用本地规则回复。' + message, { turnId: messageId })
         }
       } else {
         for (const p of modelNodes)

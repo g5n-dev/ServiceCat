@@ -80,3 +80,13 @@
 - 省略 `sandbox` 时继承来源的模拟工具及模型回答。真实会话默认使用空的工具模拟表。传入新配置将完整替换模拟值，沿用沙盒配置的 64 KiB 上限。
 
 运行 `node_modules/.bin/tsx --test tests/session-fork.test.ts tests/turn-history.test.ts tests/turn-lifecycle.test.ts` 可验证补槽续聊、权限、历史订单、模拟工具、审批隔离及重启恢复。
+
+## 级联语音如何边生成边合成
+
+启用 `SERVICECAT_SIM_PHRASES=1` 且 SIM 终端支持流控时，级联引擎可以在对话模型结束前把首段及后续最多四段交给合成队列。服务端只在单一低风险模型回复上尝试。工具、混合规则、卡片、引用、会话范围限制、主题约束、待补槽、全部审批、附件和沙盒场景继续整轮提交。任一知识库需要暂停副本检查时也等待终稿，避免把同一条限制拆成两段分别放行。
+
+每段取连续 8 至 48 个字符，在中英文逗号、分号或句末标点处结束。英文句点还要有后续空白，避免误拆域名。包含数字、结构化文本或链接的起始片段会留到终稿。过短的结尾、超过五段的余文，以及播放队列拒收后的所有内容都等最终确认。
+
+每次转交前，运行时先将累计前缀写入同一条 `streaming` 回复，成功后只向终端队列提交新增长度对应的文本。事件 `voice.phrase_ready` 表示检查点已提交，`voice.phrase_accepted` 表示队列接收，`voice.phrase_declined` 表示本轮停止增量交付并恢复上一个已接收的前缀。终稿必须与已有流一致，队列仅接收未交付的后文。打断、断流、模型迟报过滤或出现未请求的工具调用时，若已有前缀被接收，系统只保留该前缀并标记轮次中断，禁止补播替代答案。终端已发出的声音无法撤回。要求整句审核后才能播报的线路应保持此开关关闭。
+
+轮次输入的 `caseInfo.voicePhrase.count` 和 `characters` 分别累计队列已接收段数和字符数，`durationMs` 从模型请求开始计至首段交付。实际下行时延记录在 `caseInfo.simDownlinkMs`。终端是否播完仍以播放回执为准。可运行 `npx tsx --test tests/turn-voice.test.ts tests/model-truncation.test.ts tests/sim-cascade-stream.test.ts`，验证逐段落库、播放顺序、容量限制和后续失败。

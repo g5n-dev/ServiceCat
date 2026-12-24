@@ -23,6 +23,10 @@ export type TurnCaseInfo = {
   model?: { id: string; name: string; failed: boolean }
   latency?: number
   simDownlinkMs?: number
+  // Peak decoded PCM waiting in the elected model queue, excluding transport buffers.
+  modelQueuePeakBytes?: number
+  // Cumulative SIM queue handoff, before playback ACKs. durationMs measures the first phrase.
+  voicePhrase?: { characters: number; count: number; durationMs: number }
   firstToken?: number
   interrupted?: true
   backchannel?: true

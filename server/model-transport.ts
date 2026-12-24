@@ -399,6 +399,23 @@ export async function chat(connection: Connection, input: Input) {
             : frame.choices?.[0]?.finish_reason
       if (reason === 'length' || reason === 'max_tokens' || reason === 'model_context_window_exceeded')
         throw new ModelError('回复超出长度限制', 502)
+      const choice = frame.choices?.[0]
+      const message = choice?.message ?? frame.message
+      if (reason === 'content_filter' || reason === 'refusal' || choice?.delta?.refusal || message?.refusal)
+        throw new ModelError('模型回复被内容过滤器拦截', 502)
+      // This text-only request declares no tools. Never publish a chunk
+      // that the provider marks as a tool invocation, even with text.
+      if (
+        ['tool_calls', 'function_call', 'tool_use'].includes(reason) ||
+        choice?.delta?.tool_calls?.length ||
+        choice?.delta?.function_call ||
+        message?.tool_calls?.length ||
+        message?.function_call ||
+        frame.content_block?.type === 'tool_use' ||
+        (Array.isArray(frame.content) &&
+          frame.content.some((block: { type?: string }) => block?.type === 'tool_use'))
+      )
+        throw new ModelError('模型返回了未请求的工具调用', 502)
       const usage = frame?.usage ?? frame?.message?.usage
       // Providers send cumulative snapshots. A later count (including an
       // explicit zero) replaces the previous one; missing fields don't.
@@ -424,7 +441,6 @@ export async function chat(connection: Connection, input: Input) {
         cacheRead = tokenCount(usage?.cache_read_input_tokens) ?? cacheRead
         cacheWrite = tokenCount(usage?.cache_creation_input_tokens) ?? cacheWrite
       } else {
-        const choice = frame?.choices?.[0]
         const delta = choice?.delta?.content
         add(delta ?? choice?.message?.content, streamed && delta != null)
         prompt = tokenCount(usage?.prompt_tokens) ?? tokenCount(usage?.input_tokens) ?? prompt
