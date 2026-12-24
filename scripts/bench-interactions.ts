@@ -1,7 +1,7 @@
 // Run two trusted production bundles against one temporary Studio. No remote
 // accounts, persistent data or provider calls. Alternate order to reduce drift.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
@@ -129,12 +129,18 @@ const results = await benchmark(async (fixture) => {
   const bundles = Object.fromEntries(
     Object.entries(builds).map(([key, path]) => {
       const html = readFileSync(resolve(path, 'index.html'), 'utf8')
-      const assets = Array.from(html.matchAll(/"\/assets\/(index-[\w-]+\.(?:css|js))"/g), ([, file]) => {
+      const measure = (file: string) => {
         const bytes = readFileSync(resolve(path, 'assets', file))
         return { file, bytes: bytes.length, gzipBytes: gzipSync(bytes, { level: 9 }).length }
-      })
+      }
+      const assets = Array.from(html.matchAll(/"\/assets\/(index-[\w-]+\.(?:css|js))"/g), ([, file]) =>
+        measure(file),
+      )
+      const english = readdirSync(resolve(path, 'assets'))
+        .filter((file) => /^english-[\w-]+\.js$/.test(file))
+        .map(measure)
       assert.ok(assets.some((a) => a.file.endsWith('.js')) && assets.some((a) => a.file.endsWith('.css')))
-      return [key, { indexSha256: createHash('sha256').update(html).digest('hex'), assets }]
+      return [key, { indexSha256: createHash('sha256').update(html).digest('hex'), assets, english }]
     }),
   )
   const serve = { before: express.static(builds.before), after: express.static(builds.after) }
