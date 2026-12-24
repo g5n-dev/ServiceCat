@@ -238,3 +238,133 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
   assert.equal(state.tasks.filter((t) => t.sessionId === c.session.id).length, 0)
   c.socket.terminate()
 })
+
+test('SIM · 直通 PCM24 必须协商双头，输入转写和回复完成前绝不泄露候选字节', { timeout: 15000 }, async (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'sc-sim-direct-'))
+  const token = randomUUID()
+  const model = createServer()
+  const host = await listen(model)
+  const provider = new WebSocketServer({ server: model })
+  let complete: () => void
+  const parts = [Buffer.alloc(2100, 1), Buffer.alloc(4096, 2), Buffer.alloc(16, 3)]
+  provider.on('connection', (ws) =>
+    ws.on('message', (data) => {
+      const { type } = JSON.parse(String(data))
+      if (type === 'session.update') ws.send(JSON.stringify({ type: 'session.updated' }))
+      if (type === 'response.create') {
+        for (const part of parts)
+          ws.send(JSON.stringify({ type: 'response.audio.delta', delta: part.toString('base64') }))
+        ws.send(JSON.stringify({ type: 'response.audio_transcript.done', transcript: '你好' }))
+        ws.send(JSON.stringify({ type: 'response.done', response: { status: 'completed' } }))
+        complete()
+      }
+    }),
+  )
+  for (const [key, value] of Object.entries({
+    SERVICECAT_SIM_DEVICES: JSON.stringify([
+      {
+        tenant: 'default',
+        id: 'direct',
+        agentId: 'mia',
+        engine: 'realtime',
+        provider: 'dashscope',
+        autoAnswer: true,
+        token,
+      },
+    ]),
+    SERVICECAT_DASHSCOPE_REALTIME_KEY: randomUUID(),
+    SERVICECAT_DASHSCOPE_REALTIME_URL: 'ws://' + host + '/?model=qwen3.5-omni',
+  })) {
+    const before = process.env[key]
+    process.env[key] = value
+    t.after(() => {
+      if (before === undefined) delete process.env[key]
+      else process.env[key] = before
+    })
+  }
+  const service = await createApp({ dataDir, detect: false, demos: false })
+  const server = createServer(service.app)
+  const root = await listen(server)
+  const stop = mountVoice(server, service)
+  t.after(() => {
+    stop()
+    for (const ws of provider.clients) ws.terminate()
+    provider.close()
+    for (const s of [model, server]) {
+      s.closeAllConnections()
+      s.close()
+    }
+    service.close()
+    rmSync(dataDir, { recursive: true, force: true })
+  })
+  for (const [flow, raw] of [
+    [false, true],
+    [true, false],
+    [true, true],
+  ]) {
+    const ready = new Promise<void>((r) => {
+      complete = r
+    })
+    const socket = new WebSocket('ws://' + root + '/api/sim/direct/stream', {
+      headers: {
+        authorization: 'Bearer ' + token,
+        ...(flow && { 'X-ServiceCat-Media': 'flow-v1' }),
+        ...(raw && { 'X-ServiceCat-Audio': 'pcm24-v1' }),
+      },
+    })
+    const messages = on(socket, 'message', { close: ['close'], signal: AbortSignal.timeout(5000) })
+    async function next() {
+      const m = await messages.next()
+      assert.ok(!m.done)
+      return m.value[1] ? m.value[0] : JSON.parse(String(m.value[0]))
+    }
+    assert.equal((await next()).type, 'ready')
+    socket.send(JSON.stringify({ type: 'ring' }))
+    const { callId } = await next()
+    assert.equal((await next()).type, 'answer')
+    const report = (type: string, data = {}) => socket.send(JSON.stringify({ type, callId, ...data }))
+    report('connected')
+    assert.equal((await next()).type, 'stream')
+    for (let i = 0; i < 28; i++) socket.send(Buffer.alloc(640, i < 4 ? 17 : 0))
+    await ready
+    if (flow) {
+      for (let i = 0; i < 4; i++) socket.send(Buffer.alloc(640))
+      for (let i = 1; i <= 8; i++) assert.equal((await next()).frames, i * 4)
+    }
+    assert.equal(service.store.state.sessions[0].messages.length, 0)
+    for (const ws of provider.clients)
+      if (ws.readyState === WebSocket.OPEN)
+        ws.send(
+          JSON.stringify({
+            type: 'conversation.item.input_audio_transcription.completed',
+            transcript: '您好',
+          }),
+        )
+    const play = await next()
+    assert.equal(play.type, 'play')
+    const direct = flow && raw
+    assert.equal(play.mime, direct ? 'audio/pcm;rate=24000' : 'audio/wav')
+    const chunks: Buffer[] = []
+    let length = 0
+    for (;;) {
+      const packet = await next()
+      if (!Buffer.isBuffer(packet)) {
+        assert.equal(packet.type, 'playEnd')
+        assert.equal(packet.bytes, length)
+        break
+      }
+      chunks.push(packet)
+      length += packet.length
+      if (flow) report('consumed', { clipId: play.clipId, bytes: length })
+    }
+    assert.deepEqual(Buffer.concat(chunks).subarray(direct ? 0 : 44), Buffer.concat(parts))
+    report('played', { clipId: play.clipId })
+    report('ended')
+    socket.send(JSON.stringify({ type: 'ring' }))
+    assert.equal((await next()).type, 'ringing')
+    assert.equal((await next()).type, 'answer')
+    const closed = once(socket, 'close')
+    socket.close()
+    await closed
+  }
+})

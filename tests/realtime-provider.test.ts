@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import { test, type TestContext } from 'node:test'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { realtimeConfigured, realtimeTurn, type RealtimeProvider } from '../server/realtime.ts'
-import { pcmWave } from '../server/gateway.ts'
+import { pcmWave } from '../server/pcm.ts'
 
 function set(t: TestContext, name: string, value: string) {
   const old = process.env[name]

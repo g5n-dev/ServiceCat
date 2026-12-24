@@ -1,10 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { WebSocket } from 'ws'
-import { pcmWave } from './gateway.ts'
+import { appendPcm, pcm24Mime, pcmWave } from './pcm.ts'
 
 export type RealtimeProvider = 'openai' | 'dashscope'
 type Exchange = { role: 'user' | 'assistant'; text: string }
 type Answer = { audio: Buffer; mime: string; text: string; transcript: string }
+export type RealtimeReply =
+  | Answer
+  | {
+      parts: readonly Buffer[]
+      bytes: number
+      mime: typeof pcm24Mime
+      text: string
+      transcript: string
+    }
 const loopback = new Set(['localhost', '127.0.0.1', '[::1]'])
 function settings(provider: RealtimeProvider) {
   const prefix = provider === 'dashscope' ? 'SERVICECAT_DASHSCOPE_REALTIME_' : 'SERVICECAT_REALTIME_'
@@ -60,27 +69,28 @@ function session(provider: RealtimeProvider, model: string, voice?: string) {
   }
 }
 
-// The modem supplies 16 kHz S16LE. OpenAI PCM input requires 24 kHz.
-function upsample(input: Buffer) {
-  const samples = input.length / 2
-  const output = Buffer.alloc(Math.floor(samples * 1.5) * 2)
-  for (let i = 0; i < output.length / 2; i++) {
-    const at = Math.floor((i * 2) / 3)
-    const a = input.readInt16LE(2 * at)
-    const b = input.readInt16LE(2 * Math.min(samples - 1, at + 1))
-    output.writeInt16LE(Math.round(a + ((b - a) * ((i * 2) % 3)) / 3), 2 * i)
-  }
-  return output
-}
-
 // A short-lived session isolates speculative responses, transcripts and cancellations
 // by turn. Do not play the speculative stream before the arbiter chooses a winner.
+export function realtimeTurn(
+  wav: Buffer,
+  signal: AbortSignal,
+  provider?: RealtimeProvider,
+  context?: Exchange[],
+): Promise<Answer>
+export function realtimeTurn(
+  wav: Buffer,
+  signal: AbortSignal,
+  provider: RealtimeProvider,
+  context: Exchange[],
+  pcm24: boolean,
+): Promise<RealtimeReply>
 export async function realtimeTurn(
   wav: Buffer,
   signal: AbortSignal,
   provider: RealtimeProvider = 'openai',
   context: Exchange[] = [],
-): Promise<Answer> {
+  pcm24 = false,
+): Promise<RealtimeReply> {
   signal.throwIfAborted()
   const cfg = settings(provider)
   if (
@@ -91,7 +101,6 @@ export async function realtimeTurn(
     wav.readUInt32LE(24) !== 16000
   )
     throw Error('实时语音配置或输入无效')
-  const pcm = provider === 'openai' ? upsample(wav.subarray(44)) : wav.subarray(44)
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(cfg.url, {
       headers: { Authorization: 'Bearer ' + cfg.key },
@@ -150,9 +159,9 @@ export async function realtimeTurn(
                 },
               })
             }
-          const block = provider === 'openai' ? 4800 : 3200
-          for (let i = 0; i < pcm.length; i += block)
-            send('input_audio_buffer.append', { audio: pcm.subarray(i, i + block).toString('base64') })
+          appendPcm(wav.subarray(44), provider === 'openai' ? 24000 : 16000, (audio) =>
+            send('input_audio_buffer.append', { audio }),
+          )
           send('input_audio_buffer.commit')
           send('response.create')
           return
@@ -196,6 +205,13 @@ export async function realtimeTurn(
         }
         if (text.length > 12000) return fail()
         if (done && transcript) {
+          // Keep speculative audio private until arbitration. Compatible SIM
+          // clients can consume the existing parts without an extra WAV copy.
+          if (pcm24) {
+            close()
+            resolve({ parts, bytes, mime: pcm24Mime, text: text.trim(), transcript })
+            return
+          }
           const audio = pcmWave(bytes, 24000)
           let offset = 44
           for (const part of parts) offset += part.copy(audio, offset)

@@ -6,8 +6,8 @@ import type { createGateway } from './gateway.ts'
 import type { createRuntime } from './runtime.ts'
 import type { voiceQueue } from './voiceQueue.ts'
 import { speechDecision } from './speechDecision.ts'
-import { realtimeTurn } from './realtime.ts'
-import { arbitrate, type RealtimeReply } from './simArbitration.ts'
+import { realtimeTurn, type RealtimeReply } from './realtime.ts'
+import { arbitrate } from './simArbitration.ts'
 import { transcribe } from './model-transport.ts'
 
 export type CallContext = {
@@ -19,6 +19,7 @@ export type CallContext = {
   schedule: ReturnType<typeof voiceQueue>
 }
 type Dialogue = CallContext & {
+  pcm24: boolean
   remember: (speechId: string, endpoint: number) => void
   cancel: () => void
   resume: (speechId: string) => void
@@ -31,6 +32,7 @@ type Dialogue = CallContext & {
 // Media queues, ACKs and wire formats live outside this boundary.
 export function simDialogue({
   d,
+  pcm24,
   session,
   store,
   gateway,
@@ -54,7 +56,7 @@ export function simDialogue({
       state: store.state,
       session,
       signal,
-      realtime: (requestSignal, context) => realtimeTurn(wav, requestSignal, d.provider, context),
+      realtime: (requestSignal, context) => realtimeTurn(wav, requestSignal, d.provider, context, pcm24),
       recognize: async () => {
         signal.throwIfAborted()
         const model = gateway.resolve('asr')

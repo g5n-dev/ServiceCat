@@ -19,6 +19,7 @@ export type SimDevice = {
   disconnectReason?: string
   lastSessionId?: string
   flow?: {
+    pcm24?: boolean
     windowBytes: number
     targetBytes: number
     uploadTarget?: number

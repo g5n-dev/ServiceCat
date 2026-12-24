@@ -311,3 +311,16 @@ test('SIM · 慢消费减半下行目标并记录终端的上行反馈，重复 
   assert.equal(flow.pendingBytes, 4096)
   assert.ok(flow.ackMs! >= 240)
 })
+
+test('SIM · 未消费完末段时的 played 回执不能清空积压或伪造成功投递', async (t) => {
+  const call = await connect(t)
+  const clipId = await call.start()
+  call.report('consumed', { clipId, bytes: 8192 })
+  await call.bytes(8192, 8192)
+  await call.control('playEnd')
+  const closed = once(call.ws, 'close', { signal: AbortSignal.timeout(1800) })
+  call.report('played', { clipId })
+  await closed
+  assert.equal((await call.device()).disconnectReason, 'protocol')
+  assert.ok(!call.state.events.some((e) => e.type === 'sim.delivery'))
+})

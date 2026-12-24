@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { createDownlink, type Downlink } from '../sdk/media-flow/index.ts'
 import type { SimDevice } from '../sim.ts'
-import type { RealtimeReply } from './simArbitration.ts'
+import type { RealtimeReply } from './realtime.ts'
 
 type Clip = { audio?: RealtimeReply; text: string; turnId?: string; endpoint?: number }
 type Active = {
@@ -135,8 +135,14 @@ export function simPlayback({
     try {
       let bytes: number
       if (item.audio) {
-        bytes = item.audio.audio.length
-        await write(item.audio.audio, item.audio.mime, abort.signal)
+        const reply = item.audio
+        if ('audio' in reply) {
+          bytes = reply.audio.length
+          await write(reply.audio, reply.mime, abort.signal)
+        } else {
+          bytes = reply.bytes
+          for (const part of reply.parts) await write(part, reply.mime, abort.signal)
+        }
       } else {
         const result = await synthesize(item.text, abort.signal, write)
         abort.signal.throwIfAborted()
@@ -202,9 +208,15 @@ export function simPlayback({
       return true
     },
     played(id: string) {
-      if (!active || id !== active.id || !active.finished) return
+      if (!active || id !== active.id) return true
+      if (d.flow) {
+        const stats = active.flow.stats()
+        if (!active.finished || stats.sentBytes !== stats.consumedBytes) return false
+      }
+      if (!active.finished) return true
       finish(active, false)
       void pump()
+      return true
     },
     live: () => !active || Date.now() < active.deadline,
     close() {

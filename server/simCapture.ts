@@ -1,5 +1,5 @@
 import { SpeechGate, type Interruption } from '../speech.ts'
-import { pcmWave } from './gateway.ts'
+import { pcmWave } from './pcm.ts'
 
 // PCM frame admission and VAD are independent of model, store and WebSocket.
 export function simCapture(config: Interruption) {

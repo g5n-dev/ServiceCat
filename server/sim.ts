@@ -1,8 +1,7 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto'
-import { checkBrief } from './brief.ts'
-import { Router } from 'express'
+import { simControl } from './simControl.ts'
 import { WebSocket } from 'ws'
-import { configure, command, report, loadBindings, type Action, type Binding } from './simProtocol.ts'
+import { report, loadBindings, type Action, type Binding } from './simProtocol.ts'
 import type { SimDevice } from '../sim.ts'
 import type { Session } from '../shared.ts'
 import type { openStore } from './store.ts'
@@ -86,58 +85,16 @@ export function createSim(
     (d.engine === 'realtime' || ready()) &&
     (d.engine === 'cascade' || realtimeConfigured(d.provider)) &&
     store.state.agents.some((a) => a.id === d.agentId && a.enabled)
-  const view = (d: SimDevice) => ({ ...d, ready: available(d) })
-  const router = Router()
-  router.get('/', (_req, res) =>
-    res.json({ devices: [...peers.values()].map((p) => view(p.device)), ready: ready() }),
-  )
-  router.post('/:id', (req, res) => {
-    const peer = peers.get(req.params.id)
-    if (!peer) return res.status(404).json({ error: '设备不存在' })
-    const d = peer.device
-    if (req.body?.action === 'configure') {
-      const next = configure.parse(req.body)
-      if (!d.allowedEngines?.includes(next.engine))
-        return res.status(403).json({ error: '设备未授权此语音路径' })
-      if (!['idle', 'offline'].includes(d.status))
-        return res.status(409).json({ error: '请在设备空闲或离线时调整语音路径' })
-      store.commitConfig(() =>
-        store.emit('sim.configure', '', {
-          operator: res.locals.user.name,
-          deviceId: d.id,
-          previousEngine: d.engine,
-          engine: next.engine,
-          previousArbitrationMs: d.arbitrationMs,
-          arbitrationMs: next.arbitrationMs,
-        }),
-      )
-      d.engine = next.engine
-      d.arbitrationMs = next.arbitrationMs
-      return res.json(view(d))
-    }
-    const action = command.parse(req.body)
-    if (peer.socket?.readyState !== WebSocket.OPEN) return res.status(409).json({ error: '设备离线' })
-    if (action.action === 'dial' && !peer.config.allowDial.includes(action.number))
-      return res.status(403).json({ error: '号码未获此设备授权' })
-    if (
-      action.action === 'dial'
-        ? d.status !== 'idle'
-        : d.callId !== action.callId ||
-          (action.action === 'answer' && d.status !== 'ringing') ||
-          d.status === 'ending'
-    )
-      return res.status(409).json({ error: '通话状态已变化' })
-    if (action.action !== 'hangup' && !available(d))
-      return res.status(409).json({ error: '请启用绑定的智能体并检查设备的语音模型配置' })
-    if (action.action !== 'hangup' && action.brief) {
-      if (d.engine !== 'cascade') return res.status(409).json({ error: '请切换到级联模式后再设置通话背景' })
-      checkBrief(store.state, action.brief)
-    }
-    const callId = action.action === 'dial' ? randomUUID() : action.callId
-    execute(peer, action, callId, res.locals.user.name)
-    res.json(view(d))
+  const router = simControl({
+    state: store.state,
+    peers,
+    ready,
+    available,
+    execute,
+    online: (peer) => peer.socket?.readyState === WebSocket.OPEN,
+    canDial: (peer, number) => peer.config.allowDial.includes(number),
+    audit: (data) => store.commitConfig(() => store.emit('sim.configure', '', data)),
   })
-
   function execute(peer: Peer, action: Action, callId: string, operator: string) {
     const d = peer.device
     // Record administrative authorization durably before releasing a command.
@@ -213,7 +170,7 @@ export function createSim(
     const expected = Buffer.from('Bearer ' + peer.config.token)
     const input = Buffer.from(bearer)
     if (expected.length !== input.length || !timingSafeEqual(expected, input)) return
-    return (socket: WebSocket, schedule: ReturnType<typeof voiceQueue>, flow = false) => {
+    return (socket: WebSocket, schedule: ReturnType<typeof voiceQueue>, flow = false, pcm24 = false) => {
       if (peer.socket) return socket.terminate()
       peer.socket = socket
       const d = peer.device
@@ -300,7 +257,10 @@ export function createSim(
             return
           }
           if (d.status === 'ending') return
-          if (msg.type === 'played') return peer.media?.played(msg.clipId)
+          if (msg.type === 'played') {
+            if (!peer.media?.played(msg.clipId)) end('protocol')
+            return
+          }
           if (msg.type === 'uplink') {
             if (!flow || !peer.media || !d.flow) return end('protocol')
             d.flow.uploadTarget = msg.frames
@@ -331,6 +291,7 @@ export function createSim(
             counters,
             canPause,
             flow,
+            pcm24: flow && pcm24,
             fail: () => hangup(peer, 'media'),
           })
           store.emit('sim.connected', session.id, { deviceId: d.id, callId: d.callId })

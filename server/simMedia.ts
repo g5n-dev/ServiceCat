@@ -4,7 +4,7 @@ import { simCapture } from './simCapture.ts'
 import { simPlayback } from './simPlayback.ts'
 import type { Changes } from './store.ts'
 import { speechDecision } from './speechDecision.ts'
-import type { RealtimeReply } from './simArbitration.ts'
+import type { RealtimeReply } from './realtime.ts'
 import { simDialogue, type CallContext } from './simDialogue.ts'
 import { streamSpeech } from './model-transport.ts'
 
@@ -13,6 +13,7 @@ type Media = CallContext & {
   canPause: boolean
   counters: { rxBytes: number; txBytes: number; peakBytes: number; droppedFrames: number }
   flow: boolean
+  pcm24: boolean
   fail: () => void
 }
 export function simMedia({
@@ -24,6 +25,7 @@ export function simMedia({
   socket,
   schedule,
   canPause,
+  pcm24,
   counters,
   flow,
   fail,
@@ -38,6 +40,7 @@ export function simMedia({
   const mode = () => speechDecision(store.state, session.agentId, '', true).mode
   if (flow)
     d.flow = {
+      pcm24,
       windowBytes: 8192,
       targetBytes: 8192,
       adjustments: 0,
@@ -163,6 +166,7 @@ export function simMedia({
   store.listeners.add(watch)
   store.speechListeners.add(refresh)
   const recognize = simDialogue({
+    pcm24,
     d,
     session,
     store,

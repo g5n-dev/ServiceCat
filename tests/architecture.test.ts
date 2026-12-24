@@ -55,3 +55,22 @@ test('服务端只能依赖媒体 SDK 公开入口，禁止反向、浏览器和
     result.violations.every((v) => !v.includes('server/flow.ts:1 [static] ../sdk/media-flow/index.ts')),
   )
 })
+
+test('采集、转换、播放和流控 SDK 不可加载网关、模型或存储', async () => {
+  const result = await audit(
+    new Map([
+      ['server/gateway.ts', ''],
+      ['server/pcm.ts', "import 'express'"],
+      ['server/simCapture.ts', "import './pcm'; import './gateway'"],
+      [
+        'server/simPlayback.ts',
+        "import type {Reply} from './gateway'; import 'node:crypto'; import('./gateway')",
+      ],
+      ['sdk/media-flow/index.ts', "import 'ws'; import './flow'"],
+      ['sdk/media-flow/flow.ts', "import '../other'"],
+      ['sdk/other.ts', ''],
+    ]),
+  )
+  assert.equal(result.violations.length, 5)
+  assert.ok(result.violations.every((v) => v.includes('unexpected media runtime dependency')))
+})

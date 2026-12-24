@@ -100,6 +100,18 @@ export function sources(root: string) {
   )
 }
 
+// Media primitives are reusable without loading transports, providers or persistence.
+// Keep contracts type-only, including the negotiated reply type used by playback.
+const mediaImports = new Map([
+  ['server/pcm.ts', []],
+  ['server/simCapture.ts', ['speech.ts', 'server/pcm.ts']],
+  ['server/simPlayback.ts', ['sdk/media-flow/index.ts', 'node:crypto']],
+])
+function mediaAllows(from: string, target: string) {
+  if (from.startsWith('sdk/media-flow/')) return target.startsWith('sdk/media-flow/')
+  return mediaImports.get(from)?.includes(target) ?? true
+}
+
 export async function audit(files: Map<string, string>) {
   const violations: string[] = []
   const edges: Edge[] = []
@@ -117,7 +129,10 @@ export async function audit(files: Map<string, string>) {
         report('UI dependency outside web')
       if (/^(express|ws)(\/|$)/.test(spec) && source !== 'server' && source !== 'sdk')
         report('server transport outside server or SDK')
-      if (!spec.startsWith('.') && !spec.startsWith('/')) continue
+      if (!spec.startsWith('.') && !spec.startsWith('/')) {
+        if (ref.kind !== 'type' && !mediaAllows(from, spec)) report('unexpected media runtime dependency')
+        continue
+      }
       if (/\.(css|svg|png|woff2|json)$/.test(spec)) continue
       const base = spec.startsWith('/') ? spec.slice(1) : posix.join(posix.dirname(from), spec)
       const to = [
@@ -137,6 +152,8 @@ export async function audit(files: Map<string, string>) {
         !(target === 'shared' && (source === 'web' || source === 'server'))
       ) {
         report(`forbidden dependency ${source} → ${target}`)
+      } else if (ref.kind !== 'type' && !mediaAllows(from, to)) {
+        report('unexpected media runtime dependency')
       }
       edges.push({ ...ref, from, to })
     }

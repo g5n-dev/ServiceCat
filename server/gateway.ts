@@ -1,3 +1,4 @@
+import { pcmWave } from './pcm.ts'
 import { checkMiniMax } from './minimax.ts'
 import { MINIMAX_VOICE } from '../models.ts'
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto'
@@ -109,24 +110,6 @@ function signalFor(res: Response) {
     if (!res.writableEnded) controller.abort()
   })
   return controller.signal
-}
-
-// A zero-filled mono S16LE WAV, shared by the silent probe and SIM capture.
-export function pcmWave(length: number, rate = 16000) {
-  const data = Buffer.alloc(length + 44)
-  data.write('RIFF')
-  data.writeUInt32LE(length + 36, 4)
-  data.write('WAVEfmt ', 8)
-  data.writeUInt32LE(16, 16)
-  data.writeUInt16LE(1, 20)
-  data.writeUInt16LE(1, 22)
-  data.writeUInt32LE(rate, 24)
-  data.writeUInt32LE(rate * 2, 28)
-  data.writeUInt16LE(2, 32)
-  data.writeUInt16LE(16, 34)
-  data.write('data', 36)
-  data.writeUInt32LE(length, 40)
-  return data
 }
 
 type WriteEvent = (type: string, sessionId: string, data: Record<string, unknown>) => void
