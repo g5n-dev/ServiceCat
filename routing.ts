@@ -1,4 +1,5 @@
 export type IntentRule = {
+  prefetch?: boolean
   parentId?: string
   id: string
   name: string
@@ -20,6 +21,7 @@ export type Policy = {
   agentId?: string
 }
 export type Intent = {
+  missingSlot?: 'orderId' | 'address'
   topic?: import('./topic.ts').TopicDecision
   ruleId?: string
   messageId?: string

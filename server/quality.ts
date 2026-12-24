@@ -16,6 +16,7 @@ import {
   type PromptContent,
   type Scene,
 } from '../quality.ts'
+import { localRead } from './turnPrefetch.ts'
 import { effectivePolicy, planTurn } from './intent.ts'
 import { gated, releaseRoutes } from './release.ts'
 import type { openStore } from './store.ts'
@@ -131,16 +132,8 @@ function compare(state: State, policy: Policy, search?: Search) {
     if (blocked) total.blocked++
     if (approval) total.approval++
     total.calls += calls.length
-    if (
-      effectivePolicy(ctx, agentId).allowPredict &&
-      plans[0].calls.some(
-        (c) =>
-          !c.approval &&
-          ['order.query', 'logistics.query'].includes(c.id) &&
-          ctx.capabilities.some((cap) => cap.id === c.id && cap.kind === 'builtin'),
-      )
-    )
-      total.predictions++
+    const policy = effectivePolicy(ctx, agentId)
+    if (plans.some((plan) => localRead(ctx, policy, plan))) total.predictions++
     return {
       actual,
       status: intent.status,

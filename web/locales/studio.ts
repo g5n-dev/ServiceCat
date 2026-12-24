@@ -422,6 +422,9 @@ export default {
   暂不映射: 'Leave unmapped',
   '优先级（0 至 1000）': 'Priority (0–1000)',
   启用意图: 'Enable intent',
+  允许预取: 'Allow prefetch',
+  '需同时开启策略中的「允许预测」。关闭预取仍可正常调用能力。':
+    'Requires Allow predictions in the policy. Turning this off keeps normal calls enabled.',
   保存意图: 'Save intent',
   策略已生效: 'Policy applied',
   运行策略: 'Runtime policy',
@@ -433,7 +436,8 @@ export default {
   最低置信度: 'Minimum confidence',
   '低于阈值的已识别意图将被拦截。': 'Block detected intents below this threshold.',
   预测性准备: 'Predictive lookup',
-  '在收到部分输入时，提前准备可用的只读结果。': 'Prefetch available read-only results from partial input.',
+  '每轮预取本地只读结果，正式输入后可预绑定 GET 和 SQL 参数。':
+    'Prefetch local read-only results each turn. Bind GET and SQL parameters after final input.',
   允许预测: 'Allow predictions',
   用户打断: 'Interruptions',
   '允许新一轮输入打断当前生成。已提交任务独立运行。':

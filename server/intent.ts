@@ -1,4 +1,5 @@
-import { isWrite } from '../capabilityRules.ts'
+import { isWrite, needsApproval } from '../capabilityRules.ts'
+import { missingSlot } from './intentSlots.ts'
 import { arrange, openRequests } from './intentOrder.ts'
 import { englishDenial, keywordScore, matchesTerm } from '../intentTerms.ts'
 import { scopedTurn } from './topic.ts'
@@ -171,8 +172,8 @@ function hypotheses(state: State, raw: string, previous?: Intent) {
   const yesterday = /昨天|昨日|yesterday/i.test(text)
   const prior = previous && !['cancelled', 'provisional'].includes(previous.status) ? previous : undefined
   const isAddressReply =
-    prior?.type === 'order.address' &&
-    prior.status === 'missing' &&
+    prior?.status === 'missing' &&
+    (prior.type === 'order.address' || prior.missingSlot === 'address') &&
     !orders.length &&
     text.length >= 4 &&
     /省|区|市|路|街|道|县|巷|栋|号楼/.test(text)
@@ -372,16 +373,15 @@ function compile(state: State, agent: Agent | undefined, intent: Intent, text: s
       }
     }
     if (weights[cap.risk] > weights[intent.risk]) intent.risk = cap.risk
-    if (cap.kind === 'builtin' && /^(order|logistics)\./.test(cap.id) && !intent.entities.orderId)
-      return blocked('请提供订单号，例如 SC20260518。', 'missing')
-    if (cap.kind === 'builtin' && cap.id === 'order.address' && !intent.entities.address)
-      return blocked('请提供新的收货地址。', 'missing')
-    step.approval ||=
-      cap.risk !== 'low' ||
-      isWrite(cap.id) ||
-      cap.kind === 'mcp' ||
-      cap.kind === 'a2a' ||
-      (cap.kind === 'http' && cap.method !== 'GET')
+    const missing = missingSlot(cap, intent)
+    if (missing) {
+      intent.missingSlot = missing
+      return blocked(
+        missing === 'orderId' ? '请提供订单号，例如 SC20260518。' : '请提供新的收货地址。',
+        'missing',
+      )
+    }
+    step.approval ||= needsApproval(cap)
     plan.steps.push(cap.name + (step.approval ? ' · 需审批' : ' · 允许执行'))
   }
   if (plan.calls.length) intent.capabilityId = plan.calls[0].id
@@ -479,7 +479,8 @@ function planUnscoped(
     !/查|看|物流|快递|退款|取消|运费|营业|保修/.test(text)
   const target = open.find(
     (i) =>
-      (slotOnly && !i.entities.orderId) || (addressOnly && i.type === 'order.address' && !i.entities.address),
+      (slotOnly && !i.entities.orderId) ||
+      (addressOnly && (i.type === 'order.address' || i.missingSlot === 'address') && !i.entities.address),
   )
   const recent = session?.intents.findLast(
     (i) => !i.contextClosed && !['provisional', 'cancelled', 'unknown', 'blocked'].includes(i.status),

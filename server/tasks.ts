@@ -1,20 +1,24 @@
+import { isReadTransport, needsApproval } from '../capabilityRules.ts'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Intent, Message, Session, State, Task } from '../shared.ts'
 import { effectivePolicy, isWrite, type Plan } from './intent.ts'
-import { callTool, prepare, ToolError, interpolate } from './tools.ts'
+import { callTool, prepare, ToolError } from './tools.ts'
+import { deliveryJob, knowledgeSource, toolAnswer, type KnowledgeContext } from './taskReply.ts'
 import { cardForTask } from '../cards.ts'
-import {
-  agentAnswer,
-  resolveAnswer,
-  unconfirmedAnswer,
-  type KnowledgePrompt,
-  type KnowledgeSearch,
-} from './knowledgeQuery.ts'
+import { agentAnswer, resolveAnswer, unconfirmedAnswer, type KnowledgePrompt } from './knowledgeQuery.ts'
 import { inspectPlan, digest, orderAction } from './taskPlan.ts'
 import { mockResult } from './sandbox.ts'
 import { resolveCapability } from './connections.ts'
+import {
+  allowsPrefetch,
+  bindRequest,
+  currentRead,
+  directStep,
+  functionInput,
+  type Preparation,
+} from './turnPrefetch.ts'
 
 const receiptId = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/)
 export const actionReceipt = z.strictObject({
@@ -36,9 +40,8 @@ export class ReceiptConflict extends Error {
   }
 }
 
-export type RuntimeContext = {
-  search?: KnowledgeSearch
-  promptFilter?: () => KnowledgePrompt
+export type RuntimeContext = KnowledgeContext & {
+  sqlDir?: string
   state: State
   save: () => void
   onTaskCommitted?: (job: Task) => void
@@ -79,7 +82,12 @@ export function sessionOrders(state: State, session: Session) {
   return (session.sandboxOrders ??= structuredClone(state.orders ?? []))
 }
 
-function builtin({ state, search, promptFilter }: RuntimeContext, session: Session, job: Job) {
+function builtin(
+  { state, search, promptFilter }: RuntimeContext,
+  session: Session,
+  job: Job,
+  read?: Preparation,
+) {
   const id = job.capabilityId
   if (id === 'human.transfer') {
     if (session.status === 'active') session.status = 'human'
@@ -98,114 +106,25 @@ function builtin({ state, search, promptFilter }: RuntimeContext, session: Sessi
       }
     // Very short questions may select a note even when document relevance
     // is insufficient. Check the answer itself before the task is persisted.
-    const note = agentAnswer(
-      String(job.input.text),
-      state.agents.find((a) => a.id === session.agentId)?.knowledge || '',
-    )
+    const cached = read?.value.kind === 'note' ? read.value.note : undefined
+    if (read && cached) read.used = true
+    const note =
+      cached ??
+      agentAnswer(String(job.input.text), state.agents.find((a) => a.id === session.agentId)?.knowledge || '')
     if (note && promptFilter && promptFilter().filterCopies(note) !== note)
       return { message: unconfirmedAnswer, knowledgeNeedsReview: true }
     return { message: note || '暂时没有找到匹配的资料。请补充具体问题，或转接人工客服。' }
+  }
+  if (read?.value.kind === 'order') {
+    if (job.sandbox) sessionOrders(state, session)
+    read.used = true
+    return read.value.result
   }
   // Replace the private snapshot before a write so commitTask's shallow session
   // checkpoint can restore it without touching the workspace order book.
   if (job.sandbox && isWrite(id))
     session.sandboxOrders = structuredClone(session.sandboxOrders ?? state.orders ?? [])
   return orderAction(sessionOrders(state, session), job)
-}
-
-export function knowledgeSource(job: Job) {
-  return job.capabilityId === 'knowledge.query' && job.status === 'completed'
-    ? (job.result as { source?: import('../shared.ts').Message['source'] })?.source
-    : undefined
-}
-
-// A flow can wait after lookup, or publish a receipt after a sibling job.
-// Check the selected version again without rewriting the execution record.
-export function deliveryJob(job: Job, { search, promptFilter }: RuntimeContext): Job {
-  if (job.status !== 'completed') return job
-  if (job.capabilityId !== 'knowledge.query') {
-    // A knowledge flow can finish with a connector. Check both the rendered
-    // message and its fallback, leaving the recorded tool response intact.
-    if (job.input.intent !== 'knowledge.query' || !promptFilter) return job
-    const { filterCopies } = promptFilter()
-    const plain = job.template ? { ...job, template: undefined } : job
-    const fallback = toolAnswer(plain)
-    const paused = filterCopies(fallback) !== fallback
-    if (job.template) {
-      const text = toolAnswer(job)
-      const includesPausedResult = paused && text.includes(fallback)
-      if (!includesPausedResult && filterCopies(text) === text) return job
-    }
-    return paused ? { ...plain, result: { message: unconfirmedAnswer } } : plain
-  }
-  // Sandboxes use the same local knowledge index as live conversations.
-  if (!search) return job
-  const result = job.result as {
-    message?: string
-    documentEntityId?: string
-    documentRevision?: string
-    knowledgeNeedsReview?: boolean
-  }
-  if (result?.knowledgeNeedsReview) return job
-  const { hit, needsReview } = resolveAnswer(search, String(job.input.text))
-  if (
-    needsReview ||
-    result?.documentEntityId !== hit?.entityId ||
-    result?.documentRevision !== hit?.liveRevision
-  )
-    return { ...job, result: { message: unconfirmedAnswer, knowledgeNeedsReview: true } }
-  // A fixed reply copied from a suspended article could otherwise be
-  // attributed to a different, eligible article selected by the lookup.
-  const note = !hit && typeof result?.message === 'string' && result.message
-  const filter = (job.template || note) && promptFilter?.()
-  if (
-    filter &&
-    ((note && filter.filterCopies(note) !== note) ||
-      (job.template && filter.filterCopies(job.template) !== job.template))
-  ) {
-    if (hit) return { ...job, template: undefined }
-    return { ...job, result: { message: unconfirmedAnswer, knowledgeNeedsReview: true } }
-  }
-  return job
-}
-
-export function toolAnswer(job: Job) {
-  if (job.receipt) {
-    if (job.receipt.review === 'rejected') return '端侧执行结果未获认可，请联系人工核实。'
-    if (job.receipt.review === 'accepted') return '端侧执行结果已由人工核实。'
-    return '已收到端侧执行回执，待人工核实，请勿重复提交。'
-  }
-  if (job.status === 'uncertain') return '外部操作的结果尚未确认，请联系人工核实，暂勿重复提交。'
-  if (job.status === 'failed') return job.error || '操作未成功。'
-  if (job.status === 'cancelled') {
-    if (job.capabilityId === 'order.cancel' && !job.attempts && job.input.orderId)
-      return '订单 ' + job.input.orderId + ' 的取消申请已撤销，未执行取消操作。'
-    return '已撤销待执行任务。'
-  }
-  if (job.status === 'paused') return '任务已暂停。'
-  if (job.status === 'waiting_approval') return '该操作需人工审批，尚未执行。'
-  if (job.status !== 'completed') return '任务已加入执行队列。'
-  const result = job.result as { message?: string; text?: string; knowledgeNeedsReview?: boolean }
-  // This also applies to delayed approval receipts. A fixed flow template
-  // must not reproduce a policy that the operator paused.
-  if (job.capabilityId === 'knowledge.query' && result?.knowledgeNeedsReview) return unconfirmedAnswer
-  const value =
-    typeof result === 'string'
-      ? result
-      : Array.isArray(result)
-        ? result.find((r) => r?.type === 'text')?.text
-        : (result?.message ?? result?.text)
-  // Preserve the full response in trace and task details. Only verified plain
-  // text belongs in a customer message and in the speech synthesis queue.
-  const text = typeof value === 'string' && value.trim() && !/^\s*[{[<]/.test(value) ? value : '操作已完成。'
-  if (job.template) {
-    try {
-      return interpolate(job.template, { ...job.input, result: text })
-    } catch {
-      /* A missing reply variable should not turn a completed task into a failed action. */
-    }
-  }
-  return text.slice(0, 3000)
 }
 
 export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>) {
@@ -223,6 +142,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
   const open = new Map<string, Set<Job>>()
   const children = new Map<string, Job[]>()
   const workers = new Map<string, AbortController>()
+  const preparations = new WeakMap<Job, Preparation>()
   const observers = new Map<Job, (failure?: Error) => void>()
   const deferred = new WeakMap<NonNullable<Session['pendingReply']>, Set<Job>>()
   const ready = new Set<Job>()
@@ -495,6 +415,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
   }
 
   function afterCommit(job: Job) {
+    if (job.status !== 'queued') preparations.delete(job)
     ctx.onTaskCommitted?.(job)
     syncOpen(job)
     schedule(job)
@@ -504,7 +425,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     observers.get(job)?.()
   }
 
-  function create(session: Session, plan: Plan, text: string): Job[] {
+  function create(session: Session, plan: Plan, text: string, reads?: Map<Plan, Preparation>): Job[] {
     const jobs: Job[] = []
     if (!plan.calls.length) return jobs
     intents.set(plan.intent.id, plan.intent)
@@ -514,7 +435,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
       parent && parent.messageId === plan.intent.messageId ? group.get(parent.id)?.at(-1) : undefined
     for (const step of plan.calls) {
       const cap = state.capabilities.find((c) => c.id === step.id)!
-      const input = { text, intent: plan.intent.type, ...plan.intent.entities }
+      const input = functionInput(plan, text)
       const job: Job = {
         id: randomUUID(),
         sessionId: session.id,
@@ -531,7 +452,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
         waitMs: step.waitMs,
         approval: step.approval,
         fingerprint: digest(state, session, plan.intent, cap),
-        safe: cap.kind === 'builtin' || (cap.kind === 'http' && cap.method === 'GET') || !!cap.idempotent,
+        safe: cap.kind === 'builtin' || isReadTransport(cap) || !!cap.idempotent,
       }
       jobs.push(job)
     }
@@ -557,7 +478,17 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
             const cap = state.capabilities.find((c) => c.id === job.capabilityId)!
             if (cap.kind !== 'builtin') {
               try {
-                prepare(resolveCapability(state, cap), job.input)
+                const request = prepare(resolveCapability(state, cap), job.input)
+                if (
+                  reads &&
+                  job === jobs[0] &&
+                  !job.sandbox &&
+                  directStep(plan) &&
+                  isReadTransport(cap) &&
+                  allowsPrefetch(state, effectivePolicy(state, session.agentId), plan)
+                ) {
+                  reads.set(plan, bindRequest(job, request))
+                }
               } catch (err) {
                 update(job, 'failed', err instanceof ToolError ? err.message : '请检查服务地址及参数', false)
                 continue
@@ -579,6 +510,8 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
       emit('planning.failed', session.id, { reason: plan.intent.reason }, undefined, plan.intent.id)
       return []
     }
+    const read = reads?.get(plan)
+    if (read) preparations.set(jobs[0], read)
     for (const job of jobs) indexJob(job)
     for (const job of jobs) afterCommit(job)
     return jobs
@@ -593,16 +526,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
       return
     }
     const { cap, policy } = checked
-    if (
-      !job.approvedAt &&
-      (job.approval ||
-        policy.approval === 'all' ||
-        cap.risk !== 'low' ||
-        isWrite(cap.id) ||
-        cap.kind === 'mcp' ||
-        cap.kind === 'a2a' ||
-        (cap.kind === 'http' && cap.method !== 'GET'))
-    ) {
+    if (!job.approvedAt && (job.approval || policy.approval === 'all' || needsApproval(cap))) {
       job.approval = true
       update(job, 'waiting_approval')
       return
@@ -611,6 +535,8 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
   }
 
   async function run(job: Job) {
+    const prepared = preparations.get(job)
+    preparations.delete(job)
     const plan = dispatchPlan(job)
     if (!plan) return
     const { session, cap, policy } = plan
@@ -646,6 +572,9 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
       signal.throwIfAborted()
       if (session.simulation?.fail) throw new ToolError('已触发模拟接口故障', false, true)
       const resolved = resolveCapability(state, cap)
+      const read = effectivePolicy(state, session.agentId).allowPredict
+        ? currentRead(prepared, job)
+        : undefined
       if (cap.kind === 'builtin' || sandbox) {
         // Local side effects, verification, successor handoff and the customer
         // receipt share a single rollback boundary, even after simulated latency.
@@ -656,7 +585,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
             // but never enter the credential vault or transport.
             prepare(resolved, job.input)
             job.result = mockResult(sandbox, cap)
-          } else job.result = builtin(ctx, session, job)
+          } else job.result = builtin(ctx, session, job, read)
           completing = true
           update(job, 'verifying', undefined, false)
           update(job, 'completed', undefined, false)
@@ -667,7 +596,12 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
           : undefined
         const token = resolved.secret ? ctx.decrypt(resolved.secret) : ''
         dispatched = true
-        const result = await callTool(resolved, job.input, job.id, token, signal, connection)
+        const binding = read?.value.kind === 'binding' ? read.value.request : undefined
+        if (binding && read) read.used = true
+        const result = await callTool(resolved, job.input, job.id, token, signal, connection, {
+          prepared: binding,
+          sqlDir: ctx.sqlDir,
+        })
         if (closed) return
         if (result === undefined) throw new ToolError('外部接口没有返回结果', true)
         completing = true
@@ -897,7 +831,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
         transition('cancelled')
       } else if (stopRunning) {
         const cap = state.capabilities.find((c) => c.id === job.capabilityId)
-        if (!cap || (cap.kind !== 'builtin' && !(cap.kind === 'http' && cap.method === 'GET')))
+        if (!cap || (cap.kind !== 'builtin' && !isReadTransport(cap)))
           throw new Error('请求已提交，无法保证外部操作撤销。')
         job.feedback = needsReceipt(job)
       } else if (action === 'pause' && job.status === 'queued') transition('paused')
@@ -953,8 +887,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
         for (const child of cascade) afterCommit(child)
       } else if (job.status === 'running') {
         const cap = state.capabilities.find((c) => c.id === job.capabilityId)
-        if (cap?.kind === 'builtin' || (cap?.kind === 'http' && cap.method === 'GET'))
-          workers.get(job.id)?.abort()
+        if (cap?.kind === 'builtin' || (cap && isReadTransport(cap))) workers.get(job.id)?.abort()
         else event(job, 'cancellation_unavailable')
       } else if (pending.includes(job.status)) {
         // A customer correction or emergency stop gets its own chat reply.

@@ -59,7 +59,7 @@ export function inspectPlan(
 }
 
 // The caller supplies the order book. Exploration passes a private copy of a single order.
-export function orderAction(orders: State['orders'], job: Task) {
+export function orderAction(orders: State['orders'], job: Pick<Task, 'capabilityId' | 'input'>) {
   const id = job.capabilityId
   const order = orders?.find((x) => x.id === job.input.orderId)
   if (!order) throw new ToolError('未找到订单 ' + job.input.orderId + '，请核对订单号。')

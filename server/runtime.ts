@@ -13,14 +13,9 @@ import {
   revisedText,
   type Plan,
 } from './intent.ts'
-import {
-  deliveryJob,
-  knowledgeSource,
-  createTasks,
-  sessionOrders,
-  toolAnswer,
-  type RuntimeContext,
-} from './tasks.ts'
+import { createTasks, type RuntimeContext } from './tasks.ts'
+import { deliveryJob, knowledgeSource, toolAnswer } from './taskReply.ts'
+import { allowsPrefetch, directStep, prefetch } from './turnPrefetch.ts'
 import { turnModelPlan } from './intentPlan.ts'
 import { interpolate } from './tools.ts'
 import { switchesTopic, topicTaskAllowed } from './topic.ts'
@@ -73,6 +68,7 @@ export function createRuntime(
   const { state, emit, save } = ctx
   const turns = new Map<string, AbortController>()
   const sessions = new Map(state.sessions.map((s) => [s.id, s]))
+  const draftReads = new WeakMap<Intent, ReturnType<typeof prefetch>>()
   const streaming = new Map<string, Message>()
   const tasks = createTasks(ctx, sessions)
   let closed = false
@@ -97,6 +93,7 @@ export function createRuntime(
     const i = lastDraft(session)
     if (i) {
       i.status = 'cancelled'
+      draftReads.delete(i)
       emit('intent.withdrawn', session.id, { revision: i.revision }, undefined, i.id)
     }
   }
@@ -167,10 +164,12 @@ export function createRuntime(
     }
     const policy = effectivePolicy(state, session.agentId)
     const allowBargeIn =
-      state.interruption.mode !== 'off' || !['voice', 'phone', 'avatar'].includes(session.channel)
+      state.interruption.mode !== 'off' || !['voice', 'phone', 'sim', 'avatar'].includes(session.channel)
     if (turns.has(id) && policy.allowInterrupt && allowBargeIn) interrupt(id)
     const draft = lastDraft(session)
-    const [{ intent, calls }] = planTurn(state, session.agentId, text, session)
+    const plans = planTurn(state, session.agentId, text, session)
+    const [{ intent, calls }] = plans
+    const reads = prefetch(state, policy, session, plans, text.trim())
     if (draft) {
       intent.id = draft.id
       intent.revision = draft.revision + 1
@@ -192,20 +191,16 @@ export function createRuntime(
         undefined,
         intent.id,
       )
-      if (policy.allowPredict && calls.length) {
-        const read = calls.find(
-          (step) => ['order.query', 'logistics.query'].includes(step.id) && !step.approval,
-        )
-        if (read && state.capabilities.some((c) => c.id === read.id && c.kind === 'builtin')) {
-          const order = sessionOrders(state, session)?.find((o) => o.id === intent.entities.orderId)
-          if (order) {
-            intent.preview = { orderId: order.id, status: order.status }
-            emit('intent.preloaded', id, { ...(intent.preview as object) }, undefined, intent.id)
-          }
+      if (calls.length && allowsPrefetch(state, policy, plans[0])) {
+        const read = reads.get(plans[0])?.value
+        if (read?.kind === 'order') {
+          intent.preview = read.preview
+          emit('intent.preloaded', id, { ...read.preview }, undefined, intent.id)
         }
         emit('planning.prepared', id, { capabilities: calls.map((step) => step.id) }, undefined, intent.id)
       }
     }, draft ?? intent)
+    if (reads.size) draftReads.set(intent, reads)
     return intent
   }
 
@@ -300,6 +295,7 @@ export function createRuntime(
       }
     }
     try {
+      const planningStarted = performance.now()
       const scoped =
         !switching && (act === 'correct' || act === 'normal') ? refusedIntents(text, session) : undefined
       if (act === 'stop' || act === 'correct' || switching || scoped) {
@@ -354,6 +350,18 @@ export function createRuntime(
         first.id = provisional.id
         first.revision = provisional.revision + 1
       }
+      const previous = provisional && draftReads.get(provisional)
+      if (provisional) draftReads.delete(provisional)
+      const reads = prefetch(state, policy, session, plans, text, previous)
+      const prepared = [...reads.values()]
+      const planMs = Math.round((performance.now() - planningStarted) * 100) / 100
+      const dispatch = { direct: 0, prepared: prepared.length, reused: 0, partial: 0, bound: 0, planMs }
+      emit('planning.ready', id, {
+        turnId: messageId,
+        planMs,
+        prepared: prepared.length,
+        candidates: plans.filter(directStep).length,
+      })
       const groups = plans.map((plan) => {
         const { intent, steps } = plan
         intent.messageId = messageId
@@ -425,11 +433,18 @@ export function createRuntime(
             undefined,
             intent.id,
           )
-        return { plan, jobs: tasks.create(session, plan, plan.inputText || text) }
+        return { plan, jobs: tasks.create(session, plan, text, reads) }
       })
       const scheduled = groups.flatMap((g) => g.jobs)
       if (scheduled.length) await tasks.wait(scheduled, signal)
       signal.throwIfAborted()
+      dispatch.direct = groups.filter(
+        ({ plan, jobs: [job] }) => directStep(plan) && job?.attempts && !job.approval,
+      ).length
+      dispatch.reused = prepared.filter((read) => read.used).length
+      dispatch.partial = prepared.filter((read) => read.used && read.partial).length
+      dispatch.bound = [...reads.values()].filter((read) => read.value.kind === 'binding' && read.used).length
+      caseInfo.dispatch = dispatch
       const wait = Math.max(...plans.map((p) => p.waitMs))
       if (wait) {
         saveReply()

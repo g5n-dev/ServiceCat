@@ -1094,9 +1094,19 @@ function RuleEditor({
           </label>
           <ParentHelp />
         </div>
-        <Toggle checked={draft.enabled} onChange={(enabled) => update({ enabled })}>
-          {tr('启用意图')}
-        </Toggle>
+        <div className="field">
+          <div className="st-actions">
+            <Toggle checked={draft.enabled} onChange={(enabled) => update({ enabled })}>
+              {tr('启用意图')}
+            </Toggle>
+            <Toggle checked={draft.prefetch !== false} onChange={(prefetch) => update({ prefetch })}>
+              {tr('允许预取')}
+            </Toggle>
+          </div>
+          <small className="st-muted">
+            {tr('需同时开启策略中的「允许预测」。关闭预取仍可正常调用能力。')}
+          </small>
+        </div>
         {outdated ? (
           <p className="st-error" role="alert">
             {tr('分组依据已变化，请重新扫描后核对')}
@@ -1247,7 +1257,10 @@ function Policies({ state, go }: StudioProps) {
                 <strong>{Math.round(values.minConfidence * 100)}%</strong>
               </div>
             </PolicyRow>
-            <PolicyRow title={tr('预测性准备')} hint={tr('在收到部分输入时，提前准备可用的只读结果。')}>
+            <PolicyRow
+              title={tr('预测性准备')}
+              hint={tr('每轮预取本地只读结果，正式输入后可预绑定 GET 和 SQL 参数。')}
+            >
               <Toggle checked={values.allowPredict} onChange={(allowPredict) => update({ allowPredict })}>
                 {tr('允许预测')}
               </Toggle>

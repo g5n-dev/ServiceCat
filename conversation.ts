@@ -1,15 +1,24 @@
 import type { Intent } from './routing.ts'
 import type { Order } from './execution.ts'
 
-export type Channel = 'chat' | 'voice' | 'phone' | 'avatar' | 'webhook' | 'wechat'
+export type Channel = 'sim' | 'chat' | 'voice' | 'phone' | 'avatar' | 'webhook' | 'wechat'
 export type Attachment = { name: string; mime: string; url: string }
 // Compact staff-only references on the original input survive trace rotation.
 // No prompt text, generated content, endpoint, credentials or error payload.
 export type TurnCaseInfo = {
+  dispatch?: {
+    direct: number
+    prepared: number
+    reused: number
+    partial: number
+    bound: number
+    planMs: number
+  }
   promptVersion?: string
   policyVersion?: string
   model?: { id: string; name: string; failed: boolean }
   latency?: number
+  simDownlinkMs?: number
   firstToken?: number
   interrupted?: true
   backchannel?: true
