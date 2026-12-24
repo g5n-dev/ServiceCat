@@ -14,8 +14,9 @@ import {
 } from './intent.ts'
 import { createTasks, type RuntimeContext } from './tasks.ts'
 import { deliveryJob, knowledgeSource, toolAnswer } from './taskReply.ts'
-import { closeHistory, elapsed, firstDispatch, record } from './turnTrace.ts'
-import { allowsPrefetch, directStep, draftCache, prefetch } from './turnPrefetch.ts'
+import { closeHistory, elapsed } from './turnTrace.ts'
+import { allowsPrefetch } from './turnPrefetch.ts'
+import { turnHarness } from './turnHarness.ts'
 import { superseded } from './intentOrder.ts'
 import { turnModelPlan } from './intentPlan.ts'
 import { interpolate } from './tools.ts'
@@ -69,10 +70,9 @@ export function createRuntime(
   const { state, emit, save } = ctx
   const turns = new Map<string, AbortController>()
   const sessions = new Map(state.sessions.map((s) => [s.id, s]))
-  const draftReads = draftCache()
-  const pendingDispatch = new Map<string, () => NonNullable<NonNullable<Message['caseInfo']>['dispatch']>>()
   const streaming = new Map<string, Message>()
   const tasks = createTasks(ctx, sessions)
+  const harness = turnHarness(state, tasks)
   let closed = false
   function getSession(id: string) {
     const cached = sessions.get(id)
@@ -95,10 +95,30 @@ export function createRuntime(
     const i = lastDraft(session)
     if (i) {
       i.status = 'cancelled'
-      draftReads.remove(i)
       if (i.preloads) i.preloads = closeHistory(i.preloads)
       emit('intent.withdrawn', session.id, { revision: i.revision }, undefined, i.id)
     }
+  }
+
+  // stopDraft is transactional. Keep the cached read until the store has
+  // committed the withdrawal or restored the previous provisional intent.
+  function releaseWithdrawn(draft?: Intent) {
+    if (draft?.status === 'cancelled') harness.discard(draft)
+  }
+
+  function commitSession(
+    session: Session,
+    stage: () => void,
+    turnId?: string,
+    provisional?: Intent,
+    related?: object[],
+  ) {
+    if (ctx.commitSession) ctx.commitSession(session, stage, turnId, provisional, related)
+    else {
+      stage()
+      save()
+    }
+    releaseWithdrawn(provisional)
   }
 
   function interrupt(id: string, transition?: () => void) {
@@ -114,8 +134,8 @@ export function createRuntime(
     const stage = () => {
       if (current && turnId) {
         markInterrupted(session, turnId)
-        const snapshot = pendingDispatch.get(turnId)
-        if (snapshot && input?.caseInfo) input.caseInfo.dispatch = snapshot()
+        const snapshot = harness.snapshot(session, turnId)
+        if (snapshot && input?.caseInfo) input.caseInfo.dispatch = snapshot
       }
       for (const intent of matched) intent.status = 'cancelled'
       if (draft) {
@@ -132,16 +152,11 @@ export function createRuntime(
       })
       transition?.()
     }
-    if (ctx.commitSession) {
-      const related: object[] = [...matched]
-      if (input) related.push(input)
-      if (input?.caseInfo) related.push(input.caseInfo)
-      if (draft) related.push(draft)
-      ctx.commitSession(session, stage, turnId, lastDraft(session), related)
-    } else {
-      stage()
-      save()
-    }
+    const related: object[] = [...matched]
+    if (input) related.push(input)
+    if (input?.caseInfo) related.push(input.caseInfo)
+    if (draft) related.push(draft)
+    commitSession(session, stage, turnId, lastDraft(session), related)
     // Abort is irreversible. A rejected takeover must leave the old turn live.
     turns.delete(id)
     streaming.delete(id)
@@ -150,13 +165,8 @@ export function createRuntime(
 
   function partial(id: string, text: string): Intent | null {
     const session = active(id)
-    const commit = (stage: () => void, provisional?: Intent) => {
-      if (ctx.commitSession) ctx.commitSession(session, stage, undefined, provisional)
-      else {
-        stage()
-        save()
-      }
-    }
+    const commit = (stage: () => void, provisional?: Intent) =>
+      commitSession(session, stage, undefined, provisional)
     if (!text.trim()) {
       const previous = lastDraft(session)
       if (previous) commit(() => stopDraft(session), previous)
@@ -180,7 +190,7 @@ export function createRuntime(
       intent.id = draft.id
       intent.revision = draft.revision + 1
     }
-    const { reads, trace } = prefetch(state, policy, session, plans, text.trim(), 'partial', draft?.preloads)
+    const { trace, order, committed } = harness.preview(session, policy, plans, text.trim(), draft)
     if (trace.calls.length) intent.preloads = trace
     intent.status = 'provisional'
     commit(() => {
@@ -200,16 +210,14 @@ export function createRuntime(
         intent.id,
       )
       if (calls.length && allowsPrefetch(state, policy, plans[0])) {
-        const read = reads.get(plans[0])?.value
-        if (read?.kind === 'order') {
-          intent.preview = read.preview
-          emit('intent.preloaded', id, { ...read.preview }, undefined, intent.id)
+        if (order) {
+          intent.preview = order
+          emit('intent.preloaded', id, { ...order }, undefined, intent.id)
         }
         emit('planning.prepared', id, { capabilities: calls.map((step) => step.id) }, undefined, intent.id)
       }
     }, draft ?? intent)
-    draftReads.remove(draft)
-    draftReads.save(intent, reads.values())
+    committed()
     return intent
   }
 
@@ -218,6 +226,7 @@ export function createRuntime(
     raw: string,
     attachments: Attachment[] = [],
     receipt?: Pick<Message, 'id' | 'clientMessageId'>,
+    voiceRouting?: import('../sim.ts').VoiceDecision,
   ) {
     const session = active(id)
     const sandbox = session.simulation?.sandbox
@@ -246,6 +255,7 @@ export function createRuntime(
           promptVersion: digest(content(agent)).slice(0, 12),
           policyVersion: digest(policy).slice(0, 12),
         }
+    if (voiceRouting) caseInfo.voiceRouting = voiceRouting
     const accept = () => {
       if (acknowledgement) stopDraft(session)
       append(session, 'user', text, {
@@ -266,14 +276,11 @@ export function createRuntime(
         ...caseInfo,
       })
     }
-    if (ctx.commitSession)
-      ctx.commitSession(session, accept, messageId, acknowledgement ? lastDraft(session) : undefined)
-    else {
-      // In-memory runtimes have no receipt store. Normal inputs are flushed
-      // with the plan, but an acknowledgement has no further processing.
-      accept()
-      if (acknowledgement) save()
-    }
+    // In-memory runtimes flush ordinary inputs with the plan. An
+    // acknowledgement has no further processing and must commit here.
+    if (ctx.commitSession || acknowledgement)
+      commitSession(session, accept, messageId, acknowledgement ? lastDraft(session) : undefined)
+    else accept()
     if (acknowledgement) return
     const controller = new AbortController()
     const { signal } = controller
@@ -283,8 +290,8 @@ export function createRuntime(
     let rejected = false
     const provisional = lastDraft(session)
     const saveReply = () => {
-      if (!ctx.saveReply) return save()
       try {
+        if (!ctx.saveReply) return save()
         ctx.saveReply(session, messageId, () => {
           // The final input consumed this hypothesis. Leave a newer partial
           // from the next utterance intact if it arrived while we streamed.
@@ -301,6 +308,9 @@ export function createRuntime(
       } catch (error) {
         rejected = true
         throw error
+      } finally {
+        // A failed reply can commit an independent withdrawal in recovery.
+        releaseWithdrawn(provisional)
       }
     }
     try {
@@ -366,25 +376,13 @@ export function createRuntime(
         first.id = provisional.id
         first.revision = provisional.revision + 1
       }
-      const { reads, trace } = prefetch(
-        state,
-        policy,
-        session,
-        plans,
-        text,
-        'final',
-        provisional?.preloads,
-        draftReads.remove(provisional),
-      )
-      const prepared = reads.size
-      const planMs = elapsed(planningStarted)
-      const empty = { direct: 0, prepared, reused: 0, partial: 0, bound: 0, planMs }
-      caseInfo.dispatch = { ...empty, ...trace }
+      const step = harness.begin(session, policy, plans, text, provisional, planningStarted, planTime)
+      caseInfo.dispatch = step.initial
       emit('planning.ready', id, {
         turnId: messageId,
-        planMs,
-        prepared,
-        candidates: plans.filter(directStep).length,
+        planMs: step.initial.planMs,
+        prepared: step.initial.prepared,
+        candidates: step.candidates,
       })
       const groups = plans.map((plan) => {
         const { intent, steps } = plan
@@ -440,45 +438,17 @@ export function createRuntime(
             undefined,
             intent.id,
           )
-        const jobs = tasks.create(session, plan, text, reads)
-        const read = reads.get(plan)
-        if (read) {
-          if (read.value.kind === 'binding') record(trace, read.call)
-          if (jobs.length) read.call.taskId = jobs[0].id
-        }
-        return { plan, jobs }
+        return step.create(plan)
       })
-      function summarize() {
-        const result = { ...empty, ...closeHistory(trace) }
-        for (const read of reads.values()) {
-          if (!read.used) continue
-          const index = trace.calls.indexOf(read.call)
-          if (index >= 0) result.calls[index] = { ...read.call, outcome: 'reused' }
-          if (read.value.kind === 'binding') result.bound++
-          else {
-            result.reused++
-            if (read.partial) result.partial++
-          }
-        }
-        for (const {
-          plan,
-          jobs: [job],
-        } of groups) {
-          if (!directStep(plan) || !job?.firstDispatchedAt || job.approval) continue
-          record(result, firstDispatch(job, plan.intent.revision, planTime))
-          result.direct++
-        }
-        return result
+      const dispatch = step.track(groups, messageId)
+      try {
+        const pending = dispatch.wait(signal)
+        if (pending) await pending
+        signal.throwIfAborted()
+        caseInfo.dispatch = dispatch.snapshot()
+      } finally {
+        dispatch.close()
       }
-      const scheduled = groups.flatMap((g) => g.jobs)
-      if (scheduled.length) {
-        pendingDispatch.set(messageId, summarize)
-        await tasks.wait(scheduled, signal)
-      }
-      signal.throwIfAborted()
-      caseInfo.dispatch = summarize()
-      pendingDispatch.delete(messageId)
-      reads.clear()
       const wait = Math.max(...plans.map((p) => p.waitMs))
       if (wait) {
         saveReply()
@@ -734,7 +704,6 @@ export function createRuntime(
     } catch (err) {
       if (!signal.aborted) throw err
     } finally {
-      pendingDispatch.delete(messageId)
       if (turns.get(id) === controller) {
         turns.delete(id)
         streaming.delete(id)
@@ -804,8 +773,7 @@ export function createRuntime(
     close() {
       closed = true
       for (const turn of turns.values()) turn.abort()
-      draftReads.clear()
-      pendingDispatch.clear()
+      harness.close()
       tasks.close()
     },
   }
