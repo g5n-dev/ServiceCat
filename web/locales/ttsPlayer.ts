@@ -1,0 +1,20 @@
+export default {
+  '选择匹配的录音即可试听已保存的混音。': 'Choose the matching recording to preview the saved mix.',
+  样本试听: 'Listen to sample',
+  试听环境: 'Listening environment',
+  原声: 'Original',
+  咖啡厅: 'Café',
+  街道: 'Street',
+  更多环境: 'More scenes',
+  店内收银: 'Checkout',
+  客服坐席: 'Call center',
+  地铁站厅: 'Metro hall',
+  行驶车内: 'Car ride',
+  居家厨房: 'Kitchen',
+  街边摊市: 'Market',
+  背景增益: 'Background gain',
+  '重置为 −12 dB': 'Reset to −12 dB',
+  '增益相对原声设置，不代表实测信噪比。':
+    'Gain is relative to the original track. It does not measure signal-to-noise ratio.',
+  '环境声不可用，当前仅播放原声。': 'Background unavailable. Only the original track will play.',
+}
