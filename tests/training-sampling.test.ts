@@ -6,22 +6,30 @@ import { credential, environment } from './httpFixture.ts'
 import type { TokensReport } from '../usage.ts'
 
 const endpoint = '/training/sample'
+const suggestions = '/training/suggestions'
 
-function reply(res: Response, index: number) {
+function complete(res: Response, content: string) {
   res.json({
-    choices: [{ message: { role: 'assistant', content: '候选答复' + index }, finish_reason: 'stop' }],
+    choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }],
     usage: { prompt_tokens: 100, completion_tokens: 3 },
   })
 }
+function reply(res: Response, index: number) {
+  complete(res, '候选答复' + index)
+}
 
-async function fixture(t: TestContext, respond: (res: Response, index: number, key: string) => void = reply) {
+async function fixture(
+  t: TestContext,
+  respond: (res: Response, index: number, key: string) => void = reply,
+  provider: 'openai' | 'ollama' = 'openai',
+) {
   const env = await environment(t)
   const apiKey = credential()
   const calls: Record<string, unknown>[] = []
   const server = express()
     .use(express.json())
-    .post('/v1/chat/completions', (req, res) => {
-      if (req.get('authorization') !== 'Bearer ' + apiKey) return res.sendStatus(401)
+    .post(provider === 'ollama' ? '/api/chat' : '/v1/chat/completions', (req, res) => {
+      if (provider === 'openai' && req.get('authorization') !== 'Bearer ' + apiKey) return res.sendStatus(401)
       calls.push(req.body)
       respond(res, calls.length, apiKey)
     })
@@ -34,11 +42,11 @@ async function fixture(t: TestContext, respond: (res: Response, index: number, k
   const addr = server.address()
   assert.ok(addr && typeof addr !== 'string')
   const config = {
-    provider: 'openai',
+    provider,
     kind: 'chat',
     model: 'training-model',
     name: '本机训练采样',
-    baseUrl: 'http://127.0.0.1:' + addr.port + '/v1',
+    baseUrl: 'http://127.0.0.1:' + addr.port + (provider === 'ollama' ? '' : '/v1'),
     apiKey,
     active: true,
     stream: false,
@@ -60,6 +68,174 @@ async function stalled(t: TestContext) {
   })
   return { ...context, first }
 }
+
+test('答复和标注理由每次各调用一次，只发送显式材料，建议去重后由人决定是否采用', async (t) => {
+  const answers = ['请提供订单号。', '可以先确认一下订单状态吗？']
+  const notes = ['两条回复都没有声称已退款。', '请核对是否需要进一步确认订单号。']
+  const { env, admin, packet, calls, config, events } = await fixture(t, (res, index) => {
+    complete(res, JSON.stringify(index === 1 ? ['  ' + answers[0], ...answers] : notes))
+  })
+  const operator = await env.account('operator')
+  const { modelId, prompt } = packet
+  const answer = await operator.call(suggestions, { modelId, prompt, mode: 'answer' })
+  const review = await admin.call(suggestions, { modelId, prompt, mode: 'review', responses: answers })
+  assert.deepEqual(answer.suggestions, answers)
+  assert.deepEqual(review.suggestions, notes)
+  assert.notEqual(answer.rolloutId, review.rolloutId)
+  for (const output of [answer, review]) {
+    assert.deepEqual(Object.keys(output).sort(), ['policy', 'rolloutId', 'suggestions'])
+    assert.match(output.policy, /^openai\/training-model@[a-f0-9]{12}$/)
+    assert.match(output.rolloutId, /^[a-f0-9-]{36}$/)
+  }
+  assert.equal(calls.length, 2)
+  for (const [index, call] of calls.entries()) {
+    const messages = call.messages as { role: string; content: string }[]
+    assert.deepEqual(
+      messages.map((m) => m.role),
+      ['system', 'user'],
+    )
+    assert.match(messages[0].content, index === 0 ? /答复候选/ : /标注理由/)
+    assert.match(messages[0].content, /相同的语言/)
+    assert.match(messages[0].content, /禁止调用工具.*正式分数/)
+    assert.deepEqual(
+      JSON.parse(messages[1].content),
+      index === 0 ? { prompt } : { prompt, responses: answers },
+    )
+    assert.equal(call.tools, undefined)
+    assert.equal(call.max_tokens, 512)
+  }
+  assert.deepEqual((await admin.call('/training')).rows, [])
+  assert.equal(env.store.state.sessions.length, 0)
+  assert.equal(env.store.state.tasks.length, 0)
+  assert.deepEqual(
+    events().map(({ type, data }) => [type, data.source, data.mode, data.rolloutId, data.index]),
+    [
+      ['model.completed', 'training.suggestions', 'answer', answer.rolloutId, 0],
+      ['model.completed', 'training.suggestions', 'review', review.rolloutId, 0],
+    ],
+  )
+  for (const value of [config.apiKey, config.baseUrl, prompt, ...answers, ...notes])
+    assert.ok(!JSON.stringify(events()).includes(value))
+  const report: TokensReport = await admin.call('/usage/tokens')
+  assert.deepEqual(
+    report.rows.map((r) => [r.scene, r.count, r.total]),
+    [['training', 2, 206]],
+  )
+})
+
+test('本机 Ollama 协议仅对建议启用数组约束，普通采样保留原文与温度设置', async (t) => {
+  const { admin, packet, calls } = await fixture(
+    t,
+    (res, index) => {
+      const content = index === 1 ? '["请确认订单编号。"]' : '普通采样'
+      res.json({ message: { role: 'assistant', content }, prompt_eval_count: 11, eval_count: 6, done: true })
+    },
+    'ollama',
+  )
+  const { prompt, modelId } = packet
+  await admin.call('/models/' + modelId, { temperature: 0.7 }, 200, 'PUT')
+  const advice = await admin.call(suggestions, { prompt, modelId, mode: 'answer' })
+  const sample = await admin.call(endpoint, { prompt, modelId, count: 1 })
+  assert.deepEqual(advice.suggestions, ['请确认订单编号。'])
+  assert.deepEqual(calls[0].format, {
+    type: 'array',
+    minItems: 1,
+    maxItems: 3,
+    items: { type: 'string', minLength: 1, maxLength: 1000 },
+  })
+  assert.deepEqual(calls[0].options, { num_predict: 512, temperature: 0 })
+  assert.deepEqual(sample.responses, ['普通采样'])
+  assert.equal(calls[1].format, undefined)
+  assert.deepEqual(calls[1].options, { num_predict: 512, temperature: 0.7 })
+  assert.notEqual(advice.policy, sample.policy)
+})
+
+test('建议接口拒绝越权、非当前工作区模型、额外字段及超长上下文，允许边界长度', async (t) => {
+  const { env, admin, packet, calls } = await fixture(t, (res) => complete(res, '["核对订单状态"]'))
+  const { prompt, modelId } = packet
+  const answer = { modelId, prompt, mode: 'answer' }
+  const review = { modelId, prompt, mode: 'review' }
+  await env.browser().call(suggestions, answer, 401)
+  await env.guest.call(suggestions, answer, 403)
+  await (await env.account('agent')).call(suggestions, answer, 403)
+  await admin.call(suggestions, { ...answer, modelId: 'other-workspace' }, 409)
+  for (const invalid of [
+    packet,
+    { ...answer, mode: 'score' },
+    { ...answer, responses: [] },
+    { ...answer, prompt: '   ' },
+    { ...answer, prompt: 'a'.repeat(12001) },
+    { ...answer, tools: [] },
+    { ...answer, messages: [] },
+    { ...answer, modelId: '' },
+    review,
+    { ...review, responses: [], count: 1 },
+  ])
+    await admin.call(suggestions, invalid, 400)
+  for (const responses of [
+    [],
+    ['a', ' '],
+    ['a', 1],
+    Array(9).fill('a'),
+    ['a'.repeat(6001), 'b'.repeat(6000)],
+  ])
+    await admin.call(suggestions, { ...review, responses }, 400)
+  assert.equal(calls.length, 0)
+  await admin.call(suggestions, {
+    ...review,
+    prompt: '客'.repeat(12000),
+    responses: Array(8).fill('评'.repeat(1500)),
+  })
+  assert.equal(calls.length, 1)
+})
+
+test('不可信建议拒绝整批且不回传模型原文，已消费的用量仍计入预算，不自动重试', async (t) => {
+  const secret = credential()
+  const bad = [
+    secret,
+    JSON.stringify({ suggestions: [secret] }),
+    '[]',
+    JSON.stringify([secret, 2]),
+    JSON.stringify([secret, ' ']),
+    JSON.stringify([secret, 'b', 'c', 'd']),
+    JSON.stringify([secret, 'x'.repeat(1001)]),
+    '["' + secret + '"] trailing',
+    'x'.repeat(12001),
+  ]
+  const { packet, calls, admin, events } = await fixture(t, (res, index) => complete(res, bad[index - 1]))
+  const payload = { prompt: packet.prompt, modelId: packet.modelId, mode: 'answer' }
+  for (const _ of bad) {
+    const failure = await admin.call(suggestions, payload, 502)
+    assert.deepEqual(Object.keys(failure), ['error'])
+    assert.ok(!failure.error.includes(secret))
+  }
+  assert.equal(calls.length, bad.length)
+  assert.ok(!JSON.stringify(events()).includes(secret))
+  assert.equal((await admin.call('/usage/tokens')).rows[0].count, bad.length)
+  await admin.call('/settings', { inputPrice: 10000, outputPrice: 0, budget: 1 })
+  assert.match((await admin.call(suggestions, payload, 409)).error, /预算/)
+  assert.equal(calls.length, bad.length)
+})
+
+test('建议与采样共用并发名额，撤销运营权限取消上游并释放占用', { timeout: 15000 }, async (t) => {
+  const { admin, packet, env, first, calls, events } = await stalled(t)
+  const operator = await env.account('operator')
+  const { user } = await operator.call('/auth/me')
+  const pending = operator.call(
+    suggestions,
+    { modelId: packet.modelId, prompt: packet.prompt, mode: 'answer' },
+    403,
+  )
+  const cancelled = once(await first, 'close')
+  await admin.call(endpoint, packet, 429)
+  await admin.call('/auth/users/' + user.id, { enabled: false }, 200, 'PUT')
+  await Promise.all([pending, cancelled])
+  assert.equal(calls.length, 1)
+  assert.equal(events()[0].data.source, 'training.suggestions')
+  assert.equal(events()[0].type, 'model.failed')
+  assert.deepEqual((await admin.call('/usage/tokens')).rows, [])
+  assert.deepEqual((await admin.call(endpoint, { ...packet, count: 1 })).responses, ['候选答复2'])
+})
 
 test('训练采样单独计量每次生成，不发工具或历史，不创建业务会话和任务', async (t) => {
   const { env, admin, packet, calls, config, events } = await fixture(t)

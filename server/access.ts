@@ -40,7 +40,7 @@ export function permit(user: User, req: Request, get: (id: string) => Session | 
   if (method === 'GET' && path === '/performance') return true
   if (method === 'GET' && /^\/tasks\/[a-zA-Z0-9_-]+\/result$/.test(path)) return true
   if (method === 'GET' && /^\/training(?:\/[\da-f-]{36})?\/?$/.test(path)) return true
-  if (method === 'POST' && /^\/training(?:\/(?:sample|remove))?\/?$/.test(path)) return true
+  if (method === 'POST' && /^\/training(?:\/(?:sample|suggestions|remove))?\/?$/.test(path)) return true
   if (method === 'POST' && /^\/copilot\/(?:pair|status|cancel|suggest)$/.test(path)) return true
   if (
     method === 'GET' &&

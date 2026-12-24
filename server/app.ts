@@ -385,6 +385,7 @@ export function createWorkspace({
   api.use('/cards', cardRoutes(store))
   api.use('/challenges', challenges.router)
   api.post('/training/sample', sampling)
+  api.post('/training/suggestions', sampling.suggestions)
   api.use('/training', training.router)
   api.use('/quality/automation', automation.router)
   api.use('/quality/discovery', discovery.router)
