@@ -24,6 +24,10 @@
 
 ## 轮次调试和 SIM 接入
 
+[会话背景与候选策略](docs/session-brief.md) · [自适应推拉流与 OpenTelemetry](docs/streaming-performance.md) · [弱网对照](docs/media-benchmark.md)
+
+新建会话可以带入开场背景，限定受理意图。在「实时会话 → 候选策略」预演下一句，再用隔离分支继续联调。「系统 APM」按周期显示首帧、工具、积压和停播，可从曲线定位同期轮次。
+
 [架构与操作手册](docs/architecture-loop.md) · [历史分支与状态注入](docs/turn-runtime.md) · [Linux SIM 网关](docs/sim.md) · [千问与 OpenAI Realtime](docs/realtime.md) · [MiniMax 与级联语音](docs/models.md) · [HTTP 与只读 SQL](docs/connectors.md) · [工具内存实测](docs/tool-memory.md)
 
 先从「链路追踪 → 轮次观测」打开一条原话，查看预取和实际工具调用，点「分支调试」覆盖沙盒状态，继续提问。已有分支也能再次分叉。需要接听和拨号时，在「语音交互 → SIM 终端」选择已授权的实体网关。个人大盘可添加 Tvoice P95 和预取复用率，点击回到对应样本。

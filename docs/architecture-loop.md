@@ -1,5 +1,7 @@
 # 从一通电话到一次可验证的改进
 
+[会话背景与候选策略](session-brief.md) · [自适应推拉流与 OpenTelemetry](streaming-performance.md) · [弱网对照](media-benchmark.md)
+
 本手册面向负责接线的工程师、维护意图的运营人员和验收客服效果的负责人。完成一次调试的判断依据是，能定位原话与实际调用，能在隔离分支改动状态并继续提问，能把修复变成可复测的案例，且上线后能沿相同口径检查变化。
 
 **架构结论**　业务意图、预取、任务派发和审批已经汇入同一条执行路径。语音入口共享会话、事件和轮次关联，纯端到端语音保留独立的回复路径。设备路由目前依赖单个服务进程。实时模型凭据、终端注册和部分资源预算仍由部署端控制。适合先在获准的小规模设备上验证，横向扩容、多租户独立实时模型凭据和声学端到端延迟仍需工程验证。
@@ -152,4 +154,4 @@ node --expose-gc --import tsx scripts/bench-tool-payloads.ts
 PW_CHANNEL=chromium npm run e2e -- tests/turn-ops.spec.ts tests/dashboard.spec.ts tests/turn-review.spec.ts tests/turn-drilldown.spec.ts tests/turns.spec.ts tests/training.spec.ts tests/connector-setup.spec.ts tests/minimax.spec.ts tests/sql-connector.spec.ts tests/workspace-menu.spec.ts
 ```
 
-浏览器回归需要可用的 Playwright Chromium。按[网关手册](sim.md)安装 Python 依赖后，从仓库根目录执行 `python3 -B tests/sim_gateway.py -v`。本次 Node 测试通过 866 项，跳过 11 项，失败 0 项。另验证了上述 32 项浏览器交互、4 项 Linux 伪串口与管道测试及本地回环模型协议。默认跳过的 Rust、Whisper 和 Ollama 实机项目不算通过。没有使用真实 SIM 卡外呼或推送客户音频，未验收云厂商账号、计费或真实听感。
+浏览器回归需要可用的 Playwright Chromium。按[网关手册](sim.md)安装 Python 依赖后，从仓库根目录执行 `python3 -B tests/sim_gateway.py -v`。自适应流控版通过 897 项 Node 测试，另有 11 项跳过，失败 0 项。已验证 54 项浏览器交互和 12 项 Linux 网关测试，见[验证范围](streaming-performance.md#本次验证)。默认跳过的 Rust、Whisper 和 Ollama 实机项目不算通过。没有使用真实 SIM 卡外呼或推送客户音频，未验收云厂商账号、计费或真实听感。

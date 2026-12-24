@@ -1,5 +1,7 @@
 # ServiceCat 指标字典
 
+[会话背景与候选策略](session-brief.md) · [自适应推拉流与 OpenTelemetry](streaming-performance.md) · [弱网对照](media-benchmark.md)
+
 [返回首页](../README.md) · [角色大盘](#角色大盘) · [分层评测](#分层评测) · [会话与系统 APM](#会话与系统-apm) · [Token 与预算](#token-与预算) · [策略实验与门槛](#策略实验与门槛) · [标注与轨迹](#标注与轨迹) · [可复算示例](#可复算示例)
 
 [Tvoice、预取复用和直接调度](architecture-loop.md#如何读指标)支持从观测指标回到样本。SIM 云端下行首帧和声学实测起播分别统计。

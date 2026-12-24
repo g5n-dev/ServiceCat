@@ -1,5 +1,7 @@
 # 让真实 SIM 终端接听、外呼和接收指定回复
 
+[会话背景与候选策略](session-brief.md) · [自适应推拉流与 OpenTelemetry](streaming-performance.md) · [弱网对照](media-benchmark.md)
+
 一张支持语音的 SIM 卡和一台专用 Linux 网关组成一个终端。网关主动连到 ServiceCat，蜂窝网侧的通话始终由这台设备建立。ServiceCat 按租户和设备 ID 寻址，每次接通创建独立的 `sim` 会话，智能体回复和接管后的坐席消息都只回到该通话。网关无需开放入站端口。
 
 ## 1. 确认硬件
@@ -50,6 +52,7 @@ location = /api/sim/front-01/stream {
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";
     proxy_set_header Authorization $http_authorization;
+    proxy_set_header X-ServiceCat-Media $http_x_servicecat_media;
     proxy_read_timeout 40s;
 }
 location / { return 404; }
@@ -101,6 +104,19 @@ export SIM_ALLOW_DIAL=''
 本机管理员可从 `GET /api/sim` 查看每台设备最近收到数据或心跳的时间 `lastSeenAt`、上次断开时间 `disconnectedAt`、原因 `disconnectReason` 和上次会话 `lastSessionId`。时间使用 Unix 毫秒，记录保存在当前进程中。重新连接不会恢复上一通电话，旧通话编号不能控制新通话。
 
 遇到仅有单向声音，先分清故障发生在本地设备、模型还是网络。上行计数为零时检查录音设备和 `stream` 事件。上行持续增加却没有语音片段时检查远端是否接入录音通道、音量和语音门限。有下行流量却没有声音时检查 FFmpeg 解码与 ALSA 播放通道、蜂窝模块音频路由。如状态反复离线，检查 WSS 证书和反代路径、独立令牌、串口独占与 AT 响应格式。
+
+## 自适应窗口与旧版兼容
+
+升级服务端后再安装 0.3.1 或更新的配套网关。网关携带 `X-ServiceCat-Media: flow-v1`，以 `stream.flow` 是否存在判断协商结果。未启用时沿用上表的 16 KiB 上限。协商后下行单块至多 2 KiB，累计未确认不超过 8 KiB。窗口缩小后已在途数据先排空，不重新发送。上行硬上限为 16 帧。
+
+| 方向 | 控制消息 | 语义 |
+| --- | --- | --- |
+| 云端到终端 | `stream.flow`、`flow` | 下发或热更新 `windowBytes`、`uploadFrames`、`adaptiveUpload` 和起话参数。语音门控的 `adaptive` 与网络调窗分开 |
+| 云端到终端 | `captured.frames` | 每四帧累计确认，按通话从零计数 |
+| 终端到云端 | `uplink.frames`、`gap.dropped` | 启用 `adaptiveUpload` 时上报目标变更。漏帧后先报告丢弃数量，再发送新数据 |
+| 终端到云端 | `consumed.bytes`、`barge.stopMs` | 按片段累计确认解码输入，或通知已本地打断。进程退出耗时可缺省 |
+
+消息携带 `callId`，播报消息另有 `clipId`。下行正常完成仍需 `played`。可从 `GET /api/sim` 的 `devices[].flow` 查看当前窗口和反馈，或在轮次事件 `sim.delivery`、`sim.interrupted` 与 `sim.local_stop` 核对已完成片段。详情见[采样与调窗](streaming-performance.md)。
 
 ## 离线回归测试
 
