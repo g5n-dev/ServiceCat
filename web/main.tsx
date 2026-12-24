@@ -15,9 +15,9 @@ import { useT } from './i18n'
 import { PreferenceButton, usePreferences } from './Preferences'
 import { Workspace } from './Workspace'
 import type { Identity } from './workspaceIdentity'
-import { Interruptions } from './Interruptions'
+import { resolveBody } from './workspacePages'
 import { createRoot } from 'react-dom/client'
-import { useState, useRef, useEffect, useLayoutEffect, lazy, Suspense } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, Suspense } from 'react'
 import {
   ChevronLeft,
   Link2,
@@ -71,70 +71,6 @@ import './base.css'
 import './date-fields.css'
 import './graph.css'
 import './shell.css'
-const CardDesigner = lazy(() => import('./CardDesigner').then((x) => ({ default: x.CardDesigner })))
-const Tenants = lazy(() => import('./Tenants').then((x) => ({ default: x.Tenants })))
-const Knowledge = lazy(() => import('./Knowledge').then((x) => ({ default: x.Knowledge })))
-const Studio = lazy(() => import('./Studio').then((x) => ({ default: x.Studio })))
-const Models = lazy(() => import('./Models').then((x) => ({ default: x.Models })))
-const Evidence = lazy(() => import('./Evidence'))
-const SessionCompare = lazy(() => import('./SessionCompare').then((x) => ({ default: x.SessionCompare })))
-const Sessions = lazy(() => import('./Sessions').then((x) => ({ default: x.Sessions })))
-const Voice = lazy(() => import('./Voice').then((x) => ({ default: x.Voice })))
-const Operations = lazy(() => import('./Operations').then((x) => ({ default: x.Operations })))
-const Admin = lazy(() => import('./Admin').then((x) => ({ default: x.Admin })))
-const PromptStudio = lazy(() => import('./PromptStudio').then((x) => ({ default: x.PromptStudio })))
-const BadCases = lazy(() => import('./BadCases').then((x) => ({ default: x.BadCases })))
-const PolicyComparison = lazy(() =>
-  import('./PolicyComparison').then((x) => ({ default: x.PolicyComparison })),
-)
-const QualityAutomation = lazy(() =>
-  import('./QualityAutomation').then((x) => ({ default: x.QualityAutomation })),
-)
-const Challenges = lazy(() => import('./Challenges').then((x) => ({ default: x.Challenges })))
-const SimDevices = lazy(() => import('./SimDevices'))
-const TrainingDesk = lazy(() => import('./TrainingDesk'))
-const TurnMetrics = lazy(() => import('./TurnMetrics').then((x) => ({ default: x.TurnMetrics })))
-const SystemObservability = lazy(() => import('./SystemObservability'))
-const ABExperiment = lazy(() => import('./ABExperiment'))
-function resolveBody(page: Page, sub?: string) {
-  if (page === 'quality') {
-    switch (sub) {
-      case 'training':
-        return TrainingDesk
-      case 'challenges':
-      case 'annotations':
-        return Challenges
-      case 'cases':
-        return BadCases
-      case 'ab':
-        return ABExperiment
-      case 'policy':
-        return PolicyComparison
-      case 'automation':
-        return QualityAutomation
-      case 'metrics':
-        return TurnMetrics
-      default:
-        return PromptStudio
-    }
-  }
-  if (page === 'voice') {
-    if (sub === 'devices') return SimDevices
-    if (sub === 'interruptions') return Interruptions
-    return Voice
-  }
-  if (page === 'trace' && sub === 'system') return SystemObservability
-  if (page === 'evaluations' && sub === 'evidence') return Evidence
-  if (page === 'tenants') return Tenants
-  if (page === 'cards') return CardDesigner
-  if (page === 'knowledge') return Knowledge
-  if (page === 'models') return Models
-  if (page === 'sessions') return sub === 'compare' ? SessionCompare : Sessions
-  if (page === 'simulator') return Voice
-  if (['executions', 'evaluations', 'trace'].includes(page)) return Operations
-  if (['overview', 'insights', 'billing', 'settings'].includes(page)) return Admin
-  return Studio
-}
 const pages: Record<MenuPage, [string, LucideIcon]> = {
   overview: ['运营概览', LayoutDashboard],
   sessions: ['实时会话', Inbox],

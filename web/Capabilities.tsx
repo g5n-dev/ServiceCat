@@ -33,6 +33,7 @@ import {
   uid,
   useMutation,
   type StudioProps,
+  dismissStudioDetail,
 } from './StudioControls'
 import { importOperations, type ImportedOperation } from './openapi'
 import { ConnectorTest } from './ConnectorTest'
@@ -42,6 +43,7 @@ import { lookupQuery, sqlExample } from '../sqlLookup.ts'
 import { SqlFields } from './SqlFields'
 import './connector.css'
 
+import './studio.css'
 const kinds = {
   builtin: { icon: Braces, title: '内置' },
   http: { icon: CodeXml, title: 'HTTP' },
@@ -75,15 +77,8 @@ const blank = (kind: Protocol = 'http'): Capability => ({
   idempotent: false,
 })
 
-export function Capabilities({
-  state,
-  go,
-  id,
-  sub,
-  onSub,
-  user,
-  dismissDetail,
-}: StudioProps & { dismissDetail: () => void }) {
+export function Capabilities(props: StudioProps) {
+  const { state, go, id, sub, onSub, user } = props
   const tr = useT()
 
   const admin = user?.role === 'admin'
@@ -103,7 +98,7 @@ export function Capabilities({
   const linked = saved && selected?.capabilityIds.includes(saved.id)
   function closeEditor() {
     setEditing(undefined)
-    dismissDetail()
+    dismissStudioDetail(props)
   }
   const list = state.capabilities.filter(
     (c) =>

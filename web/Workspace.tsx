@@ -1,16 +1,17 @@
 import { useT } from './i18n'
 import { PreferencesProvider } from './Preferences'
-import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import type { State } from '../shared'
 import type { Identity } from './workspaceIdentity'
 import type { PublicVoice, User, Token } from '../workspaceContracts'
 import { api, ApiError, apiRoot, failed, Notices, tenantPrefix } from './ui'
 import { Desk, Login } from './Access'
-import { Customer } from './Customer'
 import { ChallengeProvider } from './challengeHub'
 import { endNavigation, startNavigation } from './navigation'
 import { clearSessionMemory } from './sessionMemory'
 
+// Customer microphone and playback dependencies are unnecessary on staff routes.
+const Customer = lazy(() => import('./Customer').then((x) => ({ default: x.Customer })))
 const quietLimit = 35_000 // Allow three missed 10-second heartbeats.
 type Row = Record<string, unknown>
 const record = (value: unknown): value is Row =>
@@ -386,7 +387,11 @@ export function Workspace({ Studio, Loading }: { Studio: ComponentType<Identity>
     <PreferencesProvider key={account} account={account}>
       {!online && <ConnectionNotice inline retry={reconnect} />}
       {user.role === 'customer' ? (
-        state.voice && <Customer {...props} state={{ sessions: state.sessions, voice: state.voice }} />
+        state.voice && (
+          <Suspense fallback={<Loading />}>
+            <Customer {...props} state={{ sessions: state.sessions, voice: state.voice }} />
+          </Suspense>
+        )
       ) : (
         <ChallengeProvider manager={user.role !== 'agent'}>
           {user.role === 'agent' ? <Desk {...props} /> : <Studio {...props} />}

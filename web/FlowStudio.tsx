@@ -55,6 +55,7 @@ import { api, Modal, toast } from './ui'
 import { Preview, Remove, Toggle, uid, useMutation, type StudioProps } from './StudioControls'
 import { connectionError, flowError } from '../flowRules'
 import '@xyflow/react/dist/style.css'
+import './studio.css'
 
 type NodeKind = FlowNode['type']
 type VisualNode = Node<Omit<FlowNode, 'id' | 'x' | 'y'>, 'operation'>
