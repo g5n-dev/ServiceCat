@@ -2,11 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 import { newWorkspace } from './commitFixture'
 import type { Session } from '../shared'
+import type { RecognitionEvidence } from '../recognition'
 
-// The real bridge sends every VAD start immediately but serializes ASR finals
-// (tests/realtime.test.ts, burst of eight). Replay that wire order while a
-// local, deterministic reply is still playing. Delivery and SSE remain real.
-async function setup(page: Page, origin: string) {
+async function asrWorkspace(page: Page, origin: string) {
   const { prefix } = await newWorkspace(page)
   const api = prefix + '/api'
   const asr = await page.request.post(api + '/models', {
@@ -20,6 +18,14 @@ async function setup(page: Page, origin: string) {
     },
   })
   expect(asr.status()).toBe(201)
+  return { prefix, api }
+}
+
+// The real bridge sends every VAD start immediately but serializes ASR finals
+// (tests/realtime.test.ts, burst of eight). Replay that wire order while a
+// local, deterministic reply is still playing. Delivery and SSE remain real.
+async function setup(page: Page, origin: string) {
+  const { prefix, api } = await asrWorkspace(page, origin)
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = async () => {
       const context = new AudioContext()
@@ -45,8 +51,13 @@ async function setup(page: Page, origin: string) {
     })
   })
   let socket!: WebSocketRoute
-  const packet = (type: string, text = '', kind = 'normal', speechId?: string) =>
-    socket.send(JSON.stringify({ type, text, kind, speechId, mode: 'semantic' }))
+  const packet = (
+    type: string,
+    text = '',
+    kind = 'normal',
+    speechId?: string,
+    recognition?: RecognitionEvidence,
+  ) => socket.send(JSON.stringify({ type, text, kind, speechId, recognition, mode: 'semantic' }))
   await page.routeWebSocket(/\/api\/voice\//, (ws) => {
     socket = ws
     packet('ready')
@@ -109,7 +120,12 @@ test('空终稿不解除下一段暂停，下一段普通临时稿即时打断�
   packet('partial', '知道', 'pending')
   await expect(status).toContainText('知道')
   await expect(history).toHaveAttribute('data-playback', 'speak pause ')
-  packet('partial', '查订单')
+  const recognition = { confidence: 0.78, alternatives: [{ text: '查定单', confidence: 0.2 }] }
+  const partial = page.waitForRequest(
+    (req) => req.url().endsWith('/partial') && req.postDataJSON()?.text === '查订单',
+  )
+  packet('partial', '查订单', 'normal', undefined, recognition)
+  expect((await partial).postDataJSON().recognition).toEqual(recognition)
   await expect(history).toHaveAttribute('data-playback', 'speak pause cancel ')
   const next = await final('查订单 SC20260518', 'normal')
   await expect(history).toHaveAttribute('data-playback', 'speak pause cancel speak ')
@@ -129,4 +145,34 @@ test('新终稿取代暂停期间生成的上一轮回复，不启动旧播报',
   await expect(history).toHaveAttribute('data-playback', 'speak pause cancel speak ')
   expect(await inputs()).toEqual([first, earlier, later])
   expect(interrupts).toHaveLength(1)
+})
+
+test('导入录音后原文重试复用语音回执与候选，编辑后丢弃识别信息', async ({ page, baseURL }) => {
+  const { prefix, api } = await asrWorkspace(page, baseURL!)
+  const speechId = randomUUID()
+  const text = '查订单 SC20260519'
+  const recognition = { confidence: 0.65, alternatives: [{ text: '查订单 SC20260518', confidence: 0.32 }] }
+  await page.route('**' + api + '/models/transcribe', (route) =>
+    route.fulfill({ json: { text, speechId, recognition } }),
+  )
+  const sent: { text: string; clientMessageId: string; recognition?: RecognitionEvidence }[] = []
+  await page.route('**' + api + '/sessions/*/messages', (route) => {
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ status: 503, json: { error: '请重试' } })
+  })
+  await page.goto(prefix + '/studio#voice')
+  await expect(page.getByRole('button', { name: '导入录音' })).toBeEnabled()
+  await page.locator('.voice-samples input[type=file]').setInputFiles('public/ambience/street.mp3')
+  const field = page.locator('.voice-footer form input')
+  await expect(field).toHaveValue(text)
+  expect(sent[0]).toMatchObject({ text, clientMessageId: speechId, recognition })
+  await field.press('Enter')
+  await expect.poll(() => sent.length).toBe(2)
+  expect(sent[1]).toEqual(sent[0])
+  await expect(field).toBeEditable()
+  await field.fill('编辑后的文本')
+  await field.press('Enter')
+  await expect.poll(() => sent.length).toBe(3)
+  expect(sent[2]).not.toHaveProperty('recognition')
+  expect(sent[2].clientMessageId).not.toBe(speechId)
 })

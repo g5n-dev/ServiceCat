@@ -32,6 +32,7 @@ import {
   UploadCloud,
 } from 'lucide-react'
 import { action, failed, Avatar, Modal, stamp, type PageProps } from './ui'
+import { normalizeRecognition, type RecognitionEvidence } from '../recognition'
 import type { Session } from '../shared'
 import { useVoice, voiceRequest } from './useVoice'
 import { SoundField } from './SoundField'
@@ -95,10 +96,9 @@ export function Voice(props: PageProps) {
     'voice.create',
     undefined,
   )
-  const [retry, saveRetry] = useVisitState<{ sessionId: string; text: string; id: string } | undefined>(
-    'voice.retry',
-    undefined,
-  )
+  const [retry, saveRetry] = useVisitState<
+    { sessionId: string; text: string; id: string; recognition?: RecognitionEvidence } | undefined
+  >('voice.retry', undefined)
   const cursor = useRef(0),
     startAt = useRef(Date.now()),
     playing = useRef(''),
@@ -155,11 +155,11 @@ export function Voice(props: PageProps) {
     state,
     session,
     delivering: waiting,
-    onPartial(text) {
-      if (!human) void action('/sessions/' + key + '/partial', { text })
+    onPartial(text, recognition) {
+      if (!human) void action('/sessions/' + key + '/partial', { text, recognition })
     },
-    onFinal(text, speechId) {
-      void send(text, true, speechId)
+    onFinal(text, speechId, recognition) {
+      void send(text, true, speechId, recognition)
     },
     onInterrupt: interrupt,
   })
@@ -324,7 +324,7 @@ export function Voice(props: PageProps) {
       if (token === requestId.current) problem(describe(e))
     }
   }
-  async function send(message: string, spoken = false, speechId?: string) {
+  async function send(message: string, spoken = false, speechId?: string, recognition?: RecognitionEvidence) {
     if (!message.trim() || (waiting && !spoken) || ending) return
     if (!spoken) mic.clearError()
     if (!spoken && mic.speaking) mic.silence()
@@ -341,16 +341,17 @@ export function Voice(props: PageProps) {
       load(true)
       const s = await ensure()
       if (token !== requestId.current) return
-      const clientMessageId =
+      // A receipt and its recognition belong to one unedited transcript.
+      delivery =
         !spoken && retry?.sessionId === s.id && retry.text === message
-          ? retry.id
-          : (speechId ?? crypto.randomUUID())
-      delivery = { sessionId: s.id, text: message, id: clientMessageId }
+          ? retry
+          : { sessionId: s.id, text: message, id: speechId ?? crypto.randomUUID(), recognition }
+      const clientMessageId = delivery.id
       if (!spoken) {
         saveRetry(delivery)
         write(message)
       }
-      await deliver(s.id, { text: message, role: 'user', clientMessageId })
+      await deliver(s.id, { text: message, role: 'user', clientMessageId, recognition: delivery.recognition })
       if (!spoken) {
         saveRetry((old) => (old?.id === clientMessageId ? undefined : old))
         write((value) => (value === message ? '' : value))
@@ -407,6 +408,7 @@ export function Voice(props: PageProps) {
       const s = await ensure()
       if (n !== requestId.current) return
       let speechId: string | undefined
+      let recognition: RecognitionEvidence | undefined
       if (!file && asr && tts) {
         busy(tr('合成客户语音'))
         const audio = await voiceRequest('/models/speech', { text, sessionId: s.id, modelId: tts.id }, signal)
@@ -434,6 +436,7 @@ export function Voice(props: PageProps) {
         const result = await response.json()
         speechId = result.speechId
         text = result.text
+        recognition = normalizeRecognition(text, result.recognition)
         if (!text.trim()) throw new Error(tr('没有听清语音，请换一段录音'))
       } else {
         busy(tr('模拟增量输入'))
@@ -448,8 +451,8 @@ export function Voice(props: PageProps) {
       busy('')
       inject('')
       load(true)
-      delivery = { sessionId: s.id, text, id: speechId ?? crypto.randomUUID() }
-      await deliver(s.id, { text, role: 'user', clientMessageId: delivery.id })
+      delivery = { sessionId: s.id, text, id: speechId ?? crypto.randomUUID(), recognition }
+      await deliver(s.id, { text, role: 'user', clientMessageId: delivery.id, recognition })
     } catch (e) {
       if (n === requestId.current) {
         if (delivery && !draft) {

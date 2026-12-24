@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { action, api, Avatar, failed, format, Modal, stamp } from './ui'
 import type { Identity } from './workspaceIdentity'
+import type { RecognitionEvidence } from '../recognition'
 import type { Session } from '../shared'
 import type { PublicVoice } from '../workspaceContracts'
 import { useVoice } from './useVoice'
@@ -30,7 +31,7 @@ import { SoundField } from './SoundField'
 import './customer.css'
 
 type CustomerProps = Identity<{ sessions: Session[]; voice: PublicVoice }>
-type Draft = { text: string; files: File[]; clientMessageId: string }
+type Draft = { text: string; files: File[]; clientMessageId: string; recognition?: RecognitionEvidence }
 type Operation = { key: string; creating: boolean; kind: 'messages' | 'voice' | 'takeover' | 'end' }
 
 // Match the workspace navigation cache. Limit only disposable navigation
@@ -108,11 +109,11 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
     session: s,
     state: state.voice,
     delivering: working,
-    onPartial(value) {
-      if (s?.status === 'active') void action('/sessions/' + key + '/partial', { text: value })
+    onPartial(value, recognition) {
+      if (s?.status === 'active') void action('/sessions/' + key + '/partial', { text: value, recognition })
     },
-    onFinal(value, speechId) {
-      void send(value, 'speech', speechId)
+    onFinal(value, speechId, recognition) {
+      void send(value, 'speech', speechId, recognition)
     },
     onInterrupt: interrupt,
   })
@@ -186,6 +187,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
           role: 'user',
           text: outgoing.text,
           clientMessageId: outgoing.clientMessageId,
+          recognition: outgoing.recognition,
           attachments,
         })
         // A failed send must not unpin the history on reconnect. Respect a
@@ -208,13 +210,18 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
       refresh()
     }
   }
-  function send(value: string, mode: 'text' | 'speech' | 'quick' = 'quick', speechId?: string) {
+  function send(
+    value: string,
+    mode: 'text' | 'speech' | 'quick' = 'quick',
+    speechId?: string,
+    recognition?: RecognitionEvidence,
+  ) {
     if (mode === 'text') {
       if (draft && (text.trim() || files.length)) void run('messages', draft)
     } else if (value.trim() && (mode === 'speech' || (!draft && !locked))) {
       void run(
         'messages',
-        { text: value, files: [], clientMessageId: speechId ?? crypto.randomUUID() },
+        { text: value, files: [], clientMessageId: speechId ?? crypto.randomUUID(), recognition },
         mode === 'speech',
       )
     }

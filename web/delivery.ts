@@ -1,4 +1,5 @@
 import { useEffect, useState, useLayoutEffect, useRef } from 'react'
+import type { RecognitionEvidence } from '../recognition'
 import type { Session } from '../shared'
 import { api } from './ui'
 
@@ -33,6 +34,7 @@ export function useDelivery(sessions: Session[]) {
     id: string,
     payload: {
       clientMessageId: string
+      recognition?: RecognitionEvidence
       text: string
       role?: string
       expectedStatus?: string
