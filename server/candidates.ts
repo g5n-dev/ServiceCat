@@ -3,7 +3,8 @@ import type { CandidatePlan } from '../sessionBrief.ts'
 import type { State, Session } from '../shared.ts'
 import { isReadTransport } from '../capabilityRules.ts'
 import { briefSchema, checkBrief } from './brief.ts'
-import { effectivePolicy, planTurn, dialogueAct } from './intent.ts'
+import { switchesTopic } from './topic.ts'
+import { effectivePolicy, planTurn, dialogueAct, planWithdrawal } from './intent.ts'
 import { turnModelPlan } from './intentPlan.ts'
 import type { KnowledgeSearch } from './knowledgeQuery.ts'
 import { directStep, localRead, allowsPrefetch } from './turnPrefetch.ts'
@@ -19,12 +20,16 @@ export function candidates(state: State, session: Session, input: unknown, searc
   const chat =
     !!session.simulation?.sandbox?.model ||
     state.models.some((m) => m.kind === 'chat' && (agent.modelId ? m.id === agent.modelId : m.active))
+  const act = dialogueAct(text, state.interruption)
+  const switching = !!agent.topic?.enabled && switchesTopic(text)
   function project(s: Session): CandidatePlan[] {
-    const act = dialogueAct(text, state.interruption)
-    if (act === 'backchannel' || act === 'stop')
-      return [{ type: act, status: act, confidence: 1, calls: [], prefetch: false, action: 'reply' }]
+    const withdrawal = planWithdrawal(state, s, text, act, switching, search)
+    if (act === 'backchannel' || withdrawal?.confirmationOnly) {
+      const type = act === 'normal' ? 'correct' : act
+      return [{ type, status: type, confidence: 1, calls: [], prefetch: false, action: 'reply' }]
+    }
     const policy = effectivePolicy(state, s.agentId, s.brief)
-    const plans = planTurn(state, s.agentId, text, s, search)
+    const plans = withdrawal?.plans.length ? withdrawal.plans : planTurn(state, s.agentId, text, s, search)
     const model = turnModelPlan(plans, text, chat)
     return plans.map((plan) => {
       const { intent, calls } = plan

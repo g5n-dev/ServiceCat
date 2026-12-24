@@ -9,14 +9,14 @@ import {
   dialogueAct,
   effectivePolicy,
   planTurn,
-  refusedIntents,
-  revisedText,
+  planWithdrawal,
   type Plan,
 } from './intent.ts'
 import { createTasks, type RuntimeContext } from './tasks.ts'
 import { deliveryJob, knowledgeSource, toolAnswer } from './taskReply.ts'
 import { closeHistory, elapsed, firstDispatch, record } from './turnTrace.ts'
 import { allowsPrefetch, directStep, draftCache, prefetch } from './turnPrefetch.ts'
+import { superseded } from './intentOrder.ts'
 import { turnModelPlan } from './intentPlan.ts'
 import { interpolate } from './tools.ts'
 import { switchesTopic, topicTaskAllowed } from './topic.ts'
@@ -306,11 +306,10 @@ export function createRuntime(
     try {
       const planTime = Date.now()
       const planningStarted = performance.now()
-      const scoped =
-        !switching && (act === 'correct' || act === 'normal') ? refusedIntents(text, session) : undefined
-      if (act === 'stop' || act === 'correct' || switching || scoped) {
-        if (!switching && act === 'correct' && revisedText(text, state.interruption))
-          plans = planTurn(state, agent.id, text, session, ctx.search)
+      const withdrawal = planWithdrawal(state, session, text, act, !!switching, ctx.search)
+      if (withdrawal) {
+        const { scoped } = withdrawal
+        plans = withdrawal.plans
         const reported = tasks.revoke(session, act === 'stop' || !!switching, scoped)
         let unconfirmed = false
         for (const i of session.intents) {
@@ -327,10 +326,7 @@ export function createRuntime(
         emit('intent.' + (switching ? 'topic_changed' : act === 'stop' ? 'stopped' : 'corrected'), id, {
           text,
         })
-        if (
-          !switching &&
-          (!plans.length || plans.every((p) => p.intent.type === 'unknown' && !p.intent.topic))
-        ) {
+        if (withdrawal.confirmationOnly) {
           stopDraft(session)
           if (provisional?.preloads)
             caseInfo.dispatch = {
@@ -398,33 +394,16 @@ export function createRuntime(
             (p) => p.id === intent.resumesId && p.status === 'missing',
           )
           if (previous) {
-            if (previous.competing && !intent.competing) {
-              for (const other of session.intents) {
-                if (
-                  other.id === previous.id ||
-                  !other.competing ||
-                  other.status !== 'missing' ||
-                  other.messageId !== previous.messageId
-                )
-                  continue
-                other.status = 'cancelled'
-                emit(
-                  'intent.superseded',
-                  id,
-                  { revision: other.revision, replacement: intent.id },
-                  undefined,
-                  other.id,
-                )
-              }
+            for (const prior of superseded(session, previous, intent)) {
+              prior.status = 'cancelled'
+              emit(
+                'intent.superseded',
+                id,
+                { revision: prior.revision, replacement: intent.id },
+                undefined,
+                prior.id,
+              )
             }
-            previous.status = 'cancelled'
-            emit(
-              'intent.superseded',
-              id,
-              { revision: previous.revision, replacement: intent.id },
-              undefined,
-              previous.id,
-            )
           }
         }
         session.intents.push(intent)

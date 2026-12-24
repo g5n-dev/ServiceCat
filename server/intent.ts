@@ -3,7 +3,7 @@ import { isWrite, needsApproval } from '../capabilityRules.ts'
 import { missingSlot } from './intentSlots.ts'
 import { arrange, openRequests } from './intentOrder.ts'
 import { englishDenial, keywordScore, matchesTerm } from '../intentTerms.ts'
-import { scopedTurn } from './topic.ts'
+import { scopedTurn, switchesTopic } from './topic.ts'
 import { randomUUID } from 'node:crypto'
 import { resolveCapability, ToolError } from './connections.ts'
 import {
@@ -306,7 +306,8 @@ function compile(
     return plan
   }
   if (!agent?.enabled) return blocked('智能体未启用')
-  if (!inScope(brief, intent)) return blocked('该意图不在本次会话的受理范围内')
+  const limited = !inScope(brief, intent)
+  if (limited && intent.type !== 'human.transfer') return blocked('该意图不在本次会话的受理范围内')
   if (intent.status === 'missing') return blocked(intent.reason!, 'missing')
   const policy = effectivePolicy(state, agent.id, brief)
   if (intent.status !== 'unknown' && intent.confidence < policy.minConfidence)
@@ -368,6 +369,13 @@ function compile(
     plan.calls.push({ id: intent.capabilityId, approval, waitMs: 0 })
   } else if (intent.status === 'unknown') return blocked('没有匹配的意图规则', 'unknown')
   else return blocked('意图未映射能力')
+  if (
+    limited &&
+    (plan.model !== undefined ||
+      (!plan.calls.length && plan.handoff === undefined) ||
+      plan.calls.some((step) => !inScope(brief, intent, step.id)))
+  )
+    return blocked('该意图不在本次会话的受理范围内')
   for (const step of plan.calls) {
     if (!step.id) return blocked('意图未映射能力')
     if (intent.confidence < policy.minConfidence) return blocked('意图得分未达到策略阈值')
@@ -437,9 +445,15 @@ export function planTurn(
   search?: KnowledgeSearch,
 ): Plan[] {
   const agent = state.agents.find((a) => a.id === agentId)
+  // The topic planner can rewrite the input. Opening context is never
+  // eligible across an explicit change, even on a session's first utterance.
+  const opening =
+    agent?.topic?.enabled && session?.brief?.orderId && switchesTopic(text)
+      ? { ...session, brief: { ...session.brief, orderId: undefined } }
+      : session
   const plans = agent?.topic?.enabled
     ? scopedTurn(agent.topic, state, text, session, (input, context, transferOnly) =>
-        planUnscoped(state, agent, input, context, undefined, transferOnly, session),
+        planUnscoped(state, agent, input, context, undefined, transferOnly, opening),
       )
     : planUnscoped(state, agent, text, session, search)
   if (agent?.topic?.enabled) for (const plan of plans) checkDirectAnswer(plan, text, search)
@@ -698,6 +712,42 @@ function planUnscoped(
     return plan
   })
   return arrange(state, plans, open, text)
+}
+
+// A bare "no" has a scope only while the preceding write is missing
+// information. History replay needs the same scope without re-planning.
+export function withdrawalScope(
+  session: Session,
+  text: string,
+  act: ReturnType<typeof dialogueAct>,
+  switching: boolean,
+) {
+  const scoped =
+    !switching && (act === 'correct' || act === 'normal') ? refusedIntents(text, session) : undefined
+  if (act === 'stop' || act === 'correct' || switching || scoped) return { scoped }
+}
+
+// Runtime and a side-effect-free preview must agree on whether this turn
+// only retracts a request. A correction may also contain a replacement.
+export function planWithdrawal(
+  state: State,
+  session: Session,
+  text: string,
+  act: ReturnType<typeof dialogueAct>,
+  switching: boolean,
+  search?: KnowledgeSearch,
+) {
+  const scope = withdrawalScope(session, text, act, switching)
+  if (!scope) return
+  const plans =
+    !switching && act === 'correct' && revisedText(text, state.interruption)
+      ? planTurn(state, session.agentId, text, session, search)
+      : []
+  return {
+    ...scope,
+    plans,
+    confirmationOnly: !switching && plans.every((p) => p.intent.type === 'unknown' && !p.intent.topic),
+  }
 }
 
 export function planPreview(

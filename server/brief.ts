@@ -38,8 +38,11 @@ export function tighten(policy: Policy, brief?: SessionBrief): Policy {
     allowPredict: policy.allowPredict && !brief.disablePrefetch,
   }
 }
-export function inScope(brief: SessionBrief | undefined, intent: Intent) {
-  return !brief?.intents || brief.intents.includes(intent.type) || intent.type === 'human.transfer'
+// A request to speak to a person may leave the limited set of business
+// intents. The exception does not cover tools remapped onto the same label.
+export function inScope(brief: SessionBrief | undefined, intent: Intent, capabilityId?: string) {
+  if (!brief?.intents || brief.intents.includes(intent.type)) return true
+  return intent.type === 'human.transfer' && capabilityId === 'human.transfer'
 }
 
 // Recompile to recheck flow conditions without modifying the user's words.
@@ -59,7 +62,10 @@ export function openingRead(
     ['order.query', 'logistics.query'].includes(intent.type) &&
     !/另外|其他|另.*单|今天|前天|上周|换一/.test(text) &&
     !session?.intents.some(
-      (i) => i.status !== 'provisional' && (i.contextClosed || (i.entities.orderId && !i.briefOrder)),
+      (i) =>
+        i.status !== 'provisional' &&
+        (i.contextClosed ||
+          (i.entities.orderId && !i.briefOrder && !(i.status === 'cancelled' && !i.messageId))),
     )
   ) {
     const read: Intent = {

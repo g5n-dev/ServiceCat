@@ -202,7 +202,16 @@ export function scopedTurn(
             ?.keywords.filter((k) => matchesTerm(input.toLowerCase(), k.trim().toLowerCase()))
             .sort((a, b) => b.length - a.length)[0],
       )
-      const ids = [...new Set(allowed.map((p) => p.intent.entities.orderId).filter(Boolean))]
+      // An opening order is a read-only hint. Re-parsing it as a customer's
+      // explicit number would allow a later write to inherit it.
+      const ids = [
+        ...new Set(
+          allowed
+            .filter((p) => !p.intent.briefOrder)
+            .map((p) => p.intent.entities.orderId)
+            .filter(Boolean),
+        ),
+      ]
       safe = [...words, ...(ids.length === 1 ? ids : [])].filter(Boolean).join('，')
     }
     if (!safe) return boundary()

@@ -31,7 +31,7 @@ export function inspectPlan(
     !session ||
     !!job.sandbox !== !!session.simulation?.sandbox ||
     !intent ||
-    !inScope(session.brief, intent) ||
+    !inScope(session.brief, intent, cap?.id) ||
     !agent?.enabled ||
     !cap?.enabled ||
     !agent.capabilityIds.includes(cap.id) ||

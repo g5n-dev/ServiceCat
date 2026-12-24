@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { Intent, Session, State, Task } from '../shared.ts'
 import type { Order } from '../execution.ts'
-import { dialogueAct, orderNumbers, planTurn, refusedIntents } from './intent.ts'
+import { dialogueAct, orderNumbers, planTurn, withdrawalScope } from './intent.ts'
+import { superseded } from './intentOrder.ts'
 import { switchesTopic } from './topic.ts'
 import { briefSchema, checkBrief } from './brief.ts'
 import { sandboxSchema } from './sandbox.ts'
@@ -185,8 +186,9 @@ export function forkSession(state: State, source: Branch, body: unknown, tasks: 
     if (m.role !== 'user' && !m.injected) continue
     const act = dialogueAct(m.text, state.interruption)
     const switching = agent.topic?.enabled && switchesTopic(m.text)
-    if (!m.injected && (act === 'stop' || act === 'correct' || switching)) {
-      const scoped = !switching && act === 'correct' ? refusedIntents(m.text, branch) : undefined
+    const scope = !m.injected && withdrawalScope(branch, m.text, act, !!switching)
+    if (scope) {
+      const { scoped } = scope
       for (const prior of branch.intents) {
         if (scoped && !scoped.has(prior.id)) continue
         if (prior.status === 'missing') prior.status = 'cancelled'
@@ -204,7 +206,7 @@ export function forkSession(state: State, source: Branch, body: unknown, tasks: 
       const resumed = original.resumesId && intents.get(original.resumesId)
       if (resumed) {
         copy.resumesId = resumed.id
-        if (resumed.status === 'missing') resumed.status = 'cancelled'
+        for (const prior of superseded(branch, resumed, copy)) prior.status = 'cancelled'
       }
       if (original.parentIntentId) copy.parentIntentId = intents.get(original.parentIntentId)?.id
       if (original.interruptedId) copy.interruptedId = intents.get(original.interruptedId)?.id
