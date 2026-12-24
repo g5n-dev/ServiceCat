@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { ArrowUpRight, GitBranch, Columns2, CornerDownRight } from 'lucide-react'
-import type { Session } from '../conversation'
-import { compareSessions } from '../sessionComparison'
+import type { Session, Message } from '../conversation'
+import { compareSessions, type CompareRow, type Difference } from '../sessionComparison'
 import { downlink } from '../turnSignals'
 import { turnStatus, type Turn } from '../turns'
-import { Modal, type PageProps } from './ui'
+import { Modal, statuses, type PageProps } from './ui'
 import { useT } from './i18n'
 import './session-tree.css'
 
@@ -45,58 +45,176 @@ function family(sessions: Session[], seed: string) {
   }
   return result
 }
+function summary(message: Message, tr: ReturnType<typeof useT>) {
+  const { text, attachments, source, card } = message
+  return [
+    text,
+    ...(attachments ?? []).map((a) => tr('附件') + ' · ' + a.name + ' · ' + a.mime),
+    source && tr(source.scope === 'tenant' ? '租户知识' : '平台知识') + ' · ' + source.title,
+    card &&
+      [
+        tr('回复卡片'),
+        ...card.blocks.flatMap((b) => [
+          b.title,
+          b.subtitle,
+          b.value,
+          ...(b.items ?? []).map((item) => item.label + ' · ' + item.value),
+        ]),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
 function facts(t: Turn | undefined, tr: ReturnType<typeof useT>) {
   const voice = t && downlink(t)
   return [
-    t?.input.text,
-    t?.responses.map((r) => r.text).join('\n'),
-    t?.intents.map((i) => i.type).join(' → '),
-    t?.jobs.map((j) => j.capabilityId + ' · ' + tr(j.status)).join(' / '),
+    t && summary(t.input, tr),
+    t?.responses.map((r) => summary(r, tr)).join('\n'),
+    t?.intents.map((i) => i.type + ' · ' + tr(statuses[i.status] || i.status)).join(' → '),
+    t?.jobs.map((j) => j.capabilityId + ' · ' + tr(statuses[j.status] || j.status)).join(' / '),
     t && tr(turnStatus(t)),
     voice == null ? undefined : voice + ' ms',
   ]
 }
-const labels = ['客户原话', '回复', '意图', '工具与状态', '轮次状态', 'Tvoice']
+const fields: [string, Difference?][] = [
+  ['客户原话', 'input'],
+  ['回复', 'reply'],
+  ['意图', 'intent'],
+  ['工具与状态'],
+  ['轮次状态', 'status'],
+  ['Tvoice'],
+]
+
+// Keep slider state below the family and comparison indexes. Dragging to
+// another turn reads only that row and never remounts the navigation tree.
+function BranchTurns({
+  rows,
+  start,
+  parent,
+  child,
+  go,
+  close,
+}: Pick<Props, 'go' | 'close'> & {
+  rows: CompareRow[]
+  start: number
+  parent: Session
+  child: Session
+}) {
+  const tr = useT()
+  const [offset, step] = useState(0)
+  const count = rows.length - start
+  const index = Math.max(0, Math.min(count - 1, offset))
+  const row = rows[start + index]
+  if (!row) return <p>{tr('分叉后还没有新轮次')}</p>
+  const cells = row.cells
+  const values = cells.map((t) => facts(t, tr))
+  return (
+    <>
+      <div className="branch-steps">
+        <span>
+          {tr('轮次')} {start + index + 1}
+        </span>
+        <input
+          type="range"
+          aria-label={tr('选择分叉后的轮次')}
+          value={index + 1}
+          min={1}
+          max={count}
+          disabled={count < 2}
+          onChange={(e) => step(e.target.valueAsNumber - 1)}
+        />
+        <small>
+          {index + 1} / {count}
+        </small>
+      </div>
+      <div className="branch-diff">
+        {[parent, child].map((s, k) => (
+          <b key={s.id}>
+            {tr(k ? '当前分支' : '上级会话')} · {s.id.slice(-6)}
+          </b>
+        ))}
+        {fields.map(([label, field], i) => {
+          const changed = field
+            ? row.differences.includes(field) || row.differences.includes('missing')
+            : values[0][i] !== values[1][i]
+          return (
+            <div className="branch-pair" key={label} data-different={changed || undefined}>
+              <small>
+                {tr(label)} {changed && <strong>{tr('不同')}</strong>}
+              </small>
+              {values.map((v, k) => (
+                <span key={k}>{cells[k] ? v[i] || '—' : tr('无对应轮次')}</span>
+              ))}
+            </div>
+          )
+        })}
+        {cells.map((t, k) =>
+          t && !t.input.inherited ? (
+            <button
+              type="button"
+              className="btn sm"
+              key={k}
+              onClick={() => {
+                close()
+                go('quality', t.input.id, 'metrics')
+              }}
+            >
+              {tr('查看轮次')}
+              <ArrowUpRight size={13} />
+            </button>
+          ) : (
+            <span key={k} />
+          ),
+        )}
+      </div>
+    </>
+  )
+}
+
+const pageSize = 40
 
 export default function SessionTree({ state, go, seed, close }: Props) {
   const tr = useT()
   const nodes = useMemo(() => family(state.sessions, seed), [state.sessions, seed])
-  const [id, pick] = useState(
-    () => nodes.find((n) => n.session.id === seed && n.parent)?.session.id ?? nodes[1]?.session.id,
-  )
-  const [offset, step] = useState(0)
-  const [limit, more] = useState(40)
-  const selected = nodes.find((n) => n.session.id === id)
+  // When the requested branch has no visible parent, do not silently
+  // switch the comparison to one of its children.
+  const [id, pick] = useState(() => {
+    const root = nodes[0]?.session
+    return root?.id === seed && !root.fork ? nodes[1]?.session.id : seed
+  })
+  const focus = useMemo(() => nodes.findIndex((n) => n.session.id === id), [nodes, id])
+  const selected = nodes[focus]
+  const [range, expand] = useState(() => {
+    const start = Math.floor(Math.max(0, focus) / pageSize) * pageSize
+    return { start, end: start + pageSize }
+  })
+  const first = Math.max(0, Math.min(focus, range.start))
+  const end = Math.max(focus + 1, range.end)
   const parent = selected?.parent
   const child = selected?.session
-  const fork = child?.fork
-  const pair = useMemo(
-    () => (parent && child ? compareSessions(state, [parent, child], 'ordinal') : undefined),
-    [parent, child, state.events, state.tasks, state.badCases],
-  )
-  const point = pair?.columns[0].turns.find((t) => t.input.id === fork?.messageId)
-  const start = point?.ordinal ?? 0
-  const available =
-    !!point && !!pair && pair.columns[1].turns.filter((t) => t.input.inherited).length === start
-  const count = available ? Math.max(0, pair!.rows.length - start) : 0
-  const index = Math.max(0, Math.min(count - 1, offset))
-  const cells = available ? pair?.rows[start + index]?.cells : undefined
-  const values = [facts(cells?.[0], tr), facts(cells?.[1], tr)]
-  const focus = Math.max(
-    0,
-    nodes.findIndex((n) => n.session.id === id),
-  )
-  const first = focus >= limit ? Math.max(0, focus - limit + 1) : 0
+  const pair = useMemo(() => {
+    if (!parent || !child?.fork) return
+    const { messageId } = child.fork
+    const { columns, rows } = compareSessions(state, [parent, child], 'ordinal')
+    const point = columns[0].turns.find((t) => t.input.id === messageId)
+    if (!point || columns[1].turns.length < point.ordinal) return
+    // The inherited history is a prefix, not an arbitrary set of turns.
+    if (columns[1].turns.some((t, i) => (i < point.ordinal ? !t.input.inherited : t.input.inherited))) return
+    return { point, rows }
+  }, [parent, child, state.events, state.tasks, state.badCases])
   return (
     <Modal title={tr('分支对比')} onClose={close} width={990} className="branch-dialog">
       <div className="branch-layout">
         <nav aria-label={tr('分支树')}>
           {first > 0 && (
-            <button className="btn sm" onClick={() => more((n) => n + 40)}>
+            <button className="btn sm" onClick={() => expand({ start: Math.max(0, first - pageSize), end })}>
               {tr('上方分支')}
             </button>
           )}
-          {nodes.slice(first, first + limit).map(({ session: s, depth, parent: p }, i) => {
+          {nodes.slice(first, end).map(({ session: s, depth, parent: p }, i) => {
             const body = (
               <>
                 <small>
@@ -119,32 +237,25 @@ export default function SessionTree({ state, go, seed, close }: Props) {
                 key={s.id}
                 style={{ marginInlineStart: Math.min(5, depth - 1) * 14 }}
               >
-                <button
-                  type="button"
-                  aria-pressed={s.id === id}
-                  onClick={() => {
-                    pick(s.id)
-                    step(0)
-                  }}
-                >
+                <button type="button" aria-pressed={s.id === id} onClick={() => pick(s.id)}>
                   <CornerDownRight size={15} />
                   <span>{body}</span>
                 </button>
               </div>
             )
           })}
-          {first + limit < nodes.length && (
-            <button className="btn sm" onClick={() => more((n) => n + 40)}>
+          {end < nodes.length && (
+            <button className="btn sm" onClick={() => expand({ start: first, end: end + pageSize })}>
               {tr('加载更多')}
             </button>
           )}
         </nav>
         <section>
-          {parent && child && available && point ? (
+          {parent && child && pair ? (
             <>
               <header>
                 <strong>
-                  {tr('分叉点')} · {tr('轮次')} {start}
+                  {tr('分叉点')} · {tr('轮次')} {pair.point.ordinal}
                 </strong>
                 <button
                   className="btn sm"
@@ -157,68 +268,16 @@ export default function SessionTree({ state, go, seed, close }: Props) {
                   {tr('完整对比')}
                 </button>
               </header>
-              <blockquote>{point.input.text}</blockquote>
-              {count > 0 && cells ? (
-                <>
-                  <div className="branch-steps">
-                    <span>
-                      {tr('轮次')} {start + index + 1}
-                    </span>
-                    <input
-                      type="range"
-                      aria-label={tr('选择分叉后的轮次')}
-                      value={index + 1}
-                      min={1}
-                      max={count}
-                      disabled={count < 2}
-                      onChange={(e) => step(e.target.valueAsNumber - 1)}
-                    />
-                    <small>
-                      {index + 1} / {count}
-                    </small>
-                  </div>
-                  <div className="branch-diff">
-                    {[parent, child].map((s, k) => (
-                      <b key={s.id}>
-                        {tr(k ? '当前分支' : '上级会话')} · {s.id.slice(-6)}
-                      </b>
-                    ))}
-                    {labels.map((label, i) => {
-                      const changed = values[0][i] !== values[1][i]
-                      return (
-                        <div className="branch-pair" key={label} data-different={changed || undefined}>
-                          <small>
-                            {tr(label)} {changed && <strong>{tr('不同')}</strong>}
-                          </small>
-                          {values.map((v, k) => (
-                            <span key={k}>{cells[k] ? v[i] || '—' : tr('无对应轮次')}</span>
-                          ))}
-                        </div>
-                      )
-                    })}
-                    {cells.map((t, k) =>
-                      t && !t.input.inherited ? (
-                        <button
-                          type="button"
-                          className="btn sm"
-                          key={k}
-                          onClick={() => {
-                            close()
-                            go('quality', t.input.id, 'metrics')
-                          }}
-                        >
-                          {tr('查看轮次')}
-                          <ArrowUpRight size={13} />
-                        </button>
-                      ) : (
-                        <span key={k} />
-                      ),
-                    )}
-                  </div>
-                </>
-              ) : (
-                <p>{tr('分叉后还没有新轮次')}</p>
-              )}
+              <blockquote>{summary(pair.point.input, tr) || '—'}</blockquote>
+              <BranchTurns
+                key={child.id}
+                parent={parent}
+                child={child}
+                rows={pair.rows}
+                start={pair.point.ordinal}
+                close={close}
+                go={go}
+              />
               <button
                 className="btn sm"
                 onClick={() => {
