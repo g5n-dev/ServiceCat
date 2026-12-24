@@ -6,6 +6,8 @@ export function simCapture(config: Interruption) {
   let gate = new SpeechGate(config)
   let frames: Buffer[] = []
   let started = false
+  let writer: ((frame: Buffer) => void) | undefined
+  let forwarded = 0
   let received = 0
   let lastFrame = performance.now(),
     credit = 2000
@@ -18,10 +20,26 @@ export function simCapture(config: Interruption) {
     gate = new SpeechGate(config)
     started = false
     frames = []
+    writer = undefined
+    forwarded = 0
+  }
+  // Switch one live segment from buffered WAV collection to a single
+  // ordered writer, including the quiet prefix and the onset frames.
+  function forward(write: (frame: Buffer) => void) {
+    if (!started || writer) throw Error('No unclaimed capture')
+    writer = write
+    const prefix = frames
+    frames = []
+    forwarded = prefix.length
+    for (const frame of prefix) {
+      if (writer !== write) break
+      write(frame)
+    }
   }
   function accept(data: Buffer, now: number) {
     credit = Math.min(2000, credit + now - lastFrame) - 20
-    if (data.length !== 640 || credit < 0 || frames.length >= 1100) throw Error('Bad capture frame')
+    if (data.length !== 640 || credit < 0 || forwarded + frames.length >= 1100)
+      throw Error('Bad capture frame')
     lastFrame = now
     ++received
     let energy = 0
@@ -35,6 +53,15 @@ export function simCapture(config: Interruption) {
       return
     }
     const step = gate.sample(rms, received * 20)
+    if (writer) {
+      forwarded++
+      writer(data)
+      if (step !== 'submit' || !started) return
+      writer = undefined
+      forwarded = 0
+      started = false
+      return 'streamed'
+    }
     frames.push(data)
     if (step === 'start') {
       started = true
@@ -48,5 +75,5 @@ export function simCapture(config: Interruption) {
     started = false
     return wav
   }
-  return { accept, reset, live: () => performance.now() - lastFrame < 10000, count: () => received }
+  return { accept, reset, forward, live: () => performance.now() - lastFrame < 10000, count: () => received }
 }
