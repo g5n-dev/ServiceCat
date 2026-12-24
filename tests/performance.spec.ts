@@ -99,10 +99,17 @@ test('性能趋势窄屏英文无溢出，失败可恢复，未采样时不显�
   status = 'ok'
   await panel.getByRole('button', { name: '重试' }).click()
   await expect(panel).toContainText('OTel 导出异常')
+  mock.exporter = 'overloaded'
+  mock.traceLoss = { stages: 1360, roots: 3, failed: 8 }
+  await page.reload()
+  await expect(panel).toContainText('OTel 队列过载')
+  await expect(panel).toContainText('排队丢弃阶段跨度 1,360')
   await page.getByRole('button', { name: '外观与语言' }).click()
   await page.getByRole('radio', { name: 'English', exact: true }).check()
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 320, height: 700 })
+  await expect(panel).toContainText('Root spans dropped 3')
+  await expect(panel).toContainText('Spans in failed exports 8')
   await panel.getByLabel('Performance metric').selectOption('cpuPct')
   await expect(panel.getByRole('slider')).toHaveAttribute('aria-valuetext', /103%/)
   await panel.locator('summary').click()

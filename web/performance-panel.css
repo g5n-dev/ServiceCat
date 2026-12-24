@@ -33,6 +33,7 @@
 .pf-reading button {
   color: var(--accent);
 }
+.pf-head [data-status='overloaded'],
 .pf-head [data-status='error'] {
   color: var(--orange);
 }

@@ -386,11 +386,19 @@ function Nearby({ sample, state, go, close }: { sample: Sample; close: () => voi
   )
 }
 
+const exportState = {
+  off: '仅本地采样',
+  active: 'OTel 已启用',
+  error: 'OTel 导出异常',
+  overloaded: 'OTel 队列过载',
+} as const
+
 export function PerformancePanel({ state, go }: Props) {
   const tr = useT()
   const { report, failed, reload } = useSamples()
   const [cursor, change] = useVisitState<Cursor>('performance.cursor', { minutes: 0 })
   const [period, open] = useState<Sample>()
+  const loss = report?.traceLoss
   return (
     <section className="panel pf-panel" aria-label={tr('实时性能')}>
       <div className="pf-head">
@@ -399,16 +407,20 @@ export function PerformancePanel({ state, go }: Props) {
         {report && (
           <small>
             {number(report.intervalMs / 1000)} s ·{' '}
-            <span data-status={report.exporter}>
-              {tr(
-                report.exporter === 'off'
-                  ? '仅本地采样'
-                  : report.exporter === 'active'
-                    ? 'OTel 已启用'
-                    : 'OTel 导出异常',
-              )}
-            </span>
+            <span data-status={report.exporter}>{tr(exportState[report.exporter])}</span>
             {report.exporter !== 'off' && ' · ' + number(report.traceRatio * 100) + '%'}
+            {loss && loss.stages + loss.roots + loss.failed > 0 && (
+              <span>
+                {' · '}
+                {tr('进程累计')}
+                {' · '}
+                {tr('排队丢弃阶段跨度')} {number(loss.stages)}
+                {' · '}
+                {tr('丢弃根跨度')} {number(loss.roots)}
+                {' · '}
+                {tr('导出失败跨度')} {number(loss.failed)}
+              </span>
+            )}
           </small>
         )}
       </div>

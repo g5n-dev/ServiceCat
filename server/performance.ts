@@ -8,6 +8,7 @@ export type Traffic = Pick<
 export type Exporter = {
   ratio: number
   status(): PerformanceReport['exporter']
+  traceLoss?(): PerformanceReport['traceLoss']
   duration(phase: Phase, value: number, time: number, trace?: string): void
   interval(point: PerformanceSample): void
   shutdown(): Promise<void>
@@ -60,12 +61,15 @@ export function createSampler(
   // sampling timer, or a committed-event listener. Transport errors reported
   // by the SDK itself are transient and do not trip this synchronous guard.
   let fault = false
-  function status(): PerformanceReport['exporter'] {
-    if (fault) return 'error'
+  function status(includeProcess: boolean): Pick<PerformanceReport, 'exporter' | 'traceLoss'> {
+    if (fault) return { exporter: 'error' }
     try {
-      return exporter?.status() ?? 'off'
+      const state = exporter?.status() ?? 'off'
+      // The shared queue reflects traffic from every workspace.
+      if (platform && includeProcess) return { exporter: state, traceLoss: exporter?.traceLoss?.() }
+      return { exporter: state === 'overloaded' ? 'active' : state }
     } catch {
-      return 'error'
+      return { exporter: 'error' }
     }
   }
   function duration(phase: Phase, value: unknown, e?: EventRecord, end = e?.time) {
@@ -190,7 +194,7 @@ export function createSampler(
       return {
         intervalMs,
         traceRatio: exporter?.ratio ?? 0,
-        exporter: status(),
+        ...status(includeProcess),
         samples: includeProcess ? samples.slice() : samples.map(({ process: _, ...sample }) => sample),
       }
     },

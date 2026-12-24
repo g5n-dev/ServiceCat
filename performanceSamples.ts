@@ -37,7 +37,9 @@ export type PerformanceSample = {
 export type PerformanceReport = {
   intervalMs: number
   traceRatio: number
-  exporter: 'off' | 'active' | 'error'
+  exporter: 'off' | 'active' | 'error' | 'overloaded'
+  // Cumulative service counters, never scoped to a single workspace.
+  traceLoss?: { stages: number; roots: number; failed: number }
   samples: PerformanceSample[]
 }
 

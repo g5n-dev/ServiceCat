@@ -1,4 +1,4 @@
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
@@ -83,26 +83,48 @@ test('工作区性能接口按周期采集业务事件，坐席和客户无权�
   const restricted: PerformanceReport = await operator.call('/performance')
   assert.ok(restricted.samples.every((s) => !s.process))
 })
+async function collector(t: TestContext, traceStatus = 200) {
+  const posts: { url: string; body: string }[] = []
+  const server = createServer(async (req, res) => {
+    const chunks: Buffer[] = []
+    for await (const data of req) chunks.push(data)
+    posts.push({ url: req.url!, body: Buffer.concat(chunks).toString() })
+    if (req.url === '/v1/traces') res.statusCode = traceStatus
+    res.setHeader('content-type', 'application/json')
+    res.end('{}')
+  }).listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
+  const url = 'http://127.0.0.1:' + address.port
+  type WireSpan = {
+    name: string
+    traceId: string
+    spanId: string
+    parentSpanId?: string
+    startTimeUnixNano: string
+    endTimeUnixNano: string
+  }
+  const spans = (): WireSpan[] =>
+    posts
+      .filter((p) => p.url === '/v1/traces')
+      .flatMap((p) =>
+        JSON.parse(p.body).resourceSpans.flatMap((x: { scopeSpans: { spans: WireSpan[] }[] }) =>
+          x.scopeSpans.flatMap((sc) => sc.spans),
+        ),
+      )
+  return { url, posts, spans }
+}
+
 test(
   '真实 OTLP HTTP 周期导出指标与同链路阶段，敏感字段不外发，采样率零时不导出链路',
   { timeout: 14000 },
   async (t) => {
-    const posts: { url: string; body: string }[] = []
-    const server = createServer(async (req, res) => {
-      const chunks: Buffer[] = []
-      for await (const data of req) chunks.push(data)
-      posts.push({ url: req.url!, body: Buffer.concat(chunks).toString() })
-      res.setHeader('content-type', 'application/json')
-      res.end('{}')
-    }).listen(0, '127.0.0.1')
-    await once(server, 'listening')
-    t.after(() => {
-      server.closeAllConnections()
-      server.close()
-    })
-    const address = server.address()
-    assert.ok(address && typeof address !== 'string')
-    const url = 'http://127.0.0.1:' + address.port
+    const { url, posts, spans: readSpans } = await collector(t)
     assert.throws(() => createOtel('http://example.com', 1000, 1))
     assert.throws(() => createOtel(url, 1000, 1.5))
     for (const ratio of [1, 0]) {
@@ -143,21 +165,7 @@ test(
       )
       assert.match(all, /servicecat.stage.duration/)
       assert.match(all, /servicecat.voice.transfer/)
-      type WireSpan = {
-        name: string
-        traceId: string
-        spanId: string
-        parentSpanId?: string
-        startTimeUnixNano: string
-        endTimeUnixNano: string
-      }
-      const spans: WireSpan[] = posts
-        .filter((p) => p.url === '/v1/traces')
-        .flatMap((p) =>
-          JSON.parse(p.body).resourceSpans.flatMap((x: { scopeSpans: { spans: WireSpan[] }[] }) =>
-            x.scopeSpans.flatMap((sc) => sc.spans),
-          ),
-        )
+      const spans = readSpans()
       if (!ratio) assert.equal(spans.length, 0)
       else {
         assert.ok(spans.some((s) => s.name === 'servicecat.tvoice'))
@@ -180,6 +188,59 @@ test(
     }
   },
 )
+
+test('OTLP 突发时优先保留轮次，采样不丢计数，共享队列损失仅平台管理员可见', async (t) => {
+  const { url, posts, spans } = await collector(t)
+  for (const turns of [200, 2000]) {
+    posts.length = 0
+    const exporter = createOtel(url, 1000, 1)
+    const platform = createSampler(true, traffic, exporter)
+    const tenant = createSampler(false, traffic, exporter)
+    try {
+      const time = Date.now() - 16000
+      tenant.committed(
+        Array.from({ length: 2000 }, (_, i) => ({
+          ...event('execution.completed', { durationMs: 1 }),
+          time,
+          traceId: 'turn-' + Math.floor((i * turns) / 2000),
+        })),
+        1,
+      )
+      tenant.sample()
+      assert.equal(tenant.read().samples[0].values.tool?.count, 2000)
+      for (const restricted of [tenant.read(true), platform.read()]) {
+        assert.equal('traceLoss' in restricted, false)
+        assert.equal(restricted.exporter, 'active')
+      }
+      const admin = platform.read(true)
+      assert.equal(admin.exporter, 'overloaded')
+      assert.ok(admin.traceLoss)
+      assert.ok(admin.traceLoss.stages > 0)
+      assert.equal(admin.traceLoss.roots > 0, turns > 512)
+    } finally {
+      tenant.close()
+      platform.close()
+      await exporter.shutdown()
+    }
+    const loss = exporter.traceLoss?.()
+    assert.ok(loss)
+    const sent = spans()
+    const roots = sent.filter((s) => s.name === 'servicecat.turn')
+    assert.equal(roots.length + loss.roots, turns)
+    assert.equal(sent.length - roots.length + loss.stages, 2000)
+    assert.equal(loss.failed, 0)
+    assert.ok(posts.some((p) => p.url === '/v1/metrics' && p.body.includes('servicecat.trace.losses')))
+  }
+})
+
+test('OTLP 接收器拒绝已出队的跨度，按失败批次中的跨度计数', async (t) => {
+  const { url } = await collector(t, 400)
+  const exporter = createOtel(url, 1000, 1)
+  exporter.duration('asr', 1, Date.now(), 'turn')
+  await exporter.shutdown()
+  assert.equal(exporter.status(), 'error')
+  assert.deepEqual(exporter.traceLoss?.(), { stages: 0, roots: 0, failed: 2 })
+})
 
 test('导出器异常不影响会话提交、本地采样和后续读取', () => {
   const fail = (): never => {
