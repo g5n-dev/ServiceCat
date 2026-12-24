@@ -86,6 +86,18 @@ async def capture(ws):
         await terminate(proc)
 
 
+class Clip(asyncio.StreamReader):
+    # Suspend only the playback process. Capture and call control stay live.
+    player = None
+    paused = False
+
+    def pause(self, value):
+        self.paused = value
+        if self.player and self.player.returncode is None:
+            with contextlib.suppress(ProcessLookupError):
+                self.player.send_signal(signal.SIGSTOP if value else signal.SIGCONT)
+
+
 async def play(ws, msg, chunks):
     # Decode only inline audio via stdin. Both directions stay open during playback.
     rd, wr = os.pipe()
@@ -95,6 +107,9 @@ async def play(ws, msg, chunks):
             "--period-time=20000", stdin=rd,
         )
         try:
+            chunks.player = player
+            if chunks.paused:
+                chunks.pause(True)
             decoder = await asyncio.create_subprocess_exec(
                 "ffmpeg", "-loglevel", "error", "-protocol_whitelist", "pipe",
                 "-format_whitelist", "mp3,wav,ogg,matroska,webm,aac,flac",
@@ -128,7 +143,7 @@ async def bridge(ws, modem, allowed):
         raise ValueError("unsupported protocol")
     state = "idle"
     call = None
-    recording = playback = chunks = clip = None
+    recording = playback = chunks = clip = current = None
     missing_since = None
 
     async def halt(task):
@@ -138,10 +153,10 @@ async def bridge(ws, modem, allowed):
                 await task
 
     async def ended():
-        nonlocal state, call, recording, playback, chunks
+        nonlocal state, call, recording, playback, chunks, current
         await halt(recording)
         await halt(playback)
-        recording = playback = chunks = None
+        recording = playback = chunks = current = None
         await ws.send(json.dumps({"type": "ended", "callId": call}))
         state, call = "idle", None
 
@@ -213,17 +228,20 @@ async def bridge(ws, modem, allowed):
                 elif action == "play" and recording and (not playback or playback.done()):
                     received = 0
                     clip = msg["clipId"]
-                    chunks = asyncio.StreamReader()
+                    current = chunks = Clip()
                     playback = tasks.create_task(play(ws, msg, chunks))
                 elif action == "playEnd" and chunks is not None and msg["clipId"] == clip:
                     if not received or received != msg["bytes"]:
                         raise ValueError("truncated audio")
                     chunks.feed_eof()
                     chunks = None
+                elif action in ("hold", "resume"):
+                    if msg["clipId"] == clip and current:
+                        current.pause(action == "hold")
                 elif action == "stop":
                     if msg["clipId"] == clip:
                         await halt(playback)
-                        playback = chunks = None
+                        playback = chunks = current = None
                 else:
                     raise ValueError("unexpected message")
     finally:
@@ -261,6 +279,7 @@ async def main():
                 async with Direct(url, compression=None, max_size=16384, ping_interval=5,
                                   ping_timeout=8, close_timeout=2,
                                   additional_headers={"Authorization": "Bearer " + token}) as ws:
+                    await ws.send('{"type":"capabilities","pause":true}')
                     await bridge(ws, modem, allowed)
         except Exception as error:
             # Exception details can contain bearer headers or numbers.

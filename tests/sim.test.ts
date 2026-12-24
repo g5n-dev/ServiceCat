@@ -55,6 +55,7 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   // Opaque transport bytes. No modem, provider or phone network used.
   const response = Buffer.alloc(17000)
   const speech: string[] = []
+  let transcript = '查询订单 SC20260519 的物流'
   let abortTTS!: () => void, releaseTTS!: () => void
   const canceled = new Promise<void>((resolve) => {
     abortTTS = resolve
@@ -69,7 +70,7 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
     if (req.url === '/v1/audio/transcriptions') {
       assert.ok(body.includes('RIFF'))
       res.setHeader('content-type', 'application/json')
-      res.end(JSON.stringify({ text: '查询订单 SC20260519 的物流' }))
+      res.end(JSON.stringify({ text: transcript }))
     } else {
       assert.equal(req.url, '/v1/audio/speech')
       speech.push(JSON.parse(body.toString()).input)
@@ -160,6 +161,7 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   await once(connect(tokenOther, undefined, 'support'), 'error')
   const socket = connect(token)
   const read = reader(socket)
+  socket.on('open', () => socket.send(JSON.stringify({ type: 'capabilities', pause: true })))
   assert.equal((await read()).type, 'ready')
   await once(connect(token), 'error')
   await api('/sim/phone', dial, 409)
@@ -220,9 +222,15 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   assert.equal(speech[0], session.messages.at(-1)?.text)
   assert.ok(service.store.state.events.some((e) => e.type === 'sim.downlink'))
   assert.equal(typeof session.messages[0].caseInfo?.simDownlinkMs, 'number')
+  transcript = '嗯嗯'
+  uplink()
+  assert.equal((await read()).type, 'hold')
+  assert.equal((await read()).type, 'resume')
+  transcript = '重新查询物流'
   await api('/sessions/' + sessionId + '/takeover', {})
   await api('/sessions/' + sessionId + '/messages', { role: 'user', text: '网页测试' }, 400)
   uplink()
+  assert.equal((await read()).type, 'hold')
   assert.equal((await read()).type, 'stop')
   await canceled
   await api('/sessions/' + sessionId + '/messages', { text: '坐席回复' })
@@ -274,6 +282,20 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   for (let i = 0; i < 10; i++) if ((await api('/sim')).devices[0].status === 'offline') break
   assert.equal(service.store.getSession(incomingId)?.status, 'ended')
   assert.equal(service.store.listeners.size, 0)
+  const offlineStatus = (await api('/sim')).devices[0]
+  assert.equal(offlineStatus.disconnectReason, 'disconnect')
+  assert.ok(offlineStatus.lastSeenAt <= offlineStatus.disconnectedAt)
+  assert.equal(offlineStatus.lastSessionId, incomingId)
+  const reconnected = connect(token)
+  const next = reader(reconnected)
+  assert.equal((await next()).type, 'ready')
+  const recovered = (await api('/sim')).devices[0]
+  assert.equal(recovered.status, 'idle')
+  assert.equal(recovered.sessionId, undefined)
+  assert.equal(recovered.callId, undefined)
+  assert.equal(recovered.lastSessionId, incomingId)
+  await api('/sim/phone', { action: 'hangup', callId: incoming.callId }, 409)
+  reconnected.terminate()
   assert.ok(!JSON.stringify(service.store.state.events).includes(number))
   await assert.rejects(
     streamSpeech(service.gateway.resolve('tts'), 'oversize', AbortSignal.timeout(1500), () =>

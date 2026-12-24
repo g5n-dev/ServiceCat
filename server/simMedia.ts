@@ -20,11 +20,12 @@ type Media = {
   gateway: ReturnType<typeof createGateway>
   socket: WebSocket
   schedule: ReturnType<typeof voiceQueue>
+  canPause: boolean
   fail: () => void
 }
 type Clip = { audio?: RealtimeReply; text: string; turnId?: string; endpoint?: number }
 
-export function simMedia({ d, session, store, runtime, gateway, socket, schedule, fail }: Media) {
+export function simMedia({ d, session, store, runtime, gateway, socket, schedule, canPause, fail }: Media) {
   const connection = new AbortController()
   const { signal } = connection
   const gate = new SpeechGate(store.state.interruption)
@@ -33,6 +34,19 @@ export function simMedia({ d, session, store, runtime, gateway, socket, schedule
   let playing:
     { id: string; turnId?: string; abort: AbortController; deadline: number; finished: boolean } | undefined
   let nextMessage = 0
+  let recognition = new AbortController()
+  let held: string | undefined
+  function hold(speechId: string) {
+    if (!canPause) return
+    if (!held && playing) send({ type: 'hold', clipId: playing.id })
+    held = speechId
+  }
+  function resume(speechId: string) {
+    if (held !== speechId) return
+    held = undefined
+    if (playing) send({ type: 'resume', clipId: playing.id })
+    else void pump()
+  }
   function event(name: string, data: Record<string, unknown>) {
     store.emit(name, session.id, data)
     store.save()
@@ -56,7 +70,7 @@ export function simMedia({ d, session, store, runtime, gateway, socket, schedule
     socket.send(JSON.stringify({ ...data, callId: d.callId }))
   }
   async function pump() {
-    if (playing || signal.aborted) return
+    if (playing || held || signal.aborted) return
     const item = queue.shift()
     if (!item) return
     const clipId = randomUUID()
@@ -70,7 +84,10 @@ export function simMedia({ d, session, store, runtime, gateway, socket, schedule
       async function write(data: Uint8Array, mime: string, deadline: AbortSignal) {
         deadline.throwIfAborted()
         writing = true
-        if (first) send({ type: 'play', clipId, mime })
+        if (first) {
+          send({ type: 'play', clipId, mime })
+          if (held) send({ type: 'hold', clipId })
+        }
         for (let offset = 0; offset < data.length; offset += 16384) {
           const chunk = data.subarray(offset, offset + 16384)
           // Await one network write before pulling another block from the provider.
@@ -129,6 +146,9 @@ export function simMedia({ d, session, store, runtime, gateway, socket, schedule
     }
   }
   function cancel() {
+    // The store coalesces notifications. A committed reply may still be waiting
+    // for its first callback when a newer utterance supersedes it.
+    while (nextMessage < session.messages.length && !session.messages[nextMessage].streaming) nextMessage++
     queue.length = 0
     if (!playing) return
     playing.abort.abort()
@@ -168,7 +188,12 @@ export function simMedia({ d, session, store, runtime, gateway, socket, schedule
     void pump()
   }
   store.listeners.add(watch)
-  async function recognize(wav: Buffer<ArrayBuffer>, speechId: string, endpoint: number) {
+  async function recognize(
+    wav: Buffer<ArrayBuffer>,
+    speechId: string,
+    endpoint: number,
+    signal: AbortSignal,
+  ) {
     const choice = await arbitrate({
       device: d,
       state: store.state,
@@ -198,7 +223,8 @@ export function simMedia({ d, session, store, runtime, gateway, socket, schedule
       },
     })
     const { text } = choice
-    if (!text || signal.aborted) return
+    if (signal.aborted || !['active', 'human'].includes(session.status)) return
+    if (!text) return resume(speechId)
     const human = session.status === 'human'
     const engine = human ? 'cascade' : choice.engine
     event('voice.arbitrated', {
@@ -221,6 +247,7 @@ export function simMedia({ d, session, store, runtime, gateway, socket, schedule
     }
     const decision = speechDecision(store.state, session.agentId, text, false)
     if (decision.mode !== 'off' && decision.kind !== 'backchannel') cancel()
+    resume(speechId)
     endpoints.set(speechId, endpoint)
     if (endpoints.size > 8) endpoints.delete(endpoints.keys().next().value!)
     if (human || choice.engine === 'realtime') {
@@ -295,7 +322,12 @@ export function simMedia({ d, session, store, runtime, gateway, socket, schedule
     if (step === 'start') {
       started = randomUUID()
       event('audio.speech.started', { speechId: started, engine: 'sim' })
-      if (speechDecision(store.state, session.agentId, '', true).mode === 'immediate') {
+      const mode = speechDecision(store.state, session.agentId, '', true).mode
+      if (mode === 'semantic') hold(started)
+      if (mode === 'immediate') {
+        held = undefined
+        recognition.abort()
+        recognition = new AbortController()
         cancel()
         if (session.pendingReply) runtime.interrupt(session.id)
       }
@@ -308,11 +340,13 @@ export function simMedia({ d, session, store, runtime, gateway, socket, schedule
     frames.forEach((chunk, i) => chunk.copy(wav, 44 + i * 640))
     started = undefined
     frames = []
+    const current = AbortSignal.any([signal, recognition.signal])
     pending++
     chain = chain
-      .then(() => recognize(wav, id, now))
+      .then(() => recognize(wav, id, now, current))
       .catch(() => {
-        failure(d.engine === 'realtime' && session.status !== 'human' ? 'realtime' : 'asr', id)
+        if (!current.aborted)
+          failure(d.engine === 'realtime' && session.status !== 'human' ? 'realtime' : 'asr', id)
       })
       .finally(() => {
         pending--

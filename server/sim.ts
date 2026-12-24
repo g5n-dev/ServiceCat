@@ -37,6 +37,7 @@ const command = z.union([
   z.strictObject({ action: z.enum(['answer', 'hangup']), callId: z.uuid() }),
 ])
 const report = z.union([
+  z.strictObject({ type: z.literal('capabilities'), pause: z.boolean() }),
   z.strictObject({ type: z.literal('ring') }),
   z.strictObject({ type: z.enum(['connected', 'ended']), callId: z.uuid() }),
   z.strictObject({ type: z.literal('played'), callId: z.uuid(), clipId: z.uuid() }),
@@ -242,6 +243,7 @@ export function createSim(
       const d = peer.device
       function reset(status: 'idle' | 'offline') {
         d.status = status
+        if (d.sessionId) d.lastSessionId = d.sessionId
         delete d.sessionId
         delete d.callId
         delete d.startedAt
@@ -249,10 +251,12 @@ export function createSim(
         peer!.deadline = undefined
       }
       reset('idle')
+      let canPause = false
       let lastPong = Date.now()
+      d.lastSeenAt = lastPong
       let nextPing = lastPong + 5000
       socket.on('pong', () => {
-        lastPong = Date.now()
+        if (peer.socket === socket) d.lastSeenAt = lastPong = Date.now()
       })
       const timer = setInterval(() => {
         const now = Date.now()
@@ -270,6 +274,8 @@ export function createSim(
       function end(reason: string) {
         if (peer!.socket !== socket) return
         clearInterval(timer)
+        d.disconnectedAt = Date.now()
+        d.disconnectReason = reason
         delete peer!.end
         delete peer!.socket
         socket.terminate()
@@ -287,6 +293,7 @@ export function createSim(
       socket.on('message', (raw, binary) => {
         if (peer.socket !== socket) return
         try {
+          d.lastSeenAt = Date.now()
           // Frames already in flight while hanging up belong to the old call.
           if (binary) {
             if (d.status === 'ending') return
@@ -294,6 +301,10 @@ export function createSim(
             return peer.media.frame(raw)
           }
           const msg = report.parse(JSON.parse(String(raw)))
+          if (msg.type === 'capabilities') {
+            canPause = msg.pause
+            return
+          }
           if (msg.type === 'ring') {
             if (d.status !== 'idle') return end('protocol')
             d.status = 'ringing'
@@ -326,6 +337,7 @@ export function createSim(
             gateway,
             socket,
             schedule,
+            canPause,
             fail: () => hangup(peer, 'media'),
           })
           store.emit('sim.connected', session.id, { deviceId: d.id, callId: d.callId })

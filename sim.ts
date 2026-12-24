@@ -14,6 +14,10 @@ export type SimDevice = {
   callId?: string
   sessionId?: string
   startedAt?: number
+  lastSeenAt?: number
+  disconnectedAt?: number
+  disconnectReason?: string
+  lastSessionId?: string
   rxBytes: number
   txBytes: number
 }

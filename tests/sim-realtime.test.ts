@@ -22,6 +22,7 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
   const dataDir = mkdtempSync(join(tmpdir(), 'sc-sim-realtime-'))
   const token = randomUUID(),
     skillToken = randomUUID(),
+    fallbackToken = randomUUID(),
     key = randomUUID()
   let utterance = '你好',
     transcriptions = 0,
@@ -56,14 +57,21 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
       if (packet.type === 'conversation.item.create') previous.push(packet.item.content[0].text)
       if (packet.type !== 'response.create') return
       onSubmit()
-      if (utterance === '喂') return
+      if (utterance === '喂' || utterance === 'waiting') return
+      if (utterance === '早上好') {
+        peer.send(JSON.stringify({ type: 'error' }))
+        return
+      }
       if (utterance.includes('订单')) {
         peer.once('close', closeLosing)
         return
       }
       answers++
       for (const event of [
-        { type: 'conversation.item.input_audio_transcription.completed', transcript: utterance },
+        {
+          type: 'conversation.item.input_audio_transcription.completed',
+          transcript: utterance === 'hello' ? '改订单' : utterance,
+        },
         { type: 'response.output_audio.delta', delta: 'AAAAAA==' },
         { type: 'response.output_audio_transcript.done', transcript: '你好，请问有什么需要？' },
         { type: 'response.done', response: { status: 'completed' } },
@@ -73,6 +81,14 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
   })
   const opts = {
     SERVICECAT_SIM_DEVICES: JSON.stringify([
+      {
+        tenant: 'default',
+        id: 'c',
+        token: fallbackToken,
+        agentId: 'mia',
+        autoAnswer: true,
+        engine: 'parallel',
+      },
       { tenant: 'default', id: 'a', token, agentId: 'mia', autoAnswer: true, engine: 'realtime' },
       {
         tenant: 'default',
@@ -133,12 +149,16 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
     socket.send(JSON.stringify({ type: 'connected', callId }))
     assert.equal((await read()).type, 'stream')
     const session = state.sessions[0]
-    async function turn(text: string, mime: string) {
+    function upload(text: string) {
       utterance = text
       submitted = new Promise<void>((resolve) => {
         onSubmit = resolve
       })
       for (let i = 0; i < 30; i++) socket.send(Buffer.alloc(640, i < 4 ? 17 : 0))
+      return submitted
+    }
+    async function turn(text: string, mime: string) {
+      upload(text)
       const start = await read()
       assert.equal(start.type, 'play')
       assert.equal(start.mime, mime)
@@ -154,13 +174,20 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
       assert.deepEqual(end, { type: 'playEnd', bytes: bytes.length, clipId: start.clipId, callId })
       socket.send(JSON.stringify({ type: 'played', clipId: end.clipId, callId }))
     }
-    return { turn, session, socket }
+    return { turn, upload, session, socket }
   }
   const a = await connect('a', token)
   await a.turn('你好', 'audio/wav')
+  state.interruption.mode = 'immediate'
+  await a.upload('waiting')
   await a.turn('在吗', 'audio/wav')
+  state.interruption.mode = 'semantic'
+  assert.equal(
+    state.events.some((e) => e.type === 'voice.failed'),
+    false,
+  )
   assert.equal(a.session.messages.length, 4)
-  assert.deepEqual(previous, ['你好', '你好，请问有什么需要？'])
+  assert.deepEqual(previous, ['你好', '你好，请问有什么需要？', '你好', '你好，请问有什么需要？'])
   assert.equal(transcriptions, 0)
   assert.equal(syntheses, 0)
   a.socket.terminate()
@@ -198,4 +225,16 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
   const decisions = state.events.filter((e) => e.type === 'voice.arbitrated').map((e) => e.data.reason)
   assert.deepEqual(decisions, ['configured', 'configured', 'greeting', 'timeout', 'policy', 'policy'])
   b.socket.terminate()
+  const c = await connect('c', fallbackToken)
+  await c.turn('早上好', 'audio/mpeg')
+  await c.turn('hello', 'audio/mpeg')
+  const fallback = state.events.filter((e) => e.sessionId === c.session.id && e.type === 'voice.arbitrated')
+  assert.deepEqual(
+    fallback.map((e) => e.data.reason),
+    ['unavailable', 'disagreement'],
+  )
+  assert.ok(fallback.every((e) => e.data.engine === 'cascade'))
+  assert.equal(c.session.messages.length, 4)
+  assert.equal(state.tasks.filter((t) => t.sessionId === c.session.id).length, 0)
+  c.socket.terminate()
 })
