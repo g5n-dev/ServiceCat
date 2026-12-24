@@ -85,5 +85,5 @@ export function pauseCopies() {
     }
     return cursor ? kept + text.slice(cursor) : text
   }
-  return { add, remove, filter }
+  return { add, remove, filter, unrestricted: () => documents.size === 0 }
 }

@@ -24,7 +24,7 @@ import {
 import type { Ontology, OntologyNode } from '../ontology.ts'
 import { evidenceDecisions, reviewConflict, type Decision, type Exception } from './evidenceDecisions.ts'
 import { matchesScope, uncovered } from './evidenceScope.ts'
-import { reviewRevision } from './ontology.ts'
+import { reviewRevision } from './knowledgeRevision.ts'
 import { splitEvidenceTags } from '../evidenceTags.ts'
 import type { evidenceOrigins } from './evidenceOrigins.ts'
 import { explainReview } from './evidenceTrace.ts'

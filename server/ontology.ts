@@ -15,27 +15,9 @@ import {
 import type { State } from '../shared.ts'
 import { check } from './config.ts'
 
-// This is the wire fingerprint used by existing evidence decisions. Keep
-// field order and null slots stable for pre-versioned documents.
-export function reviewRevision(node: OntologyNode) {
-  return createHash('sha256')
-    .update(
-      JSON.stringify([node.id, node.type, node.source, node.name, node.ref, node.revision, node.description]),
-    )
-    .digest('hex')
-}
+import type { SourceDocument } from './knowledgeRevision.ts'
+export { reviewRevision, type SourceDocument } from './knowledgeRevision.ts'
 
-export type SourceDocument = {
-  evidenceRevision?: string
-  liveRevision?: string
-  id: string
-  ref: string
-  name: string
-  source: 'platform' | 'tenant'
-  category?: string
-  keywords: string[]
-  status: 'published' | 'modified' | 'draft'
-}
 type Catalog = (limit: number) => SourceDocument[]
 const random = () => randomBytes(16).toString('hex')
 const hash = (...key: string[]) => createHash('sha256').update(JSON.stringify(key)).digest('hex').slice(0, 32)

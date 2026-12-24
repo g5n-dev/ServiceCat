@@ -103,6 +103,26 @@ export function sources(root: string) {
 // Media primitives are reusable without loading transports, providers or persistence.
 // Keep contracts type-only, including the negotiated reply type used by playback.
 const runtimeImports = new Map([
+  ['server/knowledgeIndex.ts', ['server/knowledgeCopies.ts', 'server/knowledgeQuery.ts']],
+  [
+    'server/knowledgeLibrary.ts',
+    [
+      'node:crypto',
+      'node:fs',
+      'node:path',
+      'node:sqlite',
+      'server/check.ts',
+      'server/knowledgeIndex.ts',
+      'server/knowledgeRevision.ts',
+    ],
+  ],
+  ['server/knowledgeRevision.ts', ['node:crypto']],
+  ['server/taskState.ts', []],
+  ['server/turnContext.ts', ['server/intentOrder.ts']],
+  ['server/turnVoice.ts', []],
+  ['server/realtimeStream.ts', []],
+  ['server/realtimeInput.ts', []],
+  ['server/simResponse.ts', ['node:crypto']],
   ['server/turnHarness.ts', ['server/turnPrefetch.ts', 'server/turnTrace.ts']],
   ['server/turnTrace.ts', []],
   ['server/voiceRouting.ts', []],

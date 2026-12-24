@@ -1,3 +1,5 @@
+import { check } from './check.ts'
+export { check } from './check.ts'
 import { routeResult, validSequence } from '../routing.ts'
 import { guardDiscovery, retainedDiscoveryAssets } from './intentDiscovery.ts'
 import { additionalBadCases, type BadCase } from '../badcases.ts'
@@ -139,9 +141,6 @@ const schemas = {
 // Avatars have their own update path. Phrases are managed by the prompt
 // editor. Compare only the fields the ordinary agent form replaces.
 const agentForm = schemas.agents.omit({ avatar: true })
-export function check(valid: unknown, message: string): asserts valid {
-  if (!valid) throw new Error(message)
-}
 function known(state: State, key: 'agents' | 'models' | 'flows' | 'capabilities', id: string) {
   return state[key].some((it) => it.id === id)
 }

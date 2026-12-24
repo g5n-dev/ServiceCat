@@ -77,3 +77,21 @@ test('轮次编排、路由记录、采集、播放和流控 SDK 不可加载网
   assert.equal(result.violations.length, 8)
   assert.ok(result.violations.every((v) => v.includes('unexpected runtime dependency')))
 })
+
+test('知识、轮次状态和增量流的核心模块不能绕过适配器直接加载 IO', async () => {
+  const result = await audit(
+    new Map([
+      ['server/knowledgeIndex.ts', "import 'node:sqlite'"],
+      ['server/knowledgeLibrary.ts', "import 'node:sqlite'; import 'express'"],
+      ['server/knowledgeRevision.ts', "import 'node:crypto'; import 'express'"],
+      ['server/taskState.ts', "import 'node:fs'"],
+      ['server/turnContext.ts', "import 'node:fs'"],
+      ['server/turnVoice.ts', "import 'ws'"],
+      ['server/realtimeStream.ts', "import('ws')"],
+      ['server/realtimeInput.ts', "import 'ws'"],
+      ['server/simResponse.ts', "import 'node:crypto'; import 'node:sqlite'"],
+    ]),
+  )
+  assert.equal(result.violations.length, 9)
+  assert.ok(result.violations.every((v) => v.includes('unexpected runtime dependency')))
+})
