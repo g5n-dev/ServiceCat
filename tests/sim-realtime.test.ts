@@ -310,7 +310,7 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
   d.socket.terminate()
 })
 
-test('SIM · 直通 PCM24 必须协商双头，输入转写和回复完成前绝不泄露候选字节', { timeout: 15000 }, async (t) => {
+test('SIM · 关闭增量模式后，直通 PCM24 仍需协商双头，收齐转写及回复才交付', { timeout: 15000 }, async (t) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'sc-sim-direct-'))
   const token = randomUUID()
   const model = createServer()
@@ -343,6 +343,7 @@ test('SIM · 直通 PCM24 必须协商双头，输入转写和回复完成前绝
         token,
       },
     ]),
+    SERVICECAT_REALTIME_INCREMENTAL: '0',
     SERVICECAT_DASHSCOPE_REALTIME_KEY: randomUUID(),
     SERVICECAT_DASHSCOPE_REALTIME_URL: 'ws://' + host + '/?model=qwen3.5-omni',
   })) {

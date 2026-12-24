@@ -138,7 +138,9 @@ export function simPlayback({
       let bytes: number
       if (item.audio) {
         const reply = item.audio
-        if ('audio' in reply) {
+        if ('stream' in reply) {
+          bytes = await reply.stream.pump(abort.signal, (part) => write(part, reply.mime, abort.signal))
+        } else if ('audio' in reply) {
           bytes = reply.audio.length
           await write(reply.audio, reply.mime, abort.signal)
         } else {
@@ -163,15 +165,26 @@ export function simPlayback({
       if (!abort.signal.aborted) failed(writing || item.audio ? 'downlink' : 'tts', turnId)
     }
   }
-  function discard(localMs?: number) {
+  function release(item: Clip) {
+    if (item.audio && 'stream' in item.audio) item.audio.stream.cancel()
+  }
+  function clearQueue() {
+    for (const item of queue) release(item)
     queue.length = 0
+  }
+  function discard(localMs?: number) {
+    clearQueue()
     if (active) finish(active, true, localMs)
   }
   return {
+    // Leave room for up to 12,000 characters of committed text.
+    canQueuePhrase: () => !closed && queue.length < 5,
     enqueue(item: Clip) {
-      if (closed) return
-      if (queue.length >= 8 || (item.audio && queue.some((x) => x.audio)))
+      if (closed) return release(item)
+      if (queue.length >= 8 || (item.audio && queue.some((x) => x.audio))) {
+        release(item)
         return failed('downlink', item.turnId)
+      }
       queue.push(item)
       void pump()
     },
@@ -190,6 +203,14 @@ export function simPlayback({
       } else void pump()
     },
     discard,
+    // Late provider refusal can arrive while a phrase is still playing.
+    // Stop just that turn. Another turn may own the active device clip.
+    cancelTurn(turnId: string) {
+      for (let i = queue.length - 1; i >= 0; i--)
+        if (queue[i].turnId === turnId) release(queue.splice(i, 1)[0])
+      if (active?.turnId === turnId) finish(active, true)
+      void pump()
+    },
     interrupt(localMs?: number) {
       holds.clear()
       discard(localMs)
@@ -205,6 +226,7 @@ export function simPlayback({
       if (active) finish(active, true, stopMs)
       void pump()
     },
+    busy: () => !!active || queue.length > 0,
     current: (id: string) => active?.id === id,
     consumed(id: string, bytes: number) {
       if (!active || id !== active.id) return true
@@ -229,7 +251,7 @@ export function simPlayback({
       active?.abort.abort()
       active = undefined
       holds.clear()
-      queue.length = 0
+      clearQueue()
     },
   }
 }

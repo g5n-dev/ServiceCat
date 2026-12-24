@@ -1,12 +1,21 @@
 import { randomUUID } from 'node:crypto'
 import { WebSocket } from 'ws'
-import { appendPcm, pcm24Mime, pcmWave } from './pcm.ts'
+import { highWater, realtimeStream, type RealtimeReader } from './realtimeStream.ts'
+import type { RealtimeInput } from './realtimeInput.ts'
+import { appendPcm, pcm24Mime, pcmWave, pcmAppender } from './pcm.ts'
 
 export type RealtimeProvider = 'openai' | 'dashscope'
 type Exchange = { role: 'user' | 'assistant'; text: string }
 type Answer = { audio: Buffer; mime: string; text: string; transcript: string }
+export type LiveReply = {
+  stream: RealtimeReader
+  mime: typeof pcm24Mime
+  transcript: string
+  lateTranscript?: Promise<string>
+}
 export type RealtimeReply =
   | Answer
+  | LiveReply
   | {
       parts: readonly Buffer[]
       bytes: number
@@ -78,29 +87,29 @@ export function realtimeTurn(
   context?: Exchange[],
 ): Promise<Answer>
 export function realtimeTurn(
-  wav: Buffer,
+  wav: Buffer | RealtimeInput,
   signal: AbortSignal,
   provider: RealtimeProvider,
   context: Exchange[],
   pcm24: boolean,
   submittedContext?: (model: string, messages: number) => void,
+  incremental?: boolean | 'early',
 ): Promise<RealtimeReply>
 export async function realtimeTurn(
-  wav: Buffer,
+  wav: Buffer | RealtimeInput,
   signal: AbortSignal,
   provider: RealtimeProvider = 'openai',
   context: Exchange[] = [],
   pcm24 = false,
   submittedContext?: (model: string, messages: number) => void,
+  incremental: boolean | 'early' = false,
 ): Promise<RealtimeReply> {
   signal.throwIfAborted()
   const cfg = settings(provider)
   if (
     !cfg ||
-    wav.length <= 44 ||
-    wav.length % 2 ||
-    wav.length > 1024 * 1024 ||
-    wav.readUInt32LE(24) !== 16000
+    (Buffer.isBuffer(wav) &&
+      (wav.length <= 44 || wav.length % 2 || wav.length > 1024 * 1024 || wav.readUInt32LE(24) !== 16000))
   )
     throw Error('实时语音配置或输入无效')
   return new Promise((resolve, reject) => {
@@ -111,7 +120,9 @@ export async function realtimeTurn(
       perMessageDeflate: false,
       maxPayload: 1024 * 1024,
     })
-    let submitted = false,
+    let configured = false,
+      submitted = false,
+      transcriptionFailed = false,
       done = false,
       closed = false
     let text = '',
@@ -119,16 +130,39 @@ export async function realtimeTurn(
       bytes = 0,
       frames = 0
     const parts: Buffer[] = []
+    let live: ReturnType<typeof realtimeStream> | undefined
     const timeout = setTimeout(fail, 30000).unref()
-    function close() {
+    let late: ((text: string) => void) | undefined
+    let grace: NodeJS.Timeout | undefined
+    function close(cancel = false) {
+      if (closed) return
       closed = true
+      if (!Buffer.isBuffer(wav)) wav.close()
+      late?.(transcript)
+      clearTimeout(grace)
       clearTimeout(timeout)
       signal.removeEventListener('abort', fail)
-      ws.terminate()
+      if (cancel && submitted && !done && ws.readyState === WebSocket.OPEN) {
+        // Do not block local stop on the model. Keep the socket only for a
+        // bounded acknowledgement and ignore all remaining candidate data.
+        const deadline = setTimeout(() => ws.terminate(), 250).unref()
+        ws.once('close', () => clearTimeout(deadline))
+        ws.on('message', (raw) => {
+          try {
+            const type = JSON.parse(String(raw)).type
+            if (type === 'response.done' || type === 'response.cancelled' || type === 'error') ws.terminate()
+          } catch {
+            ws.terminate()
+          }
+        })
+        ws.resume()
+        send('response.cancel')
+      } else ws.terminate()
     }
     function fail() {
       if (closed) return
-      close()
+      live?.end({ status: signal.aborted ? 'cancelled' : 'failed' })
+      close(signal.aborted)
       reject(signal.aborted ? signal.reason : Error('实时语音服务未返回有效回复'))
     }
     function send(type: string, data: object = {}) {
@@ -145,10 +179,18 @@ export async function realtimeTurn(
       if (binary || ++frames > 4096) return fail()
       try {
         const e = JSON.parse(String(raw))
-        if (e.type === 'error' || e.type === 'conversation.item.input_audio_transcription.failed')
-          return fail()
-        if (e.type === 'session.updated' && !submitted) {
-          submitted = true
+        if (e.type === 'error') return fail()
+        if (e.type === 'conversation.item.input_audio_transcription.failed') {
+          if (!submitted || incremental !== 'early' || !pcm24 || transcript) return fail()
+          // The elected model may still deliver a valid audio response.
+          // Speculative candidates never use this path.
+          transcriptionFailed = true
+          late?.('')
+          if (done) close()
+          return
+        }
+        if (e.type === 'session.updated' && !configured) {
+          configured = true
           if (provider === 'openai')
             for (const { role, text } of context.slice(-6)) {
               send('conversation.item.create', {
@@ -162,18 +204,46 @@ export async function realtimeTurn(
               })
             }
           submittedContext?.(cfg.model, provider === 'openai' ? Math.min(context.length, 6) : 0)
-          appendPcm(wav.subarray(44), provider === 'openai' ? 24000 : 16000, (audio) =>
-            send('input_audio_buffer.append', { audio }),
-          )
-          send('input_audio_buffer.commit')
-          send('response.create')
+          const rate = provider === 'openai' ? 24000 : 16000
+          function append(audio: string) {
+            if (ws.bufferedAmount > 1024 * 1024) return fail()
+            if (!closed) send('input_audio_buffer.append', { audio })
+          }
+          function commit() {
+            if (closed || submitted) return
+            submitted = true
+            timeout.refresh()
+            send('input_audio_buffer.commit')
+            send('response.create')
+          }
+          if (Buffer.isBuffer(wav)) {
+            appendPcm(wav.subarray(44), rate, append)
+            commit()
+          } else {
+            const encoder = pcmAppender(rate, append)
+            wav.attach({
+              push: encoder.push,
+              finish: () => {
+                encoder.finish()
+                commit()
+              },
+            })
+          }
           return
         }
         if (!submitted) return
         switch (e.type) {
           case 'conversation.item.input_audio_transcription.completed':
+            if (
+              transcriptionFailed ||
+              typeof e.transcript !== 'string' ||
+              !e.transcript.trim() ||
+              e.transcript.length > 12000
+            )
+              return fail()
+            if (transcript && transcript !== e.transcript.trim()) return fail()
             transcript = e.transcript.trim()
-            if (!transcript || transcript.length > 12000) return fail()
+            late?.(transcript)
             break
           case 'response.output_audio.delta':
           case 'response.audio.delta': {
@@ -185,10 +255,18 @@ export async function realtimeTurn(
               !/^[a-zA-Z0-9+/]+={0,2}$/.test(e.delta)
             )
               return fail()
+            // Until we have an eligible transcript, pausing the socket
+            // could also block the transcript. Reject excess speculation.
+            if (incremental && pcm24) {
+              const length =
+                (e.delta.length / 4) * 3 - (e.delta.endsWith('==') ? 2 : e.delta.endsWith('=') ? 1 : 0)
+              if (length > highWater || (!live && bytes + length > highWater)) return fail()
+            }
             const data = Buffer.from(e.delta, 'base64')
             bytes += data.length
             if (bytes > 4 * 1024 * 1024) return fail()
-            parts.push(data)
+            if (live) live.push(data)
+            else parts.push(data)
             break
           }
           case 'response.output_audio_transcript.delta':
@@ -207,6 +285,32 @@ export async function realtimeTurn(
             break
         }
         if (text.length > 12000) return fail()
+        if (incremental && pcm24 && !live && !done && (transcript || incremental === 'early') && bytes >= 2) {
+          // Admission and playback are distinct. Even a ready stream stays
+          // private until its transcript wins arbitration and the input commits.
+          live = realtimeStream({
+            pause: () => ws.pause(),
+            resume: () => ws.resume(),
+            cancel: () => close(true),
+          })
+          for (const part of parts) live.push(part)
+          parts.length = 0
+          const lateTranscript = !transcript
+            ? new Promise<string>((resolve) => {
+                if (transcriptionFailed) resolve('')
+                else late = resolve
+              })
+            : undefined
+          resolve({ stream: live.reader, mime: pcm24Mime, transcript, lateTranscript })
+        }
+        if (done && live) {
+          live.end({ status: 'completed', bytes, text: text.trim() })
+          // A delayed input transcript cannot hold up playEnd. Accept it only
+          // on this turn's socket and close after a short bounded grace period.
+          if (transcript || transcriptionFailed) close()
+          else grace ??= setTimeout(() => close(), 2000).unref()
+          return
+        }
         if (done && transcript) {
           // Keep speculative audio private until arbitration. Compatible SIM
           // clients can consume the existing parts without an extra WAV copy.

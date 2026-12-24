@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { WebSocket } from 'ws'
+import { simUplinks, type Uplink } from './simUplink.ts'
 import { simCapture } from './simCapture.ts'
 import { simPlayback } from './simPlayback.ts'
 import type { Changes } from './store.ts'
@@ -9,7 +9,7 @@ import { simDialogue, type CallContext } from './simDialogue.ts'
 import { streamSpeech } from './model-transport.ts'
 
 type Media = CallContext & {
-  socket: WebSocket
+  socket: { send(data: string | Uint8Array, callback?: (error?: Error) => void): void }
   canPause: boolean
   counters: { rxBytes: number; txBytes: number; peakBytes: number; droppedFrames: number }
   flow: boolean
@@ -32,11 +32,20 @@ export function simMedia({
 }: Media) {
   const connection = new AbortController()
   const { signal } = connection
+  const openUplink = simUplinks(d, session, signal)
   const capture = simCapture(store.state.interruption)
   const endpoints = new Map<string, number>()
   let nextMessage = 0
+  // The cursor stops at the first streaming draft. Only that draft may
+  // enqueue a prefix, and only its exact suffix may follow at commit.
+  let spoken: { id: string; prefix: string } | undefined
   let recognition = new AbortController()
   let started: string | undefined
+  let uplink: Uplink | undefined
+  function resetUplink() {
+    uplink?.cancel()
+    uplink = undefined
+  }
   const mode = () => speechDecision(store.state, session.agentId, '', true).mode
   if (flow)
     d.flow = {
@@ -71,6 +80,7 @@ export function simMedia({
     config = next
     if (started) playback.resume(started)
     started = undefined
+    resetUplink()
     capture.reset(store.state.interruption)
     if (flow) send({ type: 'flow', flow: config })
   }
@@ -124,9 +134,16 @@ export function simMedia({
     failed: failure,
   })
   function skipCommitted() {
-    while (nextMessage < session.messages.length && !session.messages[nextMessage].streaming) nextMessage++
+    while (nextMessage < session.messages.length && !session.messages[nextMessage].streaming) {
+      if (session.messages[nextMessage++].id === spoken?.id) spoken = undefined
+    }
   }
   function interrupt(stopMs?: number) {
+    if (uplink) {
+      resetUplink()
+      capture.reset(store.state.interruption, true)
+      started = undefined
+    }
     recognition.abort()
     recognition = new AbortController()
     skipCommitted()
@@ -143,37 +160,64 @@ export function simMedia({
     if (session.status !== 'active' && session.status !== 'human') return fail()
     flush()
   }
-  function flush(direct?: { id: string; reply: RealtimeReply }) {
+  function flush(direct?: { id: string; reply?: RealtimeReply }) {
     while (nextMessage < session.messages.length) {
       const m = session.messages[nextMessage]
       if (m.streaming) break
       nextMessage++
+      const prefix = spoken?.id === m.id ? spoken.prefix : ''
+      if (prefix) spoken = undefined
       if ((m.role !== 'assistant' && m.role !== 'operator') || !m.text.trim()) continue
       // The operator can reply to the same input whose AI generation was interrupted.
       if (
         m.role === 'assistant' &&
         m.turnId &&
         session.messages.findLast((u) => u.id === m.turnId)?.caseInfo?.interrupted
-      )
+      ) {
+        if (prefix) playback.cancelTurn(m.turnId)
         continue
+      }
       const endpoint = m.turnId ? endpoints.get(m.turnId) : undefined
       if (m.turnId) endpoints.delete(m.turnId)
       if (direct?.id === m.id) {
-        playback.enqueue({ turnId: m.turnId, text: m.text, endpoint, audio: direct.reply })
+        if (direct.reply) playback.enqueue({ turnId: m.turnId, text: m.text, endpoint, audio: direct.reply })
         continue
       }
-      for (let offset = 0; offset < m.text.length; offset += 4096) {
+      if (prefix && !m.text.startsWith(prefix)) continue
+      const text = prefix ? m.text.slice(prefix.length).trimStart() : m.text
+      for (let offset = 0; offset < text.length; offset += 4096) {
         playback.enqueue({
           turnId: m.turnId,
-          text: m.text.slice(offset, offset + 4096),
+          text: text.slice(offset, offset + 4096),
           endpoint: offset ? undefined : endpoint,
         })
       }
     }
   }
+  function voicePhrase(id: string, turnId: string, phrase: string) {
+    if (signal.aborted || session.status !== 'active' || session.pendingReply?.turnId !== turnId) return false
+    flush()
+    const draft = session.messages[nextMessage]
+    if (!playback.canQueuePhrase() || (spoken && spoken.id !== id)) return false
+    const prefix = (spoken?.prefix ?? '') + phrase
+    if (
+      !draft?.streaming ||
+      draft.id !== id ||
+      draft.role !== 'assistant' ||
+      draft.turnId !== turnId ||
+      draft.text !== prefix
+    )
+      return false
+    spoken = { id, prefix }
+    const endpoint = endpoints.get(turnId)
+    endpoints.delete(turnId)
+    playback.enqueue({ turnId, text: phrase, endpoint })
+    return true
+  }
   store.listeners.add(watch)
   store.speechListeners.add(refresh)
   const recognize = simDialogue({
+    voicePhrase: flow && process.env.SERVICECAT_SIM_PHRASES === '1' ? voicePhrase : undefined,
     pcm24,
     d,
     session,
@@ -189,6 +233,11 @@ export function simMedia({
     event,
     failure,
     flush,
+    playLive(turnId, audio) {
+      const endpoint = endpoints.get(turnId)
+      endpoints.delete(turnId)
+      playback.enqueue({ turnId, text: '', endpoint, audio })
+    },
     remember(id, endpoint) {
       endpoints.set(id, endpoint)
       if (endpoints.size > 8) endpoints.delete(endpoints.keys().next().value!)
@@ -214,17 +263,31 @@ export function simMedia({
       const policy = mode()
       if (policy === 'semantic' && canPause) playback.hold(started)
       if (policy === 'immediate') interrupt()
+      if (
+        pcm24 &&
+        d.engine === 'realtime' &&
+        session.status === 'active' &&
+        !pending &&
+        process.env.SERVICECAT_REALTIME_INCREMENTAL !== '0'
+      ) {
+        const early = policy !== 'semantic' || !playback.busy()
+        uplink = openUplink(recognition.signal, early)
+        capture.forward(uplink.push)
+      }
       return
     }
     if (!started) return
     if (pending >= 3) return failure('asr', started)
     const id = started
-    const wav = step
+    const input = step === 'streamed' ? uplink : step
+    uplink = undefined
+    if (!input) return failure('capture', id)
+    if (!Buffer.isBuffer(input)) input.finish()
     started = undefined
     const current = AbortSignal.any([signal, recognition.signal])
     pending++
     chain = chain
-      .then(() => recognize(wav, id, now, current))
+      .then(() => recognize(input, id, now, current))
       .catch(() => {
         if (!current.aborted)
           failure(d.engine === 'realtime' && session.status !== 'human' ? 'realtime' : 'asr', id)
@@ -239,7 +302,12 @@ export function simMedia({
     begin() {
       send({ type: 'stream', ...(flow && { flow: config }) })
     },
-    played: playback.played,
+    played(id: string) {
+      // A provider failure may have committed before batched listeners run.
+      // Observe it before an ACK can release the next queued phrase.
+      if (spoken) flush()
+      return playback.played(id)
+    },
     consumed: playback.consumed,
     gap(dropped: number) {
       if (!d.flow) return
@@ -247,6 +315,7 @@ export function simMedia({
       counters.droppedFrames += dropped
       if (started) playback.resume(started)
       started = undefined
+      resetUplink()
       capture.reset(store.state.interruption, true)
     },
     barge(id: string, stopMs?: number) {

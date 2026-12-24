@@ -86,6 +86,7 @@ async function select(
   route.realtime.begin()
   const pending = realtime(AbortSignal.any([signal, own.signal]), context, route.realtime.submitted)
     .then((result) => {
+      if ('stream' in result) return result
       const length = 'audio' in result ? result.audio.length : result.bytes
       if (
         length > 8 * 1024 * 1024 ||
@@ -104,11 +105,13 @@ async function select(
       return result
     })
   let timer: NodeJS.Timeout | undefined
+  let streaming = false
   try {
     if (device.engine === 'realtime') {
       const reply = await pending
       signal.throwIfAborted()
-      if (!reply) throw new Error('端到端语音服务不可用')
+      if (!reply || ('stream' in reply && reply.stream.invalid())) throw new Error('端到端语音服务不可用')
+      streaming = 'stream' in reply
       return { engine: 'realtime', text: reply.transcript, reply, reason: 'configured' }
     }
     // The primary recognizer is authoritative. Never wait on speculative audio
@@ -129,14 +132,16 @@ async function select(
       }),
     ])
     signal.throwIfAborted()
-    if (!reply) return { engine: 'cascade', text, reason: timeout ? 'timeout' : 'unavailable' }
+    if (!reply || ('stream' in reply && reply.stream.invalid()))
+      return { engine: 'cascade', text, reason: timeout ? 'timeout' : 'unavailable' }
     if (changed() || !canUseRealtime(device, state, session, text))
       return { engine: 'cascade', text, reason: 'changed' }
     if (speechKey(text) !== speechKey(reply.transcript))
       return { engine: 'cascade', text, reason: 'disagreement' }
+    streaming = 'stream' in reply
     return { engine: 'realtime', text, reply, reason: 'greeting' }
   } finally {
     clearTimeout(timer)
-    own.abort()
+    if (!streaming) own.abort()
   }
 }
