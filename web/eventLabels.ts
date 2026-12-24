@@ -66,6 +66,7 @@ export const eventLabels: Record<string, string> = {
   'execution.retrying': '重新执行',
   'execution.cancellation_unavailable': '已提交外部系统',
   'model.first_token': '首个回复片段',
+  'model.arbitrated': '模型仲裁',
   'model.started': '调用模型',
   'model.completed': '模型返回',
   'model.failed': '模型异常',

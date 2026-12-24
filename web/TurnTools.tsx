@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { AudioLines, ChevronDown, ChevronRight, Wrench } from 'lucide-react'
+import { AudioLines, ChevronDown, ChevronRight, Split, Wrench } from 'lucide-react'
+import type { ModelDecision, VoiceWindow } from '../conversation'
 import type { Turn } from '../turns'
 import type { VoiceCandidate, VoiceRouting } from '../sim'
 import type { TurnCall } from '../routing'
@@ -27,7 +28,20 @@ const reasons: Record<string, string> = {
   timeout: '仲裁超时',
   changed: '等待期间会话或策略发生变化',
 }
-const voiceStatus: Record<VoiceCandidate['status'], string> = {
+const modelReasons: Record<ModelDecision['reason'], string> = {
+  first: '采用首个可用回复',
+  primary: '主模型在优先窗口内可用',
+  timeout: '优先窗口结束，采用最早可用的备选回复',
+  fallback: '主模型失败，采用备选回复',
+  failed: '没有可用回复',
+  cancelled: '仲裁前被打断',
+}
+const windowReasons: Record<VoiceWindow['reason'], string> = {
+  target: '达到目标',
+  drain: '播放队列已空',
+  limit: '扫描达到上限',
+}
+const routeStatus: Record<VoiceCandidate['status'], string> = {
   selected: '已采用',
   discarded: '未采用',
   skipped: '已跳过',
@@ -50,8 +64,104 @@ function routingDetails(value: unknown): value is VoiceRouting {
         typeof c.provider === 'string' &&
         (c.model === undefined || typeof c.model === 'string') &&
         (c.durationMs === undefined || Number.isFinite(c.durationMs)) &&
-        Object.hasOwn(voiceStatus, c.status),
+        Object.hasOwn(routeStatus, c.status),
     )
+  )
+}
+
+function modelDetails(value: unknown): value is ModelDecision {
+  if (!value || typeof value !== 'object') return false
+  const route = value as Partial<ModelDecision>
+  return (
+    Number.isFinite(route.preferMs) &&
+    Number.isFinite(route.durationMs) &&
+    typeof route.reason === 'string' &&
+    Object.hasOwn(modelReasons, route.reason) &&
+    Array.isArray(route.candidates) &&
+    route.candidates.every(
+      (c) =>
+        c &&
+        typeof c.id === 'string' &&
+        typeof c.name === 'string' &&
+        typeof c.provider === 'string' &&
+        Number.isFinite(c.durationMs) &&
+        (c.readyMs === undefined || Number.isFinite(c.readyMs)) &&
+        Object.hasOwn(routeStatus, c.status),
+    )
+  )
+}
+
+function ModelPath({ turn }: { turn: Turn }) {
+  const tr = useT()
+  const route =
+    turn.input.caseInfo?.modelDecision ?? turn.events.find((e) => e.type === 'model.arbitrated')?.data
+  if (!modelDetails(route)) return null
+  const selected = route.candidates.find((c) => c.status === 'selected')
+  return (
+    <section className="tt-route tt-models" aria-label={tr('模型仲裁')}>
+      <div className="td-heading">
+        <h3>
+          <Split size={16} />
+          {tr('模型仲裁')}
+        </h3>
+        <small>
+          {tr('仲裁耗时')} · {route.durationMs} ms
+        </small>
+      </div>
+      <p>
+        {selected && (
+          <>
+            <strong>{selected.name}</strong> ·{' '}
+          </>
+        )}
+        {tr(modelReasons[route.reason])} · {tr('主模型优先窗口')} {route.preferMs} ms
+      </p>
+      <ul>
+        {route.candidates.map((c, i) => (
+          <li key={c.id} data-status={c.status}>
+            <div>
+              <b>{i === 0 ? tr('主模型') : tr('备选模型') + ' ' + i}</b> · {c.provider}
+              <code>{c.name}</code>
+            </div>
+            <span>{tr(routeStatus[c.status])}</span>
+            <small title={tr('截至仲裁时的耗时')}>
+              {tr('耗时')} {c.durationMs} ms
+              {c.readyMs !== undefined && (
+                <>
+                  <br />
+                  {tr('回复可用')} {c.readyMs} ms
+                </>
+              )}
+            </small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function SpeechWindows({ windows }: { windows: VoiceWindow[] }) {
+  const tr = useT()
+  const scale = Math.max(1, ...windows.map((w) => Math.max(w.target, w.characters)))
+  return (
+    <figure className="tt-windows">
+      <figcaption>
+        {tr('合成计算窗口')} · {tr('目标 / 实际字符数')}
+      </figcaption>
+      <dl>
+        {windows.map(({ target, characters, reason }, i) => (
+          <div key={i}>
+            <dt>
+              {target} / <b>{characters}</b>
+            </dt>
+            <dd>
+              {tr(windowReasons[reason])}
+              <i aria-hidden="true" style={{ width: (characters / scale) * 100 + '%' }} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </figure>
   )
 }
 
@@ -99,7 +209,14 @@ function VoicePath({ turn }: { turn: Turn }) {
   const saved = turn.input.caseInfo?.voiceRouting
   const event = saved ? undefined : turn.events.find((e) => e.type === 'voice.arbitrated')?.data
   const decision = saved ?? event
-  if (!decision || (decision.engine !== 'realtime' && decision.engine !== 'cascade')) return null
+  const windows = turn.input.caseInfo?.voicePhrase?.windows
+  const delivery = (
+    <>
+      <VoiceDelivery turn={turn} />
+      {!!windows?.length && <SpeechWindows windows={windows} />}
+    </>
+  )
+  if (!decision || (decision.engine !== 'realtime' && decision.engine !== 'cascade')) return delivery
   const detail = saved ?? event?.routing
   const routing = routingDetails(detail) ? detail : undefined
   const engine = (value: VoiceCandidate['engine']) => tr(value === 'realtime' ? '端到端' : '级联')
@@ -125,7 +242,7 @@ function VoicePath({ turn }: { turn: Turn }) {
         </strong>
         {reason && <> · {Object.hasOwn(reasons, reason) ? tr(reasons[reason]) : reason}</>}
       </p>
-      <VoiceDelivery turn={turn} />
+      {delivery}
       {routing && (
         <>
           <ul>
@@ -140,7 +257,7 @@ function VoicePath({ turn }: { turn: Turn }) {
                     </code>
                   )}
                 </div>
-                <span>{tr(voiceStatus[c.status])}</span>
+                <span>{tr(routeStatus[c.status])}</span>
                 <small>{c.durationMs === undefined ? '—' : c.durationMs + ' ms'}</small>
               </li>
             ))}
@@ -192,6 +309,7 @@ export function TurnTools(props: Props) {
   return (
     <>
       <VoicePath turn={props.turn} />
+      <ModelPath turn={props.turn} />
       <ToolCalls {...props} />
     </>
   )

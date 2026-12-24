@@ -15,7 +15,7 @@ type Props = { turn: Turn; related: Turn[]; move: (to: Turn) => void } & Pick<Pa
 // Preserve all failures and manual decisions. Repeated speech fragments and
 // intermediate scheduling steps are available in the full timeline.
 const keyEvent = (e: EventRecord) =>
-  /^(planning\.|voice\.|sim\.|message\.|interaction\.|runtime\.|audio\.speech\.started|asr\.completed|intent\.(recognized|corrected|stopped)|execution\.(dispatched|completed|cancelled|waiting_approval|approved|paused|uncertain)|model\.first_token|response\.|tts\.completed)/.test(
+  /^(planning\.|voice\.|sim\.|message\.|interaction\.|runtime\.|audio\.speech\.started|asr\.completed|intent\.(recognized|corrected|stopped)|execution\.(dispatched|completed|cancelled|waiting_approval|approved|paused|uncertain)|model\.(first_token|arbitrated)|response\.|tts\.completed)/.test(
     e.type,
   ) ||
   e.type.endsWith('.failed') ||

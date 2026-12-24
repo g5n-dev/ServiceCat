@@ -115,6 +115,37 @@
   display: block;
   margin-top: 3px;
 }
+.tt-models li {
+  grid-template-columns: minmax(0, 1fr) auto minmax(120px, auto);
+}
+.tt-windows {
+  margin: 12px 0;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.tt-windows dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(106px, 100%), 1fr));
+  gap: 6px;
+  margin: 6px 0 0;
+}
+.tt-windows dl > div {
+  position: relative;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--soft);
+  padding: 7px 8px 9px;
+}
+.tt-windows dd {
+  margin: 2px 0 0;
+}
+.tt-windows i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--accent);
+}
 @media (max-width: 580px) {
   .tt-route li {
     grid-template-columns: minmax(0, 1fr) auto;

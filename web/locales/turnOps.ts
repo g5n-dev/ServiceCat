@@ -100,6 +100,11 @@ export default {
   实时语音服务未返回有效回复: 'The real-time voice service returned no valid reply.',
   首段入队: 'First phrase queued',
   增量入队段数: 'Early phrases queued',
+  合成计算窗口: 'TTS computation windows',
+  '目标 / 实际字符数': 'Target / actual characters',
+  达到目标: 'Target reached',
+  播放队列已空: 'Queue empty',
+  扫描达到上限: 'Scan limit',
   模型音频队列峰值: 'Peak model audio queue',
   短语已保存: 'Phrase saved',
   短语未入队: 'Phrase declined',
@@ -118,6 +123,23 @@ export default {
   已采用: 'Selected',
   未采用: 'Discarded',
   已跳过: 'Skipped',
+
+  // Parallel model decisions
+  模型仲裁: 'Model routing decision',
+  主模型: 'Primary',
+  备选模型: 'Alternative',
+  候选未选中: 'Not selected',
+  '未选中的并行结果仅计入 Token 用量，不计入响应耗时和成功率。':
+    'Unselected parallel results count toward token usage only. They do not affect latency or success rates.',
+  主模型优先窗口: 'Primary preference window',
+  截至仲裁时的耗时: 'Time spent on this request up to the routing decision',
+  回复可用: 'Ready at',
+  采用首个可用回复: 'First usable reply selected',
+  主模型在优先窗口内可用: 'Primary ready within the preference window',
+  '优先窗口结束，采用最早可用的备选回复': 'Window expired. First available alternative selected',
+  '主模型失败，采用备选回复': 'Primary failed. Alternative selected',
+  没有可用回复: 'No usable reply',
+  仲裁前被打断: 'Interrupted before selection',
 
   // Events, preparation and dispatch
   轮次规划完成: 'Turn planned',
