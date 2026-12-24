@@ -1,3 +1,4 @@
+import { useLiveTail, useLiveSignal } from './useLiveMotion'
 import { useWaitingReply } from './delivery'
 import { postWithDeadline, useDelivery } from './delivery'
 import { useT } from './i18n'
@@ -8,6 +9,7 @@ import { ResultCard } from './ResultCard'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CatColorContext, agentCatColor } from './CatMark'
 import {
+  ArrowDown,
   ArrowUp,
   ArrowUpRight,
   AudioLines,
@@ -106,7 +108,19 @@ export function Voice(props: PageProps) {
     active = useRef<string | undefined>(undefined),
     previous = useRef('')
   const session = state.sessions.find((s) => s.id === key) || local
+  const [pausedAt, pauseAt] = useState<number>()
+  const captionTop = useRef(0)
+  const captionBody = useLiveTail(session?.id, session?.messages, panel === 0 && pausedAt === undefined)
+  const unread = pausedAt === undefined ? 0 : Math.max(0, (session?.messages.length ?? 0) - pausedAt)
   useVisibleSession(props.visibleSession, session?.id)
+  useLayoutEffect(() => {
+    pauseAt(undefined)
+    captionTop.current = 0
+  }, [session?.id])
+  useLayoutEffect(() => {
+    const log = track.current
+    if (log && panel === 0) log.scrollTop = pausedAt === undefined ? log.scrollHeight : captionTop.current
+  }, [session?.id, panel, pausedAt])
   const opened = session && ['active', 'human'].includes(session.status)
   const [sandboxVisit] = useVisitState('voice.sandboxVisit', !!sandbox)
   const simulation = sim || mode !== 'voice' || !!session?.simulation || sandboxVisit || !!sandbox
@@ -193,7 +207,6 @@ export function Voice(props: PageProps) {
   }, [opened, requestMic, key, leaving])
   useEffect(() => {
     if (!session) return
-    if (track.current) track.current.scrollTop = track.current.scrollHeight
     if (active.current !== session.id) {
       active.current = session.id
       previous.current = latest && !latest.streaming ? latest.id : ''
@@ -472,6 +485,7 @@ export function Voice(props: PageProps) {
             : session
               ? tr('会话已结束')
               : tr('准备就绪'))
+  const statusLabel = useLiveSignal<HTMLHeadingElement>(session?.id, status)
   const hint =
     mic.interim ||
     simText ||
@@ -544,7 +558,9 @@ export function Voice(props: PageProps) {
             />
           </CatColorContext.Provider>
           <div className="v-status">
-            <h1 aria-live="polite">{status}</h1>
+            <h1 aria-live="polite" ref={statusLabel}>
+              {status}
+            </h1>
             <p>{hint}</p>
           </div>
           {(mic.error || error) && (
@@ -725,51 +741,83 @@ export function Voice(props: PageProps) {
             <Timeline state={state} session={session} go={go} />
           </div>
         ) : (
-          <div className="captions" ref={track}>
-            {!session?.messages.length && (
-              <div className="no-caption">
-                <AudioWaveform size={30} />
-                <h3>{tr('等待对话开始')}</h3>
-                <p>{tr('这里将同步展示双方的对话内容')}</p>
+          <>
+            <div
+              className="captions"
+              ref={track}
+              onScroll={(e) => {
+                const el = e.currentTarget
+                if (!el.clientHeight) return
+                const away = el.scrollHeight - el.clientHeight - el.scrollTop > 20
+                captionTop.current = el.scrollTop
+                if (away !== (pausedAt !== undefined))
+                  pauseAt(away ? (session?.messages.length ?? 0) : undefined)
+              }}
+            >
+              <div ref={captionBody}>
+                {!session?.messages.length && (
+                  <div className="no-caption">
+                    <AudioWaveform size={30} />
+                    <h3>{tr('等待对话开始')}</h3>
+                    <p>{tr('这里将同步展示双方的对话内容')}</p>
+                  </div>
+                )}
+                {session?.messages.map((m) => (
+                  <div
+                    className={'caption ' + m.role}
+                    data-live-item=""
+                    data-streaming={m.streaming || undefined}
+                    key={m.id}
+                  >
+                    <b>
+                      {m.role === 'user'
+                        ? '访客'
+                        : m.role === 'assistant'
+                          ? respondent?.name
+                          : m.role === 'operator'
+                            ? tr('人工客服')
+                            : tr('系统')}
+                    </b>
+                    <time>{stamp(m.createdAt, true)}</time>
+                    {m.text && !m.streaming && (
+                      <button aria-label={tr('朗读')} onClick={() => void mic.speak(m.text, m.id, 'manual')}>
+                        <Volume2 size={14} />
+                      </button>
+                    )}
+                    <p>
+                      {m.text || '…'}
+                      {m.streaming && <i className="cursor" aria-hidden="true" />}
+                    </p>
+                    {m.card && (
+                      <ResultCard
+                        card={m.card}
+                        onSend={
+                          opened && !working && !generation && !draft && !human
+                            ? (value) => void send(value)
+                            : undefined
+                        }
+                      />
+                    )}
+                    {m.source && (
+                      <small className="knowledge-source">
+                        {tr('参考 ·')} {m.source.title}
+                      </small>
+                    )}
+                  </div>
+                ))}
+                {(mic.interim || simText) && <p className="muted">{mic.interim || simText} …</p>}
+              </div>
+            </div>
+            {pausedAt !== undefined && (
+              <div className="session-bottom">
+                <button type="button" className="btn sm" onClick={() => pauseAt(undefined)}>
+                  <ArrowDown size={13} />
+                  {tr('回到最新')}
+                  {unread > 0 && <b aria-hidden="true">{unread > 99 ? '99+' : unread}</b>}
+                </button>
               </div>
             )}
-            {session?.messages.map((m) => (
-              <div className={'caption ' + m.role} key={m.id}>
-                <b>
-                  {m.role === 'user'
-                    ? '访客'
-                    : m.role === 'assistant'
-                      ? respondent?.name
-                      : m.role === 'operator'
-                        ? tr('人工客服')
-                        : tr('系统')}
-                </b>
-                <time>{stamp(m.createdAt, true)}</time>
-                {m.text && !m.streaming && (
-                  <button aria-label={tr('朗读')} onClick={() => void mic.speak(m.text, m.id, 'manual')}>
-                    <Volume2 size={14} />
-                  </button>
-                )}
-                <p>{m.text || '…'}</p>
-                {m.card && (
-                  <ResultCard
-                    card={m.card}
-                    onSend={
-                      opened && !working && !generation && !draft && !human
-                        ? (value) => void send(value)
-                        : undefined
-                    }
-                  />
-                )}
-                {m.source && (
-                  <small className="knowledge-source">
-                    {tr('参考 ·')} {m.source.title}
-                  </small>
-                )}
-              </div>
-            ))}
-            {(mic.interim || simText) && <p className="muted">{mic.interim || simText} …</p>}
-          </div>
+          </>
         )}
         {session && opened ? (
           <div className="voice-actions">

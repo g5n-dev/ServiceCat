@@ -55,6 +55,9 @@
   font-size: 12px;
   padding: 4px 9px;
 }
+.pf-tools button:hover {
+  color: var(--accent);
+}
 .pf-tools button[aria-pressed='true'] {
   background: var(--panel);
   box-shadow: 0 1px 3px #0001;
@@ -73,19 +76,29 @@
 }
 .pf-reading strong {
   display: block;
-  font-size: 25px;
-  line-height: 1.45;
+  margin-block: 4px 2px;
+  font-size: 27px;
+  letter-spacing: -0.55px;
+  line-height: 1.4;
 }
 .pf-reading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 7px;
   font-size: 12px;
   font-weight: 650;
 }
 .pf-reading button:disabled {
   opacity: 1;
+  background: var(--tint);
 }
 .pf-reading button:enabled {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+.pf-reading button:enabled:hover {
+  background: var(--tint);
 }
 .pf-graph {
   min-width: 0;
@@ -120,6 +133,24 @@
   border-radius: 50%;
   transform: translate(-55%, -50%);
   box-shadow: 0 0 0 2px var(--tint);
+}
+.pf-graph [data-pinned] i {
+  border-left-style: solid;
+}
+.pf-graph [data-pinned] b {
+  background: var(--panel);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pf-footer summary svg {
+    transition: transform var(--motion-enter, 240ms) var(--ease-out, ease-out);
+  }
+  .pf-graph b {
+    transition:
+      box-shadow var(--motion-fast, 135ms),
+      background-color var(--motion-fast, 135ms);
+  }
 }
 .pf-graph span {
   position: relative;
@@ -183,6 +214,10 @@
 .pf-footer details b {
   color: var(--text);
 }
+.pf-footer details button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 42%, var(--line));
+}
+.pf-footer details button[aria-pressed='true'],
 .pf-footer details button:hover,
 .pf-nearby button:hover {
   background: var(--tint);

@@ -90,6 +90,8 @@ test('终端流控按设备刷新窗口、积压、丢帧和停播回执，兼�
   const flow = station.locator('.sd-flow')
   const metric = (label: string) => flow.locator('.sd-flow-meta span').filter({ hasText: label }).locator('b')
   await expect(station.locator('.sd-traffic b')).toHaveText(['2.00 MiB', '64.0 KiB'])
+  const target = flow.locator('.sd-meter i')
+  await expect(target).toHaveAttribute('title', '下行目标 · 8.0 KiB')
   await expect(progress).toHaveAttribute('max', '8192')
   await expect(progress).toHaveAttribute('value', '6144')
   await expect(flow).toContainText('6.0 KiB / 8.0 KiB')
@@ -110,6 +112,8 @@ test('终端流控按设备刷新窗口、积压、丢帧和停播回执，兼�
   }
   await button('刷新').click()
   await expect(progress).toHaveAttribute('value', '0')
+  await expect(target).toHaveAttribute('title', '下行目标 · 4.0 KiB')
+  await expect.poll(() => target.evaluate((el) => el.style.left)).toBe('50%')
   await expect(metric('下行目标')).toHaveText('4.0 KiB')
   await expect(metric('上行目标')).toHaveText('6')
   await expect(metric('满窗回执')).toHaveText('245 ms')

@@ -1,0 +1,95 @@
+import { useLayoutEffect, useRef } from 'react'
+import type { Message } from '../conversation'
+
+const motionAllowed = () => !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// Follow real line wraps and card/image resizes. Token events that only
+// change a few glyphs never have to synchronously measure scrollHeight.
+export function useLiveTail(
+  sessionId: string | undefined,
+  messages: Message[] | undefined,
+  following: boolean,
+) {
+  const body = useRef<HTMLDivElement>(null)
+  const count = messages?.length ?? 0
+  const tail = messages?.at(-1)?.id
+  const last = useRef<{ sessionId?: string; count: number; tail?: string }>(undefined)
+  useLayoutEffect(() => {
+    const content = body.current
+    const viewport = content?.parentElement
+    if (!content || !viewport || !following) return
+    const observer = new ResizeObserver(() => {
+      viewport.scrollTop = viewport.scrollHeight
+    })
+    observer.observe(content)
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [sessionId, following])
+
+  useLayoutEffect(() => {
+    const before = last.current
+    if (before && before.sessionId === sessionId && before.count === count && before.tail === tail) return
+    last.current = { sessionId, count, tail }
+    const added = count - (before?.count ?? 0)
+    // Ignore first snapshots, reconnect batches, corrections, history
+    // prepends and every subsequent delta for the same message.
+    if (
+      !following ||
+      !before ||
+      before.sessionId !== sessionId ||
+      added < 1 ||
+      added > 3 ||
+      (before.count && messages?.[before.count - 1]?.id !== before.tail) ||
+      !body.current ||
+      !motionAllowed()
+    )
+      return
+    let node = body.current.lastElementChild
+    if (!node?.hasAttribute('data-live-item')) node = node?.previousElementSibling ?? null
+    for (let i = 0; i < added && node?.hasAttribute('data-live-item'); i++) {
+      node.animate?.(
+        [
+          { opacity: 0.5, translate: '0 5px' },
+          { opacity: 1, translate: '0 0' },
+        ],
+        { id: 'live-arrival', duration: 210, easing: 'cubic-bezier(.2,.8,.25,1)' },
+      )
+      node = node.previousElementSibling
+    }
+  }, [sessionId, count, tail, following, messages])
+  return body
+}
+
+// One bounded pulse per actual change, never on mount or context switches.
+// Do not remount the element (reading focus and text selection must survive).
+export function useLiveSignal<T extends Element>(
+  scope: string | undefined,
+  value: number | string | undefined,
+  enabled = true,
+) {
+  const ref = useRef<T>(null)
+  const last = useRef({ scope, value })
+  useLayoutEffect(() => {
+    const before = last.current
+    last.current = { scope, value }
+    if (
+      !enabled ||
+      !ref.current ||
+      before.scope !== scope ||
+      before.value === value ||
+      before.value == null ||
+      value == null ||
+      !motionAllowed()
+    )
+      return
+    const animation = ref.current.animate?.(
+      [
+        { opacity: 0.52, translate: '0 2px' },
+        { opacity: 1, translate: '0 0' },
+      ],
+      { id: 'live-signal', duration: 260, easing: 'cubic-bezier(.2,.8,.25,1)' },
+    )
+    return () => animation?.cancel()
+  }, [scope, value, enabled])
+  return ref
+}

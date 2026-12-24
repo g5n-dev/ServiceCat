@@ -164,12 +164,24 @@
   width: 47px;
   height: 47px;
   box-shadow: 0 3px 12px #17324808;
-  transition: transform 0.2s;
+  transition:
+    transform var(--motion-fast, 135ms) var(--ease-out, ease-out),
+    box-shadow var(--motion-fast, 135ms),
+    border-color var(--motion-fast, 135ms);
 }
-.round:hover:enabled,
-.call-now:hover:enabled,
-.send-text:hover:enabled {
-  transform: translateY(-2px);
+.voice-controls .round:not(.hangup, .on):hover:enabled {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+}
+@media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) {
+    .voice-page :is(.round, .call-now, .send-text):hover:enabled {
+      transform: translateY(-2px);
+    }
+  }
+  .voice-page :is(.round, .call-now, .send-text):active:enabled {
+    transform: scale(0.96);
+  }
 }
 .call-now,
 .mic-btn.on,
@@ -272,7 +284,39 @@
   color: var(--secondary);
 }
 .caption {
-  margin-bottom: 21px;
+  position: relative;
+  margin-bottom: 20px;
+}
+.caption[data-streaming]::before {
+  content: '';
+  background: var(--accent);
+  position: absolute;
+  inset: 5px auto 5px -10px;
+  width: 2px;
+  border-radius: 4px;
+}
+.caption > button {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--soft);
+  vertical-align: middle;
+}
+.caption > button:is(:hover, :focus-visible) {
+  color: var(--accent);
+  background: var(--tint);
+}
+.captions {
+  overscroll-behavior: contain;
+}
+.captions > div > .muted {
+  padding: 8px 10px;
+  background: var(--soft);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.voice-log .session-bottom .btn {
+  right: 14px;
 }
 .caption.assistant b {
   color: var(--accent);

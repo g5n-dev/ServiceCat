@@ -1,3 +1,4 @@
+import { useLiveSignal } from './useLiveMotion'
 import { useEffect, useState } from 'react'
 import {
   ArrowDown,
@@ -53,6 +54,17 @@ export default function SimDevices({ state, go }: PageProps) {
   const call = active?.sessionId ? state.sessions.find((s) => s.id === active.sessionId) : undefined
   const utterance = call?.messages.findLast((m) => m.role === 'user')
   const response = call?.messages.findLast((m) => m.role === 'assistant' || m.role === 'operator')
+  const status = useLiveSignal<HTMLSpanElement>(active?.id, active?.status)
+  const rx = useLiveSignal<HTMLElement>(
+    active?.id,
+    active && size(active.rxBytes),
+    active?.status === 'connected',
+  )
+  const tx = useLiveSignal<HTMLElement>(
+    active?.id,
+    active && size(active.txBytes),
+    active?.status === 'connected',
+  )
   const [problem, warn] = useState('')
   const refresh = () => reload((n) => n + 1)
   useEffect(() => {
@@ -189,7 +201,11 @@ export default function SimDevices({ state, go }: PageProps) {
               <div className="panel sd-station">
                 <div className="sd-heading">
                   <h2>{active.id}</h2>
-                  <span className={'tag ' + (active.status === 'offline' ? '' : 'green')}>
+                  <span
+                    ref={status}
+                    data-device-status={active.status}
+                    className={'tag ' + (active.status === 'offline' ? '' : 'green')}
+                  >
                     {tr(statuses[active.status])}
                   </span>
                   <small>
@@ -239,11 +255,11 @@ export default function SimDevices({ state, go }: PageProps) {
                 <div className="sd-traffic">
                   <div>
                     <ArrowUp size={16} />
-                    {tr('设备上行')} <b>{size(active.rxBytes)}</b>
+                    {tr('设备上行')} <b ref={rx}>{size(active.rxBytes)}</b>
                   </div>
                   <div>
                     <ArrowDown size={16} />
-                    {tr('云端下行')} <b>{size(active.txBytes)}</b>
+                    {tr('云端下行')} <b ref={tx}>{size(active.txBytes)}</b>
                   </div>
                 </div>
                 {active.status === 'connected' && (
@@ -256,11 +272,22 @@ export default function SimDevices({ state, go }: PageProps) {
                             {size(active.flow.pendingBytes)} / {size(active.flow.windowBytes)}
                           </span>
                         </div>
-                        <progress
-                          aria-label={tr('下行在途')}
-                          max={active.flow.windowBytes}
-                          value={active.flow.pendingBytes}
-                        />
+                        <div className="sd-meter" key={active.id}>
+                          <progress
+                            aria-label={tr('下行在途')}
+                            max={active.flow.windowBytes}
+                            value={active.flow.pendingBytes}
+                          />
+                          {active.flow.targetBytes != null && active.flow.windowBytes > 0 && (
+                            <i
+                              aria-hidden="true"
+                              title={tr('下行目标') + ' · ' + size(active.flow.targetBytes)}
+                              style={{
+                                left: (100 * active.flow.targetBytes) / active.flow.windowBytes + '%',
+                              }}
+                            />
+                          )}
+                        </div>
                         <div className="sd-flow-meta">
                           <span>
                             {tr('下行目标')} <b>{size(active.flow.targetBytes ?? active.flow.windowBytes)}</b>

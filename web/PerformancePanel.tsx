@@ -1,5 +1,5 @@
-import { memo, useEffect, useId, useState, type PointerEvent } from 'react'
-import { ArrowUpRight, ChartSpline, ChevronDown } from 'lucide-react'
+import { memo, useEffect, useId, useMemo, useState, type PointerEvent } from 'react'
+import { ArrowUpRight, ChartSpline, ChevronDown, Radio, RotateCcw } from 'lucide-react'
 import {
   phases,
   turnsInSample,
@@ -10,6 +10,7 @@ import {
 import { api, Modal, stamp, type PageProps } from './ui'
 import { useVisitState } from './navigation'
 import { useT } from './i18n'
+import { useLiveSignal } from './useLiveMotion'
 import './performance-panel.css'
 
 type Props = Pick<PageProps, 'go' | 'state'>
@@ -125,48 +126,65 @@ const Chart = memo(function Chart({
   const tr = useT(),
     gradient = useId()
   const [hover, read] = useState<number>()
-  const latest = samples.at(-1)!
-  const rows = cursor.minutes ? samples.filter((s) => s.time > latest.time - cursor.minutes * 60000) : samples
-  const key =
-    cursor.key ??
-    (['tvoice', 'reply', 'model', ...phases] as Phase[]).find((k) => samples.some((s) => s.values[k])) ??
-    'calls'
-  const points = rows.map((s) => measure(s, key))
-  const valid = points.filter((v) => v != null)
-  const scale = Math.max(1, ...valid)
-  const pos = (i: number) =>
-    rows.length === 1
-      ? 50
-      : latest.time === rows[0].time
-        ? (100 * i) / (rows.length - 1)
-        : (100 * (rows[i].time - rows[0].time)) / (latest.time - rows[0].time)
-  const pin = rows.findIndex((s) => s.time === cursor.time)
+  const { key: metric, minutes } = cursor
+  // A pointer move changes only the cursor. Rebuild paths only when the
+  // sample window, interval or metric changes.
+  const { latest, rows, key, points, hasData, scale, pos, bands } = useMemo(() => {
+    const latest = samples.at(-1)!
+    const rows = minutes ? samples.filter((s) => s.time > latest.time - minutes * 60000) : samples
+    const key =
+      metric ??
+      (['tvoice', 'reply', 'model', ...phases] as Phase[]).find((k) => samples.some((s) => s.values[k])) ??
+      'calls'
+    const points = rows.map((s) => measure(s, key))
+    const valid = points.filter((v) => v != null)
+    const scale = Math.max(1, ...valid)
+    const pos = (i: number) =>
+      rows.length === 1
+        ? 50
+        : latest.time === rows[0].time
+          ? (100 * i) / (rows.length - 1)
+          : (100 * (rows[i].time - rows[0].time)) / (latest.time - rows[0].time)
+    const bands: { start: number; end: number; path: string }[] = []
+    let previous: number | undefined
+    for (let i = 0; i < rows.length; i++) {
+      const n = points[i]
+      if (n === undefined) continue
+      const xy = pos(i) * 10 + ',' + (88 - (84 * n) / scale)
+      if (previous === i - 1 && rows[i].time - rows[previous].time <= interval * 1.75) {
+        const band = bands[bands.length - 1]
+        band.end = pos(i) * 10
+        band.path += ' L' + xy
+      } else bands.push({ start: pos(i) * 10, end: pos(i) * 10, path: 'M' + xy + ' h0.01' })
+      previous = i
+    }
+    return { latest, rows, key, points, hasData: valid.length > 0, scale, pos, bands }
+  }, [samples, interval, minutes, metric])
+  const pin = cursor.time == null ? -1 : rows.findIndex((s) => s.time === cursor.time)
   const focus = hover ?? (pin >= 0 ? pin : rows.length - 1)
   const index = Math.min(rows.length - 1, focus)
   const sample = rows[index]
   const phase = isPhase(key) ? sample.values[key] : undefined
   const value = (phase?.approximate ? '≈ ' : '') + formatValue(key, points[index])
   const time = stamp(sample.time, true)
-  const bands: { start: number; end: number; path: string }[] = []
-  let previous: number | undefined
-  for (let i = 0; i < rows.length; i++) {
-    const n = points[i]
-    if (n === undefined) continue
-    const xy = pos(i) * 10 + ',' + (88 - (84 * n) / scale)
-    if (previous === i - 1 && rows[i].time - rows[previous].time <= interval * 1.75) {
-      const band = bands[bands.length - 1]
-      band.end = pos(i) * 10
-      band.path += ' L' + xy
-    } else bands.push({ start: pos(i) * 10, end: pos(i) * 10, path: 'M' + xy + ' h0.01' })
-    previous = i
-  }
+  const reading = useLiveSignal<HTMLElement>(
+    key,
+    latest.time,
+    hover === undefined && pin < 0 && points[index] != null,
+  )
   function move(e: PointerEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect()
     const x = (100 * (e.clientX - rect.left)) / rect.width
-    return rows.reduce(
-      (nearest, _, i) => (Math.abs(pos(i) - x) < Math.abs(pos(nearest) - x) ? i : nearest),
-      0,
-    )
+    // Samples are time ordered. Snap to the nearer of the two neighbours
+    // even when a missing sample leaves a long gap.
+    let left = 0,
+      right = rows.length - 1
+    while (left < right) {
+      const middle = (left + right) >>> 1
+      if (pos(middle) < x) left = middle + 1
+      else right = middle
+    }
+    return left > 0 && Math.abs(pos(left - 1) - x) <= Math.abs(pos(left) - x) ? left - 1 : left
   }
   function pick(i: number) {
     read(undefined)
@@ -231,11 +249,12 @@ const Chart = memo(function Chart({
               disabled={pin < 0}
               onClick={() => change({ ...cursor, time: undefined })}
             >
+              {pin >= 0 ? <RotateCcw size={12} /> : <Radio size={13} />}
               {tr(pin >= 0 ? '回到最新' : '跟随最新')}
             </button>
             <time>{time}</time>
           </div>
-          <strong>{value}</strong>
+          <strong ref={reading}>{value}</strong>
           {isPhase(key) ? (
             <small title={phase?.approximate ? tr('分位数为抽样估算，样本量为完整计数') : undefined}>
               n = {phase?.count ?? 0} · P50 {phase?.approximate ? '≈ ' : ''}
@@ -250,6 +269,7 @@ const Chart = memo(function Chart({
         <div className="pf-graph">
           <div
             role="slider"
+            data-pinned={pin >= 0 || undefined}
             tabIndex={0}
             aria-label={tr('采样时间')}
             aria-valuemin={1}
@@ -308,7 +328,7 @@ const Chart = memo(function Chart({
                 </g>
               ))}
             </svg>
-            {valid.length > 0 ? (
+            {hasData ? (
               <>
                 <i style={{ left: pos(index) + '%' }}>
                   {points[index] != null && (
@@ -344,7 +364,7 @@ const Chart = memo(function Chart({
           </summary>
           <div>
             {metrics.map((k) => (
-              <button key={k} onClick={() => change({ ...cursor, key: k })}>
+              <button key={k} aria-pressed={key === k} onClick={() => change({ ...cursor, key: k })}>
                 {tr(label(k))}
                 <b>{formatValue(k, measure(sample, k))}</b>
               </button>

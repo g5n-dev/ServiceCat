@@ -107,6 +107,15 @@
   flex-wrap: wrap;
   width: 100%;
 }
+.sd-heading [data-device-status='connected']::before {
+  content: '';
+  width: 6px;
+  aspect-ratio: 1;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 12%, transparent);
+  margin-inline: 3px 5px;
+}
 .sd-heading small {
   margin-left: auto;
 }
@@ -118,7 +127,8 @@
 }
 .sd-traffic > div {
   flex-wrap: wrap;
-  background: var(--soft);
+  border: 1px solid var(--line);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 6%, var(--panel)), var(--panel));
   padding: 16px;
   border-radius: 10px;
   gap: 8px;
@@ -257,8 +267,10 @@
   width: 115px;
 }
 .sd-flow {
+  width: 100%;
+  container: stream / inline-size;
   display: grid;
-  gap: 9px;
+  gap: 14px;
   font-size: 13px;
   color: var(--secondary);
 }
@@ -268,11 +280,66 @@
   justify-content: space-between;
   gap: 8px;
 }
+.sd-meter {
+  position: relative;
+}
+.sd-meter i {
+  position: absolute;
+  translate: -50% 0;
+  inset-block: -3px;
+  width: 2px;
+  background: var(--text);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--panel);
+}
 .sd-flow progress {
+  appearance: none;
   display: block;
   width: 100%;
   height: 7px;
+  background: var(--soft);
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
   accent-color: var(--accent);
+  --fill: linear-gradient(90deg, var(--accent), var(--accent2));
+}
+.sd-flow progress::-webkit-progress-bar {
+  background: var(--soft);
+}
+.sd-flow progress::-webkit-progress-value {
+  background: var(--fill);
+  border-radius: 8px;
+}
+.sd-flow progress::-moz-progress-bar {
+  background: var(--fill);
+  border-radius: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sd-meter i {
+    transition: left var(--motion-enter, 240ms) var(--ease-out, ease-out);
+  }
+  .sd-flow progress::-webkit-progress-value {
+    transition: width var(--motion-enter, 240ms) var(--ease-out, ease-out);
+  }
+}
+.sd-flow .sd-flow-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sd-flow-meta b {
+  display: block;
+  margin-top: 3px;
+  font: 600 13px var(--mono);
+}
+@container stream (max-width:470px) {
+  .sd-flow .sd-flow-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 5px;
+  }
 }
 .sd-flow b {
   color: var(--text);

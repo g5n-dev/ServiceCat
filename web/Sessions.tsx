@@ -1,3 +1,4 @@
+import { useLiveTail, useLiveSignal } from './useLiveMotion'
 import { handlesPolicy } from './BriefFields'
 import { NewSession } from './NewSession'
 import { ToolResult } from './ToolResult'
@@ -375,7 +376,11 @@ function Conversation({
   const [dialog, view] = useState<Task>()
   const [ending, askEnd] = useState(false)
   const [changing, statusPending] = useState('')
-  const [away, setAway] = useState(memory.positions.has(position))
+  const [pausedAt, pauseAt] = useState(memory.positions.has(position) ? s.messages.length : undefined)
+  const away = pausedAt !== undefined
+  const unread = away ? Math.max(0, s.messages.length - pausedAt) : 0
+  const body = useLiveTail(s.id, s.messages, !away && !messageId)
+  const liveStatus = useLiveSignal<HTMLSpanElement>(s.id, s.status)
   const scroll = useRef<HTMLDivElement>(null),
     input = useRef<HTMLTextAreaElement>(null)
   const edited = useRef(false)
@@ -389,7 +394,7 @@ function Conversation({
       navigateHash('sessions/' + encodeURIComponent(s.id), true)
     }
     memory.positions.delete(position)
-    setAway(false)
+    pauseAt(undefined)
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight
   }
   const list = s.messages,
@@ -427,10 +432,6 @@ function Conversation({
     observer.observe(el)
     return () => observer.disconnect()
   }, [position, memory])
-  useLayoutEffect(() => {
-    if (!memory.positions.has(position) && scroll.current)
-      scroll.current.scrollTop = scroll.current.scrollHeight
-  }, [list.length, last?.text, memory, position])
   useEffect(() => {
     if (s.unread) void action('/sessions/' + s.id + '/read')
   }, [s.id, s.unread])
@@ -490,7 +491,7 @@ function Conversation({
             ) : (
               s.simulation?.sandbox && <span className="tag orange">{tr('沙盒')}</span>
             )}
-            <span className="live-status">
+            <span className="live-status" ref={liveStatus}>
               <i className={'dot ' + s.status} />
               {tr(statuses[s.status])}
             </span>
@@ -583,154 +584,155 @@ function Conversation({
         className="transcript"
         ref={scroll}
         onClick={() => show('')}
-        onLoadCapture={() => {
-          if (!memory.positions.has(position) && scroll.current)
-            scroll.current.scrollTop = scroll.current.scrollHeight
-        }}
         onScroll={(e) => {
           const el = e.currentTarget
           if (!el.clientHeight) return
           const reading = el.scrollHeight - el.clientHeight - el.scrollTop > 20
           if (reading) memory.positions.set(position, el.scrollTop)
           else memory.positions.delete(position)
-          setAway(reading)
+          if (reading !== away) pauseAt(reading ? list.length : undefined)
         }}
       >
-        <div className="since">
-          <span>
-            {new Date(s.createdAt).toDateString() === new Date().toDateString()
-              ? tr('今天 ') + stamp(s.createdAt)
-              : format(s.createdAt)}
-          </span>
-        </div>
-        {!list.length && (
-          <div className="welcome">
-            <Avatar size={48} />
-            <h3>
-              {assistant?.name} {tr('已就绪')}
-            </h3>
-            <p>{tr('输入客户消息，查看识别出的意图和触发的业务操作。')}</p>
+        <div ref={body}>
+          <div className="since">
+            <span>
+              {new Date(s.createdAt).toDateString() === new Date().toDateString()
+                ? tr('今天 ') + stamp(s.createdAt)
+                : format(s.createdAt)}
+            </span>
           </div>
-        )}
-        {list.map((m, n) => {
-          if (m.role === 'system' && !m.card && !m.source)
+          {!list.length && (
+            <div className="welcome">
+              <Avatar size={48} />
+              <h3>
+                {assistant?.name} {tr('已就绪')}
+              </h3>
+              <p>{tr('输入客户消息，查看识别出的意图和触发的业务操作。')}</p>
+            </div>
+          )}
+          {list.map((m, n) => {
+            if (m.role === 'system' && !m.card && !m.source)
+              return (
+                <div
+                  className="system-line"
+                  data-live-item=""
+                  key={m.id}
+                  ref={messageId === m.id ? target : undefined}
+                  data-match={messageId === m.id || undefined}
+                >
+                  {m.text}
+                </div>
+              )
+            const user = m.role === 'user'
+            const prev = list[n - 1]
+            const related = user
+              ? []
+              : jobs
+                  .filter((t) => prev && prev.createdAt <= t.createdAt && t.createdAt <= m.createdAt)
+                  .reverse()
+            const task = related.find((t) => t.status === 'completed' && t.updatedAt <= m.createdAt)
+            const design = task && state.cards?.find((c) => c.published?.capabilityId === task.capabilityId)
             return (
               <div
-                className="system-line"
+                className="turn"
+                data-live-item=""
                 key={m.id}
                 ref={messageId === m.id ? target : undefined}
                 data-match={messageId === m.id || undefined}
               >
-                {m.text}
-              </div>
-            )
-          const user = m.role === 'user'
-          const prev = list[n - 1]
-          const related = user
-            ? []
-            : jobs
-                .filter((t) => prev && prev.createdAt <= t.createdAt && t.createdAt <= m.createdAt)
-                .reverse()
-          const task = related.find((t) => t.status === 'completed' && t.updatedAt <= m.createdAt)
-          const design = task && state.cards?.find((c) => c.published?.capabilityId === task.capabilityId)
-          return (
-            <div
-              className="turn"
-              key={m.id}
-              ref={messageId === m.id ? target : undefined}
-              data-match={messageId === m.id || undefined}
-            >
-              {related.map((job) => (
-                <div key={job.id} className="tool-call">
-                  <button onClick={() => view(job)}>
-                    <Wrench size={13} />{' '}
-                    {state.capabilities.find((c) => c.id === job.capabilityId)?.name || job.capabilityId}{' '}
-                    <span>·</span> {tr(statuses[job.status])}
-                    {job.status === 'completed' && ' ' + (job.updatedAt - job.createdAt) + ' ms'}
-                    <ChevronRight size={13} />
-                  </button>
-                </div>
-              ))}
-              <div className={'message ' + (user ? 'incoming' : 'outgoing')}>
-                {m.role === 'operator' ? (
-                  <img className="avatar" src="/avatars/26.jpg" width={32} height={32} alt="" />
-                ) : (
-                  <Avatar s={user ? s : undefined} size={32} />
-                )}
-                <div className="msg-content">
-                  <div className="who">
-                    {user ? s.name : m.role === 'operator' ? state.settings.operator : assistant?.name}
-                    {m.role === 'assistant' && <em>AI</em>}
-                    <time>{stamp(m.createdAt)}</time>
-                    {m.inherited && <small>{tr('继承记录')}</small>}
-                    {user && !m.inherited && (
-                      <span className="turn-links">
-                        <button onClick={() => go('quality', m.id, 'metrics')}>{tr('查看轮次')}</button>
-                        <button onClick={() => go('quality', 'm:' + s.id + ':' + m.id, 'cases')}>
-                          {tr('收录 Badcase')}
+                {related.map((job) => (
+                  <div key={job.id} className="tool-call">
+                    <button onClick={() => view(job)}>
+                      <Wrench size={13} />{' '}
+                      {state.capabilities.find((c) => c.id === job.capabilityId)?.name || job.capabilityId}{' '}
+                      <span>·</span> {tr(statuses[job.status])}
+                      {job.status === 'completed' && ' ' + (job.updatedAt - job.createdAt) + ' ms'}
+                      <ChevronRight size={13} />
+                    </button>
+                  </div>
+                ))}
+                <div className={'message ' + (user ? 'incoming' : 'outgoing')}>
+                  {m.role === 'operator' ? (
+                    <img className="avatar" src="/avatars/26.jpg" width={32} height={32} alt="" />
+                  ) : (
+                    <Avatar s={user ? s : undefined} size={32} />
+                  )}
+                  <div className="msg-content">
+                    <div className="who">
+                      {user ? s.name : m.role === 'operator' ? state.settings.operator : assistant?.name}
+                      {m.role === 'assistant' && <em>AI</em>}
+                      <time>{stamp(m.createdAt)}</time>
+                      {m.inherited && <small>{tr('继承记录')}</small>}
+                      {user && !m.inherited && (
+                        <span className="turn-links">
+                          <button onClick={() => go('quality', m.id, 'metrics')}>{tr('查看轮次')}</button>
+                          <button onClick={() => go('quality', 'm:' + s.id + ':' + m.id, 'cases')}>
+                            {tr('收录 Badcase')}
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                    <div className="bubble" data-streaming={m.streaming || undefined} title={m.model}>
+                      {m.text || (m.streaming ? waitingText || tr('正在生成…') : '')}
+                      {m.streaming && <i className="cursor" aria-hidden="true" />}
+                      {m.attachments?.map((f, i) => (
+                        <a key={i} download={f.name} href={f.url}>
+                          {f.mime.startsWith('image/') ? (
+                            <img src={f.url} alt={f.name} loading="lazy" decoding="async" />
+                          ) : (
+                            f.name
+                          )}
+                        </a>
+                      ))}
+                    </div>
+                    {m.card && (
+                      <ResultCard
+                        card={m.card}
+                        onSend={
+                          s.status === 'active' && !generating && !files.length && !draft
+                            ? (value) => void send(value)
+                            : undefined
+                        }
+                      />
+                    )}
+                    {m.card && (
+                      <div className="session-related">
+                        {task && (
+                          <button onClick={() => go('executions', task.id)}>
+                            {tr('查看任务')} <ArrowUpRight size={12} />
+                          </button>
+                        )}
+                        {design && (
+                          <button onClick={() => go('cards', design.id)}>
+                            {tr('当前模板')} <ArrowUpRight size={12} />
+                          </button>
+                        )}
+                        <button onClick={() => go('trace', s.id)}>
+                          {tr('执行链路')} <ArrowUpRight size={12} />
                         </button>
-                      </span>
+                      </div>
+                    )}
+                    {m.source && (
+                      <small className="knowledge-source">
+                        {m.source.scope === 'tenant' ? tr('租户知识') : tr('平台知识')} · {m.source.title}
+                      </small>
                     )}
                   </div>
-                  <div className="bubble" title={m.model}>
-                    {m.text || (m.streaming ? waitingText || tr('正在生成…') : '')}
-                    {m.streaming && <i className="cursor" />}
-                    {m.attachments?.map((f, i) => (
-                      <a key={i} download={f.name} href={f.url}>
-                        {f.mime.startsWith('image/') ? (
-                          <img src={f.url} alt={f.name} loading="lazy" decoding="async" />
-                        ) : (
-                          f.name
-                        )}
-                      </a>
-                    ))}
-                  </div>
-                  {m.card && (
-                    <ResultCard
-                      card={m.card}
-                      onSend={
-                        s.status === 'active' && !generating && !files.length && !draft
-                          ? (value) => void send(value)
-                          : undefined
-                      }
-                    />
-                  )}
-                  {m.card && (
-                    <div className="session-related">
-                      {task && (
-                        <button onClick={() => go('executions', task.id)}>
-                          {tr('查看任务')} <ArrowUpRight size={12} />
-                        </button>
-                      )}
-                      {design && (
-                        <button onClick={() => go('cards', design.id)}>
-                          {tr('当前模板')} <ArrowUpRight size={12} />
-                        </button>
-                      )}
-                      <button onClick={() => go('trace', s.id)}>
-                        {tr('执行链路')} <ArrowUpRight size={12} />
-                      </button>
-                    </div>
-                  )}
-                  {m.source && (
-                    <small className="knowledge-source">
-                      {m.source.scope === 'tenant' ? tr('租户知识') : tr('平台知识')} · {m.source.title}
-                    </small>
-                  )}
                 </div>
               </div>
-            </div>
-          )
-        })}
-        {(generating || waitingText) && !last?.streaming && last?.role === 'user' && (
-          <div className="system-line">{waitingText || tr('正在处理请求…')}</div>
-        )}
+            )
+          })}
+          {(generating || waitingText) && !last?.streaming && last?.role === 'user' && (
+            <div className="system-line">{waitingText || tr('正在处理请求…')}</div>
+          )}
+        </div>
       </div>
       {away && (
         <div className="session-bottom">
           <button className="btn sm" onClick={bottom}>
             <ArrowDown size={13} />
             {tr('回到最新')}
+            {unread > 0 && <b aria-hidden="true">{unread > 99 ? '99+' : unread}</b>}
           </button>
         </div>
       )}

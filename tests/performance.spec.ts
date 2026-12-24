@@ -115,3 +115,57 @@ test('性能趋势窄屏英文无溢出，失败可恢复，未采样时不显�
   await panel.locator('summary').click()
   expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
 })
+
+test('实时性能只在新采样时反馈，键盘锁定不会跟随刷新，Esc 恢复跟随', async ({ page }) => {
+  const { prefix } = await newWorkspace(page)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const data = report(Date.now() - 10000)
+  data.intervalMs = 60000
+  await page.route('**' + prefix + '/api/performance', (route) => route.fulfill({ json: data }))
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (frames, opts) {
+      const animation = animate.call(this, frames, opts)
+      if (animation.id === 'live-signal' && this.matches('.pf-reading strong')) {
+        this.setAttribute('data-pulses', String(1 + Number(this.getAttribute('data-pulses'))))
+      }
+      return animation
+    }
+  })
+  await page.goto(prefix + '/studio#trace?tab=system')
+  const reading = page.locator('.pf-reading strong')
+  const graph = page.locator('.pf-graph').getByRole('slider')
+  await expect(reading).toHaveText('≈ 290 ms')
+  const pulses = () => reading.evaluate((node) => Number(node.getAttribute('data-pulses')))
+  expect(await pulses()).toBe(0)
+  async function update(ms: number) {
+    const latest = data.samples.at(-1)!
+    data.samples.push({
+      ...latest,
+      time: latest.time + 5000,
+      values: { tvoice: { count: 1, p50: ms, p95: ms, max: ms, approximate: false } },
+    })
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(graph).toHaveAttribute('aria-valuemax', String(data.samples.length))
+  }
+  await update(342)
+  await expect(reading).toHaveText('342 ms')
+  expect(await pulses()).toBe(1)
+  await graph.press('Home')
+  await expect(graph).toHaveAttribute('data-pinned', 'true')
+  await update(171)
+  await expect(reading).toHaveText('0 ms')
+  await expect(graph).toBeFocused()
+  expect(await pulses()).toBe(1)
+  await graph.press('Escape')
+  await expect(reading).toHaveText('171 ms')
+  const bounds = await graph.boundingBox()
+  await page.mouse.click(bounds!.x + bounds!.width * 0.8, bounds!.y + 3)
+  await expect(graph).toHaveAttribute('aria-valuenow', '26')
+  await page.getByRole('button', { name: '回到最新' }).click()
+  await expect(reading).toHaveText('171 ms')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await update(122)
+  await expect(reading).toHaveText('122 ms')
+  expect(await pulses()).toBe(1)
+})
