@@ -662,7 +662,8 @@ function planUnscoped(
   }
   // Keep the knowledge input local to its own clause. A question about a
   // refund policy must not become a refund request when paired with a query.
-  const clauses = revisedText(text, state.interruption)
+  let actionText = revisedText(text, state.interruption)
+  const clauses = actionText
     .split(/[,，。;；!?！？]|(?:另外|同时|顺便|以及|还有)/)
     .map((s) => s.trim())
     .filter(Boolean)
@@ -681,6 +682,7 @@ function planUnscoped(
         (i) => !['unknown', 'knowledge.query'].includes(i.type),
       )
       if (others.length && !isPolicyQuestion(work)) {
+        actionText = work
         knowledgeText = info.join('，')
         intents.splice(0, intents.length, ...others, {
           type: 'knowledge.query',
@@ -700,9 +702,9 @@ function planUnscoped(
   // Match both sides independently so generic-order suppression in a
   // logistics request cannot hide a genuine order-vs-delivery choice.
   let choice = false
-  const revised = revisedText(text, state.interruption)
-  if (!informational && !knowledgeText && alternatives.test(revised)) {
-    const sides = revised
+  let alternativeReads = false
+  if ((!informational || knowledgeText) && alternatives.test(actionText)) {
+    const sides = actionText
       .split(alternatives, 9)
       .map((part) =>
         hypotheses(state, part).filter(
@@ -712,6 +714,7 @@ function planUnscoped(
         ),
       )
       .filter((part) => part.length)
+    alternativeReads = sides.length > 1
     const choices = new Map(sides.flat().map((i) => [i.type, i]))
     if (sides.length > 1 && choices.size > 1) {
       choice = true
@@ -723,6 +726,7 @@ function planUnscoped(
   if (
     ids.length > 1 &&
     ids.length <= 8 &&
+    !alternativeReads &&
     clauses.length <= 16 &&
     !correcting &&
     !informational &&
@@ -767,7 +771,7 @@ function planUnscoped(
   else if (intents.some((i) => i.disambiguation?.reason === 'collision'))
     clarify(intents, 'collision', '同一说法对应多项业务，请具体说明想办理哪一项。')
   else if (writes.length > 1) clarify(intents, 'competing', '检测到多个变更请求，请先确认需要办理哪一项。')
-  else if (address && ambiguousAddress(revised)) {
+  else if (address && ambiguousAddress(actionText, addressOnly)) {
     for (const i of intents) delete i.entities.address
     clarify(intents, 'slots', '请明确提供一个新的收货地址。')
   } else if (ids.length > 1 && intents.some((i) => i.status === 'missing'))

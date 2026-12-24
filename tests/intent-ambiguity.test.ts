@@ -42,6 +42,13 @@ test('明确二选一优先追问，多个订单或备选地址不带入首项�
   const plan = (s: string) => planTurn(state, 'mia', s)
   check(plan('查订单还是查物流 SC20260519'), 'choice', ['logistics.query', 'order.query'])
   check(plan('订单 SC20260519 取消或者申请退款'), 'choice', ['order.cancel', 'order.refund'])
+  check(plan('查物流还是取消 SC20260519，顺便问退款政策'), 'choice', [
+    'order.cancel',
+    'logistics.query',
+    'knowledge.query',
+  ])
+  check(plan('查订单 SC20260518，还是查订单 SC20260519'), 'slots', ['order.query'])
+  check(plan('订单 SC20260518 地址改成杭州市西湖区，还是宁波市鄞州区'), 'slots', ['order.address'])
   check(plan('取消订单并退款 SC20260519'), 'competing', ['order.cancel', 'order.refund'])
   for (const s of ['取消订单 SC20260518、SC20260519', '取消订单 12345 或 67890'])
     check(plan(s), 'slots', ['order.cancel'])

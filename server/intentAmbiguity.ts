@@ -39,12 +39,14 @@ export function distinguish(hits: Hit[], lower: string) {
 
 export const alternatives = /还是|或者|或是|或|\bor\b/i
 
-export function ambiguousAddress(text: string) {
+export function ambiguousAddress(text: string, addressReply: boolean) {
   // Check alternatives in the destination itself. A separate, unrelated
   // clause using “还是” must not invalidate a concrete destination.
+  if (addressReply && alternatives.test(text)) return true
   const destinations = text
+    .replace(/[,，]\s*(?=还是|或|\bor\b)/gi, '')
     .split(/[,，。;；!?！？]/)
-    .filter((part) => /(?:地址(?:改|换|修改|是|为|[:：])|(?:改|换|寄|送)(?:成|到|为))/.test(part))
+    .filter((part) => /(?:地址(?:改|换|修改|是|为|到|[:：])|(?:改|换|寄|送)(?:成|到|为))/.test(part))
   return destinations.length > 1 || destinations.some((part) => alternatives.test(part))
 }
 
