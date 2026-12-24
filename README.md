@@ -44,7 +44,7 @@
 
 ## 交互与架构实测
 
-[话术轮换的新增实测](docs/interaction-performance.md#多条边界与引导话术)覆盖 1,024 条历史意图。下表的入口、检索与切换在追加话术分组后复测，滚动和受限链路沿用同批功能对应的基准。
+[话术轮换的新增实测](docs/interaction-performance.md#多条边界与引导话术)覆盖 1,024 条历史意图。下表的入口、检索与切换在追加话术分组后复测，滚动和受限链路按各行所列的条件测量。
 
 从顶栏可直接打开**标注、评测、星图、轮次**。窄屏点搜索，或按 `Ctrl / ⌘ + K` 输入「标注」「评测」「本体」「轮次」后回车。多维标注聚焦一个分值按钮后，连续按 `4`、`5`、`3` 即可填三行。标注表单里的 `Ctrl / ⌘ + Enter` 保存标注，评估编辑框里同一组合键只试跑。回到原访问记录可继续编辑草稿。
 
@@ -54,7 +54,8 @@
 | 工作台检索，200 次 / 版 | P50 3.4 → 1.3 ms，P95 4.6 → 2.3 ms | 从输入事件到首条结果可测量 |
 | 切换标注、评估、星图，60 次 / 版 | P50 17.3 → 18.3 ms，P95 42.9 → 36.6 ms | 预热后测量，最慢一次 44.9 → 88.6 ms |
 | 实时字幕和会话，连续 60 次增量 | 每个视图写入滚动位置 60 → 2 次，上翻后停在 100 px | 属性写入次数不能换算为语音时延 |
-| 受限链路，起始窗口 8192 → 2048 B | 峰值积压减少 75%。320 ms 打断时停播控制 4.26 → 3.73 ms，1450 ms 时 4.04 → 5.15 ms | 每组 3 次取中位数，测模拟网关控制消息，未测扬声器 |
+| 受限链路，起始窗口 8192 → 2048 B | [独立网关](docs/benchmarks/iteration/media-isolated.json)峰值积压减少 75%。1450 ms 打断时停播控制 0.808 → 0.961 ms | 每组 3 次取中位数。快速消费者前 320 ms 吞吐下降 |
+| [即时打断先发控制再写库](docs/interaction-performance.md#打断与同步写入) | 额外阻塞起话提交监听器 80 ms，两次对照的停播中位数分别为 83.5 → 1.0 ms、84.9 → 10.3 ms | 固定 2048 B 起步，测模拟网关收到指令，未测扬声器。起话和中断仍完整写入一笔事务 |
 
 [复测命令、原始读数和验收条件](docs/interaction-performance.md) · [依赖检查](docs/benchmarks/topic-architecture.json) · [多维评分截图](docs/showcase/workspace-scores.png) · [星图联动截图](docs/showcase/workspace-graph.png)
 
@@ -248,7 +249,7 @@ node --import tsx docs/examples/compare.mjs
 
 ### 验证结果
 
-`PW_CHANNEL=chromium npm run verify:iteration` 串行运行架构检查、生产构建、七组性能对照、Node 测试和指定 Chromium 回归。工作台版本 Node 通过 1,077 项，跳过 11 项可选语音与 Ollama 集成。选测的 145 项 Chromium 用例全部通过。新增话术分组后复验 50 项 Node 和 27 项 Chromium 用例，全部通过。结果按次写到 `artifacts/iteration.*`。[本轮结果和已知限制](docs/interaction-performance.md#复测)
+`PW_CHANNEL=chromium npm run verify:iteration` 串行运行架构检查、生产构建、七组性能对照、停播阻塞测试、Node 测试和指定 Chromium 回归。工作台版本 Node 通过 1,077 项，跳过 11 项可选语音与 Ollama 集成。选测的 145 项 Chromium 用例全部通过。话术分组版 1,082 项 Node 和 148 项 Chromium 用例通过，持续弱网停播一项超限，随后修复并加测了阻塞场景。结果按次写到 `artifacts/iteration.*`。[本轮结果和已知限制](docs/interaction-performance.md#复测)
 
 #### 早期版本
 

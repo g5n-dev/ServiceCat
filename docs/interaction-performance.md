@@ -105,6 +105,35 @@ WebSocket 回环测试的两个版本均已支持增量输出。[早期实验](s
 
 [验收脚本](../scripts/check-iteration.mjs)要求实时首读中位时延增幅不超过一帧、增量交付不等待整帧、解码队列不超过两帧。指定四种受限链路要求峰值中位数至多 2048 B、停播控制中位数至多 60 ms、首块增幅至多 20 ms。新开和重开数据库的摘要及流式状态均须小于完整状态的百分之一。布局结果须匹配，耗时中位数不超过基线的 1.25 倍。[消歧测试](../scripts/bench-clarification.ts)还要求普通规划中位数增幅小于 0.1 ms，三个备选的判定中位数低于 1 ms。样本数量有限，这些界限用于开发回归。
 
+### 打断与同步写入
+
+[话术分组版的云端回归](https://github.com/g5n-dev/ServiceCat/actions/runs/51671956564)中，1,082 项 Node 和 148 项浏览器测试通过，11 项可选集成跳过。整次运行失败，原因是持续弱网停播控制三次为 2.455、69.035、205.088 ms，中位数超出 60 ms。三次峰值均为 2,048 B，打断后晚到字节均为 0。旧基准让模拟终端和服务共用事件循环，无法从这批记录单独推断磁盘、调度和网络各自的占比。
+
+[服务端修改](https://github.com/g5n-dev/ServiceCat/commit/9664a6e)把控制帧提前到同步写库之前。立即打断先发 `stop`，允许暂停的语义打断先发 `hold`。即时打断的语音起点和中断保留各自的跟踪 ID，在同一笔 SQLite 事务里按序写入，仍使用 WAL 和 `synchronous=FULL`。[事务测试](../tests/sim-flow.test.ts)核对网络发送与事务开始的顺序、另一个数据库连接看到的内容、第二条插入失败时的整笔回滚。已经发送的停播无法回滚，持久化失败时连接关闭，防止重播。
+
+[独立模拟网关](../scripts/bench-media-gateway.ts)在单独的工作线程中运行终端、限速转发与模拟模型。服务端同步写入仍会占用服务线程，尤其会影响同线程其他通话。网关从发送四帧打断输入开始计时，收到对应片段的停播指令时结束。每次同时记录相关提交次数、存储耗时及两个事件都已提交的时刻。后者相对于打断输入，可能晚于控制帧到达。新旧计时方式的读数不直接相除。
+
+| [同一计时器对照](benchmarks/iteration/stop-control.json) | 修改前的停播中位数 | 修改后的停播中位数 |
+| --- | ---: | ---: |
+| 起话提交监听器额外阻塞 80 ms，初测 | 83.545 ms | 0.973 ms |
+| 同一条件，另断言监听器确实完成阻塞 | 84.860 ms | 10.334 ms |
+
+每版每次取三条 2,048 B 起步的记录。阻塞只加在第二次起话的提交监听器上，专门检验控制帧是否要等同步回调。它没有模拟真实磁盘故障，也不能代表常规通话的提速倍数。复测会检查触发了阻塞、一次提交、停播中位数仍在 60 ms 内，持续弱网原用例单独保留。
+
+[无注入的九场景数据](benchmarks/iteration/media-isolated.json)在修改后的同一服务端交替测试两种起始窗口，各三次。持续弱网下，8,192 → 2,048 B 起步让峰值从 8,192 降至 2,048 B，停播中位数 0.808 → 0.961 ms。快速消费者 320 ms 内的消费量仍从 81,920 降到 60,416 B。优化的直接收益是控制积压。模拟链路不足以判断实际听感和高并发尾延迟。
+
+在安装依赖的可信仓库根目录运行下列命令即可重做阻塞对照。旧版只替换基准文件，保留原生产代码。
+
+```bash
+baseline=$(mktemp -d)
+git archive 2465a0b | tar -x -C "$baseline"
+ln -s "$PWD/node_modules" "$baseline/node_modules"
+cp scripts/bench-media-{flow,gateway}.ts "$baseline/scripts/"
+probe=(node --import tsx scripts/bench-media-flow.ts --full-start --runs 3 --scenario sustained --onset-delay-ms 80)
+(cd "$baseline" && "${probe[@]}") > before-stop.json
+"${probe[@]}" > after-stop.json
+```
+
 ### 多条边界与引导话术
 
 在 [1123aa2](https://github.com/g5n-dev/ServiceCat/commit/1123aa2047e96202bbda5b96d6f9611b04dd2d5d) 上追加验证。两组候选按正式历史轮换，无额外模型、存储或工具调用。旧会话有一条历史话术时按第一条计算。查找最近一次同类正式记录最坏要扫描整条意图历史，开销随长度增加。
@@ -139,7 +168,7 @@ npx playwright install chromium
 PW_CHANNEL=chromium npm run verify:iteration
 ```
 
-[验证脚本](../scripts/verify-iteration.sh)将固定版本 `299adafb926845f8b7ed97fad8984610cd68f37d` 从 Git 导出到临时目录。对照版本共用锁定依赖。缺少历史或锁文件不一致会退出，更新依赖时应先复核基线。每次新建 `artifacts/iteration.*`，记录环境、架构、七组性能数据和测试日志。浏览器回归采用独立临时租户，按脚本列出的文件执行。项目所有浏览器用例另有 `npm run verify`。
+[验证脚本](../scripts/verify-iteration.sh)将固定版本 `299adafb926845f8b7ed97fad8984610cd68f37d` 从 Git 导出到临时目录。对照版本共用锁定依赖。缺少历史或锁文件不一致会退出，更新依赖时应先复核基线。每次新建 `artifacts/iteration.*`，记录环境、架构、七组性能数据、额外的停播阻塞测试和测试日志。浏览器回归采用独立临时租户，按脚本列出的文件执行。项目所有浏览器用例另有 `npm run verify`。
 
 **本次执行**　[工作台版本的 GitHub Actions 复验](https://github.com/g5n-dev/ServiceCat/actions/runs/51670030864)已通过。[逐文件结果与跳过清单](benchmarks/iteration/verification.json)区分了两次浏览器构建，不能将通过数相加。
 
