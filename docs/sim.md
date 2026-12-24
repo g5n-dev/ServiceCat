@@ -27,17 +27,19 @@ SERVICECAT_SIM_DEVICES='[{"tenant":"default","id":"front-01","agentId":"mia","to
 
 ### 为每台设备选择语音路径
 
-每条绑定还可以增加 `engine`、`provider`、`arbitrationMs` 和 `greetings`。这些选项由云端配置，客户端使用相同的双向音频和控制协议。先阅读[实时语音模型配置和数据边界](realtime.md)，确认音频和对话上下文允许发送给对应服务商。
+每条绑定还可以增加 `engine`、`provider`、`arbitrationMs`、`historyLimit` 和 `greetings`。这些选项由云端配置，客户端使用相同的双向音频和控制协议。先阅读[实时语音模型配置和数据边界](realtime.md)，确认音频和对话上下文允许发送给对应服务商。
 
 | engine | 调用与执行 | 所需服务 |
 | --- | --- | --- |
 | `cascade`（默认） | 工作区 ASR → 统一会话运行时 → 流式 TTS。业务操作遵循原有的校验与审批 | ASR、TTS |
-| `realtime` | 语音片段交给端到端模型，收到完整的音频、转写及回复后直接推送 WAV。记录双方原文，不触发业务工具 | 实时模型 |
+| `realtime` | 语音片段交给端到端模型，收到完整的音频、转写及回复后按协商推送 24 kHz PCM16 或 WAV。记录双方原文，不触发业务工具 | 实时模型 |
 | `parallel` | 同时请求工作区 ASR 与实时模型。只播放胜出的一路，只有工作区流程能派发业务操作 | ASR、TTS 和实时模型 |
 
 实时模型的 `provider` 取 `openai`（默认）或 `dashscope`。任意模式下人工接管均需配置工作区 ASR 和 TTS。接管后，不再为新输入启动实时模型，坐席录入文字后由工作区 TTS 向原终端播报。浏览器无法为 SIM 会话注入模拟客户文本、临时转写或麦克风流。
 
-并行模式通过工作区 ASR 判断业务意图。仅当双方转写归一化后相同、用语属于允许的问候语且没有匹配的业务规则、待补参数或已启用的主题限制时，才可能使用实时回复。其他情况会取消或丢弃实时结果。选用 `"arbitrationMs":350` 表示识别出合格问候语后最多再等 350 毫秒，允许 0–2000 毫秒。完整业务请求无需等待这段时间。`"greetings":["你好","您好","喂"]` 可以把候选范围收窄为这三句，只接受 [simGreetings](../sim.ts) 中的值。配置空数组后，仍会发起并行请求，所有回复由工作区流程处理。两路均可能产生服务商费用。
+并行模式通过工作区 ASR 判断业务意图。仅当双方转写归一化后相同、用语属于允许的问候语且没有匹配的业务规则、待补参数或已启用的主题限制时，才可能使用实时回复。其他情况会取消或丢弃实时结果。选用 `"arbitrationMs":350` 表示识别出合格问候语后最多再等 350 毫秒，允许 0–2000 毫秒。完整业务请求无需等待这段时间。`"greetings":["你好","您好","喂"]` 可以把候选范围收窄为这三句，只接受 [simGreetings](../sim.ts) 中的值。配置空数组后跳过实时连接。实际开启两路时，两路均可能产生服务商费用。
+
+`historyLimit` 在设备绑定中配置，可取 0 至 6 的整数。OpenAI 纯实时默认最多提供六条历史文字，双路并行默认不提供。并行问候确需共享历史时，在已授权的设备上显式设置正值。同一绑定切换模式后仍使用指定值。千问当前只提交本次话段。这里只控制文本历史，允许发起实时请求仍代表允许发送本次上行语音。
 
 管理员可在终端空闲或离线时切换已授权的语音路径并调整等待时间。例如，给初始路径为 `cascade` 的设备增加 `"allowedEngines":["cascade","parallel"]` 后，管理员可切换这两种模式。列表必须包含初始路径，默认只允许初始路径。切换前确认第三方音频和上下文发送范围。也可以用本机管理员会话向 `POST /api/sim/front-01` 发送 `{"action":"configure","engine":"parallel","arbitrationMs":350}`。每次调整记录 `sim.configure` 审计事件，配置只在本次工作区运行期间有效，服务重启或停用后重新启用租户时恢复环境变量中的配置。
 
@@ -53,6 +55,7 @@ location = /api/sim/front-01/stream {
     proxy_set_header Connection "upgrade";
     proxy_set_header Authorization $http_authorization;
     proxy_set_header X-ServiceCat-Media $http_x_servicecat_media;
+    proxy_set_header X-ServiceCat-Audio $http_x_servicecat_audio;
     proxy_read_timeout 40s;
 }
 location / { return 404; }
@@ -107,7 +110,11 @@ export SIM_ALLOW_DIAL=''
 
 ## 自适应窗口与旧版兼容
 
-升级服务端后再安装 0.3.1 或更新的配套网关。网关携带 `X-ServiceCat-Media: flow-v1`，以 `stream.flow` 是否存在判断协商结果。未启用时沿用上表的 16 KiB 上限。协商后下行单块至多 2 KiB，累计未确认不超过 8 KiB。窗口缩小后已在途数据先排空，不重新发送。上行硬上限为 16 帧。
+升级服务端后再安装 0.4.0 配套网关。实时下行直通需要同时收到 `X-ServiceCat-Media: flow-v1` 和 `X-ServiceCat-Audio: pcm24-v1`。只有已选回复的 `play.mime` 为 `audio/pcm;rate=24000` 时，网关才将单声道 S16LE 分块交给 24 kHz 播放设备，跳过 FFmpeg。确认 USB 音频支持该格式，或使用 ALSA `plughw` 转换。需要回退时设置 `SIM_PCM24=0` 并重新连接。只支持旧协议时仍使用 WAV。级联 TTS 沿用模型返回的媒体格式。
+
+窗口协议从 0.3.1 起可用。网关携带 `X-ServiceCat-Media: flow-v1`，以 `stream.flow` 是否存在判断协商结果。未启用时沿用上表的 16 KiB 上限。协商后下行单块至多 2 KiB，累计未确认不超过 8 KiB。窗口缩小后已在途数据先排空，不重新发送。上行硬上限为 16 帧。
+
+窗口模式下 `played` 必须晚于 `playEnd`，且该片段的累计 `consumed` 已覆盖全部已发送数据。提前完成会触发协议断开。过期片段的回执不会释放新片段额度。坐席接管或手动打断在事务提交成功后停止对应会话的旧播放。
 
 | 方向 | 控制消息 | 语义 |
 | --- | --- | --- |

@@ -130,7 +130,7 @@ HTTP GET 可将单号填入相对路径 `/orders/{{orderId}}`，再用 `data.sta
 
 ## 还应优先改什么
 
-本次对比基线 `59ba263`。运行 `npm run verify:architecture` 后，服务端模块从 70 增至 85，Web 模块从 184 增至 191，超过千行的模块从 14 个降到 13 个。静态依赖、含懒加载以及含类型和 Worker 的检查均没有环，基线也没有环。新增模块承担协议、调度和状态隔离职责。单看文件数、行数和依赖检查无法证明运行期已经收敛。
+早期里程碑对比基线 `59ba263`，最新边界和依赖检查见[代码审查](quality-review.md)。运行 `npm run verify:architecture` 后，服务端模块从 70 增至 85，Web 模块从 184 增至 191，超过千行的模块从 14 个降到 13 个。静态依赖、含懒加载以及含类型和 Worker 的检查均没有环，基线也没有环。新增模块承担协议、调度和状态隔离职责。单看文件数、行数和依赖检查无法证明运行期已经收敛。
 
 | 优先级 | 尚未闭环的控制点 | 下一步和通过条件 |
 | --- | --- | --- |
@@ -154,4 +154,4 @@ node --expose-gc --import tsx scripts/bench-tool-payloads.ts
 PW_CHANNEL=chromium npm run e2e -- tests/turn-ops.spec.ts tests/dashboard.spec.ts tests/turn-review.spec.ts tests/turn-drilldown.spec.ts tests/turns.spec.ts tests/training.spec.ts tests/connector-setup.spec.ts tests/minimax.spec.ts tests/sql-connector.spec.ts tests/workspace-menu.spec.ts
 ```
 
-浏览器回归需要可用的 Playwright Chromium。按[网关手册](sim.md)安装 Python 依赖后，从仓库根目录执行 `python3 -B tests/sim_gateway.py -v`。自适应流控版通过 897 项 Node 测试，另有 11 项跳过，失败 0 项。已验证 54 项浏览器交互和 12 项 Linux 网关测试，见[验证范围](streaming-performance.md#本次验证)。默认跳过的 Rust、Whisper 和 Ollama 实机项目不算通过。没有使用真实 SIM 卡外呼或推送客户音频，未验收云厂商账号、计费或真实听感。
+浏览器回归需要可用的 Playwright Chromium。按[网关手册](sim.md)安装 Python 依赖后，从仓库根目录执行 `python3 -B tests/sim_gateway.py -v`。早期自适应流控版 `93b3f77` 通过 897 项 Node 测试，另有 11 项跳过，失败 0 项。已验证 54 项浏览器交互和 12 项 Linux 网关测试，见[验证范围](streaming-performance.md#本次验证)。默认跳过的 Rust、Whisper 和 Ollama 实机项目不算通过。没有使用真实 SIM 卡外呼或推送客户音频，未验收云厂商账号、计费或真实听感。

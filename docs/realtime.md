@@ -39,17 +39,23 @@ export SERVICECAT_SIM_DEVICES='[{"tenant":"default","id":"front-01","agentId":"m
 | --- | --- | --- |
 | 消息 | `session.update` 使用 `type=realtime`、`output_modalities` | `modalities=["text","audio"]`，`turn_detection=null` |
 | 输入 | 设备 16 kHz 单声道 PCM16 线性插值至 24 kHz，转写使用 `gpt-4o-mini-transcribe` | 16 kHz 单声道 PCM16，转写使用 `qwen3-asr-flash-realtime`。Qwen3-Omni 使用旧格式字段，Qwen3.5-Omni 使用 `audio.input.format` 与 `audio.output.format` |
-| 历史 | 从最近八条消息选取最多六条已完成的用户和助手文字，实际每条最多 600 个字符，按原角色写入会话 | 逐话段，当前未注入历史消息。需要跨轮业务指代时使用级联 |
+| 历史 | 由 `historyLimit` 控制。纯实时默认 6，双路并行默认 0。从最近八条消息选出已提交的用户和助手原文，取最后 0 至 6 条，每条最多 600 个字符 | 逐话段，当前未注入历史消息。需要跨轮业务指代时使用级联 |
 | 音频与文字 | `response.output_audio.delta`、`response.output_audio_transcript.*` | `response.audio.delta`、`response.audio_transcript.*` |
-| 返回终端 | 两者都使用 24 kHz PCM16，封装 WAV | 相同 |
+| 返回终端 | 24 kHz PCM16。有直通协议时复用原分块，其他情况封装为 WAV | 相同 |
 
 每段按约 100 ms 分块送入 `input_audio_buffer.append`，然后发送一次 `input_audio_buffer.commit` 和一次 `response.create`。输入转写可能晚于 `response.done`。只有文字、语音和成功的结束事件齐全才接受结果。出错、取消或超限时关闭该连接，不向界面回传模型错误原文。握手上限 5 秒，整次请求上限 30 秒，输入 WAV 与单条 WebSocket 消息各限 1 MiB，接收最多 4096 帧，音频合计最多 4 MiB。以上是模型适配器上限，设备侧还有独立的流量和队列限制。
 
 参考 [OpenAI Realtime](https://developers.openai.com/api/docs/guides/realtime/)、[百炼实时交互](https://help.aliyun.com/zh/model-studio/realtime)、[百炼客户端事件](https://help.aliyun.com/zh/model-studio/client-events)。兼容服务须支持表中消息、输入转写与 PCM 输出。只兼容 Chat Completions 的网关无法使用此路径。
 
+## 轮次如何共享状态
+
+设备模式在空闲时配置。候选拿到有限的文本副本，不能获取业务任务执行权。并行时工作区识别决定正式输入，候选等待期间有新消息、补槽状态或话题约束发生变化时重新判断。两路转写不一致、超时或供应商失败会交给级联处理。中断、坐席接管或断开连接会取消旧请求。端到端单路不自动换供应商。
+
+在轮次详情查看「语音仲裁」。`caseInfo.voiceRouting` 保留选中路径、原因、送入实时模型的历史条数、各候选模型、状态和耗时。旧数据从 `voice.arbitrated` 事件读取。级联行的时间只覆盖识别与排队，实时行覆盖该路等待和模型返回，二者可能重叠。仲裁耗时不含后续工具和播放。完整首帧口径见[流控与观测](streaming-performance.md)。候选的文字、音频或密钥不会复制进摘要。历史文字可能包含客户敏感信息，启用前确认接收方和用途。
+
 ## 并行仲裁及故障演练
 
-1. [仲裁器](../server/simArbitration.ts)同时启动识别和候选语音。工作区 ASR 决定是否有资格使用候选。在人工接管、待补参数、未结束回复、启用主题限制、命中规则或超出问候语清单时，保留工作区路径。
+1. [仲裁器](../server/simArbitration.ts)在可以采用实时回复时同时启动识别和候选语音。空问候清单、待补槽、处理中的回复或已启用的主题限制会先排除实时候选。工作区 ASR 决定是否有资格使用候选。在人工接管、待补参数、未结束回复、启用主题限制、命中规则或超出问候语清单时，保留工作区路径。
 2. 仅对合格问候等待 `arbitrationMs`，从 ASR 完成后计算，允许 0–2000 ms。双方转写归一化后须一致，提交前再次检查业务条件。超时、失败或分歧都走级联。若主识别失败，不能拿未经核验的候选代替业务输入。
 3. 在轮次详情查看 `voice.arbitrated` 的实际路径与原因，检查 `voice.failed`、`sim.downlink` 和 `sim.interrupted`。纯实时模式失败时停止本次呼叫，避免擅自把音频发往另一家服务。并行模式向两个服务发出数据后，即便最终取消也可能已计费。
 4. 先在无外网的本地服务执行下列测试。实机验收时分别测试问候、查单、沉默、打断、拔网线、重新上线及两台设备同时通话。对照会话 ID、设备 ID、通话 ID，确认上一通电话没有向下一通播报。
