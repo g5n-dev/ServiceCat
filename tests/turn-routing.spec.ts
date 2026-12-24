@@ -49,10 +49,20 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
                 id: 'saved',
                 text: '状态变化',
                 createdAt: time,
-                caseInfo: { voiceRouting: choice },
+                caseInfo: {
+                  voiceRouting: choice,
+                  simDownlinkMs: 186,
+                  voicePhrase: { durationMs: 72, count: 2, characters: 19 },
+                },
               },
               { role: 'user', id: 'event', text: '超时回退', createdAt: time - 1 },
-              { role: 'user', id: 'legacy', text: '历史记录', createdAt: time - 2 },
+              {
+                role: 'user',
+                id: 'legacy',
+                text: '历史记录',
+                createdAt: time - 2,
+                caseInfo: { modelQueuePeakBytes: 3072, simDownlinkMs: 0 },
+              },
               {
                 role: 'user',
                 id: 'retained',
@@ -129,6 +139,9 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
   }
   await open('状态变化')
   await expect(route).toContainText('双路并行')
+  await expect(route.locator('.tt-delivery')).toContainText('首段入队72 ms')
+  await expect(route.locator('.tt-delivery')).toContainText('增量入队段数2')
+  await expect(route.locator('.tt-delivery')).toContainText('Tvoice186 ms')
   await expect(route).toContainText('仲裁耗时 · 94 ms')
   await expect(route).toContainText('等待期间会话或策略发生变化')
   await expect(route).toContainText('提供给实时模型的历史消息 · 6')
@@ -147,6 +160,9 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
   await expect(route).toContainText('端到端 · openai · 按设备配置')
   await expect(route.getByRole('listitem')).toHaveCount(0)
   await expect(route).not.toContainText('历史消息')
+  await expect(route.locator('.tt-delivery')).toContainText('模型音频队列峰值3.0 KiB')
+  await expect(route.locator('.tt-delivery')).toContainText('Tvoice0 ms')
+  await noOverflow()
   await page.keyboard.press('Escape')
   await open('事件已轮转')
   await expect(route.locator('[data-status=skipped]')).toContainText('已跳过')
@@ -158,6 +174,7 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
   await open('状态变化')
   await expect(route).toContainText('Conversation or policy changed while waiting')
   await expect(route).toContainText('Prior messages sent to the real-time model · 6')
+  await expect(route.locator('.tt-delivery')).toContainText('First phrase queued72 ms')
   await expect(route.locator('code').last()).toHaveText(longModel)
   await noOverflow()
 })

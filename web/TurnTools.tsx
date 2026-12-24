@@ -55,6 +55,43 @@ function routingDetails(value: unknown): value is VoiceRouting {
   )
 }
 
+function VoiceDelivery({ turn }: { turn: Turn }) {
+  const tr = useT()
+  const info = turn.input.caseInfo
+  const phrase = info?.voicePhrase
+  const peak = info?.modelQueuePeakBytes
+  const first = info?.simDownlinkMs
+  if (!phrase && peak === undefined && first === undefined) return null
+  return (
+    <dl className="tt-delivery">
+      {phrase && (
+        <>
+          <div>
+            <dt>{tr('首段入队')}</dt>
+            <dd>{phrase.durationMs} ms</dd>
+          </div>
+          <div>
+            <dt>{tr('增量入队段数')}</dt>
+            <dd>{phrase.count}</dd>
+          </div>
+        </>
+      )}
+      {first !== undefined && (
+        <div title={tr('首帧从语音分段结束算起，不含终端播放')}>
+          <dt>Tvoice</dt>
+          <dd>{first} ms</dd>
+        </div>
+      )}
+      {peak !== undefined && (
+        <div>
+          <dt>{tr('模型音频队列峰值')}</dt>
+          <dd>{(peak / 1024).toFixed(1)} KiB</dd>
+        </div>
+      )}
+    </dl>
+  )
+}
+
 function VoicePath({ turn }: { turn: Turn }) {
   const tr = useT()
   // The compact decision survives event rotation. Older traces may only
@@ -88,6 +125,7 @@ function VoicePath({ turn }: { turn: Turn }) {
         </strong>
         {reason && <> · {Object.hasOwn(reasons, reason) ? tr(reasons[reason]) : reason}</>}
       </p>
+      <VoiceDelivery turn={turn} />
       {routing && (
         <>
           <ul>

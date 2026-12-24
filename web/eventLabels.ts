@@ -1,6 +1,9 @@
 export const eventLabels: Record<string, string> = {
   'planning.ready': '轮次规划完成',
   'voice.arbitrated': '语音仲裁',
+  'voice.phrase_ready': '短语已保存',
+  'voice.phrase_declined': '短语未入队',
+  'voice.phrase_accepted': '短语已入队',
   'voice.failed': '语音链路失败',
   'sim.dial': '终端拨号',
   'sim.answer': '终端接听',
