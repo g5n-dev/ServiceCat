@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { Intent, Session, State, Task } from '../shared.ts'
 import type { Order } from '../execution.ts'
 import { dialogueAct, orderNumbers, planTurn, withdrawalScope } from './intent.ts'
-import { superseded } from './intentOrder.ts'
+import { committedIntent, superseded } from './intentOrder.ts'
 import { closeRequest, restoreContext, withdrawContext } from './turnContext.ts'
 import { switchesTopic } from './topic.ts'
 import { briefSchema, checkBrief } from './brief.ts'
@@ -162,7 +162,7 @@ export function forkSession(state: State, source: Branch, body: unknown, tasks: 
   const lastUser = source.demo ? source.messages.findLast((m) => m.role === 'user')?.id : undefined
   for (const intent of source.intents) {
     const owner = intent.messageId ?? lastUser
-    if (!owner || intent.status === 'provisional') continue
+    if (!owner || !committedIntent(intent)) continue
     const group = byMessage.get(owner) ?? []
     group.push(intent)
     byMessage.set(owner, group)

@@ -4,6 +4,7 @@ import type { Session } from '../shared.ts'
 import { defaultTopic } from '../topic.ts'
 import { environment } from './httpFixture.ts'
 import { forkSession } from '../server/sessionFork.ts'
+import { seed } from '../server/seed.ts'
 
 async function fixture(t: TestContext) {
   const env = await environment(t)
@@ -112,4 +113,20 @@ test('定向撤回只关闭对应意图，历史记录不因后设停止词而�
   const change = branch.messages.findLast((m) => m.role === 'user')!.intentChange!
   assert.deepEqual(change.closed, [intents.find((i) => i.type === 'order.cancel')!.id])
   assert.ok(!change.boundary)
+})
+
+test('演示会话分叉只继承缺少消息编号的旧意图，不把撤销的语音草稿挂到末轮', () => {
+  const state = seed(true)
+  const source = state.sessions.find((s) => s.demo && s.intents[0]?.status === 'completed')!
+  const [legacy] = source.intents
+  assert.equal(legacy.messageId, undefined)
+  source.intents.push({ ...legacy, id: 'withdrawn', type: 'unknown', status: 'cancelled' })
+  const messageId = source.messages.findLast((m) => m.role === 'user')!.id
+  const branch = forkSession(state, source, { messageId }, state.tasks)
+  const last = branch.messages.findLast((m) => m.role === 'user')!
+  const inherited = branch.intents.filter((i) => i.messageId === last.id)
+  assert.deepEqual(
+    inherited.map((i) => [i.type, i.status]),
+    [[legacy.type, 'completed']],
+  )
 })
