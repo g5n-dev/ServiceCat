@@ -13,7 +13,9 @@ import serial
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sdk" / "sim"))
 from gateway import Modem, bridge
+from servicecat_sim.cli import media_headers
 from servicecat_sim.media import Clip, Flow, Gate
+from servicecat_sim.playback import PCM24, play
 
 
 class Wire:
@@ -450,6 +452,163 @@ class TestGateway(unittest.IsolatedAsyncioTestCase):
         clip.receive(bytes(8192))
         with self.assertRaisesRegex(ValueError, "window"):
             clip.receive(b"x")
+
+    async def test_slow_gap_does_not_starve_uplink(self):
+        ws = self.wire
+        output = ws.send
+        replacement_count = 0
+
+        async def slow(packet):
+            nonlocal replacement_count
+            if isinstance(packet, str) and replacement_count < 10:
+                # A newer frame arrives before each marker reaches the wire.
+                replacement_count += 1
+                flow.offer(bytes([replacement_count]) * 640)
+                await asyncio.sleep(0)
+            await output(packet)
+
+        ws.send = slow
+        async with asyncio.timeout(2), asyncio.TaskGroup() as tasks:
+            flow = Flow(ws, tasks, "c", dict(windowBytes=8192, uploadFrames=16, mode="off"))
+            flow.offer(bytes(640))
+            flow.offer(bytes(640))
+            writer = tasks.create_task(flow.upload())
+            for n in range(11):
+                if n:
+                    flow.offer(bytes(640))
+                self.assertEqual(await ws.outbox.get(), {"type": "gap", "callId": "c", "dropped": 1})
+                self.assertEqual(await ws.outbox.get(), bytes([n + 1 if n < 10 else 0]) * 640)
+            self.assertEqual((flow.sent, flow.dropped), (11, 0))
+            self.assertTrue(ws.outbox.empty())
+            writer.cancel()
+
+    async def test_failed_player_or_decoder_unblocks_stalled_read(self):
+        spawn = asyncio.create_subprocess_exec
+        for name, mime, message in [
+            ("aplay", PCM24, "ALSA playback failed"),
+            ("aplay", "audio/wav", "ALSA playback failed"),
+            ("ffmpeg", "audio/wav", "FFmpeg decoding failed"),
+        ]:
+            with self.subTest(name=name, mime=mime):
+                children = []
+
+                async def transport(program, *args, **kwargs):
+                    code = "raise SystemExit(2)" if program == name else "import sys;sys.stdin.buffer.read()"
+                    proc = await spawn(sys.executable, "-c", code, **kwargs)
+                    children.append(proc)
+                    return proc
+
+                clip = Clip("s", 8192)
+                # No playEnd and no more frames. A dead sink must still release
+                # all child processes instead of waiting for the cloud timeout.
+                with patch.dict(os.environ, SIM_PLAYBACK="out"), \
+                     patch("asyncio.create_subprocess_exec", transport):
+                    async with asyncio.timeout(3):
+                        with self.assertRaises(ExceptionGroup) as failed:
+                            await play(self.wire, dict(callId="c", clipId="s", mime=mime), clip)
+                self.assertIn(message, [str(exc) for exc in failed.exception.exceptions])
+                self.assertTrue(all(child.returncode is not None for child in children))
+                self.assertFalse(clip.completed)
+                self.assertTrue(self.wire.outbox.empty())
+
+    async def test_pcm24_direct_drains_before_end_and_stops_locally(self):
+        self.status = 4
+        ws = self.wire
+        spawn = asyncio.create_subprocess_exec
+        programs = []
+        capture_flow = asyncio.Future()
+
+        async def recording(_ws, flow):
+            capture_flow.set_result(flow)
+            await asyncio.Future()
+
+        async def transport(program, *args, **kwargs):
+            self.assertEqual(program, "aplay")
+            self.assertEqual(args[args.index("-r") + 1], "24000")
+            self.assertEqual(args[args.index("-f") + 1], "S16_LE")
+            # Read the first bytes immediately and leave the pipe open.
+            code = ("import sys; data=sys.stdin.buffer.read(640);"
+                    "open(sys.argv[1],'wb').write(data);sys.stdin.buffer.read()")
+            proc = await spawn(sys.executable, "-c", code, sink, **kwargs)
+            programs.append(proc)
+            return proc
+
+        def feed(kind, **fields):
+            ws.inbox.put_nowait(dict(type=kind, callId="call", **fields))
+
+        config = dict(windowBytes=8192, uploadFrames=16, mode="immediate",
+                      threshold=.012, attackMs=60)
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, SIM_PLAYBACK="out"), \
+             patch("servicecat_sim.bridge.capture", recording), \
+             patch("asyncio.create_subprocess_exec", transport):
+            sink = Path(tmp) / "sink"
+            async with asyncio.timeout(6), asyncio.TaskGroup() as tasks:
+                task = tasks.create_task(bridge(ws, self.modem, set(), pcm24=True))
+                self.assertEqual(await ws.outbox.get(), {"type": "ring"})
+                feed("ringing")
+                feed("answer")
+                self.assertEqual(await ws.outbox.get(), {"type": "connected", "callId": "call"})
+                feed("stream", flow=config)
+                flow = await capture_flow
+                feed("play", clipId="a", mime=PCM24)
+                ws.inbox.put_nowait(bytes(640))
+                self.assertEqual(await ws.outbox.get(),
+                                 dict(type="consumed", callId="call", clipId="a", bytes=640))
+                while not sink.exists() or sink.stat().st_size != 640:
+                    await asyncio.sleep(.005)
+                self.assertEqual(sink.read_bytes(), bytes(640))
+                self.assertIsNone(programs[0].returncode)
+                feed("playEnd", clipId="a", bytes=640)
+                self.assertEqual(await ws.outbox.get(), dict(type="played", callId="call", clipId="a"))
+                feed("play", clipId="b", mime=PCM24)
+                ws.inbox.put_nowait(bytes(640))
+                self.assertEqual(await ws.outbox.get(),
+                                 dict(type="consumed", callId="call", clipId="b", bytes=640))
+                flow.interrupt()
+                stopped = await ws.outbox.get()
+                self.assertEqual((stopped["type"], stopped["clipId"]), ("barge", "b"))
+                self.assertIsNotNone(programs[-1].returncode)
+                ws.inbox.put_nowait(bytes(640))
+                feed("stop", clipId="b")
+                feed("hangup")
+                self.assertEqual(await ws.outbox.get(), {"type": "ended", "callId": "call"})
+                self.assertEqual(len(programs), 2)
+                task.cancel()
+
+    async def test_pcm24_requires_explicit_opt_in_flow_and_complete_samples(self):
+        self.assertNotIn("X-ServiceCat-Audio", media_headers("fixture", False))
+        self.assertEqual(media_headers("fixture", True)["X-ServiceCat-Audio"], "pcm24-v1")
+        for opt_in, flow, error in [
+            (False, True, "unnegotiated PCM playback"),
+            (True, False, "unnegotiated PCM playback"),
+            (True, True, "truncated audio"),
+        ]:
+            self.status = 4
+            ws = Wire()
+            ws.inbox.put_nowait(dict(type="ready", version=1))
+
+            async def blocked(*args):
+                await asyncio.Future()
+
+            with self.subTest(opt_in=opt_in, flow=flow), patch("servicecat_sim.bridge.capture", blocked), \
+                 patch("servicecat_sim.bridge.play", blocked):
+                async with asyncio.timeout(4):
+                    task = asyncio.create_task(bridge(ws, self.modem, set(), pcm24=opt_in))
+                    self.assertEqual(await ws.outbox.get(), {"type": "ring"})
+                    for action in ("ringing", "answer"):
+                        ws.inbox.put_nowait(dict(type=action, callId="c"))
+                    self.assertEqual(await ws.outbox.get(), {"type": "connected", "callId": "c"})
+                    stream = dict(type="stream", callId="c")
+                    if flow:
+                        stream["flow"] = dict(windowBytes=8192, uploadFrames=16, mode="off")
+                    ws.inbox.put_nowait(stream)
+                    ws.inbox.put_nowait(dict(type="play", clipId="a", callId="c", mime=PCM24))
+                    ws.inbox.put_nowait(bytes(3))
+                    ws.inbox.put_nowait(dict(type="playEnd", clipId="a", callId="c", bytes=3))
+                    with self.assertRaises(ExceptionGroup) as failed:
+                        await task
+                    self.assertEqual(str(failed.exception.exceptions[0]), error)
+                    self.assertEqual(self.commands[-1], "ATH")
 
     async def test_incoming(self):
         self.status = 4

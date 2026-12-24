@@ -1,25 +1,15 @@
-"""Bounded duplex media for a Linux terminal. No serial or cloud SDK dependency."""
+"""Capture, speech onset, and call-local network credits."""
 import asyncio
 import contextlib
-import fcntl
 import json
 import math
 import os
-import signal
 import time
 from struct import iter_unpack
 
+from .playback import Clip, MAX_CLIP, play  # Preserve the 0.3 media import path.
+from .transport import pcm_options, send, terminate
 from .uplink import ACK_FRAMES, MAX_FRAMES, UploadWindow
-
-PCM = ["-q", "-t", "raw", "-f", "S16_LE", "-c", "1", "-r", "16000"]
-MAX_CLIP = 8 * 1024 * 1024
-
-
-async def send(ws, packet):
-    # On a persistent stall terminate this connection, never replay buffered
-    # audio on a new call. Local capture is independent of this await.
-    async with asyncio.timeout(3):
-        await ws.send(packet)
 
 
 class Gate:
@@ -120,13 +110,19 @@ class Flow:
     def offer(self, frame):
         if self.gate and self.gate.sample(frame):
             self.interrupt()
+        if self.frame is not None:
+            self.dropped += 1
+            self.frame = None
         if self.sent - self.confirmed >= self.target:
             self.dropped += 1
             return
-        if self.frame is not None:
-            self.dropped += 1
         self.frame = frame
         self.ready.set()
+
+    async def _gap(self):
+        dropped, self.dropped = self.dropped, 0
+        await send(self.ws, json.dumps({"type": "gap", "callId": self.call_id,
+                                         "dropped": dropped}))
 
     async def upload(self):
         while True:
@@ -139,16 +135,23 @@ class Flow:
                     self.frame = None
                     self.dropped += 1
                     break
-                if self.dropped:
-                    dropped, self.dropped = self.dropped, 0
-                    await send(self.ws, json.dumps({"type": "gap", "callId": self.call_id,
-                                                    "dropped": dropped}))
-                    continue
+                # At most one gap and one target report before each frame.
+                # Otherwise an offer during every slow gap write can starve
+                # media forever. Forward the freshest frame and carry any
+                # additional loss count to the next boundary.
+                announced = bool(self.dropped)
+                if announced:
+                    await self._gap()
                 if self.uplink and self.uplink.reported != self.target:
                     self.uplink.reported = self.target
                     await send(self.ws, json.dumps({"type": "uplink", "callId": self.call_id,
                                                     "frames": self.target}))
-                    continue
+                    if not announced and self.dropped:
+                        await self._gap()
+                if self.frame is None:
+                    break
+                if self.sent - self.confirmed >= self.target:
+                    continue  # Drop via the credit guard above.
                 frame, self.frame = self.frame, None
                 self.sent += 1
                 if self.uplink:
@@ -156,19 +159,10 @@ class Flow:
                 await send(self.ws, frame)
 
 
-async def terminate(process):
-    if process.returncode is None:
-        with contextlib.suppress(ProcessLookupError):
-            process.kill()
-    if process.stdout:
-        await process.stdout.read()
-    await process.wait()
-
-
 async def capture(ws, flow=None):
     proc = await asyncio.create_subprocess_exec(
-        "arecord", "-D", os.environ["SIM_CAPTURE"], *PCM, "--buffer-time=80000",
-        "--period-time=20000", stdout=asyncio.subprocess.PIPE, limit=3200,
+        "arecord", "-D", os.environ["SIM_CAPTURE"], *pcm_options(16000),
+        stdout=asyncio.subprocess.PIPE, limit=3200,
     )
     try:
         async with asyncio.TaskGroup() as tasks:
@@ -185,108 +179,3 @@ async def capture(ws, flow=None):
                     await send(ws, frame)
     finally:
         await terminate(proc)
-
-
-class Clip:
-    """Playback state retained until stop, so late binary frames can be discarded."""
-    def __init__(self, clip_id, window=None):
-        self.reader = asyncio.StreamReader()
-        self.clip_id = clip_id
-        self.window = window
-        self.player = self.task = None
-        self.received = self.consumed = 0
-        self.stopped = self.completed = False
-        self.running = asyncio.Event()
-        self.running.set()
-
-    def receive(self, chunk):
-        if not chunk or self.received + len(chunk) > MAX_CLIP:
-            raise ValueError("bad media frame")
-        self.received += len(chunk)
-        if self.stopped:
-            return
-        if self.window and self.received - self.consumed > self.window:
-            raise ValueError("playback window exceeded")
-        self.reader.feed_data(chunk)
-
-    def interrupt(self):
-        if self.stopped or self.completed or not self.task or self.task.done():
-            return False
-        self.stopped = True
-        self.reader = None
-        # Stop ALSA synchronously before waiting for a cloud command, decoder
-        # cleanup, capture credits, or even an available network write.
-        if self.player and self.player.returncode is None:
-            with contextlib.suppress(ProcessLookupError):
-                self.player.kill()
-        self.task.cancel()
-        return True
-
-    def pause(self, value):
-        if self.stopped:
-            return
-        if value:
-            self.running.clear()
-        else:
-            self.running.set()
-        if self.player and self.player.returncode is None:
-            with contextlib.suppress(ProcessLookupError):
-                self.player.send_signal(signal.SIGSTOP if value else signal.SIGCONT)
-
-
-def small_pipe(pipe):
-    # Linux can round up to its page size. An unprivileged container may
-    # forbid resizing, in which case the application window still applies.
-    with contextlib.suppress(OSError):
-        fcntl.fcntl(pipe, fcntl.F_SETPIPE_SZ, 4096)
-
-
-async def play(ws, msg, chunks):
-    rd, wr = os.pipe()
-    try:
-        if chunks.window:
-            small_pipe(wr)
-        player = await asyncio.create_subprocess_exec(
-            "aplay", "-D", os.environ["SIM_PLAYBACK"], *PCM, "--buffer-time=80000",
-            "--period-time=20000", stdin=rd,
-        )
-        try:
-            chunks.player = player
-            if not chunks.running.is_set():
-                chunks.pause(True)
-            decoder = await asyncio.create_subprocess_exec(
-                "ffmpeg", "-loglevel", "error", "-protocol_whitelist", "pipe",
-                "-format_whitelist", "mp3,wav,ogg,matroska,webm,aac,flac",
-                "-analyzeduration", "50000", "-probesize", "32768",
-                "-i", "pipe:0", "-vn", "-f", "s16le", "-ar", "16000",
-                "-ac", "1", "pipe:1", stdin=asyncio.subprocess.PIPE, stdout=wr,
-            )
-            os.close(wr)
-            wr = None
-            try:
-                if chunks.window:
-                    transport = decoder.stdin.transport
-                    transport.set_write_buffer_limits(high=0)
-                    small_pipe(transport.get_extra_info("pipe"))
-                ref = {"clipId": msg["clipId"], "callId": msg["callId"]}
-                while chunk := await chunks.reader.read(16384):
-                    await chunks.running.wait()
-                    decoder.stdin.write(chunk)
-                    await decoder.stdin.drain()
-                    if chunks.window:
-                        await chunks.running.wait()
-                        chunks.consumed += len(chunk)
-                        await send(ws, json.dumps({"type": "consumed", **ref, "bytes": chunks.consumed}))
-                decoder.stdin.close()
-                if await decoder.wait() or await player.wait():
-                    raise ConnectionError("ALSA playback failed")
-                chunks.completed = True
-                await send(ws, json.dumps({"type": "played", **ref}))
-            finally:
-                await terminate(decoder)
-        finally:
-            await terminate(player)
-    finally:
-        os.close(rd)
-        if wr is not None:
-            os.close(wr)

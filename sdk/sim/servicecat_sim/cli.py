@@ -10,6 +10,14 @@ from websockets.asyncio.client import connect
 
 from .bridge import PHONE, bridge
 from .modem import Modem
+from .transport import send
+
+
+def media_headers(token, pcm24):
+    headers = {"Authorization": "Bearer " + token, "X-ServiceCat-Media": "flow-v1"}
+    if pcm24:
+        headers["X-ServiceCat-Audio"] = "pcm24-v1"
+    return headers
 
 
 class Direct(connect):
@@ -25,6 +33,7 @@ async def main():
     ):
         raise ValueError("WSS required")
     token = os.environ.pop("SIM_TOKEN")
+    pcm24 = os.environ.get("SIM_PCM24", "1") == "1"
     allowed = {s for s in os.environ.pop("SIM_ALLOW_DIAL", "").split(",") if s}
     if not all(PHONE.fullmatch(s) for s in allowed):
         raise ValueError("expected E.164 allowlist")
@@ -47,10 +56,9 @@ async def main():
                 async with Direct(url, compression=None, max_size=16384, ping_interval=5,
                                   ping_timeout=8, close_timeout=2,
                                   max_queue=4, write_limit=4096,
-                                  additional_headers={"Authorization": "Bearer " + token,
-                                                      "X-ServiceCat-Media": "flow-v1"}) as ws:
-                    await ws.send('{"type":"capabilities","pause":true}')
-                    await bridge(ws, modem, allowed)
+                                  additional_headers=media_headers(token, pcm24)) as ws:
+                    await send(ws, '{"type":"capabilities","pause":true}')
+                    await bridge(ws, modem, allowed, pcm24=pcm24)
         except Exception as error:
             # Exception details can contain bearer headers or numbers.
             print("SIM disconnected:", type(error).__name__, flush=True)

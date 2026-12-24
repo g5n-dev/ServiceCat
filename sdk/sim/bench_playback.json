@@ -1,0 +1,35 @@
+{
+  "python": "3.12.14",
+  "windowBytes": 8192,
+  "firstPipeReadMs": {
+    "audio/wav": [
+      71.36,
+      94.445,
+      92.28,
+      64.506,
+      68.825,
+      68.931,
+      109.494,
+      93.567,
+      64.471,
+      91.871
+    ],
+    "audio/pcm;rate=24000": [
+      15.257,
+      7.242,
+      11.842,
+      10.813,
+      7.31,
+      7.819,
+      6.511,
+      15.881,
+      7.321,
+      11.167
+    ]
+  },
+  "medianMs": {
+    "audio/wav": 81.615,
+    "audio/pcm;rate=24000": 9.316
+  },
+  "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers"
+}

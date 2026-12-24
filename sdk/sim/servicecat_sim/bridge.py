@@ -5,7 +5,9 @@ import json
 import re
 import time
 
-from .media import MAX_CLIP, Clip, Flow, capture, play
+from .media import Flow, capture
+from .playback import MAX_CLIP, PCM24, Clip, play
+from .transport import send
 
 PHONE = re.compile(r"\+[1-9][0-9]{6,14}")
 
@@ -36,7 +38,7 @@ class _EndedCall:
         self.received += len(raw)
 
 
-async def bridge(ws, modem, allowed):
+async def bridge(ws, modem, allowed, *, pcm24=False):
     if json.loads(await asyncio.wait_for(ws.recv(), 5)) != {"type": "ready", "version": 1}:
         raise ValueError("unsupported protocol")
     state = "idle"
@@ -61,7 +63,7 @@ async def bridge(ws, modem, allowed):
         if flow:
             await halt(flow.notification)
         recording = playback = chunks = current = flow = clip = None
-        await ws.send(json.dumps({"type": "ended", "callId": call}))
+        await send(ws, json.dumps({"type": "ended", "callId": call}))
         state, call = "idle", None
 
     async def poll():
@@ -69,7 +71,7 @@ async def bridge(ws, modem, allowed):
         status = await modem.status()
         if state == "idle":
             if status == 4:
-                await ws.send('{"type":"ring"}')
+                await send(ws, '{"type":"ring"}')
                 state = "pending"
             elif status is not None:
                 raise ConnectionError("modem already busy")
@@ -82,7 +84,7 @@ async def bridge(ws, modem, allowed):
             elif status == 0 and state in {"dialing", "answering"}:
                 missing_since = None
                 state = "connected"
-                await ws.send(json.dumps({"type": "connected", "callId": call}))
+                await send(ws, json.dumps({"type": "connected", "callId": call}))
             elif status not in {"dialing": (2, 3), "answering": (4,),
                                 "ringing": (4,), "connected": (0,)}[state]:
                 raise ConnectionError("unexpected modem status")
@@ -142,13 +144,17 @@ async def bridge(ws, modem, allowed):
                 elif action == "flow" and flow:
                     flow.update(msg["flow"])
                 elif action == "play" and recording and (not playback or playback.done()):
+                    direct = msg.get("mime") == PCM24
+                    if direct and not (pcm24 and flow):
+                        raise ValueError("unnegotiated PCM playback")
                     clip = msg["clipId"]
                     current = chunks = Clip(clip, flow.window if flow else None)
                     current.task = playback = tasks.create_task(play(ws, msg, chunks))
                     if flow:
                         flow.bind(current)
                 elif action == "playEnd" and chunks is not None and msg["clipId"] == clip:
-                    if not chunks.received or chunks.received != msg["bytes"]:
+                    if (not chunks.received or chunks.received != msg["bytes"]
+                            or (direct and chunks.received % 2)):
                         raise ValueError("truncated audio")
                     if not chunks.stopped:
                         chunks.reader.feed_eof()
