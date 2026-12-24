@@ -101,7 +101,10 @@ export function workspaceMenu(data: Data, access: Access) {
             compare: '会话对比',
           }),
         ]),
-        section('insights', tabs('insights', { all: '意图概览', discovery: '高频意图' })),
+        section(
+          'insights',
+          tabs('insights', { all: '意图概览', frequency: '问题与调用排行', discovery: '高频意图' }),
+        ),
       ],
     },
     {

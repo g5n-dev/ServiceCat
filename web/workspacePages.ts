@@ -21,6 +21,7 @@ const QualityAutomation = lazy(() =>
 const Challenges = lazy(() => import('./Challenges').then((x) => ({ default: x.Challenges })))
 const SimDevices = lazy(() => import('./SimDevices'))
 const TrainingDesk = lazy(() => import('./TrainingDesk'))
+const Frequency = lazy(() => import('./Frequency'))
 const TurnMetrics = lazy(() => import('./TurnMetrics').then((x) => ({ default: x.TurnMetrics })))
 const SystemObservability = lazy(() => import('./SystemObservability'))
 const ABExperiment = lazy(() => import('./ABExperiment'))
@@ -55,6 +56,7 @@ const pages = {
 } satisfies Record<Page, ComponentType<PageProps>>
 
 export function resolveBody(page: Page, sub?: string): ComponentType<PageProps> {
+  if (page === 'insights' && sub === 'frequency') return Frequency
   if (page === 'quality') {
     switch (sub) {
       case 'training':

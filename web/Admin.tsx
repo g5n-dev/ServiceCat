@@ -245,6 +245,11 @@ function Reports({ state, go, page, id, user }: PageProps) {
             ))}
           </PeriodSelect>
           {!overview && (
+            <button className="btn" onClick={() => go('insights', undefined, 'frequency')}>
+              {tr('问题与调用排行')} <ArrowUpRight size={14} />
+            </button>
+          )}
+          {!overview && (
             <button className="btn" onClick={() => go('insights', undefined, 'discovery')}>
               {tr('高频意图')} <ArrowUpRight size={14} />
             </button>

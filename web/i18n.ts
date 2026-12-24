@@ -1,4 +1,5 @@
 import sessionBrief from './locales/sessionBrief'
+import frequency from './locales/frequency'
 import turnOps from './locales/turnOps'
 import trajectoryReview from './locales/trajectoryReview'
 import training from './locales/training'
@@ -108,6 +109,7 @@ const english: Record<string, string> = {
   ...abResults,
   ...training,
   ...trainingFields,
+  ...frequency,
   ...trajectoryReview,
   ...sessionBrief,
   ...turnOps,
