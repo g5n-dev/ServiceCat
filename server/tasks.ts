@@ -1,15 +1,22 @@
 import { isReadTransport, needsApproval } from '../capabilityRules.ts'
-import { z } from 'zod'
+import type { z } from 'zod'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Intent, Message, Session, State, Task } from '../shared.ts'
-import { effectivePolicy, isWrite, type Plan } from './intent.ts'
+import { effectivePolicy, type Plan } from './intent.ts'
 import { callTool, prepare, ToolError } from './tools.ts'
-import { deliveryJob, knowledgeSource, toolAnswer, type KnowledgeContext } from './taskReply.ts'
+import {
+  citedHistoryText,
+  deliveryJob,
+  knowledgeSource,
+  toolAnswer,
+  type KnowledgeContext,
+} from './taskReply.ts'
 import { cardForTask } from '../cards.ts'
-import { agentAnswer, resolveAnswer, unconfirmedAnswer, type KnowledgePrompt } from './knowledgeQuery.ts'
+import type { KnowledgePrompt } from './knowledgeQuery.ts'
+import { builtin } from './taskBuiltin.ts'
 import { taskQueue } from './taskQueue.ts'
-import { inspectPlan, digest, orderAction } from './taskPlan.ts'
+import { inspectPlan, digest } from './taskPlan.ts'
 import { mockResult } from './sandbox.ts'
 import { resolveCapability } from './connections.ts'
 import {
@@ -20,26 +27,26 @@ import {
   functionInput,
   type Preparation,
 } from './turnPrefetch.ts'
+import {
+  active,
+  pending,
+  terminal,
+  intentState,
+  failedAttempt,
+  recoverAttempt,
+  type Job,
+  type JobStatus,
+} from './taskState.ts'
+import {
+  type actionReceipt,
+  type receiptDecision,
+  ReceiptConflict,
+  controlTask,
+  type TaskAction,
+} from './taskControl.ts'
 
-const receiptId = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/)
-export const actionReceipt = z.strictObject({
-  receiptId,
-  executedAt: z
-    .number()
-    .int()
-    .positive()
-    .refine((value) => value <= Date.now()),
-})
-export const receiptDecision = z.strictObject({
-  receiptId,
-  withdrawalAt: z.number().int().positive().optional(),
-  note: z.string().trim().min(1).max(500),
-})
-export class ReceiptConflict extends Error {
-  constructor() {
-    super('回执或任务状态已变化，请刷新后核实。')
-  }
-}
+export { sessionOrders } from './taskBuiltin.ts'
+export { actionReceipt, receiptDecision, ReceiptConflict } from './taskControl.ts'
 
 export type RuntimeContext = KnowledgeContext & {
   sqlDir?: string
@@ -61,71 +68,6 @@ export type RuntimeContext = KnowledgeContext & {
     intentId?: string,
   ) => void
   decrypt: (encrypted: string) => string
-}
-
-type Job = Task & {
-  sandbox?: boolean
-  dependsOn?: string
-  waitMs?: number
-  due?: number
-  fingerprint?: string
-  approvedAt?: number
-  approval?: boolean
-  feedback?: boolean
-  template?: string
-  agentId?: string
-  safe?: boolean
-}
-const pending = ['waiting_approval', 'queued', 'paused']
-const active = ['queued', 'running', 'verifying']
-export function sessionOrders(state: State, session: Session) {
-  if (!session.simulation?.sandbox) return state.orders
-  return (session.sandboxOrders ??= structuredClone(state.orders ?? []))
-}
-
-function builtin(
-  { state, search, promptFilter }: RuntimeContext,
-  session: Session,
-  job: Job,
-  read?: Preparation,
-) {
-  const id = job.capabilityId
-  if (id === 'human.transfer') {
-    if (session.status === 'active') session.status = 'human'
-    return { message: session.status === 'human' ? '已转交人工客服。' : '会话已关闭或暂停，未能转接。' }
-  }
-  if (id === 'knowledge.query') {
-    const { hit, needsReview } = resolveAnswer(search, String(job.input.text))
-    if (needsReview) return { message: unconfirmedAnswer, knowledgeNeedsReview: true }
-    if (hit)
-      return {
-        message: hit.passage,
-        source: { title: hit.title, scope: hit.scope },
-        documentId: hit.id,
-        ...(hit.entityId && { documentEntityId: hit.entityId }),
-        ...(hit.liveRevision && { documentRevision: hit.liveRevision }),
-      }
-    // Very short questions may select a note even when document relevance
-    // is insufficient. Check the answer itself before the task is persisted.
-    const cached = read?.value.kind === 'note' ? read.value.note : undefined
-    if (read && cached) read.used = true
-    const note =
-      cached ??
-      agentAnswer(String(job.input.text), state.agents.find((a) => a.id === session.agentId)?.knowledge || '')
-    if (note && promptFilter && promptFilter().filterCopies(note) !== note)
-      return { message: unconfirmedAnswer, knowledgeNeedsReview: true }
-    return { message: note || '暂时没有找到匹配的资料。请补充具体问题，或转接人工客服。' }
-  }
-  if (read?.value.kind === 'order') {
-    if (job.sandbox) sessionOrders(state, session)
-    read.used = true
-    return read.value.result
-  }
-  // Replace the private snapshot before a write so commitTask's shallow session
-  // checkpoint can restore it without touching the workspace order book.
-  if (job.sandbox && isWrite(id))
-    session.sandboxOrders = structuredClone(session.sandboxOrders ?? state.orders ?? [])
-  return orderAction(sessionOrders(state, session), job)
 }
 
 export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>) {
@@ -286,32 +228,8 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     )
   }
 
-  // Bind a cited answer to its original execution, including after restart.
-  // A title can be reused, so an untraceable citation is unsafe to replay.
   function historyText(session: Session, message: Message, prompt: KnowledgePrompt) {
-    const { source, turnId, text } = message
-    if (!source) return prompt.filterCopies(text)
-    if (!turnId) return ''
-    const intent = session.intents.findLast((item) => {
-      if (item.messageId !== turnId) return false
-      const last = group.get(item.id)?.at(-1)
-      return last && knowledgeSource(last)?.scope === source.scope
-    })
-    const job = intent && group.get(intent.id)?.at(-1)
-    if (!job || job.sessionId !== session.id) return ''
-    const { documentEntityId, documentRevision } = job.result as {
-      documentEntityId?: string
-      documentRevision?: string
-    }
-    if (
-      documentEntityId &&
-      documentRevision &&
-      prompt.isCurrent(source.scope, documentEntityId, documentRevision)
-    )
-      return text
-    // Keep independently verified results, such as the order in a mixed turn.
-    const quoted = toolAnswer(job)
-    return text.includes(quoted) ? prompt.filterCopies(text.replace(quoted, '').trim()) : ''
+    return citedHistoryText(session, message, prompt, (intentId) => group.get(intentId)?.at(-1))
   }
 
   function appendReceipt(session: Session, job: Job) {
@@ -337,7 +255,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     if (!jobs) return
     // The weak key expires after commit. Keep it if the interruption rolls back.
     for (const job of jobs) {
-      if (!['completed', 'failed', 'uncertain', 'cancelled'].includes(job.status)) continue
+      if (!terminal.includes(job.status)) continue
       if (streamed?.includes(toolAnswer(deliveryJob(job, ctx)))) continue
       appendReceipt(session, job)
     }
@@ -351,7 +269,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     }
   }
 
-  function update(job: Job, status: string, error?: string, commit = true) {
+  function update(job: Job, status: JobStatus, error?: string, commit = true) {
     if (commit) {
       persist(job, () => update(job, status, error, false))
       afterCommit(job)
@@ -362,23 +280,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     job.updatedAt = Date.now()
     const session = sessions.get(job.sessionId)
     const intent = intents.get(job.intentId)
-    if (intent) {
-      const siblings = group.get(intent.id)!
-      const list = siblings.map((t) => t.status)
-      const critical = siblings.find((t) => ['failed', 'uncertain'].includes(t.status))
-      intent.status = critical
-        ? 'failed'
-        : list.every((s) => s === 'completed')
-          ? 'completed'
-          : siblings.some((t) => t.receipt && !t.receipt.review)
-            ? 'waiting_approval'
-            : list.includes('cancelled')
-              ? 'cancelled'
-              : list.includes('waiting_approval')
-                ? 'waiting_approval'
-                : 'executing'
-      intent.reason = critical?.error || siblings.find((t) => t.status === 'cancelled')?.error
-    }
+    if (intent) Object.assign(intent, intentState(group.get(intent.id)!))
     event(job, status === 'running' ? 'dispatched' : status, {
       ...(status === 'running' && { input: job.input }),
       ...(['completed', 'failed', 'uncertain'].includes(status) && {
@@ -387,7 +289,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
       ...(error && { error }),
       ...(status === 'completed' && { result: job.result }),
     })
-    if (job.feedback && session && ['completed', 'failed', 'uncertain', 'cancelled'].includes(status)) {
+    if (job.feedback && session && terminal.includes(status)) {
       // Once the original response has returned for approval, its dependent
       // results must reach the customer too. Persist that handoff atomically.
       if (status === 'completed') {
@@ -420,7 +322,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     ctx.onTaskCommitted?.(job)
     syncOpen(job)
     schedule(job)
-    if (['completed', 'failed', 'cancelled', 'uncertain'].includes(job.status)) {
+    if (terminal.includes(job.status)) {
       for (const child of children.get(job.id) ?? []) schedule(child)
     }
     observers.get(job)?.()
@@ -621,21 +523,23 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     } catch (err) {
       if (closed) return
       const error = err instanceof ToolError ? err : new ToolError('能力执行失败')
-      const uncertain = dispatched && !job.safe && (signal.aborted || error.uncertain)
       persist(job, () => {
         // The failed attempt still counts, but the rolled-back dispatch must
         // never remain queued for a different session's next transaction.
         job.attempts = attempt
-        if (completing) {
-          if (dispatched) update(job, 'uncertain', '外部操作结果未能保存，请人工核实，暂勿重复提交。', false)
-          else update(job, 'failed', '执行结果写入失败，本地操作已回滚，请重试。', false)
-        } else if (controller.signal.aborted && !uncertain) update(job, 'cancelled', undefined, false)
-        else if (job.safe && (signal.aborted || error.transient) && attempt <= policy.retries) {
-          job.due = Date.now() + 200 * 2 ** (attempt - 1)
+        const next = failedAttempt(job, {
+          completing,
+          dispatched,
+          cancelled: controller.signal.aborted,
+          aborted: signal.aborted,
+          retries: policy.retries,
+          error,
+        })
+        if (next.retryMs !== undefined) {
+          job.due = Date.now() + next.retryMs
           event(job, 'retrying')
-          update(job, 'queued', undefined, false)
-        } else
-          update(job, uncertain ? 'uncertain' : 'failed', signal.aborted ? '执行超时' : error.message, false)
+        }
+        update(job, next.status, next.error, false)
       })
     } finally {
       workers.delete(job.id)
@@ -780,74 +684,32 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
 
   function task(
     id: string,
-    action: 'approve' | 'cancel' | 'pause' | 'resume' | 'retry' | 'accept' | 'reject',
+    action: TaskAction,
     operator?: string,
     decision?: z.infer<typeof receiptDecision>,
   ) {
     const job = byId.get(id)
     if (!job) throw new Error('未找到任务')
-    const review = action === 'accept' || action === 'reject'
-    const receipt = job.receipt
-    if (closed || (receipt && !review)) throw new ReceiptConflict()
-    if (
-      review &&
-      (!receipt ||
-        receipt.review ||
-        !operator ||
-        !decision ||
-        decision.receiptId !== receipt.receiptId ||
-        decision.withdrawalAt !== receipt.withdrawalAt ||
-        job.status !== 'waiting_approval' ||
-        job.attempts ||
-        job.approvedAt)
-    )
-      throw new ReceiptConflict()
-    if (action === 'approve' && parentState(job) !== 'ready')
-      throw new Error('请等待父意图的任务全部成功后再审批。')
-    const stopRunning = action === 'cancel' && job.status === 'running'
+    if (closed) throw new ReceiptConflict()
+    const next = controlTask(job, action, {
+      operator,
+      decision,
+      now: Date.now(),
+      parentReady: action !== 'approve' || parentState(job) === 'ready',
+      feedback: action === 'cancel' && needsReceipt(job),
+      runningCapability:
+        action === 'cancel' && job.status === 'running'
+          ? state.capabilities.find((c) => c.id === job.capabilityId)
+          : undefined,
+    })
     const cascade =
       (action === 'cancel' || action === 'reject') && pending.includes(job.status)
         ? pendingDescendants(job)
         : new Set<Job>()
     const stage = () => {
-      const transition = (status: string) => update(job, status, undefined, false)
-      if (review && receipt && decision) {
-        const outcome = action === 'accept' ? 'accepted' : 'rejected'
-        // Replace the receipt so the shallow checkpoint can restore it on a failed write.
-        job.receipt = {
-          ...receipt,
-          review: outcome,
-          reviewer: operator,
-          reviewedAt: Date.now(),
-          note: decision.note,
-        }
-        event(job, 'receipt_' + outcome, { receiptId: receipt.receiptId, operator })
-        job.feedback = action === 'accept'
-        if (action === 'accept') transition('completed')
-        else update(job, 'failed', '端侧执行结果未获认可，已停止后续任务，请人工核实处理。', false)
-      } else if (action === 'approve' && job.status === 'waiting_approval') {
-        job.approvedAt = Date.now()
-        job.feedback = true
-        event(job, 'approved')
-        transition('queued')
-      } else if (action === 'cancel' && pending.includes(job.status)) {
-        job.feedback = needsReceipt(job)
-        transition('cancelled')
-      } else if (stopRunning) {
-        const cap = state.capabilities.find((c) => c.id === job.capabilityId)
-        if (!cap || (cap.kind !== 'builtin' && !isReadTransport(cap)))
-          throw new Error('请求已提交，无法保证外部操作撤销。')
-        job.feedback = needsReceipt(job)
-      } else if (action === 'pause' && job.status === 'queued') transition('paused')
-      else if (action === 'resume' && job.status === 'paused') {
-        job.feedback = true
-        transition('queued')
-      } else if (action === 'retry' && job.status === 'failed' && job.safe) {
-        job.feedback = true
-        event(job, 'retrying')
-        if (job.approval) job.approvedAt = undefined
-        transition(job.approval ? 'waiting_approval' : 'queued')
-      } else throw new Error('当前任务状态或幂等配置不允许该操作。')
+      Object.assign(job, next.patch)
+      if (next.event) event(job, next.event, next.data)
+      if (next.status) update(job, next.status, next.error, false)
       cancelDescendants(cascade)
       if (operator)
         emit(
@@ -860,7 +722,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     }
     commitCascade(job, cascade, stage)
     // No timer, dependency, observer or worker sees an uncommitted action.
-    if (stopRunning) workers.get(job.id)?.abort()
+    if (next.abort) workers.get(job.id)?.abort()
     else afterCommit(job)
     for (const child of cascade) afterCommit(child)
   }
@@ -915,13 +777,9 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     if (job.status === 'verifying' && job.result !== undefined) update(job, 'completed')
     else if (['created', 'running'].includes(job.status)) {
       job.feedback = true
-      if (job.status === 'running' && !job.safe && !job.sandbox)
-        update(job, 'uncertain', '服务曾中断，请核实外部执行结果。')
-      else
-        update(
-          job,
-          job.approval && !job.approvedAt && parentState(job) === 'ready' ? 'waiting_approval' : 'queued',
-        )
+      const needsParent = job.approval && !job.approvedAt
+      const next = recoverAttempt(job, !needsParent || parentState(job) === 'ready')
+      update(job, next.status, next.error)
     } else if (pending.includes(job.status)) schedule(job)
   }
   return {

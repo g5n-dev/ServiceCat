@@ -1,4 +1,4 @@
-import type { Task } from '../shared.ts'
+import type { Message, Session, Task } from '../shared.ts'
 import { interpolate } from './tools.ts'
 import {
   resolveAnswer,
@@ -107,4 +107,37 @@ export function toolAnswer(job: Job) {
     }
   }
   return text.slice(0, 3000)
+}
+
+// Bind a cited answer to its original execution, including after restart.
+// A title can be reused, so an untraceable citation is unsafe to replay.
+export function citedHistoryText(
+  session: Session,
+  message: Message,
+  prompt: KnowledgePrompt,
+  lastJob: (intentId: string) => Job | undefined,
+) {
+  const { source, turnId, text } = message
+  if (!source) return prompt.filterCopies(text)
+  if (!turnId) return ''
+  const intent = session.intents.findLast((item) => {
+    if (item.messageId !== turnId) return false
+    const last = lastJob(item.id)
+    return last && knowledgeSource(last)?.scope === source.scope
+  })
+  const job = intent && lastJob(intent.id)
+  if (!job || job.sessionId !== session.id) return ''
+  const { documentEntityId, documentRevision } = job.result as {
+    documentEntityId?: string
+    documentRevision?: string
+  }
+  if (
+    documentEntityId &&
+    documentRevision &&
+    prompt.isCurrent(source.scope, documentEntityId, documentRevision)
+  )
+    return text
+  // Keep independently verified results, such as the order in a mixed turn.
+  const quoted = toolAnswer(job)
+  return text.includes(quoted) ? prompt.filterCopies(text.replace(quoted, '').trim()) : ''
 }

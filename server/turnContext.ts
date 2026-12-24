@@ -1,3 +1,6 @@
+import type { Plan } from './intentPlan.ts'
+import type { RuntimeContext } from './tasks.ts'
+import { superseded } from './intentOrder.ts'
 import type { IntentChange } from '../conversation.ts'
 import type { Intent, Session } from '../shared.ts'
 
@@ -62,4 +65,61 @@ export function restoreContext(
     if (intent) closeRequest(copy, intent)
   }
   return copy
+}
+
+// Register each plan synchronously, before its first durable task. Keep
+// supersession, its journal entry and recognition events in the same order.
+export function registerIntent(
+  session: Session,
+  messageId: string,
+  intentChange: IntentChange,
+  plan: Plan,
+  emit: RuntimeContext['emit'],
+) {
+  const id = session.id
+  const { intent, steps } = plan
+  intent.messageId = messageId
+  if (intent.resumesId) {
+    const previous = session.intents.findLast((p) => p.id === intent.resumesId && p.status === 'missing')
+    if (previous) {
+      for (const prior of superseded(session, previous, intent)) {
+        closeRequest(intentChange, prior)
+        emit(
+          'intent.superseded',
+          id,
+          { revision: prior.revision, replacement: intent.id },
+          undefined,
+          prior.id,
+        )
+      }
+    }
+  }
+  session.intents.push(intent)
+  emit(
+    'intent.recognized',
+    id,
+    {
+      type: intent.type,
+      topic: intent.topic,
+      rank: intent.rank,
+      priority: intent.priority,
+      parentIntentId: intent.parentIntentId,
+      resumesId: intent.resumesId,
+      interruptedId: intent.interruptedId,
+      confidence: intent.confidence,
+      entities: intent.entities,
+      revision: intent.revision,
+    },
+    undefined,
+    intent.id,
+  )
+  emit(
+    'policy.evaluated',
+    id,
+    { status: intent.status, reason: intent.reason, risk: intent.risk, steps },
+    undefined,
+    intent.id,
+  )
+  for (const step of plan.calls)
+    emit('capability.matched', id, { capabilityId: step.id, approval: step.approval }, undefined, intent.id)
 }

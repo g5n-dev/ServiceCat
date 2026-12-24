@@ -1,30 +1,20 @@
-import { responseText, systemPrompt, digest, content } from './phrases.ts'
+import { responseText, digest, content } from './phrases.ts'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Attachment, Intent, Message, Session } from '../shared.ts'
 import { generationFields, type Generate } from '../models.ts'
-import { cardForTask } from '../cards.ts'
-import {
-  checkDirectAnswer,
-  dialogueAct,
-  effectivePolicy,
-  planTurn,
-  planWithdrawal,
-  type Plan,
-} from './intent.ts'
+import { refreshReplies, decideReply } from './turnReply.ts'
+import { turnModelInput } from './turnModelInput.ts'
+import { dialogueAct, effectivePolicy, planTurn, planWithdrawal, type Plan } from './intent.ts'
 import { createTasks, type RuntimeContext } from './tasks.ts'
-import { deliveryJob, knowledgeSource, toolAnswer } from './taskReply.ts'
+import { deliveryJob, toolAnswer } from './taskReply.ts'
 import { closeHistory, elapsed } from './turnTrace.ts'
 import { allowsPrefetch } from './turnPrefetch.ts'
 import { turnHarness } from './turnHarness.ts'
-import { superseded } from './intentOrder.ts'
-import { closeRequest, withdrawContext } from './turnContext.ts'
+import { registerIntent, withdrawContext } from './turnContext.ts'
 import type { IntentChange } from '../conversation.ts'
-import { turnModelPlan } from './intentPlan.ts'
-import { interpolate } from './tools.ts'
-import { switchesTopic, topicTaskAllowed } from './topic.ts'
+import { switchesTopic } from './topic.ts'
 import type { openStore } from './store.ts'
-import { unconfirmedAnswer } from './knowledgeQuery.ts'
 
 export { planPreview } from './intent.ts'
 
@@ -40,25 +30,6 @@ function append(session: Session, role: Message['role'], text: string, extra: Pa
 function markInterrupted(session: Session, turnId: string) {
   const input = session.messages.findLast((m) => m.role === 'user' && m.id === turnId)
   if (input) (input.caseInfo ??= {}).interrupted = true
-}
-
-function history(session: Session, filter: (message: Message) => string) {
-  const history: Parameters<Generate>[0]['messages'] = []
-  let considered = 0
-  for (let n = session.messages.length - 1; n >= 0 && considered < 16; n--) {
-    const m = session.messages[n]
-    if (m.role === 'system' || !(m.text || m.attachments?.length)) continue
-    considered++
-    // Keep the original transcript intact. Never remove customer input or
-    // refill filtered slots with older conversation outside this window.
-    const text = m.role === 'assistant' ? filter(m) : m.text
-    if (!text.trim() && !m.attachments?.length) continue
-    history.push({
-      role: m.role === 'user' ? 'user' : 'assistant',
-      content: text.slice(0, 12000) || '请分析附件。',
-    })
-  }
-  return history.reverse()
 }
 
 export function createRuntime(
@@ -380,59 +351,7 @@ export function createRuntime(
         candidates: step.candidates,
       })
       const groups = plans.map((plan) => {
-        const { intent, steps } = plan
-        intent.messageId = messageId
-        if (intent.resumesId) {
-          const previous = session.intents.findLast(
-            (p) => p.id === intent.resumesId && p.status === 'missing',
-          )
-          if (previous) {
-            for (const prior of superseded(session, previous, intent)) {
-              closeRequest(intentChange, prior)
-              emit(
-                'intent.superseded',
-                id,
-                { revision: prior.revision, replacement: intent.id },
-                undefined,
-                prior.id,
-              )
-            }
-          }
-        }
-        session.intents.push(intent)
-        emit(
-          'intent.recognized',
-          id,
-          {
-            type: intent.type,
-            topic: intent.topic,
-            rank: intent.rank,
-            priority: intent.priority,
-            parentIntentId: intent.parentIntentId,
-            resumesId: intent.resumesId,
-            interruptedId: intent.interruptedId,
-            confidence: intent.confidence,
-            entities: intent.entities,
-            revision: intent.revision,
-          },
-          undefined,
-          intent.id,
-        )
-        emit(
-          'policy.evaluated',
-          id,
-          { status: intent.status, reason: intent.reason, risk: intent.risk, steps },
-          undefined,
-          intent.id,
-        )
-        for (const step of plan.calls)
-          emit(
-            'capability.matched',
-            id,
-            { capabilityId: step.id, approval: step.approval },
-            undefined,
-            intent.id,
-          )
+        registerIntent(session, messageId, intentChange, plan, emit)
         return step.create(plan)
       })
       const dispatch = step.track(groups, messageId)
@@ -449,102 +368,27 @@ export function createRuntime(
         saveReply()
         await delay(wait, null, { signal })
       }
-      const responses: string[] = []
-      let card: Message['card'], source: Message['source']
-      let controlled = false
-      for (const { plan, jobs } of groups) {
-        const { intent } = plan
-        if (!jobs.length && intent.status === 'failed' && intent.reason) {
-          controlled = true
-          responses.push(intent.reason)
-          continue
-        }
-        if (!jobs.length && wait && intent.status === 'matched') {
-          const live = state.agents.find((a) => a.id === session.agentId)
-          if (!live?.enabled || !topicTaskAllowed(state, live, intent, '')) {
-            intent.status = 'blocked'
-            intent.reason = '主题配置已变更，请重新发起请求。'
-          }
-          checkDirectAnswer(plan, text, ctx.search)
-        }
-        if (intent.topic?.action === 'boundary' || intent.topic?.action === 'redirect') {
-          controlled = true
-          responses.push(plan.reply!)
-          continue
-        }
-        if (intent.status === 'blocked' || intent.status === 'missing') {
-          controlled = true
-          responses.push(intent.status === 'missing' ? phrase('missing', intent.reason!) : phrase('blocked'))
-          continue
-        }
-        const pending = jobs.find((j) => j.status !== 'completed')
-        if (pending) {
-          controlled = true
-          const name = state.capabilities.find((c) => c.id === pending.capabilityId)?.name
-          responses.push(
-            pending.receipt
-              ? toolAnswer(pending)
-              : pending.status === 'failed' && agent.phrases
-                ? [toolAnswer(pending), phrase('failure')].join(' ')
-                : pending.status === 'waiting_approval'
-                  ? phrase('approval', toolAnswer(pending), name || pending.capabilityId)
-                  : (name ? name + ' · ' : '') + toolAnswer(pending),
-          )
-          continue
-        }
-        if (
-          plan.handoff !== undefined ||
-          jobs.some((j) => j.capabilityId === 'human.transfer' && session.status === 'human')
-        ) {
-          session.status = 'human'
-          controlled = true
-          responses.push(plan.handoff || phrase('handoff'))
-          emit('session.handoff', id, {}, undefined, intent.id)
-        } else if (jobs.length) {
-          // Verified business outcomes are authoritative even when an LLM is
-          // available. Never stream a model's guess about an executed action.
-          const job = deliveryJob(jobs.at(-1)!, ctx)
-          responses.push(toolAnswer(job))
-          card = cardForTask(state, job) ?? card
-          source = knowledgeSource(job) ?? source
-          controlled = true
-        } else if (plan.reply) {
-          if (
-            (intent.type === 'knowledge.query' || intent.type === 'unknown') &&
-            ctx.promptFilter &&
-            ctx.promptFilter().filterCopies(plan.reply) !== plan.reply
-          ) {
-            // This flow has no lookup permission from a knowledge step.
-            // A competing publication cannot authorize one implicitly.
-            plan.reply = unconfirmedAnswer
-            plan.model = undefined
-          }
-          controlled = plan.model === undefined || controlled
-          try {
-            responses.push(
-              interpolate(plan.reply, {
-                ...intent.entities,
-                text: plan.inputText || text,
-                intent: intent.type,
-                result: '',
-              }),
-            )
-          } catch {
-            responses.push('回复模板参数不完整，请转接人工客服。')
-          }
-        }
-        if (!jobs.length && intent.status === 'matched' && plan.model === undefined)
-          intent.status = 'completed'
-      }
-      const local =
-        [...new Set(responses)].join('\n') ||
-        phrase(/^(?:你好|您好|嗨|hi|hello|在吗)/i.test(text) ? 'greeting' : 'fallback')
       const model = state.models.find(
         (m) => m.kind === 'chat' && (agent.modelId ? m.id === agent.modelId : m.active),
       )
-      const decision = turnModelPlan(plans, text, !!(model || sandbox?.model), controlled)
-      const modelNodes = decision?.input ? [decision.node] : plans.filter((p) => p.model !== undefined)
-      const compose = (reply: string) => (controlled ? [...new Set([...responses, reply])].join('\n') : reply)
+      const ready = refreshReplies(groups, session, text, !!wait, ctx)
+      const {
+        responses,
+        card,
+        source,
+        controlled,
+        local,
+        decision,
+        modelNodes,
+        compose,
+        handoffs,
+        completed,
+      } = decideReply(ready, state, agent, session, text, !!(model || sandbox?.model))
+      for (const id of handoffs) {
+        session.status = 'human'
+        emit('session.handoff', session.id, {}, undefined, id)
+      }
+      for (const intent of completed) intent.status = 'completed'
       if (sandbox && decision && !decision.error) {
         // A sandbox never reaches the provider or emits a billable model.completed event.
         const text = sandbox.model?.trim()
@@ -569,30 +413,17 @@ export function createRuntime(
         })
       } else if (!sandbox && decision && !decision.error && model) {
         const prompt = ctx.promptFilter?.()
-        const system = systemPrompt(
-          prompt ? { ...agent, knowledge: prompt.filterCopies(agent.knowledge) } : agent,
-          modelNodes.map((p) => p.model || ''),
-        )
-        const { node, input } = decision
-        const scoped = node.intent.topic
-        const prior =
-          input || scoped
-            ? [{ role: 'user' as const, content: input || node.inputText || text }]
-            : history(session, (message) =>
-                prompt ? tasks.historyText(session, message, prompt) : message.text,
-              )
-        const messages = [{ role: 'system' as const, content: system }, ...prior]
-        const files = input || scoped?.action === 'filter' ? [] : attachments
-        for (const file of files) {
-          if (/^text\//.test(file.mime) && file.url.startsWith('data:') && file.url.includes(';base64,')) {
-            messages.at(-1)!.content +=
-              '\n' +
-              file.name +
-              '\n' +
-              Buffer.from(file.url.split(',')[1], 'base64').toString('utf8').slice(0, 12000)
-          }
-        }
-        const images = files.filter((a) => a.mime.startsWith('image/')).map((a) => a.url)
+        const { node } = decision
+        const { messages, images } = turnModelInput({
+          decision,
+          agent,
+          session,
+          modelNodes,
+          text,
+          attachments,
+          prompt,
+          historyText: tasks.historyText,
+        })
         emit('model.started', id, { modelId: model.id, model: model.model }, undefined, node.intent.id)
         const prefix = controlled ? compose('') : ''
         draft = append(session, 'assistant', prefix, {
