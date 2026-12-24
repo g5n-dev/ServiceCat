@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { prepare } from '../server/tools.ts'
+import { callTool, prepare } from '../server/tools.ts'
 import type { Capability } from '../shared.ts'
 import { environment, credential } from './httpFixture.ts'
 
-test('无需 Schema 的调用不加载校验引擎', () => {
+test('无需 Schema 或已撤销的调用不加载校验引擎', async () => {
   const require = createRequire(import.meta.url)
   const cap: Capability = {
     id: 'query',
@@ -21,6 +21,10 @@ test('无需 Schema 的调用不加载校验引擎', () => {
     enabled: true,
   }
   prepare(cap, {})
+  await assert.rejects(
+    callTool({ ...cap, schema: '{"type":"object"}' }, {}, 'cancelled', '', AbortSignal.abort()),
+    { name: 'AbortError' },
+  )
   for (const library of ['ajv', 'ajv-formats']) assert.ok(!require.cache[require.resolve(library)])
   prepare({ ...cap, schema: '{"type":"object"}' }, {})
   for (const library of ['ajv', 'ajv-formats']) assert.ok(require.cache[require.resolve(library)])

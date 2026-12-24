@@ -298,6 +298,7 @@ export async function callTool(
     sqlDir?: string
   } = {},
 ) {
+  signal.throwIfAborted()
   if (purpose === 'evidence' && (cap.kind !== 'http' || cap.method !== 'GET'))
     throw new ToolError('请选择可用的低风险只读 HTTP GET 能力')
   if (cap.connectionId !== undefined && cap.connectionId !== connection?.id)

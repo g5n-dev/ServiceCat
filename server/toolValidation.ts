@@ -20,8 +20,30 @@ function engine() {
   )
 }
 
-let compiler: ReturnType<typeof engine> | undefined
 export const schemaCacheLimits = { entries: 64, sourceBytes: 512 * 1024 } as const
+
+// Ajv's removeSchema clears its lookup index, but the code generator keeps
+// strong references to generated functions. Bound each compiler's lifetime
+// independently from the validator LRU, including edits and failed compiles.
+// Weak ownership also lets idle workspaces release the compiler before a
+// budget is reached. A hot validator can still run without recompilation.
+type Compiler = { ajv: ReturnType<typeof engine>; entries: number; bytes: number }
+let compiler: WeakRef<Compiler> | undefined
+function compilerFor(size: number) {
+  let batch = compiler?.deref()
+  if (
+    !batch ||
+    batch.entries >= schemaCacheLimits.entries ||
+    batch.bytes + size > schemaCacheLimits.sourceBytes
+  ) {
+    batch = { ajv: engine(), entries: 0, bytes: 0 }
+    compiler = new WeakRef(batch)
+  }
+  batch.entries++
+  batch.bytes += size
+  return batch.ajv
+}
+
 type Entry = { source: string; validate: ValidateFunction; ref: WeakRef<object>; size: number }
 const validators = new WeakMap<object, Entry>()
 // The recency list contains only weak references and byte counts. Deleting a
@@ -46,7 +68,8 @@ function validator(cap: Capability, source: string) {
   if (cached) forget(cached.ref)
   const schema = JSON.parse(source)
   if (schema.$async) throw new ToolError('输入 Schema 不支持异步校验')
-  const ajv = (compiler ??= engine())
+  const size = Buffer.byteLength(source)
+  const ajv = compilerFor(size)
   let validate: ValidateFunction
   try {
     validate = ajv.compile(schema)
@@ -54,7 +77,6 @@ function validator(cap: Capability, source: string) {
     // Ajv also caches unsuccessful compilations by schema identity.
     ajv.removeSchema(schema)
   }
-  const size = Buffer.byteLength(source)
   if (size <= schemaCacheLimits.sourceBytes) {
     while (recent.size >= schemaCacheLimits.entries || bytes + size > schemaCacheLimits.sourceBytes)
       forget(recent.keys().next().value!)
@@ -70,8 +92,10 @@ export function checkInput(cap: Capability, payload: object) {
   if (!cap.schema?.trim()) return
   try {
     const validate = validator(cap, cap.schema)
-    if (!validate(payload))
-      throw new ToolError('输入未通过 Schema 校验 · ' + compiler!.errorsText(validate.errors))
+    if (!validate(payload)) {
+      const details = validate.errors?.map((e) => 'data' + e.instancePath + ' ' + e.message).join(', ')
+      throw new ToolError('输入未通过 Schema 校验' + (details ? ' · ' + details : ''))
+    }
   } catch (error) {
     if (error instanceof ToolError) throw error
     throw new ToolError('输入 Schema 定义无效')
