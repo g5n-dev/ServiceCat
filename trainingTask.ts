@@ -1,10 +1,11 @@
-import type { TrainingInput, TaskEvidence, TaskVerdict } from './training.ts'
+import type { TrainingInput, TaskEvidence, TaskVerdict, TrainingTask } from './training.ts'
 import { downlink, interrupted, settled } from './turnSignals.ts'
 import type { Turn } from './turns.ts'
 
 // Use customer-message order, not creation timestamps. A trajectory may end
 // before the final turn. A single response always refers to one turn only.
-export function taskTurns(input: TrainingInput, turns: readonly Turn[]) {
+type Source = Pick<TrainingInput, 'source' | 'prompt' | 'label'>
+function taskTurns(input: Source, turns: readonly Turn[]) {
   const { source, label } = input
   if (!source) return []
   const first = turns.find((t) => t.session.id === source.sessionId && t.input.id === source.messageId)
@@ -47,11 +48,12 @@ function incomplete(t: Turn) {
   if (!t.jobs.length && !t.responses.some((m) => m.role !== 'system')) return true
   const ids = new Set(t.jobs.map((j) => j.id))
   if (t.events.some((e) => e.type.startsWith('execution.') && e.taskId && !ids.has(e.taskId))) return true
+  const assigned = new Set(t.jobs.map((j) => j.intentId))
   if (
     t.intents.some(
       (i) =>
         ['executing', 'waiting_approval'].includes(i.status) ||
-        (i.status === 'completed' && i.capabilityId && !t.jobs.some((j) => j.intentId === i.id)),
+        (i.status === 'completed' && i.capabilityId && !assigned.has(i.id)),
     )
   )
     return true
@@ -64,34 +66,46 @@ function incomplete(t: Turn) {
   return t.jobs.some((j) => j.status !== 'completed')
 }
 
-// The reviewer supplies both states explicitly. No state is inferred from a
-// model's response. A missing downlink sample is independent of task success.
-export function taskEvidence(input: TrainingInput, turns: readonly Turn[]): TaskEvidence | undefined {
-  const { task } = input
-  if (!task) return
+// A draft can change on every keystroke. The underlying dispatch order and
+// gateway measurements depend only on the source, so the UI can reuse them.
+export function prepareTask(input: Source, turns: readonly Turn[]) {
   const selected = taskTurns(input, turns)
   if (!selected.length) return
   const evidence = selected.map(trace)
   const jobs = evidence.flatMap((t) => t.tools)
   const failed = jobs.some((j) => j.status === 'failed' || j.status === 'cancelled')
-  const matches =
-    jobs.length === task.expectedTools.length &&
-    jobs.every((job, i) => job.capabilityId === task.expectedTools[i].trim())
-  const tools: TaskVerdict = failed
-    ? 'fail'
-    : selected.some(incomplete)
-      ? 'unknown'
-      : matches
-        ? 'pass'
-        : 'fail'
-  const observed = task.observedState.trim(),
-    expected = task.expectedState.trim()
-  const state: TaskVerdict = !expected || !observed ? 'unknown' : expected === observed ? 'pass' : 'fail'
-  const verdict =
-    tools === 'fail' || state === 'fail'
+  const incompleteTrace = selected.some(incomplete)
+  const candidates = [
+    ...new Set(selected.flatMap((t) => t.intents.flatMap((i) => (i.capabilityId ? [i.capabilityId] : [])))),
+  ]
+
+  // The reviewer supplies both states explicitly. No state is inferred from a
+  // response. Missing downlink measurements do not determine task success.
+  function judge(task: TrainingTask): TaskEvidence {
+    const matches =
+      jobs.length === task.expectedTools.length &&
+      jobs.every((job, i) => job.capabilityId === task.expectedTools[i].trim())
+    const tools: TaskVerdict = failed
       ? 'fail'
-      : tools === 'pass' && state === 'pass' && task.goal.trim()
-        ? 'pass'
-        : 'unknown'
-  return { turns: evidence, tools, state, verdict }
+      : incompleteTrace || task.expectedTools.some((id) => !id.trim())
+        ? 'unknown'
+        : matches
+          ? 'pass'
+          : 'fail'
+    const observed = task.observedState.trim(),
+      expected = task.expectedState.trim()
+    const state: TaskVerdict = !expected || !observed ? 'unknown' : expected === observed ? 'pass' : 'fail'
+    const verdict =
+      tools === 'fail' || state === 'fail'
+        ? 'fail'
+        : tools === 'pass' && state === 'pass' && task.goal.trim()
+          ? 'pass'
+          : 'unknown'
+    return { turns: evidence, tools, state, verdict }
+  }
+  return { candidates, judge }
+}
+
+export function taskEvidence(input: TrainingInput, turns: readonly Turn[]) {
+  return input.task ? prepareTask(input, turns)?.judge(input.task) : undefined
 }
