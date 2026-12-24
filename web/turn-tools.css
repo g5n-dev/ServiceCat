@@ -1,8 +1,10 @@
-.tt-panel {
+.tt-panel,
+.tt-route {
   margin-bottom: 20px;
   overflow-wrap: anywhere;
 }
 .tt-panel code,
+.tt-route code,
 .tt-reads code {
   font: 11px var(--mono);
   color: var(--secondary);
@@ -30,12 +32,15 @@
   border-top: 1px solid var(--line);
 }
 .tt-reads b,
-.tt-route {
+.tt-route strong,
+.tt-route [data-status='selected'] span {
   color: var(--accent);
 }
 .tt-reads [data-state='discarded'] b,
 .tt-reads [data-state='stale'] b,
-.tt-reads [data-state='miss'] b {
+.tt-reads [data-state='miss'] b,
+.tt-route [data-status='timeout'] span,
+.tt-route [data-status='failed'] span {
   color: var(--orange);
 }
 .tt-row {
@@ -68,10 +73,55 @@
   max-width: 100%;
 }
 .tt-route {
-  margin: 8px 0;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+}
+.tt-route h3,
+.tt-route b {
+  color: var(--text);
+}
+.tt-route p {
+  margin: 8px 0;
+}
+.tt-route ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.tt-route li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 64px;
+  align-items: center;
+  gap: 5px 10px;
+  padding: 9px 10px;
+}
+.tt-route li + li {
+  border-top: 1px solid var(--line);
+}
+.tt-route li[data-status='selected'] {
+  background: var(--tint);
+}
+.tt-route li span {
+  font-weight: 650;
+}
+.tt-route li small {
+  text-align: right;
+}
+.tt-route code {
+  display: block;
+  margin-top: 3px;
 }
 @media (max-width: 580px) {
+  .tt-route li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .tt-route li div {
+    grid-column: 1/-1;
+  }
   .tt-reads > div,
   .tt-row {
     grid-template-columns: auto minmax(0, 1fr) auto;

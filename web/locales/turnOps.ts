@@ -1,4 +1,5 @@
 export default {
+  沿用预取: 'Reusing prefetch from',
   下行目标: 'Downlink target',
   '上行目标（帧）': 'Uplink frames',
   满窗回执: 'Window ACK',
@@ -104,6 +105,13 @@ export default {
   识别不一致: 'Transcripts differ',
   端到端不可用: 'End-to-end service unavailable',
   仲裁超时: 'Decision timed out',
+  仲裁耗时: 'Decision time',
+  双路并行: 'Parallel engines',
+  等待期间会话或策略发生变化: 'Conversation or policy changed while waiting',
+  提供给实时模型的历史消息: 'Prior messages sent to the real-time model',
+  已采用: 'Selected',
+  未采用: 'Discarded',
+  已跳过: 'Skipped',
 
   // Events, preparation and dispatch
   轮次规划完成: 'Turn planned',
