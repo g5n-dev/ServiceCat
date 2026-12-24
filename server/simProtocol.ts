@@ -17,6 +17,7 @@ const bindings = z
       token: z.string().regex(/^[a-zA-Z0-9_-]{32,128}$/),
       autoAnswer: z.boolean().default(false),
       arbitrationMs: arbitrationMs.default(350),
+      historyLimit: z.int().min(0).max(6).optional(),
       greetings: z.array(z.enum(simGreetings)).max(simGreetings.length).optional(),
       engine: engine.default('cascade'),
       allowedEngines: z.array(engine).min(1).max(3).optional(),

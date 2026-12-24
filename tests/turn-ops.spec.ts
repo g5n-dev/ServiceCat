@@ -102,6 +102,12 @@ test('轮次详情展开工具与预取，注入沙盒订单后继续对话并�
   const { prefix } = await newWorkspace(page)
   const api = prefix + '/api'
   const { id } = await (await page.request.post(api + '/sessions', { data: { agentId: 'mia' } })).json()
+  for (let i = 0; i < 2; i++) {
+    const draft = await page.request.post(api + '/sessions/' + id + '/partial', {
+      data: { text: '查订单 SC20260519' },
+    })
+    expect(draft.ok()).toBeTruthy()
+  }
   for (const text of ['查订单 SC20260519', '第二轮营业时间'])
     expect(
       (await page.request.post(api + '/sessions/' + id + '/messages', { data: { text } })).ok(),
@@ -110,6 +116,7 @@ test('轮次详情展开工具与预取，注入沙盒订单后继续对话并�
   await page.locator('.tm-item').filter({ hasText: '查订单' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.locator('.tt-reads')).toContainText('已复用')
+  await expect(dialog.locator('.tt-reads')).toContainText('沿用预取 v1')
   await dialog.locator('.tt-row').click()
   await expect(dialog.locator('.tt-data')).toContainText('SC20260519')
   await expect(dialog.locator('.tt-data')).toContainText('已发货')

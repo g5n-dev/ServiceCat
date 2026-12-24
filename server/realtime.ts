@@ -83,6 +83,7 @@ export function realtimeTurn(
   provider: RealtimeProvider,
   context: Exchange[],
   pcm24: boolean,
+  submittedContext?: (model: string, messages: number) => void,
 ): Promise<RealtimeReply>
 export async function realtimeTurn(
   wav: Buffer,
@@ -90,6 +91,7 @@ export async function realtimeTurn(
   provider: RealtimeProvider = 'openai',
   context: Exchange[] = [],
   pcm24 = false,
+  submittedContext?: (model: string, messages: number) => void,
 ): Promise<RealtimeReply> {
   signal.throwIfAborted()
   const cfg = settings(provider)
@@ -159,6 +161,7 @@ export async function realtimeTurn(
                 },
               })
             }
+          submittedContext?.(cfg.model, provider === 'openai' ? Math.min(context.length, 6) : 0)
           appendPcm(wav.subarray(44), provider === 'openai' ? 24000 : 16000, (audio) =>
             send('input_audio_buffer.append', { audio }),
           )

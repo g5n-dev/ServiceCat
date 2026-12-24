@@ -70,6 +70,7 @@ export function createSim(
         allowedEngines: config.allowedEngines ?? [config.engine],
         arbitrationMs: config.arbitrationMs,
         greetings: config.greetings,
+        historyLimit: config.historyLimit,
         provider: config.provider,
         ready: false,
         status: 'offline',

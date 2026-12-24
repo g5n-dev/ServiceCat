@@ -56,10 +56,12 @@ export function simDialogue({
       state: store.state,
       session,
       signal,
-      realtime: (requestSignal, context) => realtimeTurn(wav, requestSignal, d.provider, context, pcm24),
-      recognize: async () => {
+      realtime: (requestSignal, context, submitted) =>
+        realtimeTurn(wav, requestSignal, d.provider, context, pcm24, submitted),
+      recognize: async (selected) => {
         signal.throwIfAborted()
         const model = gateway.resolve('asr')
+        selected(model.config.model)
         const url = new URL(model.config.baseUrl)
         const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
         let text = ''
@@ -81,17 +83,20 @@ export function simDialogue({
     })
     const { text } = choice
     if (signal.aborted || !['active', 'human'].includes(session.status)) return
+    // A provider can finish in the same tick as a takeover. Never relabel
+    // an unplayed realtime reply as a successful workspace recognition.
+    if (session.status === 'human' && choice.engine === 'realtime') return resume(speechId)
     if (!text) return resume(speechId)
     const human = session.status === 'human'
     const engine = human ? 'cascade' : choice.engine
-    event('voice.arbitrated', {
-      turnId: speechId,
-      speechId,
+    const route = {
       engine,
       mode: d.engine,
       provider: engine === 'realtime' ? d.provider : 'workspace',
       reason: human ? 'human' : choice.reason,
-    })
+    }
+    const voiceRouting = { ...route, ...choice.routing }
+    event('voice.arbitrated', { turnId: speechId, speechId, ...route, routing: choice.routing })
     if (choice.reason === 'timeout' || choice.reason === 'unavailable') {
       event('voice.failed', {
         turnId: speechId,
@@ -120,7 +125,7 @@ export function simDialogue({
             createdAt: Date.now(),
             role: 'user',
             text,
-            ...(reply && { caseInfo: { latency } }),
+            caseInfo: { voiceRouting, ...(reply && { latency }) },
           })
           session.updatedAt = Date.now()
           if (reply) {
@@ -149,7 +154,13 @@ export function simDialogue({
       if (reply) flush({ id: answerId, reply })
     } else {
       // Preserve ASR order but let runtime interrupt a slow generation when permitted.
-      const result = runtime.send(session.id, text, [], { id: speechId, clientMessageId: speechId })
+      const result = runtime.send(
+        session.id,
+        text,
+        [],
+        { id: speechId, clientMessageId: speechId },
+        voiceRouting,
+      )
       if (decision.mode === 'off') await result
       else
         void result.catch(() => {

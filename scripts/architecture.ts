@@ -102,14 +102,17 @@ export function sources(root: string) {
 
 // Media primitives are reusable without loading transports, providers or persistence.
 // Keep contracts type-only, including the negotiated reply type used by playback.
-const mediaImports = new Map([
+const runtimeImports = new Map([
+  ['server/turnHarness.ts', ['server/turnPrefetch.ts', 'server/turnTrace.ts']],
+  ['server/turnTrace.ts', []],
+  ['server/voiceRouting.ts', []],
   ['server/pcm.ts', []],
   ['server/simCapture.ts', ['speech.ts', 'server/pcm.ts']],
   ['server/simPlayback.ts', ['sdk/media-flow/index.ts', 'node:crypto']],
 ])
-function mediaAllows(from: string, target: string) {
+function allowedRuntimeImport(from: string, target: string) {
   if (from.startsWith('sdk/media-flow/')) return target.startsWith('sdk/media-flow/')
-  return mediaImports.get(from)?.includes(target) ?? true
+  return runtimeImports.get(from)?.includes(target) ?? true
 }
 
 export async function audit(files: Map<string, string>) {
@@ -130,7 +133,7 @@ export async function audit(files: Map<string, string>) {
       if (/^(express|ws)(\/|$)/.test(spec) && source !== 'server' && source !== 'sdk')
         report('server transport outside server or SDK')
       if (!spec.startsWith('.') && !spec.startsWith('/')) {
-        if (ref.kind !== 'type' && !mediaAllows(from, spec)) report('unexpected media runtime dependency')
+        if (ref.kind !== 'type' && !allowedRuntimeImport(from, spec)) report('unexpected runtime dependency')
         continue
       }
       if (/\.(css|svg|png|woff2|json)$/.test(spec)) continue
@@ -152,8 +155,8 @@ export async function audit(files: Map<string, string>) {
         !(target === 'shared' && (source === 'web' || source === 'server'))
       ) {
         report(`forbidden dependency ${source} → ${target}`)
-      } else if (ref.kind !== 'type' && !mediaAllows(from, to)) {
-        report('unexpected media runtime dependency')
+      } else if (ref.kind !== 'type' && !allowedRuntimeImport(from, to)) {
+        report('unexpected runtime dependency')
       }
       edges.push({ ...ref, from, to })
     }

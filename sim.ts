@@ -11,6 +11,7 @@ export type SimDevice = {
   allowedEngines?: SimDevice['engine'][]
   arbitrationMs?: number
   greetings?: string[]
+  historyLimit?: number
   callId?: string
   sessionId?: string
   startedAt?: number

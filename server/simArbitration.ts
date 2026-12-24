@@ -1,5 +1,6 @@
 import type { Session, State } from '../shared.ts'
 import { simGreetings, type SimDevice } from '../sim.ts'
+import { voiceHistory, voiceRouting } from './voiceRouting.ts'
 import { speechKey } from '../speech.ts'
 import { planTurn } from './intent.ts'
 import type { RealtimeReply } from './realtime.ts'
@@ -12,10 +13,11 @@ type Request = {
   state: State
   session: Session
   signal: AbortSignal
-  recognize: () => Promise<string>
+  recognize: (model: (name: string) => void) => Promise<string>
   realtime: (
     signal: AbortSignal,
     context: { role: 'user' | 'assistant'; text: string }[],
+    submitted: (model: string, messages: number) => void,
   ) => Promise<RealtimeReply>
 }
 
@@ -49,14 +51,23 @@ function canUseRealtime(device: SimDevice, state: State, session: Session, text:
 
 // Realtime can draft audio but cannot dispatch tools. Only the selected cascade
 // goes on to runtime.send. Approved tools therefore have one execution path.
-export async function arbitrate({
-  device,
-  state,
-  session,
-  signal,
-  recognize,
-  realtime,
-}: Request): Promise<Decision> {
+export async function arbitrate(request: Request) {
+  const route = voiceRouting(request.device)
+  const choice = await select(request, route)
+  request.signal.throwIfAborted()
+  return { ...choice, routing: route.snapshot(choice.engine, choice.reason) }
+}
+
+async function select(
+  { device, state, session, signal, recognize: transcribe, realtime }: Request,
+  route: ReturnType<typeof voiceRouting>,
+): Promise<Decision> {
+  async function recognize() {
+    route.cascade.begin()
+    const text = await transcribe(route.cascade.submitted)
+    route.cascade.finish(!!text)
+    return text
+  }
   signal.throwIfAborted()
   if (device.engine === 'cascade' || session.status === 'human') {
     return {
@@ -68,14 +79,12 @@ export async function arbitrate({
   if (device.engine === 'parallel' && !eligible(device, state, session))
     return { engine: 'cascade', reason: 'policy', text: await recognize() }
   const own = new AbortController()
-  const context = session.messages
-    .slice(-8)
-    .flatMap((m) =>
-      (m.role === 'user' || m.role === 'assistant') && !m.streaming && m.text.trim()
-        ? [{ role: m.role, text: m.text.slice(0, 600) }]
-        : [],
-    )
-  const pending = realtime(AbortSignal.any([signal, own.signal]), context)
+  const context = voiceHistory(session, device)
+  const last = session.messages.at(-1)
+  const count = session.messages.length
+  const changed = () => session.messages.length !== count || session.messages.at(-1) !== last
+  route.realtime.begin()
+  const pending = realtime(AbortSignal.any([signal, own.signal]), context, route.realtime.submitted)
     .then((result) => {
       const length = 'audio' in result ? result.audio.length : result.bytes
       if (
@@ -90,6 +99,10 @@ export async function arbitrate({
       return result
     })
     .catch(() => undefined)
+    .then((result) => {
+      route.realtime.finish(!!result)
+      return result
+    })
   let timer: NodeJS.Timeout | undefined
   try {
     if (device.engine === 'realtime') {
@@ -102,6 +115,7 @@ export async function arbitrate({
     // before a business turn, a transfer, a correction or an ambiguous request.
     const text = await recognize()
     signal.throwIfAborted()
+    if (changed()) return { engine: 'cascade', text, reason: 'changed' }
     if (!text || !canUseRealtime(device, state, session, text))
       return { engine: 'cascade', text, reason: 'policy' }
     let timeout = false
@@ -116,7 +130,9 @@ export async function arbitrate({
     ])
     signal.throwIfAborted()
     if (!reply) return { engine: 'cascade', text, reason: timeout ? 'timeout' : 'unavailable' }
-    if (speechKey(text) !== speechKey(reply.transcript) || !canUseRealtime(device, state, session, text))
+    if (changed() || !canUseRealtime(device, state, session, text))
+      return { engine: 'cascade', text, reason: 'changed' }
+    if (speechKey(text) !== speechKey(reply.transcript))
       return { engine: 'cascade', text, reason: 'disagreement' }
     return { engine: 'realtime', text, reply, reason: 'greeting' }
   } finally {

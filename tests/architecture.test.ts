@@ -56,11 +56,14 @@ test('服务端只能依赖媒体 SDK 公开入口，禁止反向、浏览器和
   )
 })
 
-test('采集、转换、播放和流控 SDK 不可加载网关、模型或存储', async () => {
+test('轮次编排、路由记录、采集、播放和流控 SDK 不可加载网关或存储', async () => {
   const result = await audit(
     new Map([
       ['server/gateway.ts', ''],
       ['server/pcm.ts', "import 'express'"],
+      ['server/turnHarness.ts', "import './turnTrace'; import './gateway'"],
+      ['server/turnTrace.ts', "import 'node:sqlite'"],
+      ['server/voiceRouting.ts', "import('./gateway')"],
       ['server/simCapture.ts', "import './pcm'; import './gateway'"],
       [
         'server/simPlayback.ts',
@@ -71,6 +74,6 @@ test('采集、转换、播放和流控 SDK 不可加载网关、模型或存储
       ['sdk/other.ts', ''],
     ]),
   )
-  assert.equal(result.violations.length, 5)
-  assert.ok(result.violations.every((v) => v.includes('unexpected media runtime dependency')))
+  assert.equal(result.violations.length, 8)
+  assert.ok(result.violations.every((v) => v.includes('unexpected runtime dependency')))
 })

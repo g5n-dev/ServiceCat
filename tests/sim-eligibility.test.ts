@@ -92,3 +92,109 @@ test('并行仲裁 · 已关闭的追问不会禁止后续问候，纯端到端�
   assert.equal((await f.run()).reason, 'configured')
   assert.deepEqual(f.counts(), { connections: 2, reads: 1 })
 })
+
+test('路由上下文只包含明确授权的已提交对话，未选音频与原文不进入摘要', async () => {
+  const { state, session, device } = fixture()
+  session.messages.push(
+    { id: 'u', role: 'user', text: '历史原文', createdAt: 1 },
+    { id: 'a', role: 'assistant', text: '已提交', createdAt: 2 },
+    { id: 's', role: 'system', text: '内部策略', createdAt: 3 },
+    { id: 'd', role: 'assistant', streaming: true, text: '生成中', createdAt: 4 },
+  )
+  const run = async (expected: string[]) => {
+    const decision = await arbitrate({
+      state,
+      session,
+      device,
+      signal: AbortSignal.timeout(3000),
+      recognize: async (report) => {
+        report('asr')
+        return '您好'
+      },
+      realtime: async (_signal, context, submit) => {
+        assert.deepEqual(
+          context.map((m) => m.text),
+          expected,
+        )
+        submit('realtime-model', context.length)
+        return { audio: Buffer.alloc(2), mime: 'audio/wav', transcript: '不一致', text: '未采用文本' }
+      },
+    })
+    assert.equal(decision.reason, 'disagreement')
+    assert.equal(decision.routing.historyMessages, expected.length)
+    assert.deepEqual(
+      decision.routing.candidates.map((c) => [c.status, c.model]),
+      [
+        ['selected', 'asr'],
+        ['discarded', 'realtime-model'],
+      ],
+    )
+    assert.doesNotMatch(JSON.stringify(decision), /内部策略|历史原文|已提交|生成中|未采用文本|不一致/)
+  }
+  await run([])
+  device.historyLimit = 1
+  await run(['已提交'])
+  device.historyLimit = 6
+  await run(['历史原文', '已提交'])
+  device.provider = 'dashscope'
+  await run([])
+})
+
+test('ASR 结束后等待仲裁期间会话变化，迟到的问候即使转写一致也不能覆盖较新消息', async () => {
+  const { state, session, device } = fixture()
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const selecting = arbitrate({
+    state,
+    session,
+    device,
+    signal: AbortSignal.timeout(3000),
+    recognize: async () => '您好',
+    realtime: async () => {
+      await pending
+      return { audio: Buffer.alloc(2), mime: 'audio/wav', transcript: '您好', text: '旧消息' }
+    },
+  })
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  session.messages.push({ id: 'new', role: 'user', text: '新消息', createdAt: Date.now() })
+  release()
+  const result = await selecting
+  assert.equal(result.reason, 'changed')
+  assert.equal(result.engine, 'cascade')
+  assert.deepEqual(
+    result.routing.candidates.map((c) => c.status),
+    ['selected', 'discarded'],
+  )
+  assert.ok(!('reply' in result))
+})
+
+test('落选候选直到取消后才返回，不会改写已提交的路由快照', async () => {
+  const { state, session, device } = fixture()
+  let release!: () => void
+  const late = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const decision = await arbitrate({
+    state,
+    session,
+    device,
+    signal: AbortSignal.timeout(3000),
+    recognize: async () => '查订单 SC20260518',
+    realtime: async (signal, _context, submit) => {
+      await late
+      assert.ok(signal.aborted)
+      submit('too-late', 4)
+      return { audio: Buffer.alloc(2), mime: 'audio/wav', transcript: '您好', text: '晚到的回复' }
+    },
+  })
+  const copy = structuredClone(decision.routing)
+  assert.deepEqual(
+    copy.candidates.map((c) => c.status),
+    ['selected', 'cancelled'],
+  )
+  release()
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.deepEqual(decision.routing, copy)
+})
