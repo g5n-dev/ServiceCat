@@ -93,7 +93,7 @@ release 上线门禁：enabled 启用、requireApproval 独立审批、minSample
 delivery 分发通知：provider 飞书feishu或企业微信wecom、reminderMinutes 1-10080、布尔事件 assigned 首次、reassigned 转派、reminder 提醒、disputed 分歧、completed 完成。
 quality 自动质检：sampleRate 抽样率1-100、lookbackHours 1-720、intervalMinutes 1-1440、minPassRate 通过率0-100、maxRegressions 退化数0-100000、latencyMs 1-120000、confidence 置信度0-100。
 policy 策略候选：approval 全部all或写入write、minConfidence 最低置信度0-1、timeoutMs 100-120000、retries 0-5、allowInterrupt 允许打断、allowPredict 允许预测、maxConcurrent 1-100。
-dashboard 个人大盘：共至多8项。range 近1小时hour、近24小时day、近7天week、近30天month。mode 只看only（至少一张卡片，均为true），保留其他卡片edit（可省略）。按用户顺序逐个列卡片，显示true、隐藏false。active 活跃会话、coverage 意图承接率或覆盖率、completion 意图完成率、tasks 执行任务、waiting 待审批任务、handoff 人工接待占比、missed 未承接意图、failures 执行失败、latency 模型P95、success 模型成功率。仅管理员可用 tokens 模型Token、budget 预算使用率、releases 待审发布。
+dashboard 个人大盘：共至多8项。range 近1小时hour、近24小时day、近7天week、近30天month。mode 只看only（至少一张卡片，均为true），保留其他卡片edit（可省略）。按用户顺序逐个列卡片，显示true、隐藏false。active 活跃会话、coverage 意图承接率或覆盖率、completion 意图完成率、tasks 执行任务、waiting 待审批任务、handoff 人工接待占比、missed 未承接意图、failures 执行失败、latency 模型P95、success 模型成功率、tvoice 语音首帧 Tvoice P95、reuse 预取复用率。仅管理员可用 tokens 模型Token、budget 预算使用率、releases 待审发布。
 说明、信息不足、超出范围或多目标时用 guide 并将 changes 设为空数组，解释或建议下一步。例：上线门禁最少样本改为30，返回 {"target":"release","changes":[{"key":"minSamples","value":"30"}],"summary":"建议上线前至少评测30条样本。"}`
 
 export function dashboardAllowed(proposal: CopilotProposal, role: string): boolean {
@@ -120,6 +120,8 @@ const cards: Record<MetricId, RegExp> = {
   latency:
     /^(?:(?:模型 *(?:(?:耗时|延迟) *)?|model (?:latency )?)?p95(?: *(?:(?:模型)?(?:延迟|耗时)|(?:model )?latency))?)/,
   success: /^(?:模型成功率|model success(?: rate)?\b)/,
+  tvoice: /^(?:(?:tvoice|(?:语音)?首帧(?:耗时|延迟)?|(?:voice )?first[ -]frame(?: latency)?) *p95\b)/,
+  reuse: /^(?:预取复用率|prefetch reuse(?: rate)?\b)/,
   tokens: /^(?:模型 *tokens?(?: *用量)?|(?:model )?tokens?(?: usage)?\b)/,
   budget: /^(?:预算(?:使用率)?|budget(?: usage| utilization)?\b)/,
   releases: /^(?:待审(?:批)?发布|pending releases?\b|release approvals?\b)/,

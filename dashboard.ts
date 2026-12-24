@@ -9,11 +9,16 @@ export const metricIds = [
   'failures',
   'latency',
   'success',
+  'tvoice',
+  'reuse',
   'tokens',
   'budget',
   'releases',
 ] as const
 export type MetricId = (typeof metricIds)[number]
+export type DashboardTurnScope = { ids: string[] } & (
+  { panel: 'voice'; metric: '首帧 P95' } | { panel: 'execution'; metric: '预取复用率' }
+)
 export const periods = ['hour', 'day', 'week', 'month'] as const
 export type DashboardLayout = { metrics: MetricId[]; range: (typeof periods)[number] }
 export type DashboardSettings = DashboardLayout & { version: number }
