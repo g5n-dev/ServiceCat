@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { WebSocket } from 'ws'
 import { credential } from './httpFixture.ts'
 import { createApp } from '../server/app.ts'
+import { streamSpeech } from '../server/model-transport.ts'
 import { mountVoice } from '../server/voice.ts'
 
 async function start(server: Server) {
@@ -47,6 +48,13 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   // Opaque transport bytes. No modem, provider or phone network used.
   const response = Buffer.alloc(17000)
   const speech: string[] = []
+  let abortTTS!: () => void, releaseTTS!: () => void
+  const canceled = new Promise<void>((resolve) => {
+    abortTTS = resolve
+  })
+  const release = new Promise<void>((resolve) => {
+    releaseTTS = resolve
+  })
   const engine = createServer(async (req, res) => {
     const chunks: Buffer[] = []
     for await (const chunk of req) chunks.push(chunk)
@@ -59,7 +67,21 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
       assert.equal(req.url, '/v1/audio/speech')
       speech.push(JSON.parse(body.toString()).input)
       res.setHeader('content-type', 'audio/mpeg')
-      res.end(speech.at(-1) === '仅送至 A' ? Buffer.alloc(19) : response)
+      if (speech.length === 1) {
+        res.once('close', () => {
+          if (!res.writableEnded) abortTTS()
+        })
+        res.write(response.subarray(0, 7))
+        return
+      }
+      if (speech.at(-1) === '坐席回复') {
+        res.write(response.subarray(0, 7))
+        await release
+        res.end(response.subarray(7))
+      } else if (speech.at(-1) === 'oversize') {
+        res.writeHead(200, { 'content-length': 8388609 })
+        res.flushHeaders()
+      } else res.end(Buffer.alloc(19))
     }
   })
   const baseUrl = (await start(engine)) + '/v1'
@@ -163,8 +185,8 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   uplink()
   const play = await read()
   assert.equal(play.type, 'play')
-  assert.equal(play.bytes, response.byteLength)
-  assert.deepEqual(Buffer.concat([await read(true), await read(true)]), response)
+  assert.equal(play.mime, 'audio/mpeg')
+  assert.deepEqual(await read(true), response.subarray(0, 7))
   const session = service.store.getSession(sessionId)!
   assert.equal(session.channel, 'sim')
   assert.match(session.messages[0].text, /SC20260519/)
@@ -174,10 +196,23 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   await api('/sessions/' + sessionId + '/takeover', {})
   uplink()
   assert.equal((await read()).type, 'stop')
+  await canceled
   await api('/sessions/' + sessionId + '/messages', { text: '坐席回复' })
   const second = await read()
   assert.equal(second.type, 'play')
-  assert.deepEqual(Buffer.concat([await read(true), await read(true)]), response)
+  // The model cannot send the rest until the first binary frame reached this device.
+  assert.deepEqual(await read(true), response.subarray(0, 7))
+  releaseTTS()
+  const parts: Buffer[] = []
+  let total = 7
+  while (total < response.length) {
+    const chunk = await read(true)
+    assert.ok(chunk.length <= 16384)
+    parts.push(chunk)
+    total += chunk.length
+  }
+  assert.deepEqual(Buffer.concat(parts), response.subarray(7))
+  assert.deepEqual(await read(), { type: 'playEnd', clipId: second.clipId, callId, bytes: response.length })
   socket.send(JSON.stringify({ type: 'played', clipId: second.clipId, callId }))
   assert.equal(speech[1], '坐席回复')
   assert.notEqual(sessionA, sessionId)
@@ -187,9 +222,9 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   await api('/sessions/' + sessionA + '/messages', { text: '仅送至 A' })
   const aClip = await readA()
   assert.equal(aClip.callId, ring.callId)
-  assert.equal(aClip.bytes, 19)
   assert.equal((await readA(true)).byteLength, 19)
-  assert.equal((await api('/sim')).devices[0].txBytes, response.length * 2)
+  assert.deepEqual(await readA(), { type: 'playEnd', clipId: aClip.clipId, callId: ring.callId, bytes: 19 })
+  assert.equal((await api('/sim')).devices[0].txBytes, response.length + 7)
   socketA.send(JSON.stringify({ type: 'ended', callId: ring.callId }))
   socketA.close()
   await once(socketA, 'close')
@@ -212,4 +247,10 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   assert.equal(service.store.getSession(incomingId)?.status, 'ended')
   assert.equal(service.store.listeners.size, 0)
   assert.ok(!JSON.stringify(service.store.state.events).includes(number))
+  await assert.rejects(
+    streamSpeech(service.gateway.resolve('tts'), 'oversize', AbortSignal.timeout(1500), () =>
+      assert.fail('oversized body must not reach device'),
+    ),
+    /帧过长/,
+  )
 })

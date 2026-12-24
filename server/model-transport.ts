@@ -46,7 +46,7 @@ function requestHeaders({ config, key }: Connection): Record<string, string> {
   return key ? { Authorization: `Bearer ${key}` } : {}
 }
 
-type ModelResponse = { headers: Headers; body: AsyncIterable<Uint8Array> }
+type ModelResponse = { headers: Headers; body: AsyncIterable<Uint8Array>; signal: AbortSignal }
 
 // Bind the reader itself to the request deadline. After headers arrive,
 // aborting fetch alone may leave a locked body waiting for the next frame.
@@ -125,6 +125,7 @@ async function request<T>(
     }
     const result = await read({
       headers: response.headers,
+      signal: controller.signal,
       body: responseBytes(response.body, controller.signal),
     })
     controller.signal.throwIfAborted()
@@ -150,15 +151,26 @@ async function request<T>(
 
 // Enforce the limit on decoded bytes as well as any declared length. Proxies may
 // compress the body or stream it without sending Content-Length.
-async function readBody(response: ModelResponse, limit: number) {
+async function consumeBody(
+  response: ModelResponse,
+  limit: number,
+  write: (data: Uint8Array) => void | Promise<void>,
+) {
   if (Number(response.headers.get('content-length')) > limit) throw new ModelError('模型响应帧过长', 502)
-  const chunks: Uint8Array[] = []
   let size = 0
   for await (const chunk of response.body) {
     size += chunk.byteLength
     if (size > limit) throw new ModelError('模型响应帧过长', 502)
-    chunks.push(chunk)
+    if (chunk.byteLength) await write(chunk)
   }
+  return size
+}
+
+async function readBody(response: ModelResponse, limit: number) {
+  const chunks: Uint8Array[] = []
+  const size = await consumeBody(response, limit, (chunk) => {
+    chunks.push(chunk)
+  })
   return Buffer.concat(chunks, size)
 }
 
@@ -506,7 +518,13 @@ export function transcribe(
   })
 }
 
-export function speech(connection: Connection, input: string, signal: AbortSignal) {
+export function streamSpeech(
+  connection: Connection,
+  input: string,
+  signal: AbortSignal,
+  write: (data: Uint8Array, mime: string, signal: AbortSignal) => void | Promise<void>,
+  limit = 8 * 1024 * 1024,
+) {
   const { model, voice } = connection.config
   return request(
     connection,
@@ -520,9 +538,24 @@ export function speech(connection: Connection, input: string, signal: AbortSigna
         type !== 'application/octet-stream'
       )
         throw new ModelError('语音合成服务未返回音频', 502)
-      const audio = await readBody(response, 64 * 1024 * 1024)
-      if (!audio.length) throw new ModelError('语音合成服务返回空音频', 502)
-      return { audio, mime: type.startsWith('audio/') ? type : 'audio/mpeg' }
+      const mime = type.startsWith('audio/') ? type : 'audio/mpeg'
+      const bytes = await consumeBody(response, limit, (chunk) => write(chunk, mime, response.signal))
+      if (!bytes) throw new ModelError('语音合成服务返回空音频', 502)
+      return { bytes, mime }
     },
   )
+}
+
+export async function speech(connection: Connection, input: string, signal: AbortSignal) {
+  const chunks: Uint8Array[] = []
+  const { bytes, mime } = await streamSpeech(
+    connection,
+    input,
+    signal,
+    (chunk) => {
+      chunks.push(chunk)
+    },
+    64 * 1024 * 1024,
+  )
+  return { audio: Buffer.concat(chunks, bytes), mime }
 }

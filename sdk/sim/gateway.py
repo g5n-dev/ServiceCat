@@ -91,19 +91,21 @@ async def play(ws, msg, chunks):
     rd, wr = os.pipe()
     try:
         player = await asyncio.create_subprocess_exec(
-            "aplay", "-D", os.environ["SIM_PLAYBACK"], *PCM, stdin=rd,
+            "aplay", "-D", os.environ["SIM_PLAYBACK"], *PCM, "--buffer-time=80000",
+            "--period-time=20000", stdin=rd,
         )
         try:
             decoder = await asyncio.create_subprocess_exec(
                 "ffmpeg", "-loglevel", "error", "-protocol_whitelist", "pipe",
                 "-format_whitelist", "mp3,wav,ogg,matroska,webm,aac,flac",
+                "-analyzeduration", "50000", "-probesize", "32768",
                 "-i", "pipe:0", "-vn", "-f", "s16le", "-ar", "16000",
                 "-ac", "1", "pipe:1", stdin=asyncio.subprocess.PIPE, stdout=wr,
             )
             os.close(wr)
             wr = None
             try:
-                while chunk := await chunks.get():
+                while chunk := await chunks.read(16384):
                     decoder.stdin.write(chunk)
                     await decoder.stdin.drain()
                 decoder.stdin.close()
@@ -180,13 +182,10 @@ async def bridge(ws, modem, allowed):
                 except TimeoutError:
                     continue
                 if isinstance(raw, bytes):
-                    if chunks is None or len(raw) > remaining:
+                    if chunks is None or not raw or received + len(raw) > 8388608:
                         raise ValueError("bad media frame")
-                    chunks.put_nowait(raw)
-                    remaining -= len(raw)
-                    if not remaining:
-                        chunks.put_nowait(None)
-                        chunks = None
+                    received += len(raw)
+                    chunks.feed_data(raw)
                     continue
                 msg = json.loads(raw)
                 action = msg["type"]
@@ -212,12 +211,15 @@ async def bridge(ws, modem, allowed):
                 elif action == "stream" and state == "connected" and not recording:
                     recording = tasks.create_task(capture(ws))
                 elif action == "play" and recording and (not playback or playback.done()):
-                    remaining = msg["bytes"]
-                    if not 0 < remaining <= 8388608:
-                        raise ValueError("invalid audio size")
+                    received = 0
                     clip = msg["clipId"]
-                    chunks = asyncio.Queue(maxsize=513)
+                    chunks = asyncio.StreamReader()
                     playback = tasks.create_task(play(ws, msg, chunks))
+                elif action == "playEnd" and chunks is not None and msg["clipId"] == clip:
+                    if not received or received != msg["bytes"]:
+                        raise ValueError("truncated audio")
+                    chunks.feed_eof()
+                    chunks = None
                 elif action == "stop":
                     if msg["clipId"] == clip:
                         await halt(playback)

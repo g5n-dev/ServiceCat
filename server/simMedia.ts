@@ -8,7 +8,7 @@ import type { createRuntime } from './runtime.ts'
 import { pcmWave, type createGateway } from './gateway.ts'
 import type { voiceQueue } from './voiceQueue.ts'
 import { speechDecision } from './speechDecision.ts'
-import { speech, transcribe } from './model-transport.ts'
+import { streamSpeech, transcribe } from './model-transport.ts'
 
 type Media = {
   d: SimDevice
@@ -28,7 +28,8 @@ export function simMedia({ d, session, store, runtime, gateway, socket, schedule
   const gate = new SpeechGate(store.state.interruption)
   const endpoints = new Map<string, number>()
   const queue: Clip[] = []
-  let playing: { id: string; turnId?: string; abort: AbortController; deadline: number } | undefined
+  let playing:
+    { id: string; turnId?: string; abort: AbortController; deadline: number; finished: boolean } | undefined
   let nextMessage = 0
   function event(name: string, data: Record<string, unknown>) {
     store.emit(name, session.id, data)
@@ -44,48 +45,56 @@ export function simMedia({ d, session, store, runtime, gateway, socket, schedule
     const clipId = randomUUID()
     const abort = new AbortController()
     const { turnId, text, endpoint } = item
-    playing = { id: clipId, abort, turnId, deadline: Date.now() + 120000 }
+    playing = { id: clipId, abort, turnId, deadline: Date.now() + 120000, finished: false }
     try {
       const start = performance.now()
       const model = gateway.resolve('tts')
-      const { audio, mime } = await speech(model, text, abort.signal)
-      abort.signal.throwIfAborted()
-      const bytes = audio.byteLength
-      if (bytes > 8 * 1024 * 1024) return fail()
-      send({ type: 'play', clipId, mime, bytes })
-      for (let offset = 0; offset < bytes; offset += 16384) {
-        abort.signal.throwIfAborted()
-        const chunk = audio.subarray(offset, offset + 16384)
-        // Only one write outstanding, including when the remote reader stalls.
-        await new Promise<void>((resolve, reject) =>
-          socket.send(chunk, (err) => (err ? reject(err) : resolve())),
-        )
-        abort.signal.throwIfAborted()
-        d.txBytes += chunk.byteLength
-        if (!offset) {
-          const now = performance.now()
-          event('tts.completed', {
-            turnId,
-            model: model.config.model,
-            bytes,
-            latencyMs: Math.round(now - start),
+      let first = true
+      const { bytes } = await streamSpeech(model, text, abort.signal, async (data, mime, deadline) => {
+        deadline.throwIfAborted()
+        if (first) send({ type: 'play', clipId, mime })
+        for (let offset = 0; offset < data.length; offset += 16384) {
+          const chunk = data.subarray(offset, offset + 16384)
+          // Await one network write before pulling another block from the provider.
+          await new Promise<void>((resolve, reject) => {
+            const cancel = () => reject(deadline.reason)
+            deadline.addEventListener('abort', cancel, { once: true })
+            socket.send(chunk, (err) => {
+              deadline.removeEventListener('abort', cancel)
+              if (err) reject(err)
+              else resolve()
+            })
           })
-          const input = session.messages.findLast((m) => m.id === turnId && m.role === 'user')
-          if (endpoint !== undefined && input) {
-            const latencyMs = Math.round(now - endpoint)
-            store.commitSession(
-              session,
-              () => {
-                input.caseInfo = { ...input.caseInfo, simDownlinkMs: latencyMs }
-                store.emit('sim.downlink', session.id, { turnId, latencyMs, bytes })
-              },
-              turnId,
-              undefined,
-              [input],
-            )
+          deadline.throwIfAborted()
+          d.txBytes += chunk.byteLength
+          if (first) {
+            first = false
+            const input = session.messages.findLast((m) => m.id === turnId && m.role === 'user')
+            if (endpoint !== undefined && input) {
+              const latencyMs = Math.round(performance.now() - endpoint)
+              store.commitSession(
+                session,
+                () => {
+                  input.caseInfo = { ...input.caseInfo, simDownlinkMs: latencyMs }
+                  store.emit('sim.downlink', session.id, { turnId, latencyMs, bytes: chunk.byteLength })
+                },
+                turnId,
+                undefined,
+                [input],
+              )
+            }
           }
         }
-      }
+      })
+      abort.signal.throwIfAborted()
+      playing.finished = true
+      send({ type: 'playEnd', clipId, bytes })
+      event('tts.completed', {
+        turnId,
+        model: model.config.model,
+        bytes,
+        latencyMs: Math.round(performance.now() - start),
+      })
     } catch {
       if (!abort.signal.aborted) fail()
     }
@@ -221,7 +230,7 @@ export function simMedia({ d, session, store, runtime, gateway, socket, schedule
   return {
     frame,
     played(id: string) {
-      if (playing?.id !== id) return
+      if (playing?.id !== id || !playing.finished) return
       playing = undefined
       void pump()
     },
