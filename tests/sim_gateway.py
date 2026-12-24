@@ -227,6 +227,103 @@ class TestGateway(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(flow.dropped, 0)
             task.cancel()
 
+    async def test_adaptive_20ms_capture_and_batched_ack(self):
+        # Simulate delayed ACKs without sleeping or comparing two host clocks.
+        # Each sequence wraps the timestamp ring more than three times.
+        for delay_ms, target in ((10, 6), (50, 8), (100, 10), (200, 16)):
+            with self.subTest(delay_ms=delay_ms), patch("servicecat_sim.uplink.monotonic_ns") as clock:
+                async with asyncio.timeout(3), asyncio.TaskGroup() as tasks:
+                    cfg = dict(windowBytes=8192, uploadFrames=16, mode="off", adaptiveUpload=True)
+                    flow = Flow(self.wire, tasks, "c", cfg)
+                    writer = tasks.create_task(flow.upload())
+                    reports, pending = [], []
+                    for index in range(1, 65):
+                        now = index * 20
+                        while pending and pending[0][0] <= now:
+                            receipt, frames = pending.pop(0)
+                            clock.return_value = receipt * 1_000_000
+                            flow.confirm(frames)
+                            flow.confirm(frames)  # Duplicate ACK cannot adjust the target.
+                        clock.return_value = now * 1_000_000
+                        flow.offer(bytes(640))
+                        self.assertEqual(flow.dropped, 0)
+                        packet = await self.wire.outbox.get()
+                        if isinstance(packet, dict):
+                            reports.append(packet)
+                            packet = await self.wire.outbox.get()
+                        self.assertEqual(packet, bytes(640))
+                        if index % 4 == 0:
+                            pending.append((now + delay_ms, index))
+                        self.assertLessEqual(flow.sent - flow.confirmed, flow.target)
+                    self.assertEqual(flow.target, target)
+                    self.assertEqual(reports, [] if target == 16 else [
+                        {"type": "uplink", "callId": "c", "frames": target}
+                    ])
+                    writer.cancel()
+
+    async def test_adaptive_shrink_pressure_recovery_and_renegotiation(self):
+        with patch("servicecat_sim.uplink.monotonic_ns") as clock:
+            async with asyncio.timeout(3), asyncio.TaskGroup() as tasks:
+                cfg = dict(windowBytes=8192, uploadFrames=16, mode="off", adaptiveUpload=True)
+                flow = Flow(self.wire, tasks, "c", cfg)
+                writer = tasks.create_task(flow.upload())
+                reports = []
+
+                async def emit():
+                    flow.offer(bytes(640))
+                    packet = await self.wire.outbox.get()
+                    while isinstance(packet, dict):
+                        reports.append(packet)
+                        packet = await self.wire.outbox.get()
+                    self.assertEqual(packet, bytes(640))
+
+                clock.return_value = 0
+                for _ in range(3):
+                    for _ in range(4):
+                        await emit()
+                    flow.confirm(flow.sent)
+                self.assertEqual(reports, [])  # Wait until a binary frame is pending.
+                self.assertEqual(flow.target, 6)
+                flow.update(cfg)
+                for _ in range(6):
+                    await emit()
+                for _ in range(200):
+                    flow.offer(bytes(640))
+                self.assertEqual(flow.dropped, 200)
+                self.assertEqual(flow.sent - flow.confirmed, 6)
+                clock.return_value = 800_000_000
+                flow.confirm(16)
+                self.assertEqual(flow.target, 16)
+                await emit()
+                self.assertEqual(reports, [
+                    {"type": "uplink", "callId": "c", "frames": 6},
+                    {"type": "gap", "callId": "c", "dropped": 200},
+                    {"type": "uplink", "callId": "c", "frames": 16},
+                ])
+                await emit()
+                flow.confirm(20)
+                for _ in range(6):
+                    for _ in range(4):
+                        await emit()
+                    flow.confirm(flow.sent)
+                    self.assertEqual(flow.target, 16)
+                for _ in range(4):
+                    await emit()
+                flow.confirm(flow.sent)
+                self.assertEqual(flow.target, 6)
+                flow.update({**cfg, "adaptiveUpload": False})
+                await emit()
+                self.assertEqual(flow.target, 16)
+                self.assertEqual(len(reports), 3)
+                flow.update({**cfg, "uploadFrames": 4})
+                for _ in range(3):
+                    await emit()
+                flow.offer(bytes(640))
+                self.assertEqual(flow.sent - flow.confirmed, 4)
+                self.assertEqual(flow.dropped, 1)
+                self.assertEqual(len(reports), 3)
+                writer.cancel()
+
     async def test_blocked_writer_retains_only_latest_frame(self):
         blocked = asyncio.Event()
         release = asyncio.Event()

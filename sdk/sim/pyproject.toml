@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "servicecat-sim"
-version = "0.2.0"
+version = "0.3.0"
 description = "ServiceCat duplex SIM voice terminal for Linux AT modems and ALSA"
 readme = "README.md"
 requires-python = ">=3.11"

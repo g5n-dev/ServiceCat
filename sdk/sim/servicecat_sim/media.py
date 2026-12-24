@@ -9,6 +9,8 @@ import signal
 import time
 from struct import iter_unpack
 
+from .uplink import ACK_FRAMES, MAX_FRAMES, UploadWindow
+
 PCM = ["-q", "-t", "raw", "-f", "S16_LE", "-c", "1", "-r", "16000"]
 MAX_CLIP = 8 * 1024 * 1024
 
@@ -62,15 +64,21 @@ class Flow:
         self.sent = self.confirmed = self.dropped = 0
         self.ready = asyncio.Event()
         self.frame = self.clip = self.notification = None
+        self.uplink = None
         self.update(config)
 
     def update(self, config):
         self.window = config["windowBytes"]
         self.limit = config["uploadFrames"]
         if not (type(self.window) is int and 1 <= self.window <= 65536
-                and type(self.limit) is int and 4 <= self.limit <= 100
+                and type(self.limit) is int and ACK_FRAMES <= self.limit <= 100
                 and config["mode"] in {"immediate", "off", "semantic"}):
             raise ValueError("invalid media window")
+        self.limit = min(self.limit, MAX_FRAMES)
+        if config.get("adaptiveUpload") is not True:
+            self.uplink = None
+        elif not self.uplink or self.uplink.ceiling != self.limit:
+            self.uplink = UploadWindow(self.limit)
         self.gate = Gate(config) if config["mode"] == "immediate" else None
         if self.clip:
             self.clip.window = self.window
@@ -101,12 +109,18 @@ class Flow:
     def confirm(self, frames):
         if type(frames) is not int or not self.confirmed <= frames <= self.sent:
             raise ValueError("invalid capture acknowledgement")
+        if self.uplink and self.confirmed != frames:
+            self.uplink.acknowledge(frames)
         self.confirmed = frames
+
+    @property
+    def target(self):
+        return self.uplink.target if self.uplink else self.limit
 
     def offer(self, frame):
         if self.gate and self.gate.sample(frame):
             self.interrupt()
-        if self.sent - self.confirmed >= self.limit:
+        if self.sent - self.confirmed >= self.target:
             self.dropped += 1
             return
         if self.frame is not None:
@@ -118,17 +132,28 @@ class Flow:
         while True:
             await self.ready.wait()
             self.ready.clear()
-            if self.frame is None:
-                continue
-            # While reporting a gap the next frame can itself go stale.
-            # Keep it replaceable until the actual binary send.
-            while self.dropped:
-                dropped, self.dropped = self.dropped, 0
-                await send(self.ws, json.dumps({"type": "gap", "callId": self.call_id,
-                                                "dropped": dropped}))
-            frame, self.frame = self.frame, None
-            self.sent += 1
-            await send(self.ws, frame)
+            while self.frame is not None:
+                # A policy update or ACK may shrink the target while the
+                # previous write is pending. Never replay an expired frame.
+                if self.sent - self.confirmed >= self.target:
+                    self.frame = None
+                    self.dropped += 1
+                    break
+                if self.dropped:
+                    dropped, self.dropped = self.dropped, 0
+                    await send(self.ws, json.dumps({"type": "gap", "callId": self.call_id,
+                                                    "dropped": dropped}))
+                    continue
+                if self.uplink and self.uplink.reported != self.target:
+                    self.uplink.reported = self.target
+                    await send(self.ws, json.dumps({"type": "uplink", "callId": self.call_id,
+                                                    "frames": self.target}))
+                    continue
+                frame, self.frame = self.frame, None
+                self.sent += 1
+                if self.uplink:
+                    self.uplink.sent(self.sent)
+                await send(self.ws, frame)
 
 
 async def terminate(process):
