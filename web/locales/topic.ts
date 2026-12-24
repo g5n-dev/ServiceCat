@@ -26,8 +26,19 @@ export default {
   引导模板: 'Redirect templates',
   简短引导: 'Concise',
   安抚引导: 'Reassuring',
-  '选择模板会替换下方两段话术。{next} 会追问当前主题待补的信息，不会复述订单号或地址。':
-    'Choosing a template replaces both replies below. {next} asks the pending question without revealing the order number or address.',
+  '选择模板会替换两组当前选中的话术。每组按触发顺序轮换。':
+    'A preset replaces the selected replies in both groups. Each group cycles through its replies in order.',
+  '{next} 会追问待补信息，不会复述订单号或地址。':
+    '{next} asks the pending question without revealing the order number or address.',
+  '第 1 轮起直接引导，边界话术不会发送。': 'Redirects start on turn one. Scope reminders will not be sent.',
+  新增空白: 'Blank',
+  '{group} · 新增': '{group} · Add blank reply',
+  '加入{style}': 'Add {style}',
+  '第 {n} 条': 'Reply {n}',
+  话术不能为空: 'Enter a reply.',
+  同组话术不能重复: 'Replies in the same group must be unique.',
+  '每组最多 8 条话术': 'Use up to 8 replies per group.',
+  '每条话术最多 500 字': 'Use up to 500 characters per reply.',
   模拟待补信息: 'Preview pending question',
   暂无待补信息: 'No pending question',
   待补订单号: 'Waiting for order number',

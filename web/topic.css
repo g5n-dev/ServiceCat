@@ -176,6 +176,112 @@
   color: var(--muted);
   background: var(--soft);
 }
-.topic-control .field .topic-line label {
-  margin-right: auto;
+.topic-replies {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.topic-replies:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+.topic-replies label {
+  font-weight: 650;
+}
+.topic-replies small {
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+.topic-replies .topic-line {
+  justify-content: flex-start;
+  gap: 5px 9px;
+}
+.topic-add,
+.topic-steps,
+.topic-move {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.topic-add,
+.topic-move,
+.topic-length {
+  margin-inline-start: auto;
+}
+.topic-replies button:not(.st-link) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 28px;
+  min-height: 28px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--secondary);
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.topic-replies .topic-add button {
+  padding: 2px 6px;
+}
+.topic-replies .topic-add .topic-blank,
+.topic-replies .topic-steps [aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--tint);
+}
+.topic-replies .topic-steps [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.topic-replies .topic-steps [data-invalid] {
+  color: var(--red);
+  box-shadow: inset 0 0 0 1px var(--red);
+}
+.topic-replies button:not(:disabled, .st-link):hover {
+  color: var(--accent);
+  background: var(--soft);
+}
+.topic-replies .topic-move button:last-child:enabled:hover {
+  color: var(--red);
+}
+.topic-replies textarea {
+  width: 100%;
+  min-height: 60px;
+  max-height: 165px;
+  field-sizing: content;
+  line-height: 1.6;
+}
+.topic-replies textarea[aria-invalid='true'] {
+  border-color: var(--red);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .topic-replies {
+    transition: border-color var(--motion-fast) var(--ease-out);
+  }
+  .topic-preview > div:not(.topic-line) {
+    animation: topic-preview-enter var(--motion-enter) var(--ease-out);
+  }
+  @keyframes topic-preview-enter {
+    from {
+      transform: translateY(3px);
+      opacity: 0.62;
+    }
+  }
+}
+@media (max-width: 600px) {
+  .topic-replies {
+    padding: 9px;
+  }
+  .topic-replies button:not(.st-link) {
+    min-height: 33px;
+    min-width: 33px;
+  }
+  .topic-replies .topic-add {
+    margin-inline-start: 0;
+  }
+  .topic-replies .topic-add button {
+    padding-inline: 3px;
+  }
 }
