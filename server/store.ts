@@ -193,7 +193,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     if (closed) return
     const start = performance.now()
     const full = all || (!pending.length && !reviewed)
-    const config = full || pending.some((e) => !e.sessionId || e.type.startsWith('config.'))
+    const config = full || (!appendOnly && pending.some((e) => !e.sessionId || e.type.startsWith('config.')))
     const orders =
       config || pending.some((e) => e.type === 'execution.completed')
         ? JSON.stringify(state.orders)
@@ -282,7 +282,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       }
       for (const t of tasks) changes.tasks.add(t)
       changes.events.push(...pending)
-      changes.config ||= full || pending.some((e) => !e.sessionId)
+      changes.config ||= full || (!appendOnly && pending.some((e) => !e.sessionId))
       changes.reset ||= full
       queue()
     }

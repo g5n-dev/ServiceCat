@@ -129,24 +129,39 @@ export function pcmWave(length: number, rate = 16000) {
   return data
 }
 
+type WriteEvent = (type: string, sessionId: string, data: Record<string, unknown>) => void
+
+function modelFields({ id: modelId, provider, model, kind }: ModelConfig) {
+  return { modelId, provider, model, kind }
+}
+
 export function createGateway({
   state,
   save,
   commitConfig,
   dataDir,
   emit,
+  appendEvent,
 }: {
   state: State
   save: () => void
   commitConfig?: (stage: () => void) => void
   dataDir: string
-  emit?: (type: string, sessionId: string, data: Record<string, unknown>) => void
+  emit?: WriteEvent
+  appendEvent?: WriteEvent
 }) {
   const keys = vault(dataDir)
   const router = Router()
-  function audit(type: string, config: ModelConfig, sessionId = '', metrics: Record<string, unknown> = {}) {
-    const { id: modelId, provider, model, kind } = config
-    emit?.(type, sessionId, { modelId, provider, model, kind, ...metrics })
+  // Only probes and voice requests are observations. Model changes must
+  // still be staged with the configuration and key they describe.
+  function observe(res: Response, type: string, metrics: Record<string, unknown>) {
+    const { model, session = '' } = res.locals
+    // A rejected database write is not a second, failed provider request.
+    delete res.locals.model
+    const data = { ...modelFields(model), ...metrics }
+    if (appendEvent) return appendEvent(type, session, data)
+    emit?.(type, session, data)
+    save()
   }
   const publicModels = () => state.models.map((config) => ({ ...config }))
   function find(id: string) {
@@ -207,7 +222,7 @@ export function createGateway({
   ) {
     const stage = () => {
       state.models = models
-      audit(type, config, '', metrics)
+      emit?.(type, '', { ...modelFields(config), ...metrics })
     }
     if (commitConfig) return commitConfig(stage)
     // Standalone gateways may supply just an in-memory store.
@@ -317,8 +332,7 @@ export function createGateway({
       text = probe.text.slice(0, 160)
     }
     const latencyMs = Math.round(performance.now() - started)
-    audit('model.tested', connection.config, '', { latencyMs })
-    save()
+    observe(res, 'model.tested', { latencyMs })
     res.json({ ok: true, text, latencyMs })
   })
   function voiceRoute(
@@ -350,17 +364,11 @@ export function createGateway({
     const started = performance.now()
     const speechId = req.body?.linkTurn === true ? randomUUID() : undefined
     const text = await transcribe(connection, audio, mime, signalFor(res))
-    audit(
-      req.body.partial === true ? 'asr.preview' : 'asr.completed',
-      connection.config,
-      res.locals.session,
-      {
-        ...(speechId ? { speechId } : {}),
-        bytes: audio.length,
-        latencyMs: Math.round(performance.now() - started),
-      },
-    )
-    save()
+    observe(res, req.body.partial === true ? 'asr.preview' : 'asr.completed', {
+      ...(speechId ? { speechId } : {}),
+      bytes: audio.length,
+      latencyMs: Math.round(performance.now() - started),
+    })
     res.json({ text, speechId })
   })
   router.post('/speech', async (req, res) => {
@@ -376,12 +384,11 @@ export function createGateway({
     }
     const started = performance.now()
     const { audio, mime } = await speech(connection, text, signalFor(res))
-    audit('tts.completed', connection.config, res.locals.session, {
+    observe(res, 'tts.completed', {
       ...(res.locals.turn ? { turnId: res.locals.turn } : {}),
       bytes: audio.length,
       latencyMs: Math.round(performance.now() - started),
     })
-    save()
     res.set('Cache-Control', 'no-store').type(mime).send(audio)
   })
   const errors: ErrorRequestHandler = (error, _req, res, next) => {
@@ -389,11 +396,11 @@ export function createGateway({
     if (res.destroyed && error?.name === 'AbortError') return
     if (res.locals.model) {
       const type = _req.path === '/test' ? 'model.test' : res.locals.model.kind
-      audit(type + '.failed', res.locals.model, res.locals.session, {
+      observe(res, type + '.failed', {
+        ...(type === 'asr' && res.locals.session ? { speechId: randomUUID() } : {}),
         status: error.status ?? 500,
         ...(res.locals.turn ? { turnId: res.locals.turn } : {}),
       })
-      save()
     }
     if (error instanceof ModelError) res.status(error.status).json({ error: error.message })
     else next(error)
