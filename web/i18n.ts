@@ -1,3 +1,4 @@
+import turnOps from './locales/turnOps'
 import trajectoryReview from './locales/trajectoryReview'
 import training from './locales/training'
 import trainingFields from './locales/trainingFields'
@@ -107,6 +108,7 @@ const english: Record<string, string> = {
   ...training,
   ...trainingFields,
   ...trajectoryReview,
+  ...turnOps,
 }
 const identity = (message: string) => message
 const translate = (message: string) => {
