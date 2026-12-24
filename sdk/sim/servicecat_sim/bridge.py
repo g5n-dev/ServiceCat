@@ -5,16 +5,42 @@ import json
 import re
 import time
 
-from .media import Clip, Flow, capture, play
+from .media import MAX_CLIP, Clip, Flow, capture, play
 
 PHONE = re.compile(r"\+[1-9][0-9]{6,14}")
+
+
+class _EndedCall:
+    """Drain in-flight packets until the next ordered dial/ringing boundary."""
+    def __init__(self, call_id, chunks):
+        self.call_id = call_id
+        self.clip_id = chunks.clip_id if chunks else None
+        self.received = chunks.received if chunks else 0
+
+    def control(self, msg):
+        action = msg["type"]
+        if action == "play":
+            self.clip_id = msg["clipId"]
+            self.received = 0
+        elif action in ("playEnd", "stop"):
+            if self.clip_id == msg["clipId"]:
+                self.clip_id = None
+        elif action not in ("captured", "flow", "hold", "resume", "stream", "answer", "hangup"):
+            raise ValueError("unexpected message for ended call")
+
+    def discard(self, raw):
+        # Binary messages carry no call ID. Only an open, previously announced
+        # clip can own these bytes. Never retain the audio or acknowledge it.
+        if not self.clip_id or not raw or self.received + len(raw) > MAX_CLIP:
+            raise ValueError("bad media frame")
+        self.received += len(raw)
 
 
 async def bridge(ws, modem, allowed):
     if json.loads(await asyncio.wait_for(ws.recv(), 5)) != {"type": "ready", "version": 1}:
         raise ValueError("unsupported protocol")
     state = "idle"
-    call = None
+    call = retired = None
     recording = playback = chunks = clip = current = flow = None
     missing_since = None
 
@@ -26,7 +52,10 @@ async def bridge(ws, modem, allowed):
                 await task
 
     async def ended():
-        nonlocal state, call, recording, playback, chunks, current, flow, clip
+        nonlocal state, call, retired, recording, playback, chunks, current, flow, clip
+        retired = _EndedCall(call, chunks)
+        if current:
+            current.interrupt()
         await halt(recording)
         await halt(playback)
         if flow:
@@ -72,21 +101,26 @@ async def bridge(ws, modem, allowed):
                 except TimeoutError:
                     continue
                 if isinstance(raw, bytes):
+                    if retired:
+                        retired.discard(raw)
+                        continue
                     if chunks is None:
                         raise ValueError("bad media frame")
                     chunks.receive(raw)
                     continue
                 msg = json.loads(raw)
                 action = msg["type"]
-                if action == "dial" and state == "idle":
+                if retired and msg.get("callId") == retired.call_id:
+                    retired.control(msg)
+                elif action == "dial" and state == "idle":
                     number = msg["number"]
                     if not PHONE.fullmatch(number) or number not in allowed or await modem.status() is not None:
                         raise ValueError("dial refused")
-                    call, state = msg["callId"], "dialing"
+                    call, state, retired = msg["callId"], "dialing", None
                     missing_since = None
                     await modem.at("ATD" + number + ";")
                 elif action == "ringing" and state == "pending":
-                    call, state = msg["callId"], "ringing"
+                    call, state, retired = msg["callId"], "ringing", None
                 elif not call or msg["callId"] != call:
                     raise ValueError("stale call")
                 elif action == "answer" and state == "ringing" and await modem.status() == 4:

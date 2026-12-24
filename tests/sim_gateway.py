@@ -81,6 +81,93 @@ class TestGateway(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(str(group.exception.exceptions[0]), "dial refused")
         self.assertFalse(any(x.startswith("ATD") for x in self.commands))
 
+    async def test_remote_end_drains_late_ack_and_media_then_reuses_connection(self):
+        self.status = 4
+        ws = self.wire
+        opened = asyncio.Queue()
+        captures = asyncio.Queue()
+        config = dict(windowBytes=8192, uploadFrames=16, mode="off", adaptiveUpload=True)
+
+        async def recording(ws, flow):
+            captures.put_nowait(flow)
+            await flow.upload()
+
+        async def playing(ws, msg, chunks):
+            opened.put_nowait(chunks)
+            await asyncio.Future()
+
+        def feed(action, call="first", **fields):
+            ws.inbox.put_nowait(dict(type=action, callId=call, **fields))
+
+        with patch("servicecat_sim.bridge.capture", recording), patch("servicecat_sim.bridge.play", playing):
+            async with asyncio.timeout(7), asyncio.TaskGroup() as tasks:
+                task = tasks.create_task(bridge(ws, self.modem, {self.dial["number"]}))
+                self.assertEqual(await ws.outbox.get(), {"type": "ring"})
+                feed("ringing")
+                feed("answer")
+                self.assertEqual(await ws.outbox.get(), {"type": "connected", "callId": "first"})
+                feed("stream", flow=config)
+                original = await captures.get()
+                for _ in range(4):
+                    original.offer(bytes(640))
+                    self.assertEqual(await ws.outbox.get(), bytes(640))
+                feed("play", clipId="a")
+                previous = await opened.get()
+                ws.inbox.put_nowait(b"one")
+                self.status = None  # Remote end via CLCC while the ACK is still in flight.
+                self.assertEqual(await ws.outbox.get(), {"type": "ended", "callId": "first"})
+                self.assertTrue(previous.stopped)
+                self.assertTrue(previous.task.cancelled())
+                self.assertEqual(previous.received, 3)
+                feed("captured", frames=4)
+                feed("flow", flow=config)
+                feed("hold", clipId="a")
+                ws.inbox.put_nowait(b"two")
+                feed("resume", clipId="a")
+                feed("playEnd", clipId="a", bytes=6)
+                feed("play", clipId="b")
+                ws.inbox.put_nowait(b"three")
+                feed("stop", clipId="b")
+                feed("hangup")
+                ws.inbox.put_nowait(self.dial)
+                while not (await self.sent.get()).startswith("ATD"):
+                    pass
+                self.status = 0
+                self.assertEqual(await ws.outbox.get(), {"type": "connected", "callId": "test-id"})
+                self.assertNotIn("ATH", self.commands)
+                self.assertEqual(original.confirmed, 0)
+                feed("stream", "test-id", flow=config)
+                fresh = await captures.get()
+                self.assertEqual((fresh.sent, fresh.confirmed), (0, 0))
+                feed("play", "test-id", clipId="c")
+                current = await opened.get()
+                self.assertEqual(current.clip_id, "c")
+                ws.inbox.put_nowait(b"fresh")
+                self.assertEqual(await current.reader.readexactly(5), b"fresh")
+                feed("hangup", "test-id")
+                self.assertEqual(await ws.outbox.get(), {"type": "ended", "callId": "test-id"})
+                task.cancel()
+
+    async def test_drain_rejects_unclaimed_media_and_unrelated_calls(self):
+        for packets, reason in [
+            ([b"no-clip"], "bad media frame"),
+            ([dict(type="captured", callId="unknown", frames=4)], "stale call"),
+            ([self.dial], "unexpected message for ended call"),
+            ([dict(type="play", callId="test-id", clipId="a"),
+              {**self.dial, "callId": "second"}, b"orphan"], "bad media frame"),
+        ]:
+            with self.subTest(reason=reason):
+                ws = Wire()
+                ws.inbox.put_nowait({"type": "ready", "version": 1})
+                ws.inbox.put_nowait(self.dial)
+                ws.inbox.put_nowait({"type": "hangup", "callId": "test-id"})
+                for packet in packets:
+                    ws.inbox.put_nowait(packet)
+                async with asyncio.timeout(3):
+                    with self.assertRaises(ExceptionGroup) as group:
+                        await bridge(ws, self.modem, {self.dial["number"]})
+                self.assertEqual(str(group.exception.exceptions[0]), reason)
+
     async def test_duplex_pipes(self):
         # Replace the physical sound card and codec with byte streams.
         self.status = 4

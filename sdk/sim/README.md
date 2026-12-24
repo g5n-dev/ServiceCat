@@ -26,7 +26,7 @@ export SIM_ALLOW_DIAL=''
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install ./servicecat_sim-0.3.0-py3-none-any.whl
+.venv/bin/python -m pip install ./servicecat_sim-0.3.1-py3-none-any.whl
 .venv/bin/python -m pip check
 ```
 
@@ -39,6 +39,7 @@ python3 -m venv .venv
 - 下行按 `windowBytes` 限制待处理数据，解码器写入并完成 `drain` 后反馈累计 `consumed.bytes`。暂停时停止反馈。这个数值不代表对方已听到的字节数。进程与内核管道、解码器和 ALSA 的缓存需分别测量。
 - 仅当服务端授予 `immediate` 时，本地使用相同的起话门限和持续时长，在判定起话后直接终止当前播放进程并丢弃该段迟到数据，无需等待服务端往返。可用时 `barge.stopMs` 记录判定至播放器进程退出的时间，排除起话检测时长、声卡和运营商缓冲。`semantic` 模式由云端判定是否恢复，`off` 不触发本地打断。活动通话可接收 `flow` 热更新。
 - 媒体写操作连续三秒未完成会结束本次连接。若网络或下游播放器持续停滞，先检查通话状态，再排查终端链路，不要重放旧通话的音频。
+- 挂断时立即停播并释放通话资源。利用 WebSocket 的有序传送，终端只保留上一通电话的标识和未结束片段的字节计数，丢弃迟到的回执、控制消息和该通话已声明的音频，不再向播放器转发。收到下一通电话的 `dial` 或 `ringing` 后清除这份记录。未知通话、重复拨号以及没有对应 `play` 的音频仍会触发协议错误。
 
 ## 自适应上行
 
