@@ -4,6 +4,7 @@ import type { Intent, Session, State, Task } from '../shared.ts'
 import type { Order } from '../execution.ts'
 import { dialogueAct, orderNumbers, planTurn, withdrawalScope } from './intent.ts'
 import { superseded } from './intentOrder.ts'
+import { closeRequest, restoreContext, withdrawContext } from './turnContext.ts'
 import { switchesTopic } from './topic.ts'
 import { briefSchema, checkBrief } from './brief.ts'
 import { sandboxSchema } from './sandbox.ts'
@@ -100,7 +101,8 @@ function contextIntent(i: Intent, id: string, messageId: string): Intent {
   // A later clarification or stop may already have cancelled an earlier
   // missing slot. Reconstruct closure boundaries from the retained prefix.
   const missing =
-    i.status === 'missing' || (i.status === 'cancelled' && (i.missingSlot || i.competing === true))
+    i.status === 'missing' ||
+    (i.status === 'cancelled' && (i.wasMissing || i.missingSlot || i.competing === true))
   return {
     id,
     messageId,
@@ -174,7 +176,14 @@ export function forkSession(state: State, source: Branch, body: unknown, tasks: 
     if (m.role === 'user') active = id
     const turnId = m.turnId ? messages.get(m.turnId) : active
     messages.set(m.id, id)
+    const change =
+      m.role !== 'user'
+        ? undefined
+        : m.intentChange
+          ? restoreContext(branch, m.intentChange, intents)
+          : { policyVersion: 'legacy' }
     branch.messages.push({
+      ...(change && { intentChange: change }),
       id,
       role: m.role,
       inherited: true,
@@ -184,17 +193,14 @@ export function forkSession(state: State, source: Branch, body: unknown, tasks: 
       ...(m.injected && { injected: true }),
     })
     if (m.role !== 'user' && !m.injected) continue
-    const act = dialogueAct(m.text, state.interruption)
-    const switching = agent.topic?.enabled && switchesTopic(m.text)
-    const scope = !m.injected && withdrawalScope(branch, m.text, act, !!switching)
-    if (scope) {
-      const { scoped } = scope
-      for (const prior of branch.intents) {
-        if (scoped && !scoped.has(prior.id)) continue
-        if (prior.status === 'missing') prior.status = 'cancelled'
-        if (!scoped) prior.contextClosed = true
-        if (switching || act === 'stop') prior.topicClosed = true
-      }
+    // Legacy data predates closure records. Never reclassify a recorded
+    // turn, even when the original policy produced no transition.
+    const route = m.caseInfo?.voiceRouting
+    if (change && !m.intentChange && route?.engine !== 'realtime' && route?.reason !== 'human') {
+      const act = dialogueAct(m.text, state.interruption)
+      const switching = agent.topic?.enabled && switchesTopic(m.text)
+      const scope = withdrawalScope(branch, m.text, act, !!switching)
+      if (scope) withdrawContext(branch, change, scope.scoped, !!switching || act === 'stop')
     }
     // Fixture sessions predate turn IDs. Only fill missing fixture context
     // with the local parser. A real transcript is never reclassified.
@@ -206,7 +212,8 @@ export function forkSession(state: State, source: Branch, body: unknown, tasks: 
       const resumed = original.resumesId && intents.get(original.resumesId)
       if (resumed) {
         copy.resumesId = resumed.id
-        for (const prior of superseded(branch, resumed, copy)) prior.status = 'cancelled'
+        if (change && !m.intentChange)
+          for (const prior of superseded(branch, resumed, copy)) closeRequest(change, prior)
       }
       if (original.parentIntentId) copy.parentIntentId = intents.get(original.parentIntentId)?.id
       if (original.interruptedId) copy.interruptedId = intents.get(original.interruptedId)?.id

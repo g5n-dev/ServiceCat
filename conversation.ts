@@ -27,7 +27,15 @@ export type TurnCaseInfo = {
   interrupted?: true
   backchannel?: true
 }
+// A present record with no closures means that this turn kept the previous
+// context. Only legacy turns need to reinterpret the original utterance.
+export type IntentChange = {
+  policyVersion: string
+  boundary?: 'context' | 'topic'
+  closed?: string[]
+}
 export type Message = {
+  intentChange?: IntentChange
   inherited?: true
   injected?: true
   caseInfo?: TurnCaseInfo

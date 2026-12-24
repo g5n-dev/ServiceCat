@@ -18,6 +18,8 @@ import { closeHistory, elapsed } from './turnTrace.ts'
 import { allowsPrefetch } from './turnPrefetch.ts'
 import { turnHarness } from './turnHarness.ts'
 import { superseded } from './intentOrder.ts'
+import { closeRequest, withdrawContext } from './turnContext.ts'
+import type { IntentChange } from '../conversation.ts'
 import { turnModelPlan } from './intentPlan.ts'
 import { interpolate } from './tools.ts'
 import { switchesTopic, topicTaskAllowed } from './topic.ts'
@@ -249,17 +251,21 @@ export function createRuntime(
     // Accept the input before creating tasks, withdrawing earlier requests or
     // contacting a model. A failed receipt must leave no runnable work behind.
     const messageId = receipt?.id ?? randomUUID()
+    const intentChange: IntentChange = {
+      policyVersion: digest([policy, state.interruption, agent.topic]).slice(0, 12),
+    }
     const caseInfo: NonNullable<Message['caseInfo']> = acknowledgement
       ? { backchannel: true }
       : {
           promptVersion: digest(content(agent)).slice(0, 12),
-          policyVersion: digest(policy).slice(0, 12),
+          policyVersion: intentChange.policyVersion,
         }
     if (voiceRouting) caseInfo.voiceRouting = voiceRouting
     const accept = () => {
       if (acknowledgement) stopDraft(session)
       append(session, 'user', text, {
         ...receipt,
+        intentChange,
         caseInfo,
         id: messageId,
         turnId: messageId,
@@ -321,18 +327,7 @@ export function createRuntime(
         const { scoped } = withdrawal
         plans = withdrawal.plans
         const reported = tasks.revoke(session, act === 'stop' || !!switching, scoped)
-        let unconfirmed = false
-        for (const i of session.intents) {
-          if (scoped && !scoped.has(i.id)) continue
-          if (i.status === 'missing') i.status = 'cancelled'
-          // A context boundary would also hide earlier, unrelated requests.
-          if (scoped) {
-            if (i.status !== 'cancelled') unconfirmed = true
-            continue
-          }
-          i.contextClosed = true
-          if (i.topic && (switching || act === 'stop')) i.topicClosed = true
-        }
+        const unconfirmed = withdrawContext(session, intentChange, scoped, !!switching || act === 'stop')
         emit('intent.' + (switching ? 'topic_changed' : act === 'stop' ? 'stopped' : 'corrected'), id, {
           text,
         })
@@ -393,7 +388,7 @@ export function createRuntime(
           )
           if (previous) {
             for (const prior of superseded(session, previous, intent)) {
-              prior.status = 'cancelled'
+              closeRequest(intentChange, prior)
               emit(
                 'intent.superseded',
                 id,

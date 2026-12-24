@@ -31,6 +31,7 @@ export type TurnCall = {
 }
 export type TurnCallHistory = { calls: TurnCall[]; dropped: number }
 export type Intent = {
+  wasMissing?: true
   briefOrder?: boolean
   preloads?: TurnCallHistory
   missingSlot?: 'orderId' | 'address'

@@ -109,3 +109,19 @@ test('无工具的补槽轮在返回控制权之前完成并保存回复', async
   assert.equal(saved.messages.at(-1)?.role, 'assistant')
   assert.equal(saved.intents.at(-1)?.status, 'missing')
 })
+
+test('撤回落盘失败不会在分支记录里留下未提交的上下文关闭事实', async (t) => {
+  const { runtime, session, db, persisted } = fixture(t)
+  await runtime.send(session.id, '取消订单')
+  db.exec(`CREATE TRIGGER reject_stop BEFORE INSERT ON events
+    WHEN json_extract(NEW.body,'$.type')='intent.stopped'
+    BEGIN SELECT RAISE(ABORT,'reject_stop'); END`)
+  await assert.rejects(runtime.send(session.id, '停止'), /reject_stop/)
+  const checkpoint = persisted()
+  assert.equal(checkpoint.intents[0].status, 'missing')
+  assert.ok(!checkpoint.intents[0].contextClosed)
+  const last = checkpoint.messages.findLast((m) => m.role === 'user')!
+  assert.ok(last.intentChange?.policyVersion)
+  assert.equal(last.intentChange.boundary, undefined)
+  assert.deepEqual(last.intentChange, session.messages.findLast((m) => m.role === 'user')!.intentChange)
+})
