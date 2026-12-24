@@ -208,3 +208,27 @@ test('真实来源重建单轮与区间任务，隔离伪造字段、旧证据�
   await exportRow(record, 'task', 409)
   assert.equal((await exportRow(refreshed, 'task')).count, 1)
 })
+
+test('多工具首发记录轮转后不能把重试当作首次派发，完整记录与单工具仍可判定', () => {
+  const { turn, event, job } = sample()
+  job.attempts = 2
+  turn.jobs.push({ ...job, id: 'follow', capabilityId: 'follow', attempts: 1 })
+  const dispatch = (taskId: string, attempts: number) => ({ ...event, taskId, data: { attempts } })
+  turn.events = [dispatch(job.id, 1), dispatch('follow', 1), dispatch(job.id, 2)]
+  const judge = (expectedTools: string[]) =>
+    taskEvidence({ ...input, task: { ...task, expectedTools } }, [turn])!
+  const actual = ['order.query', 'follow']
+  const rotated = ['follow', 'order.query']
+  assert.equal(judge(actual).verdict, 'pass')
+  assert.equal(judge(rotated).verdict, 'fail')
+  turn.events.shift()
+  for (const expected of [actual, rotated]) {
+    const evidence = judge(expected)
+    assert.equal(evidence.tools, 'unknown')
+    assert.equal(evidence.state, 'pass')
+    assert.equal(evidence.verdict, 'unknown')
+  }
+  turn.jobs.pop()
+  turn.events.shift()
+  assert.equal(judge(['order.query']).verdict, 'pass')
+})

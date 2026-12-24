@@ -60,7 +60,12 @@ function incomplete(t: Turn) {
   // With more than one job, creation order cannot establish dispatch order
   // if event history has rotated. Leave comparisons unverified.
   if (t.jobs.length > 1) {
-    for (const e of t.events) if (e.type === 'execution.dispatched' && e.taskId) ids.delete(e.taskId)
+    for (const e of t.events) {
+      if (e.type !== 'execution.dispatched' || !e.taskId || !ids.delete(e.taskId)) continue
+      // A retained retry does not establish where the first dispatch fell
+      // relative to other jobs. Only inspect the first visible event per job.
+      if (typeof e.data.attempts === 'number' && e.data.attempts > 1) return true
+    }
     if (ids.size) return true
   }
   return t.jobs.some((j) => j.status !== 'completed')

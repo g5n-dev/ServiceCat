@@ -51,15 +51,16 @@ function Recording({
   const historical = savedPreset && !presets.some((p) => presetKey(p) === presetKey(savedPreset))
   const choose = (preset: TtsPreset) => patch({ voice: preset.voice, preset })
   const [file, select] = useState<File>()
-  const [src, preview] = useState<string>()
+  const [local, preview] = useState<{ src: string; digest: string }>()
   const [error, warn] = useState('')
-  const pending = !!file && !src
+  const pending = !!file && !local
   const fingerprint = value.clipId.trim().startsWith('sha256:')
+  const verified = fingerprint && value.clipId.trim() === local?.digest
 
   function status() {
     if (pending) return tr('正在读取录音…')
     if (!crypto.subtle) return tr('本机试听不上传文件。当前环境无法生成指纹，请手动填写录音编号。')
-    if (src && fingerprint) return tr('录音指纹已核对。文件仅在本机播放。')
+    if (verified) return tr('录音指纹已核对。文件仅在本机播放。')
     return tr('仅在本机播放，不上传文件。可填写已有编号，或选取录音生成指纹。')
   }
   function clear(message = '') {
@@ -75,7 +76,7 @@ function Recording({
       return
     }
     if (!value.clipId.trim() && digest) patch({ clipId: digest })
-    preview(url)
+    preview({ src: url, digest })
   })
   useEffect(() => {
     if (!file) return
@@ -155,7 +156,7 @@ function Recording({
           {tr(error)}
         </div>
       )}
-      <TtsPlayer src={src} mix={value.mix} onChange={(mix) => patch({ mix })} />
+      <TtsPlayer src={local?.src} mix={value.mix} onChange={(mix) => patch({ mix })} />
       <div className="tts-pair">
         <label className="ta-note">
           {tr('录音编号或指纹')}
@@ -164,8 +165,15 @@ function Recording({
             required
             maxLength={120}
             value={value.clipId}
-            readOnly={pending || (!!src && fingerprint)}
-            onChange={(event) => patch({ clipId: event.target.value })}
+            readOnly={pending || verified}
+            onChange={(event) => {
+              const clipId = event.target.value
+              // A manual ID stays editable during playback. Pasting a hash
+              // must pass the same check as loading a file against that hash.
+              if (local && clipId.trim().startsWith('sha256:') && clipId.trim() !== local.digest)
+                return clear('文件与已保存的录音指纹不符，请重新选择。')
+              patch({ clipId })
+            }}
           />
         </label>
         <label className="ta-note">
