@@ -156,7 +156,14 @@ test('下行 · 无回执兼容模式保持 16 KiB 分片，发送成功不虚�
   await flow.send(Buffer.alloc(32769))
   assert.deepEqual(chunks, [16384, 16384, 1])
   assert.equal(flow.consumed(10), false)
-  assert.deepEqual(flow.stats(), { sentBytes: 32769, consumedBytes: 0, peakBytes: 0, waitMs: 0 })
+  assert.deepEqual(flow.stats(), {
+    sentBytes: 32769,
+    consumedBytes: 0,
+    peakBytes: 0,
+    waitMs: 0,
+    targetBytes: 0,
+    adjustments: 0,
+  })
 })
 
 test('下行 · 参数验证、预取消、写入失败均不残留监听或触发后续写入', async () => {
@@ -181,4 +188,106 @@ test('下行 · 参数验证、预取消、写入失败均不残留监听或触�
   await assert.rejects(flow.send(Buffer.alloc(1)), /closed/)
   assert.equal(count, 1)
   assert.equal(getEventListeners(signal, 'abort').length, 0)
+})
+
+test('自适应窗口 · 慢回执减半，平稳时保持，快速消费逐步恢复且不超过协商上限', async (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const flow = createDownlink({
+    windowBytes: 8192,
+    adaptive: true,
+    signal: new AbortController().signal,
+    write: async () => {},
+  })
+  async function cycle(delayMs: number, expected: number) {
+    const before = flow.stats()
+    await flow.send(Buffer.alloc(before.targetBytes))
+    now += delayMs
+    assert.equal(flow.consumed(before.sentBytes + before.targetBytes), true)
+    const after = flow.stats()
+    assert.equal(after.ackMs, delayMs)
+    assert.equal(after.targetBytes, expected)
+    assert.equal(after.peakBytes, 8192)
+  }
+  assert.equal(flow.stats().targetBytes, 8192)
+  assert.equal(flow.stats().ackMs, undefined)
+  await cycle(240, 4096)
+  await cycle(600, 2048)
+  await cycle(350, 2048)
+  await cycle(120, 2048)
+  await cycle(80, 3072)
+  for (let n = 4096; n <= 8192; n += 1024) await cycle(25, n)
+  await cycle(0, 8192)
+  assert.equal(flow.stats().adjustments, 8)
+})
+
+test('自适应窗口 · 部分确认后缩窗只等存量排空，重复和滞后确认不会重新调节', async (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const controller = new AbortController()
+  const flow = createDownlink({
+    windowBytes: 8192,
+    adaptive: true,
+    signal: controller.signal,
+    write: async () => {},
+  })
+  const pending = flow.send(Buffer.alloc(32768))
+  await tick()
+  now = 150
+  flow.consumed(6144)
+  await tick()
+  assert.equal(flow.stats().sentBytes, 14336)
+  now = 300
+  flow.consumed(8192)
+  await tick()
+  assert.equal(flow.stats().targetBytes, 4096)
+  assert.equal(flow.stats().sentBytes, 14336)
+  assert.equal(flow.consumed(14337), false)
+  flow.consumed(8192)
+  flow.consumed(6144)
+  flow.consumed(10240)
+  await tick()
+  assert.equal(flow.stats().adjustments, 1)
+  assert.equal(flow.stats().sentBytes, 14336)
+  flow.consumed(12288)
+  await tick()
+  assert.equal(flow.stats().sentBytes, 16384)
+  controller.abort()
+  await assert.rejects(pending, { name: 'AbortError' })
+  const stopped = flow.stats()
+  assert.equal(flow.consumed(16384), false)
+  assert.deepEqual(flow.stats(), stopped)
+})
+
+test('自适应窗口 · 不把暂停、断续上游和小块传输误判为慢链路', async (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const flow = createDownlink({
+    windowBytes: 8192,
+    adaptive: true,
+    signal: new AbortController().signal,
+    write: async () => {},
+  })
+  await flow.send(Buffer.alloc(3))
+  now += 700
+  flow.consumed(3)
+  assert.equal(flow.stats().ackMs, undefined)
+  await flow.send(Buffer.alloc(8192))
+  flow.hold(true)
+  now += 600
+  flow.consumed(8195)
+  flow.hold(false)
+  assert.equal(flow.stats().ackMs, undefined)
+  assert.equal(flow.stats().targetBytes, 8192)
+  const tiny = createDownlink({
+    windowBytes: 97,
+    adaptive: true,
+    signal: new AbortController().signal,
+    write: async () => {},
+  })
+  await tiny.send(Buffer.alloc(97))
+  now += 600
+  tiny.consumed(97)
+  assert.equal(tiny.stats().targetBytes, 97)
+  assert.equal(tiny.stats().adjustments, 0)
 })
