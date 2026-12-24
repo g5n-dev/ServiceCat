@@ -36,7 +36,7 @@
 | 需要调整的行为 | 工作台入口 | 验收方式 |
 | --- | --- | --- |
 | 听错、同音或意图冲突 | 智能体 → 配置 → [消歧话术](docs/showcase/clarification.png) | 管理员可调 ASR 阈值（默认 0.70）、只读候选合并与六类追问。说「取消订单还是申请退款」，确认先追问、无任务。低置信度也不会撤销原审批 |
-| 偏题后接着办理 | 智能体 → 配置 → [主题约束](docs/showcase/guidance.png) | 指定受理主题、连续偏离轮数、首次提醒及引导。用 `{topic}` 和 `{next}` 接回待补问题。改址缺单号时偏题，回来应继续核实单号 |
+| 偏题后接着办理 | 智能体 → 配置 → [主题约束](docs/showcase/guidance.png) | 指定受理主题和引导轮次。[边界和引导](docs/clarification.md#两组话术如何编排)各可独立添加、排序和预览 1–8 条话术。用 `{topic}` 和 `{next}` 接回待补问题。改址缺单号时偏题，回来应继续核实单号 |
 | 复用上下文 | 轮次详情 → 分支调试 | 覆盖沙盒状态，继续提问或再分叉。按父会话和原消息 ID 归属，重复原话、继承历史和隔代分支不重复计数 |
 | 核对音色 | 模型接入 → 语音合成，训练标注 → TTS 拟人度听评 | 级联采用所选 TTS 模型的音色，MiniMax 使用 `voice_setting.voice_id`。端到端看实时模型配置。听评可从「本轮合成」选取历史快照，修改评语和音色标签不会改变通话 |
 
@@ -44,17 +44,19 @@
 
 ## 交互与架构实测
 
+[话术轮换的新增实测](docs/interaction-performance.md#多条边界与引导话术)覆盖 1,024 条历史意图。下表的入口、检索与切换在追加话术分组后复测，滚动和受限链路沿用同批功能对应的基准。
+
 从顶栏可直接打开**标注、评测、星图、轮次**。窄屏点搜索，或按 `Ctrl / ⌘ + K` 输入「标注」「评测」「本体」「轮次」后回车。多维标注聚焦一个分值按钮后，连续按 `4`、`5`、`3` 即可填三行。标注表单里的 `Ctrl / ⌘ + Enter` 保存标注，评估编辑框里同一组合键只试跑。回到原访问记录可继续编辑草稿。
 
 | 同机验证项目 | 实测变化 | 限制 |
 | --- | --- | --- |
-| 中文入口 JS 和 CSS，gzip | 261,886 → 142,395 B，减少 45.6% | 英文词条另需 127,320 B，英文合计比基线多 7,829 B |
-| 工作台检索，200 次 / 版 | P50 3.5 → 1.3 ms，P95 5.7 → 2.1 ms | 从输入事件到首条结果可测量 |
-| 切换标注、评估、星图，60 次 / 版 | P50 17.9 → 18.4 ms，P95 42.1 → 37.4 ms | 页面预热后测量，不能推算首次网络加载 |
+| 中文入口 JS 和 CSS，gzip | 261,886 → 142,392 B，减少 45.6% | 英文词条另需 127,560 B，英文合计比基线多 8,066 B |
+| 工作台检索，200 次 / 版 | P50 3.4 → 1.3 ms，P95 4.6 → 2.3 ms | 从输入事件到首条结果可测量 |
+| 切换标注、评估、星图，60 次 / 版 | P50 17.3 → 18.3 ms，P95 42.9 → 36.6 ms | 预热后测量，最慢一次 44.9 → 88.6 ms |
 | 实时字幕和会话，连续 60 次增量 | 每个视图写入滚动位置 60 → 2 次，上翻后停在 100 px | 属性写入次数不能换算为语音时延 |
 | 受限链路，起始窗口 8192 → 2048 B | 峰值积压减少 75%。320 ms 打断时停播控制 4.26 → 3.73 ms，1450 ms 时 4.04 → 5.15 ms | 每组 3 次取中位数，测模拟网关控制消息，未测扬声器 |
 
-[复测命令、原始读数和验收条件](docs/interaction-performance.md) · [依赖检查](docs/benchmarks/workspace-architecture.json) · [多维评分截图](docs/showcase/workspace-scores.png) · [星图联动截图](docs/showcase/workspace-graph.png)
+[复测命令、原始读数和验收条件](docs/interaction-performance.md) · [依赖检查](docs/benchmarks/topic-architecture.json) · [多维评分截图](docs/showcase/workspace-scores.png) · [星图联动截图](docs/showcase/workspace-graph.png)
 
 ### 从一轮对话看架构
 
@@ -63,7 +65,7 @@
 | 多个候选同时回复，可能混入共享历史或重复执行工具 | [模型仲裁](server/modelRace.ts)只选择一条交付路径，[轮次运行时](server/runtime.ts)负责状态与业务执行。工具、审批等受限场景保留原路径 | [路由测试](tests/model-race.test.ts)覆盖选择和取消。并行会增加请求与费用，尚未证明回答准确率提升 |
 | 等待整段回复才有声音，打断时旧音频仍在排队 | [语音交付](server/turnVoice.ts)控制可用短语，[SIM 播放](server/simPlayback.ts)维护顺序，[流控 SDK](sdk/media-flow/)按终端消费回执调整在途量。实时线路可增量交付 PCM | [回环实验](docs/streaming-runtime.md)中首次可读 593.141 → 5.269 ms，全部读完 593.150 → 616.503 ms。[渐进窗口](docs/compute-windows.md)在指定弱网下峰值 8192 → 2048 B，快速消费器起步吞吐有代价 |
 | 打开工作台就加载全部工具结果 | 默认摘要与按需详情分开，预取来源、状态和实际调用可按轮次查看 | [工具负载实验](docs/tool-memory.md)中，100 个 128 KiB 结果及其事件，完整状态 26,281,572 B，摘要 69,572 B。单条详情仍能读回原值 |
-| 路由、搜索、消息流和图表相互触发刷新 | [搜索状态](web/WorkspaceSearch.tsx)独立，菜单只看相关数据。[实时跟随](web/useLiveMotion.ts)复用尺寸观察，性能曲线按样本和时间窗缓存。星图并行读文档和关系，两份到齐才可操作 | [检查](docs/interaction-performance.md#架构复查)覆盖 422 个生产 JS/TS 模块，未见依赖违规或环。仍有 10 个千行以上的 Web 模块，会话、证据导入和模型配置值得继续拆分 |
+| 路由、搜索、消息流和图表相互触发刷新 | [搜索状态](web/WorkspaceSearch.tsx)独立，菜单只看相关数据。[实时跟随](web/useLiveMotion.ts)复用尺寸观察，性能曲线按样本和时间窗缓存。星图并行读文档和关系，两份到齐才可操作 | [检查](docs/interaction-performance.md#架构复查)覆盖 423 个生产 JS/TS 模块，未见依赖违规或环。仍有 10 个千行以上的 Web 模块，会话、证据导入和模型配置值得继续拆分 |
 
 不同实验使用各自的历史版本和输入条件。无法用局部倍率推算整体提速 100 倍。真实 SIM 线路的首声、打断后残余播放、长通话内存及运营人员的处理效率仍需实测。
 
@@ -246,7 +248,7 @@ node --import tsx docs/examples/compare.mjs
 
 ### 验证结果
 
-`PW_CHANNEL=chromium npm run verify:iteration` 串行运行架构检查、生产构建、七组性能对照、Node 测试和指定 Chromium 回归。本轮 Node 通过 1,077 项，跳过 11 项可选语音与 Ollama 集成。最终选测的 145 项 Chromium 用例全部通过。结果按次写到 `artifacts/iteration.*`。[本轮结果和已知限制](docs/interaction-performance.md#复测)
+`PW_CHANNEL=chromium npm run verify:iteration` 串行运行架构检查、生产构建、七组性能对照、Node 测试和指定 Chromium 回归。工作台版本 Node 通过 1,077 项，跳过 11 项可选语音与 Ollama 集成。选测的 145 项 Chromium 用例全部通过。新增话术分组后复验 50 项 Node 和 27 项 Chromium 用例，全部通过。结果按次写到 `artifacts/iteration.*`。[本轮结果和已知限制](docs/interaction-performance.md#复测)
 
 #### 早期版本
 

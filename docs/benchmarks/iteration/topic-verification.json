@@ -1,0 +1,41 @@
+{
+  "commit": "1123aa2047e96202bbda5b96d6f9611b04dd2d5d",
+  "build": true,
+  "node": {
+    "tests": 50,
+    "pass": 50,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "files": [
+      "tests/topic.test.ts",
+      "tests/topic-variants.test.ts",
+      "tests/session-fork.test.ts",
+      "tests/turn-history.test.ts",
+      "tests/delivery.test.ts",
+      "tests/architecture.test.ts",
+      "tests/agent-model-route.test.ts",
+      "tests/config-commit.test.ts",
+      "tests/recognition-decision.test.ts",
+      "tests/intent-ambiguity.test.ts"
+    ]
+  },
+  "chromium": {
+    "pass": 27,
+    "failed": 0,
+    "byFile": {
+      "tests/clarification-control.spec.ts": 3,
+      "tests/session-tree.spec.ts": 1,
+      "tests/topic-variants.spec.ts": 3,
+      "tests/topic.spec.ts": 3,
+      "tests/turn-branches.spec.ts": 2,
+      "tests/turn-clarification.spec.ts": 1,
+      "tests/turn-review.spec.ts": 5,
+      "tests/turn-tree.spec.ts": 3,
+      "tests/ui-topic-chain.spec.ts": 1,
+      "tests/voice-replay.spec.ts": 1,
+      "tests/workspace-lazy.spec.ts": 4
+    }
+  }
+}

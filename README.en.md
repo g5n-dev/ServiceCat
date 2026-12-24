@@ -26,6 +26,8 @@
 
 In **Turns**, filter for rows with branches. Open a turn, choose a child, then use the slider to compare replies, intents, tool execution and Tvoice after the fork. Press Escape to return to the same review queue. Inherited messages are read-only. [See the two paths](docs/showcase/branch-evidence.png)
 
+Each agent can keep 1–8 scope reminders and 1–8 redirect replies. The two groups rotate independently within a conversation. [Configure and preview](docs/showcase/guidance.png)
+
 ## Quick start
 
 The text demo requires **Node.js 22.16 or later** and npm. On macOS or Linux, the commands below skip Ollama discovery on first launch and use built-in rules and sample orders. No API key is needed.

@@ -1,0 +1,134 @@
+{
+  "modules": {
+    "shared": 63,
+    "web": 230,
+    "server": 123,
+    "sdk": 6,
+    "public": 1
+  },
+  "references": {
+    "static": 1167,
+    "type": 520,
+    "lazy": 48,
+    "worker": 1
+  },
+  "size": {
+    "lines": 104456,
+    "thousandLineModules": [
+      {
+        "file": "web/EvidenceImport.tsx",
+        "lines": 1498
+      },
+      {
+        "file": "web/Admin.tsx",
+        "lines": 1321
+      },
+      {
+        "file": "web/CardDesigner.tsx",
+        "lines": 1219
+      },
+      {
+        "file": "web/Models.tsx",
+        "lines": 1204
+      },
+      {
+        "file": "web/Sessions.tsx",
+        "lines": 1200
+      },
+      {
+        "file": "web/Knowledge.tsx",
+        "lines": 1187
+      },
+      {
+        "file": "web/Capabilities.tsx",
+        "lines": 1176
+      },
+      {
+        "file": "web/EvidenceOntology.tsx",
+        "lines": 1173
+      },
+      {
+        "file": "web/EvidenceRules.tsx",
+        "lines": 1143
+      },
+      {
+        "file": "web/EvidenceCases.tsx",
+        "lines": 1004
+      }
+    ]
+  },
+  "mostImported": {
+    "static": [
+      {
+        "file": "web/i18n.ts",
+        "count": 134
+      },
+      {
+        "file": "web/ui.tsx",
+        "count": 111
+      },
+      {
+        "file": "web/navigation.ts",
+        "count": 66
+      },
+      {
+        "file": "turns.ts",
+        "count": 19
+      },
+      {
+        "file": "speech.ts",
+        "count": 14
+      },
+      {
+        "file": "server/intent.ts",
+        "count": 14
+      },
+      {
+        "file": "routing.ts",
+        "count": 12
+      },
+      {
+        "file": "capabilityRules.ts",
+        "count": 12
+      }
+    ],
+    "includingTypes": [
+      {
+        "file": "shared.ts",
+        "count": 142
+      },
+      {
+        "file": "web/i18n.ts",
+        "count": 134
+      },
+      {
+        "file": "web/ui.tsx",
+        "count": 119
+      },
+      {
+        "file": "web/navigation.ts",
+        "count": 66
+      },
+      {
+        "file": "evidence.ts",
+        "count": 37
+      },
+      {
+        "file": "turns.ts",
+        "count": 34
+      },
+      {
+        "file": "routing.ts",
+        "count": 24
+      },
+      {
+        "file": "models.ts",
+        "count": 23
+      }
+    ]
+  },
+  "violations": [],
+  "staticCycles": [],
+  "cyclesWithLazyImports": [],
+  "cyclesIncludingTypesAndWorkers": []
+}
