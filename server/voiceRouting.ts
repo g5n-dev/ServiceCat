@@ -9,14 +9,18 @@ export function voiceHistory(session: Session, device: SimDevice) {
   const limit =
     device.provider === 'openai' ? (device.historyLimit ?? (device.engine === 'realtime' ? 6 : 0)) : 0
   if (!limit) return []
-  return session.messages
+  const window = session.messages
     .slice(-8)
-    .flatMap((m) =>
-      (m.role === 'user' || m.role === 'assistant') && !m.streaming && m.text.trim()
-        ? [{ role: m.role, text: m.text.slice(0, 600) }]
-        : [],
-    )
+    .filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.streaming && m.text.trim())
     .slice(-limit)
+  // A completed answer can precede its input transcript. Do not send a
+  // linked answer without the matching input in this authorized window.
+  const inputs = new Set<string>()
+  return window.flatMap((m) => {
+    if (m.role === 'user') inputs.add(m.turnId ?? m.id)
+    else if (m.role !== 'assistant' || (m.turnId && !inputs.has(m.turnId))) return []
+    return [{ role: m.role, text: m.text.slice(0, 600) }]
+  })
 }
 
 // Timings end at route selection. Neither the generated candidate nor its
