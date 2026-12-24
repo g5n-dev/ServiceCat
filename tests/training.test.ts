@@ -152,7 +152,23 @@ test('每种训练格式只导出对应字段，备注、来源和标注员信�
       },
     ],
   ]
-  const covered = new Set(['raw'])
+  // Task evaluation is optional metadata on any sourced label.
+  const task = { goal: prompt, expectedTools: [], expectedState: 'ok', observedState: '' }
+  const tagged: TrainingRecord = {
+    ...record(sft),
+    task,
+    taskEvidence: {
+      turns: [{ messageId: 'message', ordinal: 1, tvoiceMs: null, tools: [] }],
+      state: 'unknown',
+      tools: 'pass',
+      verdict: 'unknown',
+    },
+  }
+  assert.deepEqual(trainingRows(tagged, 'task'), [
+    { source: tagged.source, task, taskEvidence: tagged.taskEvidence },
+  ])
+  assert.deepEqual(trainingRows(tagged, 'sft'), [{ prompt, response }])
+  const covered = new Set(['raw', 'task'])
   for (const [label, projection] of table) {
     const row = record(label)
     for (const key of Object.keys(projection)) covered.add(key)
