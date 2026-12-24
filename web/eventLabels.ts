@@ -7,6 +7,8 @@ export const eventLabels: Record<string, string> = {
   'sim.hangup': '终端挂断',
   'sim.connected': '蜂窝通话已接通',
   'sim.ended': '蜂窝通话已结束',
+  'sim.local_stop': '终端停播',
+  'sim.delivery': '终端播放回执',
   'sim.downlink': '云端下发首帧',
   'sim.interrupted': '终端播放被打断',
   'message.received': '收到消息',

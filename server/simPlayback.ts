@@ -1,0 +1,217 @@
+import { randomUUID } from 'node:crypto'
+import { createDownlink, type Downlink } from '../sdk/media-flow/index.ts'
+import type { SimDevice } from '../sim.ts'
+import type { RealtimeReply } from './simArbitration.ts'
+
+type Clip = { audio?: RealtimeReply; text: string; turnId?: string; endpoint?: number }
+type Active = {
+  id: string
+  turnId?: string
+  abort: AbortController
+  deadline: number
+  finished: boolean
+  flow: Downlink
+  started: boolean
+}
+type Output = {
+  counters: { txBytes: number; peakBytes: number }
+  device: SimDevice
+  audio: (chunk: Uint8Array) => Promise<void>
+  control: (msg: object) => void
+  synthesize: (
+    text: string,
+    signal: AbortSignal,
+    write: (data: Uint8Array, mime: string, deadline: AbortSignal) => Promise<void>,
+  ) => Promise<{ bytes: number; model: string }>
+  first: (turnId: string, ms: number, bytes: number) => void
+  event: (type: string, data: Record<string, unknown>) => void
+  failed: (stage: 'tts' | 'downlink', turnId?: string) => void
+}
+
+// Only this module owns playout order. A clip's ACKs never release another
+// clip's credit, even when interruption and the last write race one another.
+export function simPlayback({
+  device: d,
+  counters,
+  audio,
+  control,
+  synthesize,
+  first,
+  event,
+  failed,
+}: Output) {
+  const queue: Clip[] = []
+  let active: Active | undefined
+  let interruptedClip: Pick<Active, 'id' | 'turnId'> | undefined
+  let held: string | undefined
+  let closed = false
+  function update(flow: Downlink) {
+    if (!d.flow) return
+    const s = flow.stats()
+    d.flow.targetBytes = s.targetBytes
+    d.flow.ackMs = s.ackMs
+    d.flow.adjustments = s.adjustments
+    d.flow.pendingBytes = s.sentBytes - s.consumedBytes
+    counters.peakBytes = Math.max(counters.peakBytes, d.flow.pendingBytes)
+    d.flow.peakBytes = Math.max(d.flow.peakBytes, s.peakBytes)
+  }
+  function finish(clip: Active, interrupted: boolean, localMs?: number) {
+    active = undefined
+    clip.abort.abort()
+    const stats = clip.flow.stats()
+    const data = { turnId: clip.turnId, clipId: clip.id, bytes: stats.sentBytes }
+    if (d.flow) {
+      d.flow.pendingBytes = 0
+      d.flow.waitMs += Math.round(stats.waitMs)
+      if (interrupted) d.flow.stops++
+      if (localMs !== undefined) d.flow.stopMs = localMs
+      Object.assign(data, {
+        peakBytes: stats.peakBytes,
+        targetBytes: stats.targetBytes,
+        adjustments: stats.adjustments,
+        ackMs: stats.ackMs,
+        uploadTarget: d.flow.uploadTarget,
+        consumedBytes: stats.consumedBytes,
+        waitMs: Math.round(stats.waitMs),
+        stopMs: localMs,
+      })
+    }
+    if (interrupted) {
+      if (clip.started && localMs === undefined) interruptedClip = { id: clip.id, turnId: clip.turnId }
+      if (clip.started) control({ type: 'stop', clipId: clip.id })
+      event('sim.interrupted', data)
+    } else if (d.flow) event('sim.delivery', data)
+  }
+  async function pump() {
+    if (closed || active || held) return
+    const item = queue.shift()
+    if (!item) return
+    const { turnId, endpoint } = item
+    const id = randomUUID(),
+      abort = new AbortController()
+    const flow = createDownlink({
+      windowBytes: d.flow?.windowBytes ?? 0,
+      adaptive: !!d.flow,
+      signal: abort.signal,
+      stallMs: 30000,
+      async write(chunk) {
+        update(flow)
+        await audio(chunk)
+        abort.signal.throwIfAborted()
+        counters.txBytes += chunk.byteLength
+        d.txBytes += chunk.byteLength
+        if (firstWrite) {
+          firstWrite = false
+          if (endpoint !== undefined && turnId)
+            first(turnId, Math.round(performance.now() - endpoint), chunk.byteLength)
+        }
+      },
+    })
+    const clip: Active = {
+      id,
+      turnId,
+      abort,
+      deadline: Date.now() + 120000,
+      finished: false,
+      flow,
+      started: false,
+    }
+    active = clip
+    let writing = false,
+      firstWrite = true
+    const start = performance.now()
+    async function write(data: Uint8Array, mime: string, deadline: AbortSignal) {
+      abort.signal.throwIfAborted()
+      deadline.throwIfAborted()
+      writing = true
+      if (!clip.started) {
+        clip.started = true
+        control({ type: 'play', clipId: id, mime })
+        if (held) control({ type: 'hold', clipId: id })
+      }
+      await flow.send(data, deadline)
+      writing = false
+    }
+    try {
+      let bytes: number
+      if (item.audio) {
+        bytes = item.audio.audio.length
+        await write(item.audio.audio, item.audio.mime, abort.signal)
+      } else {
+        const result = await synthesize(item.text, abort.signal, write)
+        abort.signal.throwIfAborted()
+        bytes = result.bytes
+        event('tts.completed', {
+          turnId,
+          model: result.model,
+          bytes,
+          latencyMs: Math.round(performance.now() - start),
+        })
+      }
+      abort.signal.throwIfAborted()
+      clip.finished = true
+      control({ type: 'playEnd', clipId: id, bytes })
+    } catch {
+      if (!abort.signal.aborted) failed(writing || item.audio ? 'downlink' : 'tts', turnId)
+    }
+  }
+  return {
+    enqueue(item: Clip) {
+      if (closed) return
+      if (queue.length >= 8 || (item.audio && queue.some((x) => x.audio)))
+        return failed('downlink', item.turnId)
+      queue.push(item)
+      void pump()
+    },
+    hold(key: string) {
+      if (!held && active) {
+        active.flow.hold(true)
+        if (active.started) control({ type: 'hold', clipId: active.id })
+      }
+      held = key
+    },
+    resume(key: string) {
+      if (held !== key) return
+      held = undefined
+      if (active) {
+        if (active.started) control({ type: 'resume', clipId: active.id })
+        active.flow.hold(false)
+      } else void pump()
+    },
+    cancel(localMs?: number) {
+      held = undefined
+      queue.length = 0
+      if (active) finish(active, true, localMs)
+    },
+    lateStop(id: string, stopMs?: number) {
+      if (interruptedClip?.id !== id || !d.flow || stopMs === undefined) return
+      const { turnId } = interruptedClip
+      interruptedClip = undefined
+      d.flow.stopMs = stopMs
+      event('sim.local_stop', { turnId, clipId: id, stopMs })
+    },
+    stopCurrent(stopMs?: number) {
+      if (active) finish(active, true, stopMs)
+      void pump()
+    },
+    current: (id: string) => active?.id === id,
+    consumed(id: string, bytes: number) {
+      if (!active || id !== active.id) return true
+      if (!active.flow.consumed(bytes)) return false
+      update(active.flow)
+      return true
+    },
+    played(id: string) {
+      if (!active || id !== active.id || !active.finished) return
+      finish(active, false)
+      void pump()
+    },
+    live: () => !active || Date.now() < active.deadline,
+    close() {
+      closed = true
+      active?.abort.abort()
+      active = undefined
+      queue.length = 0
+    },
+  }
+}

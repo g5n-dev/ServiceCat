@@ -194,7 +194,8 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   assert.equal((await readA()).type, 'stream')
   await api('/sim/phone-a', configure, 409)
   const sessionA = (await api('/sim')).devices[1].sessionId
-  const { callId } = await api('/sim/phone', dial)
+  const brief = { note: 'For outbound call only', intents: ['logistics.query', 'order.query'] }
+  const { callId } = await api('/sim/phone', { ...dial, brief })
   assert.deepEqual(await read(), { type: 'dial', number, callId })
   await api('/sim/phone', dial, 409)
   await api('/sim/phone', { action: 'hangup', callId: randomUUID() }, 409)
@@ -217,6 +218,9 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   assert.equal(play.mime, 'audio/mpeg')
   assert.deepEqual(await read(true), response.subarray(0, 7))
   const session = service.store.getSession(sessionId)!
+  assert.deepEqual(session.brief, brief)
+  assert.equal(service.store.getSession(sessionA)!.brief, undefined)
+  assert.ok(!JSON.stringify(service.store.state.events).includes(brief.note))
   assert.equal(session.channel, 'sim')
   assert.match(session.messages[0].text, /SC20260519/)
   assert.equal(speech[0], session.messages.at(-1)?.text)
@@ -277,6 +281,7 @@ test('SIM 终端 · 设备鉴权、通话控制、语音到业务双向传输及
   socket.send(JSON.stringify({ type: 'connected', callId: incoming.callId }))
   assert.equal((await read()).type, 'stream')
   const incomingId = (await api('/sim')).devices[0].sessionId
+  assert.equal(service.store.getSession(incomingId)!.brief, undefined)
   socket.terminate()
   await once(socket, 'close')
   for (let i = 0; i < 10; i++) if ((await api('/sim')).devices[0].status === 'offline') break

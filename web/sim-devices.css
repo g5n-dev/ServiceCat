@@ -256,3 +256,38 @@
 .sd-engine input {
   width: 115px;
 }
+.sd-flow {
+  display: grid;
+  gap: 9px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.sd-flow > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sd-flow progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  accent-color: var(--accent);
+}
+.sd-flow b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.sd-flow .btn {
+  justify-self: start;
+}
+.sd-brief {
+  font-size: 13px;
+  min-width: 0;
+}
+.sd-brief summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--muted);
+  padding-block: 6px;
+}

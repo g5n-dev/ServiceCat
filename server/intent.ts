@@ -1,3 +1,4 @@
+import { inScope, openingRead, tighten } from './brief.ts'
 import { isWrite, needsApproval } from '../capabilityRules.ts'
 import { missingSlot } from './intentSlots.ts'
 import { arrange, openRequests } from './intentOrder.ts'
@@ -141,7 +142,10 @@ export function isConditionalCancel(text: string) {
   return /未发货|没(?:有)?(?:寄出|发货|发出)|还(?:未|没)发|没出库|not shipped|unshipped/i.test(text)
 }
 
-export function effectivePolicy(state: State, agentId: string): Policy {
+export function effectivePolicy(state: State, agentId: string, brief?: Session['brief']): Policy {
+  return tighten(agentPolicy(state, agentId), brief)
+}
+function agentPolicy(state: State, agentId: string): Policy {
   const policy = state.policy
   if (!policy.agentId || policy.agentId === agentId) return policy
   return {
@@ -186,6 +190,7 @@ function hypotheses(state: State, raw: string, previous?: Intent) {
     !correcting &&
     !orders.length &&
     prior?.entities.orderId &&
+    !prior.briefOrder &&
     !/另外|其他|另.*单|今天|前天|上周|换一/.test(text)
   ) {
     entities.orderId = prior.entities.orderId
@@ -283,7 +288,13 @@ function condition(node: FlowNode, intent: Intent, text: string) {
   return value === intent.type || (!!value && text.includes(value))
 }
 
-function compile(state: State, agent: Agent | undefined, intent: Intent, text: string): Plan {
+function compile(
+  state: State,
+  agent: Agent | undefined,
+  intent: Intent,
+  text: string,
+  brief?: Session['brief'],
+): Plan {
   const plan: Plan = { intent, steps: ['识别 · ' + intent.type], calls: [], waitMs: 0 }
   function blocked(reason: string, status = 'blocked') {
     plan.calls = []
@@ -295,8 +306,9 @@ function compile(state: State, agent: Agent | undefined, intent: Intent, text: s
     return plan
   }
   if (!agent?.enabled) return blocked('智能体未启用')
+  if (!inScope(brief, intent)) return blocked('该意图不在本次会话的受理范围内')
   if (intent.status === 'missing') return blocked(intent.reason!, 'missing')
-  const policy = effectivePolicy(state, agent.id)
+  const policy = effectivePolicy(state, agent.id, brief)
   if (intent.status !== 'unknown' && intent.confidence < policy.minConfidence)
     return blocked('意图得分未达到策略阈值')
   const flow = agent.flowId && state.flows.find((x) => x.id === agent.flowId && x.enabled)
@@ -427,7 +439,7 @@ export function planTurn(
   const agent = state.agents.find((a) => a.id === agentId)
   const plans = agent?.topic?.enabled
     ? scopedTurn(agent.topic, state, text, session, (input, context, transferOnly) =>
-        planUnscoped(state, agent, input, context, undefined, transferOnly),
+        planUnscoped(state, agent, input, context, undefined, transferOnly, session),
       )
     : planUnscoped(state, agent, text, session, search)
   if (agent?.topic?.enabled) for (const plan of plans) checkDirectAnswer(plan, text, search)
@@ -462,7 +474,9 @@ function planUnscoped(
   session?: Session,
   search?: KnowledgeSearch,
   transferOnly = false,
+  origin = session,
 ): Plan[] {
+  const brief = origin?.brief
   const correcting = dialogueAct(text, state.interruption) === 'correct'
   const open = correcting ? [] : openRequests(session)
   const ids = orderNumbers(
@@ -503,7 +517,12 @@ function planUnscoped(
     if (!human) return []
     human.entities = {}
     human.status = 'recognized'
-    return arrange(state, [compile(state, { ...agent, flowId: undefined }, human, '转接人工客服')], [], text)
+    return arrange(
+      state,
+      [compile(state, { ...agent, flowId: undefined }, human, '转接人工客服', brief)],
+      [],
+      text,
+    )
   }
   if (target && slotOnly) {
     // One number can complete several linked reads for the same turn. Never
@@ -651,7 +670,13 @@ function planUnscoped(
       intent.reason = '未启用知识咨询'
       return { intent, steps: [intent.reason], calls: [], waitMs: 0 }
     }
-    const plan = compile(state, agent, intent, inputText || text)
+    const plan = compile(state, agent, intent, inputText || text, brief)
+    if (brief?.orderId && !correcting && !ids.length && intent.missingSlot === 'orderId') {
+      const read = openingRead(state, origin, intent, text, (next) =>
+        compile(state, agent, next, text, brief),
+      )
+      if (read) return read
+    }
     if (
       ids.length > 1 &&
       plan.calls.some((c) => !['order.query', 'logistics.query', 'knowledge.query'].includes(c.id))

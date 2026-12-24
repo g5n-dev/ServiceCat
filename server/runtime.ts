@@ -169,7 +169,7 @@ export function createRuntime(
       })
       return null
     }
-    const policy = effectivePolicy(state, session.agentId)
+    const policy = effectivePolicy(state, session.agentId, session.brief)
     const allowBargeIn =
       state.interruption.mode !== 'off' || !['voice', 'phone', 'sim', 'avatar'].includes(session.channel)
     if (turns.has(id) && policy.allowInterrupt && allowBargeIn) interrupt(id)
@@ -230,7 +230,7 @@ export function createRuntime(
     const switching = agent.topic?.enabled && switchesTopic(text)
     const started = Date.now()
     const acknowledgement = act === 'backchannel' && !attachments.length
-    const policy = effectivePolicy(state, agent.id)
+    const policy = effectivePolicy(state, agent.id, session.brief)
     if (!acknowledgement && turns.has(id)) {
       if (policy.allowInterrupt || act === 'stop' || act === 'correct' || switching) interrupt(id)
       else throw new Error('当前策略不允许打断，请等上一轮完成')

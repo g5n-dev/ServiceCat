@@ -1,3 +1,6 @@
+import { createSampler, type Exporter } from './performance.ts'
+import { briefSchema, checkBrief } from './brief.ts'
+import { candidates } from './candidates.ts'
 import { createSim } from './sim.ts'
 import { evidenceRoutes } from './evidence.ts'
 import { createExploration } from './exploration.ts'
@@ -68,6 +71,7 @@ const input = z.object({
     .default([]),
 })
 const create = z.object({
+  brief: briefSchema.optional(),
   agentId: id,
   name: z.string().trim().max(60).default(''),
   channel: z.enum(['chat', 'voice', 'phone', 'avatar', 'webhook']).default('chat'),
@@ -83,14 +87,21 @@ export function usage(state: State) {
   const rows = state.modelUsage ?? state.events.filter((e) => e.type === 'model.completed').map(modelUsage)
   return estimate(rows, state.settings).total
 }
-type Options = { dataDir: string; detect?: boolean; demos?: boolean; webhookKey?: string }
-export async function createApp({ dataDir, detect = true, demos = true, webhookKey }: Options) {
+type Options = {
+  telemetry?: Exporter
+  dataDir: string
+  detect?: boolean
+  demos?: boolean
+  webhookKey?: string
+}
+export async function createApp({ telemetry, dataDir, detect = true, demos = true, webhookKey }: Options) {
   mkdirSync(dataDir, { mode: 0o700, recursive: true })
   const shared = library(dataDir, 'platform')
   const registry = tenants(dataDir, (tenantId, dataDir, admin) =>
-    createWorkspace({ shared, dataDir, demos: false, tenantId, admin }),
+    createWorkspace({ telemetry, shared, dataDir, demos: false, tenantId, admin }),
   )
   const platform = createWorkspace({
+    telemetry,
     shared,
     dataDir,
     demos,
@@ -124,6 +135,7 @@ export async function createApp({ dataDir, detect = true, demos = true, webhookK
   }
 }
 export function createWorkspace({
+  telemetry,
   shared,
   dataDir,
   demos = false,
@@ -192,8 +204,8 @@ export function createWorkspace({
     res.set('Cache-Control', 'no-store')
     next()
   })
-  const sim = createSim(tenantId, store, gateway, runtime, (deviceId, agentId) =>
-    startSession({ channel: 'sim', agentId, name: 'SIM · ' + deviceId }, 'sim:' + deviceId),
+  const sim = createSim(tenantId, store, gateway, runtime, (deviceId, agentId, brief) =>
+    startSession({ channel: 'sim', agentId, brief, name: 'SIM · ' + deviceId }, 'sim:' + deviceId),
   )
   const entry = createEntry(dataDir, tenantId, store, newSession, runtime)
   const evidence = evidenceRoutes(
@@ -227,6 +239,18 @@ export function createWorkspace({
     if (!permit(user, req, store.getSession)) {
       res.status(403).json({ error: '没有此操作的权限' })
       return
+    }
+    next()
+  })
+  const sampler = createSampler(!!platform, sim.traffic, telemetry)
+  store.commitListeners.add(sampler.committed)
+  api.get('/performance', (_req, res) =>
+    res.set('Cache-Control', 'no-store').json(sampler.read(!!platform && res.locals.user.role === 'admin')),
+  )
+  api.use((req, res, next) => {
+    if (req.path !== '/events') {
+      const start = performance.now()
+      res.once('finish', () => sampler.http(performance.now() - start))
     }
     next()
   })
@@ -377,7 +401,9 @@ export function createWorkspace({
   }
   // Only the authenticated device bridge can create a SIM session.
   function startSession(
-    args: z.infer<typeof create> | { channel: 'sim'; agentId: string; name: string; simulation?: never },
+    args:
+      | z.infer<typeof create>
+      | { channel: 'sim'; agentId: string; name: string; brief?: Session['brief']; simulation?: never },
     ownerId?: string,
     reservedId?: string,
   ) {
@@ -385,6 +411,7 @@ export function createWorkspace({
       state.agents.some((a) => a.id === args.agentId && a.enabled),
       '请选择可用的智能体',
     )
+    if ('brief' in args) checkBrief(state, args.brief)
     let id = reservedId
     if (!id) {
       do {
@@ -430,6 +457,7 @@ export function createWorkspace({
         prior.channel !== spec.channel ||
         (!customer &&
           (spec.agentId !== prior.agentId ||
+            JSON.stringify(spec.brief) !== JSON.stringify(prior.brief) ||
             (spec.name && prior.name !== spec.name) ||
             JSON.stringify(spec.simulation) !== JSON.stringify(prior.simulation)))
       ) {
@@ -441,6 +469,11 @@ export function createWorkspace({
     }
     const s = newSession(args, customer ? user.id : undefined, reservedId)
     res.status(201).json(projectSession(user, s))
+  })
+  api.post('/sessions/:id/candidates', (req, res) => {
+    res
+      .set('Cache-Control', 'no-store')
+      .json(candidates(state, session(req.params.id), req.body, knowledge.search))
   })
   api.post('/sessions/:id/fork', (req, res) => {
     const source = session(req.params.id)
@@ -585,6 +618,7 @@ export function createWorkspace({
       req.body?.sandbox === undefined && req.body?.simulation?.sandbox === undefined,
       'Webhook 不支持沙盒，请在仿真中测试',
     )
+    check(!req.body.sessionId || req.body.brief === undefined, '会话背景只允许在创建时设置')
     const text = message.min(1).parse(req.body.text)
     const s = req.body.sessionId
       ? session(id.parse(req.body.sessionId))
@@ -629,6 +663,8 @@ export function createWorkspace({
     sim,
     close() {
       sim.close()
+      store.commitListeners.delete(sampler.committed)
+      sampler.close()
       exploration.close()
       copilot.close()
       evidence.close()

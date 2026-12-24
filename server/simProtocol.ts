@@ -1,0 +1,75 @@
+import { z } from 'zod'
+import { simGreetings } from '../sim.ts'
+import { briefSchema } from './brief.ts'
+
+// Dispatch on the discriminator before validating the payload. In particular
+// a frequent consumed ACK must not run through every other control schema.
+const number = z.string().regex(/^\+[1-9]\d{6,14}$/)
+const engine = z.enum(['cascade', 'realtime', 'parallel'])
+const arbitrationMs = z.number().int().min(0).max(2000)
+export const configure = z.strictObject({ action: z.literal('configure'), engine, arbitrationMs })
+const bindings = z
+  .array(
+    z.strictObject({
+      tenant: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
+      id: z.string().regex(/^[a-z0-9-]{1,40}$/),
+      agentId: z.string().min(1).max(128),
+      token: z.string().regex(/^[a-zA-Z0-9_-]{32,128}$/),
+      autoAnswer: z.boolean().default(false),
+      arbitrationMs: arbitrationMs.default(350),
+      greetings: z.array(z.enum(simGreetings)).max(simGreetings.length).optional(),
+      engine: engine.default('cascade'),
+      allowedEngines: z.array(engine).min(1).max(3).optional(),
+      provider: z.enum(['openai', 'dashscope']).default('openai'),
+      allowDial: z.array(number).max(100).default([]),
+    }),
+  )
+  .max(64)
+export const command = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('dial'), number, brief: briefSchema.optional() }),
+  z.strictObject({ action: z.literal('answer'), callId: z.uuid(), brief: briefSchema.optional() }),
+  z.strictObject({ action: z.literal('hangup'), callId: z.uuid() }),
+])
+export const report = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('capabilities'), pause: z.boolean() }),
+  z.strictObject({ type: z.literal('ring') }),
+  z.strictObject({ type: z.enum(['connected', 'ended']), callId: z.uuid() }),
+  z.strictObject({
+    type: z.literal('consumed'),
+    callId: z.uuid(),
+    clipId: z.uuid(),
+    bytes: z.int().min(0).max(8388608),
+  }),
+  z.strictObject({ type: z.literal('uplink'), callId: z.uuid(), frames: z.int().min(4).max(16) }),
+  z.strictObject({ type: z.literal('gap'), callId: z.uuid(), dropped: z.int().positive().max(90000) }),
+  z.strictObject({
+    type: z.literal('barge'),
+    callId: z.uuid(),
+    clipId: z.uuid(),
+    stopMs: z.number().min(0).max(120000).optional(),
+  }),
+  z.strictObject({ type: z.literal('played'), callId: z.uuid(), clipId: z.uuid() }),
+])
+
+export function loadBindings(tenant: string) {
+  try {
+    const rows = bindings.parse(JSON.parse(process.env.SERVICECAT_SIM_DEVICES || '[]'))
+    if (
+      new Set(rows.map((x) => x.tenant + '/' + x.id)).size !== rows.length ||
+      new Set(rows.map((x) => x.token)).size !== rows.length ||
+      rows.some(
+        ({ engine, allowedEngines }) =>
+          allowedEngines &&
+          (!allowedEngines.includes(engine) || new Set(allowedEngines).size !== allowedEngines.length),
+      )
+    )
+      throw new Error()
+    return rows.filter((x) => x.tenant === tenant)
+  } catch {
+    // Never log a JSON parse error that could contain credentials or phone numbers.
+    throw new Error('SERVICECAT_SIM_DEVICES 配置无效或设备、令牌重复')
+  }
+}
+
+export type Action = z.infer<typeof command>
+export type Binding = z.infer<typeof bindings>[number]

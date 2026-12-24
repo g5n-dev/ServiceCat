@@ -23,7 +23,9 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
         socket.destroy()
         return
       }
-      return wss.handleUpgrade(request, socket, head, (socket) => connect(socket, schedule))
+      return wss.handleUpgrade(request, socket, head, (socket) =>
+        connect(socket, schedule, request.headers['x-servicecat-media'] === 'flow-v1'),
+      )
     }
     const match = /^(?:\/t\/([a-z0-9-]+))?\/api\/(?:client\/)?voice\/([a-z0-9-]+)$/i.exec(url.pathname)
     if (!match) {

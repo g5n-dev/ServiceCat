@@ -89,7 +89,8 @@ export function sources(root: string) {
   const files = readdirSync(root)
   for (const dir of layers) {
     for (const file of readdirSync(posix.join(root, dir), { recursive: true, encoding: 'utf8' }))
-      files.push(posix.join(dir, file))
+      if (dir !== 'sdk' || !/(?:^|\/)(?:dist|node_modules|build|\.venv|__pycache__)\//.test(file))
+        files.push(posix.join(dir, file))
   }
   return new Map(
     files
@@ -129,7 +130,12 @@ export async function audit(files: Map<string, string>) {
         continue
       }
       const target = layer(to)
-      if (source !== target && !(target === 'shared' && (source === 'web' || source === 'server'))) {
+      const mediaPublicApi = source === 'server' && to === 'sdk/media-flow/index.ts'
+      if (
+        source !== target &&
+        !mediaPublicApi &&
+        !(target === 'shared' && (source === 'web' || source === 'server'))
+      ) {
         report(`forbidden dependency ${source} → ${target}`)
       }
       edges.push({ ...ref, from, to })

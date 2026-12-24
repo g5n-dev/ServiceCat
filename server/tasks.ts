@@ -486,7 +486,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
                   !job.sandbox &&
                   directStep(plan) &&
                   isReadTransport(cap) &&
-                  allowsPrefetch(state, effectivePolicy(state, session.agentId), plan)
+                  allowsPrefetch(state, effectivePolicy(state, session.agentId, session.brief), plan)
                 ) {
                   reads.set(plan, bindRequest(job, request, plan.intent.revision, started))
                 }
@@ -574,7 +574,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
       signal.throwIfAborted()
       if (session.simulation?.fail) throw new ToolError('已触发模拟接口故障', false, true)
       const resolved = resolveCapability(state, cap)
-      const read = effectivePolicy(state, session.agentId).allowPredict
+      const read = effectivePolicy(state, session.agentId, session.brief).allowPredict
         ? currentRead(prepared, job)
         : undefined
       if (cap.kind === 'builtin' || sandbox) {

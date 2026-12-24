@@ -53,5 +53,21 @@ export function turnTimings(t: Turn) {
     ['模型首片', t.firstToken],
     ['模型耗时', total('model.completed', 'durationMs')],
     ['合成耗时', total('tts.completed', 'latencyMs')],
+    [
+      '下行窗口等待',
+      t.events.some(
+        (e) =>
+          typeof e.data.waitMs === 'number' && (e.type === 'sim.delivery' || e.type === 'sim.interrupted'),
+      )
+        ? (total('sim.delivery', 'waitMs') ?? 0) + (total('sim.interrupted', 'waitMs') ?? 0)
+        : undefined,
+    ],
+    [
+      '终端停播',
+      t.events.find(
+        (e) =>
+          (e.type === 'sim.interrupted' || e.type === 'sim.local_stop') && typeof e.data.stopMs === 'number',
+      )?.data.stopMs,
+    ],
   ] as const
 }

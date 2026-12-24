@@ -44,6 +44,7 @@ export type Message = {
 }
 export type TurnReview = { at: number; by: string }
 export type Session = {
+  brief?: import('./sessionBrief.ts').SessionBrief
   fork?: { sessionId: string; messageId: string; context?: string }
   sandbox?: boolean
   turnReviews?: Record<string, TurnReview>

@@ -30,6 +30,7 @@ export type TurnCall = {
 }
 export type TurnCallHistory = { calls: TurnCall[]; dropped: number }
 export type Intent = {
+  briefOrder?: boolean
   preloads?: TurnCallHistory
   missingSlot?: 'orderId' | 'address'
   topic?: import('./topic.ts').TopicDecision

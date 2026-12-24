@@ -128,6 +128,7 @@ async function connect(t: TestContext) {
   const { flow } = await control('stream')
   assert.equal(flow.windowBytes, 8192)
   assert.equal(flow.uploadFrames, 16)
+  assert.equal(flow.adaptiveUpload, true)
   assert.equal(flow.mode, 'immediate')
   await api('/auth/login', { name: 'admin', password })
 
@@ -256,6 +257,8 @@ test('SIM · 云端先停播时迟到的本地打断仅补记原轮次，不释�
   assert.equal(late[0].data.turnId, turn)
   assert.equal(late[0].data.clipId, old)
   assert.equal(late[0].data.stopMs, 7)
+  const source = call.state.events.find((e) => e.type === 'message.received' && e.data.messageId === turn)!
+  assert.equal(late[0].traceId, source.traceId)
 })
 
 test('SIM · 越过已发送范围的确认导致协议断开，释放在途任务与监听器', async (t) => {
@@ -290,4 +293,21 @@ test('SIM · 通话中热更新打断策略，关闭即时模式后新起话不�
   call.report('consumed', { clipId, bytes: 8192 })
   await call.bytes(8192, 8192)
   await call.control('playEnd')
+})
+
+test('SIM · 慢消费减半下行目标并记录终端的上行反馈，重复 ACK 不会扩大窗口', async (t) => {
+  const call = await connect(t)
+  const clipId = await call.start()
+  call.report('uplink', { frames: 6 })
+  await new Promise((resolve) => setTimeout(resolve, 265))
+  call.report('consumed', { clipId, bytes: 8192 })
+  call.report('consumed', { clipId, bytes: 8192 })
+  await call.bytes(8192, 4096)
+  await call.frames()
+  const flow = (await call.device()).flow!
+  assert.equal(flow.uploadTarget, 6)
+  assert.equal(flow.targetBytes, 4096)
+  assert.equal(flow.adjustments, 1)
+  assert.equal(flow.pendingBytes, 4096)
+  assert.ok(flow.ackMs! >= 240)
 })

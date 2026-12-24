@@ -1,4 +1,11 @@
 export default {
+  会话状态与预置函数: 'Session state and preset tools',
+  '按候选范围展示预置映射。实际函数、条件和审批以试算结果为准。':
+    'Preset bindings in this candidate. Preview the turn to check actual tools, conditions and approvals.',
+  默认能力未启用或未授权: 'Default tool disabled or unauthorized',
+  填入关键词: 'Use keyword',
+  绑定流程: 'Linked workflow',
+  加载更多: 'Show more',
   '会话背景与策略（选填）': 'Session context and policy (optional)',
   当前不可用: 'Currently unavailable',
   会话限定的意图未启用: 'A selected intent is disabled. Remove it to continue.',

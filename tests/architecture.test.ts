@@ -40,3 +40,18 @@ test('架构检查拦截反向依赖、转导出、浏览器 Node 模块与遗�
   assert.equal(result.violations.filter((v) => v.includes('unresolved')).length, 2)
   assert.deepEqual(result.staticCycles, [])
 })
+
+test('服务端只能依赖媒体 SDK 公开入口，禁止反向、浏览器和内部引用', async () => {
+  const result = await audit(
+    new Map([
+      ['server/flow.ts', "import '../sdk/media-flow/index.ts';import '../sdk/media-flow/private.ts'"],
+      ['sdk/media-flow/index.ts', "import './private.ts'"],
+      ['sdk/media-flow/private.ts', "import '../../server/flow.ts'"],
+      ['web/test.ts', "import '../sdk/media-flow/index.ts'"],
+    ]),
+  )
+  assert.equal(result.violations.length, 3)
+  assert.ok(
+    result.violations.every((v) => !v.includes('server/flow.ts:1 [static] ../sdk/media-flow/index.ts')),
+  )
+})

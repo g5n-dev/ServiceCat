@@ -12,6 +12,8 @@ import {
   RefreshCw,
   RadioTower,
 } from 'lucide-react'
+import type { SessionBrief } from '../sessionBrief'
+import { BriefFields, briefIssue, cleanBrief } from './BriefFields'
 import type { SimDevice } from '../sim'
 import { api, format, Modal, tenantPrefix, type PageProps } from './ui'
 import { useT } from './i18n'
@@ -229,6 +231,58 @@ export default function SimDevices({ state, go }: PageProps) {
                     {tr('云端下行')} <b>{size(active.txBytes)}</b>
                   </div>
                 </div>
+                {active.status === 'connected' && (
+                  <section className="sd-flow">
+                    {active.flow ? (
+                      <>
+                        <div>
+                          <b>{tr('下行在途')}</b>
+                          <span>
+                            {size(active.flow.pendingBytes)} / {size(active.flow.windowBytes)}
+                          </span>
+                        </div>
+                        <progress
+                          aria-label={tr('下行在途')}
+                          max={active.flow.windowBytes}
+                          value={active.flow.pendingBytes}
+                        />
+                        <div className="sd-flow-meta">
+                          <span>
+                            {tr('下行目标')} <b>{size(active.flow.targetBytes ?? active.flow.windowBytes)}</b>
+                          </span>
+                          <span>
+                            {tr('上行目标（帧）')} <b>{active.flow.uploadTarget ?? '—'}</b>
+                          </span>
+                          <span>
+                            {tr('满窗回执')}{' '}
+                            <b>{active.flow.ackMs == null ? '—' : active.flow.ackMs + ' ms'}</b>
+                          </span>
+                          <span>
+                            {tr('本段调窗')} <b>{active.flow.adjustments ?? 0}</b>
+                          </span>
+                          <span>
+                            {tr('单段积压峰值')} <b>{size(active.flow.peakBytes)}</b>
+                          </span>
+                          <span>
+                            {tr('丢弃帧')} <b>{active.flow.droppedFrames}</b>
+                          </span>
+                          <span>
+                            {tr('打断次数')} <b>{active.flow.stops}</b>
+                          </span>
+                          <span>
+                            {tr('终端停播')}{' '}
+                            <b>{active.flow.stopMs === undefined ? '—' : active.flow.stopMs + ' ms'}</b>
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <small>{tr('旧协议，未启用终端流控')}</small>
+                    )}
+                    <button className="btn sm" onClick={() => go('trace', undefined, 'system')}>
+                      {tr('系统 APM')} ↗
+                    </button>
+                  </section>
+                )}
                 {active.status === 'offline' && active.disconnectedAt && (
                   <small>
                     {tr(disconnects[active.disconnectReason || ''] || '连接断开')} ·{' '}
@@ -246,11 +300,16 @@ export default function SimDevices({ state, go }: PageProps) {
                 {!agent?.enabled && <p>{tr('请启用绑定的智能体。')}</p>}
                 <Controls
                   device={active}
-                  key={active.id + ':' + active.status + ':' + active.callId}
+                  rules={state.rules}
+                  key={active.id + ':' + active.engine + ':' + active.status + ':' + active.callId}
                   ready={active.ready}
                   disabled={busy || !!error}
-                  run={(action, number) =>
-                    command(action === 'dial' ? { action, number } : { action, callId: active.callId })
+                  run={(action, number, brief) =>
+                    command(
+                      action === 'dial'
+                        ? { action, number, brief }
+                        : { action, callId: active.callId, brief },
+                    )
                   }
                 />
                 {problem && (
@@ -324,14 +383,16 @@ export default function SimDevices({ state, go }: PageProps) {
     </div>
   )
 }
-type Action = (action: 'dial' | 'answer' | 'hangup', number?: string) => void
+type Action = (action: 'dial' | 'answer' | 'hangup', number?: string, brief?: SessionBrief) => void
 function Controls({
   device: d,
+  rules,
   ready,
   disabled,
   run,
 }: {
   device: SimDevice
+  rules: PageProps['state']['rules']
   ready: boolean
   disabled: boolean
   run: Action
@@ -339,75 +400,95 @@ function Controls({
   const tr = useT()
   const [number, set] = useState('')
   const [confirm, ask] = useState(false)
+  const [draft, edit] = useState<SessionBrief>({})
+  const cleaned = cleanBrief(draft)
+  const brief = d.engine === 'cascade' && Object.keys(cleaned).length ? cleaned : undefined
+  const issue = brief && briefIssue(brief)
+  const settings = d.engine === 'cascade' && (
+    <details className="sd-brief">
+      <summary>
+        {tr('本次通话背景')}
+        {brief ? ' · ' + tr('已设置') : ''}
+      </summary>
+      <BriefFields rules={rules} value={draft} change={edit} disabled={disabled} />
+      {issue && <small role="alert">{tr(issue)}</small>}
+    </details>
+  )
   if (d.status === 'offline') return <p>{tr('等待网关连接')}</p>
   if (d.status !== 'idle')
     return (
-      <div className="row">
-        {d.status === 'ringing' && (
+      <>
+        {d.status === 'ringing' && settings}
+        <div className="row">
+          {d.status === 'ringing' && (
+            <button
+              className="btn primary"
+              disabled={disabled || !ready || !d.callId || !!issue}
+              onClick={() => run('answer', undefined, brief)}
+            >
+              <PhoneCall size={16} />
+              {tr('接听')}
+            </button>
+          )}
           <button
-            className="btn primary"
-            disabled={disabled || !ready || !d.callId}
-            onClick={() => run('answer')}
+            className="btn danger"
+            disabled={disabled || !d.callId || d.status === 'ending'}
+            onClick={() => run('hangup')}
           >
-            <PhoneCall size={16} />
-            {tr('接听')}
+            <PhoneOff size={16} />
+            {tr(d.status === 'ringing' ? '拒接' : '挂断')}
           </button>
-        )}
-        <button
-          className="btn danger"
-          disabled={disabled || !d.callId || d.status === 'ending'}
-          onClick={() => run('hangup')}
-        >
-          <PhoneOff size={16} />
-          {tr(d.status === 'ringing' ? '拒接' : '挂断')}
-        </button>
-      </div>
+        </div>
+      </>
     )
   if (!d.canDial) return <p>{tr('仅接听，未配置可拨号码。')}</p>
   return (
-    <div className="sd-dial">
-      <input
-        type="tel"
-        autoComplete="off"
-        aria-label={tr('被叫号码')}
-        placeholder={tr('已授权的号码（+国家码）')}
-        maxLength={16}
-        value={number}
-        onChange={(e) => set(e.target.value.trim())}
-      />
-      <button
-        className="btn primary"
-        disabled={!ready || disabled || !/^\+[1-9]\d{6,14}$/.test(number)}
-        onClick={() => ask(true)}
-      >
-        <PhoneCall size={15} />
-        {tr('拨号')}
-      </button>
-      {confirm && (
-        <Modal title={tr('确认拨打真实电话')} onClose={() => ask(false)}>
-          <p>
-            {d.id} → <b>{number}</b>
-          </p>
-          <p>{tr('将使用该设备的 SIM 卡呼出，可能产生运营商费用。')}</p>
-          <div className="sd-confirm">
-            <button className="btn" data-initial-focus onClick={() => ask(false)}>
-              {tr('取消')}
-            </button>
-            <button
-              className="btn primary"
-              disabled={disabled || !ready}
-              onClick={() => {
-                ask(false)
-                run('dial', number)
-                set('')
-              }}
-            >
-              {tr('确认拨号')}
-            </button>
-          </div>
-        </Modal>
-      )}
-    </div>
+    <>
+      {settings}
+      <div className="sd-dial">
+        <input
+          type="tel"
+          autoComplete="off"
+          aria-label={tr('被叫号码')}
+          placeholder={tr('已授权的号码（+国家码）')}
+          maxLength={16}
+          value={number}
+          onChange={(e) => set(e.target.value.trim())}
+        />
+        <button
+          className="btn primary"
+          disabled={!ready || disabled || !!issue || !/^\+[1-9]\d{6,14}$/.test(number)}
+          onClick={() => ask(true)}
+        >
+          <PhoneCall size={15} />
+          {tr('拨号')}
+        </button>
+        {confirm && (
+          <Modal title={tr('确认拨打真实电话')} onClose={() => ask(false)}>
+            <p>
+              {d.id} → <b>{number}</b>
+            </p>
+            <p>{tr('将使用该设备的 SIM 卡呼出，可能产生运营商费用。')}</p>
+            <div className="sd-confirm">
+              <button className="btn" data-initial-focus onClick={() => ask(false)}>
+                {tr('取消')}
+              </button>
+              <button
+                className="btn primary"
+                disabled={disabled || !ready}
+                onClick={() => {
+                  ask(false)
+                  run('dial', number, brief)
+                  set('')
+                }}
+              >
+                {tr('确认拨号')}
+              </button>
+            </div>
+          </Modal>
+        )}
+      </div>
+    </>
   )
 }
 

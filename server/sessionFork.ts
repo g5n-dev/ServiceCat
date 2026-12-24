@@ -4,6 +4,7 @@ import type { Intent, Session, State, Task } from '../shared.ts'
 import type { Order } from '../execution.ts'
 import { dialogueAct, orderNumbers, planTurn, refusedIntents } from './intent.ts'
 import { switchesTopic } from './topic.ts'
+import { briefSchema, checkBrief } from './brief.ts'
 import { sandboxSchema } from './sandbox.ts'
 
 // Only explicit overrides need a second copy. Keep their initial values
@@ -21,6 +22,7 @@ const overrides = z.strictObject({
 })
 
 const request = z.strictObject({
+  brief: briefSchema.optional(),
   messageId: z.string().trim().min(1).max(128),
   context: z.string().trim().max(2000).optional(),
   sandbox: sandboxSchema.optional(),
@@ -117,6 +119,7 @@ function contextIntent(i: Intent, id: string, messageId: string): Intent {
     priority: i.priority,
     rank: i.rank,
     ...(i.topic && { topic: structuredClone(i.topic) }),
+    ...(i.briefOrder && { briefOrder: true }),
     ...(i.orderIdConfirmed === true && { orderIdConfirmed: true }),
     ...(missing && { missingSlot: i.missingSlot, reason: i.reason, competing: i.competing === true }),
   }
@@ -125,7 +128,8 @@ function contextIntent(i: Intent, id: string, messageId: string): Intent {
 // This constructor deliberately has no store, transport, task or model handle.
 // Persist the complete new session once through the normal session transaction.
 export function forkSession(state: State, source: Branch, body: unknown, tasks: Iterable<Task>): Session {
-  const { messageId, context, orders, sandbox: override } = request.parse(body)
+  const { messageId, context, brief, orders, sandbox: override } = request.parse(body)
+  checkBrief(state, brief)
   const at = source.messages.findIndex((m) => m.id === messageId && m.role === 'user')
   if (at < 0) throw Error('请选择本会话的用户轮次')
   if (source.pendingReply?.turnId === messageId) throw Error('本轮尚未结束，请稍后再试')
@@ -139,6 +143,7 @@ export function forkSession(state: State, source: Branch, body: unknown, tasks: 
   const branch: Session = {
     id: 'SC-' + randomUUID().toUpperCase(),
     agentId: agent.id,
+    brief: structuredClone(brief ?? source.brief),
     name: ('调试 · ' + source.name).slice(0, 60),
     channel: 'chat',
     status: 'active',

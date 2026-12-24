@@ -18,6 +18,19 @@ export type SimDevice = {
   disconnectedAt?: number
   disconnectReason?: string
   lastSessionId?: string
+  flow?: {
+    windowBytes: number
+    targetBytes: number
+    uploadTarget?: number
+    adjustments: number
+    ackMs?: number
+    pendingBytes: number
+    peakBytes: number
+    droppedFrames: number
+    stops: number
+    stopMs?: number
+    waitMs: number
+  }
   rxBytes: number
   txBytes: number
 }

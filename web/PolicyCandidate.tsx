@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { GitFork, FlaskConical, RotateCcw } from 'lucide-react'
 import type { CandidatePlan, SessionBrief } from '../sessionBrief'
 import type { Session } from '../shared'
+import { SessionScope } from './SessionScope'
 import { BriefFields, briefIssue, cleanBrief } from './BriefFields'
 import { api, Status, type PageProps } from './ui'
 import { useT } from './i18n'
@@ -78,6 +79,7 @@ export default function PolicyCandidate({ session, state, onBranch }: Props) {
   const enabled = state.agents.some((a) => a.id === session.agentId && a.enabled)
   const busy = !!pending
   const settled = !last || (!last.streaming && session.pendingReply?.turnId !== last.id)
+  const input = useRef<HTMLTextAreaElement>(null)
   const results = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (result) results.current?.scrollIntoView({ block: 'start' })
@@ -127,6 +129,16 @@ export default function PolicyCandidate({ session, state, onBranch }: Props) {
         {session.brief?.orderId && <code>{session.brief.orderId}</code>}
         {!session.brief?.note && !session.brief?.orderId && <small>{tr('未设置开场背景')}</small>}
       </div>
+      <SessionScope
+        session={session}
+        state={state}
+        brief={brief}
+        busy={busy}
+        fill={(text) => {
+          edit(text)
+          input.current?.focus()
+        }}
+      />
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -175,6 +187,7 @@ export default function PolicyCandidate({ session, state, onBranch }: Props) {
         <label className="field">
           {tr('模拟下一句')}
           <textarea
+            ref={input}
             rows={2}
             disabled={busy}
             value={text}

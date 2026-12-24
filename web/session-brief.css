@@ -165,3 +165,31 @@
 .sb-call span[data-review='true'] {
   color: var(--orange);
 }
+.sb-scope {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 9px 12px;
+}
+.sb-scope summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.sb-scope[open] summary {
+  margin-bottom: 9px;
+}
+.sb-scope small {
+  display: block;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.sb-binding {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.sb-scope code {
+  font-size: 11px;
+  white-space: normal;
+}

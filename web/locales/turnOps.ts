@@ -1,4 +1,12 @@
 export default {
+  下行目标: 'Downlink target',
+  '上行目标（帧）': 'Uplink frames',
+  满窗回执: 'Window ACK',
+  本段调窗: 'Window changes',
+  本次通话背景: 'Call context',
+  已设置: 'Configured',
+  终端播放回执: 'Device playback acknowledgement',
+  '旧协议，未启用终端流控': 'Legacy protocol · device flow control unavailable',
   包含沙盒: 'Include sandbox',
   继承记录: 'Inherited',
   连接超时: 'Connection timeout',

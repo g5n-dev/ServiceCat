@@ -131,6 +131,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
   }
   // Live speech settings are delivered on commit, independently of the 32ms
   // UI notification batch. Only a replacement after a successful write emits.
+  const commitListeners = new Set<(events: readonly EventRecord[], ms: number) => void>()
   const speechListeners = new Set<() => void>()
   let publishedSpeech = state.interruption
   const listeners = new Set<(change: Changes, tokens: Token[]) => void>()
@@ -188,8 +189,9 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     }
     return s
   }
-  function save(all = false, reviewed?: Session, experiment?: Comparison | PolicyReport) {
+  function save(all = false, reviewed?: Session, experiment?: Comparison | PolicyReport, appendOnly = false) {
     if (closed) return
+    const start = performance.now()
     const full = all || (!pending.length && !reviewed)
     const config = full || pending.some((e) => !e.sessionId || e.type.startsWith('config.'))
     const orders =
@@ -200,7 +202,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       tasks = new Set<Task>(full ? [...state.tasks].reverse() : [])
     if (full) index()
     for (const e of pending) {
-      if (e.sessionId) {
+      if (!appendOnly && e.sessionId) {
         const s = getSession(e.sessionId)
         if (s) sessions.add(s)
       }
@@ -284,6 +286,16 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       changes.reset ||= full
       queue()
     }
+    if (commitListeners.size) {
+      const ms = performance.now() - start
+      for (const observe of commitListeners) {
+        try {
+          observe(pending, ms)
+        } catch {
+          commitListeners.delete(observe)
+        }
+      }
+    }
     pending = []
     if (state.events.length > 3000) state.events.splice(0, state.events.length - 3000)
   }
@@ -297,6 +309,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     keys: string[],
     stage: () => void,
     reviewed?: Session,
+    appendOnly = false,
   ) {
     if (closed) throw new Error('工作空间已关闭')
     if (session) objects.push(session)
@@ -309,7 +322,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     const traceKeys = keys.map((key) => [key, traces.get(key)] as const)
     try {
       stage()
-      save(false, reviewed)
+      save(false, reviewed, undefined, appendOnly)
     } catch (error) {
       for (const [target, snapshot] of before) {
         for (const key of Object.keys(target))
@@ -614,7 +627,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       type === 'planning.prepared'
     let traceId: string
     const priorTurn = typeof data.turnId === 'string' && traces.get('turn:' + sessionId + ':' + data.turnId)
-    if (priorTurn && type.startsWith('tts.')) traceId = priorTurn
+    if (priorTurn && (type.startsWith('tts.') || type.startsWith('sim.'))) traceId = priorTurn
     else if (audio) {
       traceId = audio
       if (type === 'audio.speech.started' || type === 'asr.preview') traces.set(hypothesis, audio)
@@ -699,6 +712,20 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     commitConfig,
     acceptAudit,
     startSession,
+    // Pure observations do not mutate conversation state. Never rewrite the
+    // whole transcript or notify transcript subscribers just for a media event.
+    appendEvent(type: string, sessionId: string, data: Record<string, unknown>) {
+      const keys = [sessionId, 'draft:' + sessionId]
+      if (typeof data.speechId === 'string') keys.push('audio:' + sessionId + ':' + data.speechId)
+      commitInteraction(
+        undefined,
+        [],
+        keys,
+        () => emit(type, sessionId, data),
+        undefined,
+        pending.length === 0,
+      )
+    },
     commitSession,
     saveReply,
     commitExperiment,
@@ -712,6 +739,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     emit,
     listeners,
     speechListeners,
+    commitListeners,
     trim,
     stream,
     getSession,
@@ -722,6 +750,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       save(true)
       closed = true
       speechListeners.clear()
+      commitListeners.clear()
       clearTimeout(notify)
       db.close()
     },

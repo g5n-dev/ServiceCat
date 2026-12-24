@@ -1,8 +1,9 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto'
+import { checkBrief } from './brief.ts'
 import { Router } from 'express'
 import { WebSocket } from 'ws'
-import { z } from 'zod'
-import { simGreetings, type SimDevice } from '../sim.ts'
+import { configure, command, report, loadBindings, type Action, type Binding } from './simProtocol.ts'
+import type { SimDevice } from '../sim.ts'
 import type { Session } from '../shared.ts'
 import type { openStore } from './store.ts'
 import type { createRuntime } from './runtime.ts'
@@ -11,60 +12,9 @@ import type { voiceQueue } from './voiceQueue.ts'
 import { realtimeConfigured } from './realtime.ts'
 import { simMedia } from './simMedia.ts'
 
-const number = z.string().regex(/^\+[1-9]\d{6,14}$/)
-const engine = z.enum(['cascade', 'realtime', 'parallel'])
-const arbitrationMs = z.number().int().min(0).max(2000)
-const configure = z.strictObject({ action: z.literal('configure'), engine, arbitrationMs })
-const bindings = z
-  .array(
-    z.strictObject({
-      tenant: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
-      id: z.string().regex(/^[a-z0-9-]{1,40}$/),
-      agentId: z.string().min(1).max(128),
-      token: z.string().regex(/^[a-zA-Z0-9_-]{32,128}$/),
-      autoAnswer: z.boolean().default(false),
-      arbitrationMs: arbitrationMs.default(350),
-      greetings: z.array(z.enum(simGreetings)).max(simGreetings.length).optional(),
-      engine: engine.default('cascade'),
-      allowedEngines: z.array(engine).min(1).max(3).optional(),
-      provider: z.enum(['openai', 'dashscope']).default('openai'),
-      allowDial: z.array(number).max(100).default([]),
-    }),
-  )
-  .max(64)
-const command = z.union([
-  z.strictObject({ action: z.literal('dial'), number }),
-  z.strictObject({ action: z.enum(['answer', 'hangup']), callId: z.uuid() }),
-])
-const report = z.union([
-  z.strictObject({ type: z.literal('capabilities'), pause: z.boolean() }),
-  z.strictObject({ type: z.literal('ring') }),
-  z.strictObject({ type: z.enum(['connected', 'ended']), callId: z.uuid() }),
-  z.strictObject({ type: z.literal('played'), callId: z.uuid(), clipId: z.uuid() }),
-])
-
-function loadBindings(tenant: string) {
-  try {
-    const rows = bindings.parse(JSON.parse(process.env.SERVICECAT_SIM_DEVICES || '[]'))
-    if (
-      new Set(rows.map((x) => x.tenant + '/' + x.id)).size !== rows.length ||
-      new Set(rows.map((x) => x.token)).size !== rows.length ||
-      rows.some(
-        ({ engine, allowedEngines }) =>
-          allowedEngines &&
-          (!allowedEngines.includes(engine) || new Set(allowedEngines).size !== allowedEngines.length),
-      )
-    )
-      throw new Error()
-    return rows.filter((x) => x.tenant === tenant)
-  } catch {
-    // Never log a JSON parse error that could contain credentials or phone numbers.
-    throw new Error('SERVICECAT_SIM_DEVICES 配置无效或设备、令牌重复')
-  }
-}
-
 type Peer = {
-  config: z.infer<typeof bindings>[number]
+  brief?: Session['brief']
+  config: Binding
   device: SimDevice
   socket?: WebSocket
   deadline?: number
@@ -77,7 +27,7 @@ export function createSim(
   store: ReturnType<typeof openStore>,
   gateway: ReturnType<typeof createGateway>,
   runtime: ReturnType<typeof createRuntime>,
-  open: (deviceId: string, agentId: string) => Session,
+  open: (deviceId: string, agentId: string, brief?: Session['brief']) => Session,
 ) {
   // Calls are bound to live sockets. Never resume or re-dial on restart.
   for (const s of store.state.sessions) {
@@ -89,6 +39,26 @@ export function createSim(
     })
   }
   const peers = new Map<string, Peer>()
+  const counters = { rxBytes: 0, txBytes: 0, droppedFrames: 0, peakBytes: 0 }
+  function traffic() {
+    let calls = 0,
+      flowCalls = 0,
+      pendingBytes = 0
+    for (const { device: d } of peers.values()) {
+      if (d.status !== 'connected') continue
+      calls++
+      if (d.flow) {
+        flowCalls++
+        pendingBytes += d.flow.pendingBytes
+      }
+    }
+    const point = { ...counters, calls, flowCalls, pendingBytes }
+    counters.rxBytes = counters.txBytes = counters.droppedFrames = 0
+    counters.peakBytes = 0
+    for (const { device } of peers.values())
+      counters.peakBytes = Math.max(counters.peakBytes, device.flow?.pendingBytes ?? 0)
+    return point
+  }
   for (const config of loadBindings(tenant)) {
     const { id, agentId } = config
     peers.set(id, {
@@ -159,12 +129,16 @@ export function createSim(
       return res.status(409).json({ error: '通话状态已变化' })
     if (action.action !== 'hangup' && !available(d))
       return res.status(409).json({ error: '请启用绑定的智能体并检查设备的语音模型配置' })
+    if (action.action !== 'hangup' && action.brief) {
+      if (d.engine !== 'cascade') return res.status(409).json({ error: '请切换到级联模式后再设置通话背景' })
+      checkBrief(store.state, action.brief)
+    }
     const callId = action.action === 'dial' ? randomUUID() : action.callId
     execute(peer, action, callId, res.locals.user.name)
     res.json(view(d))
   })
 
-  function execute(peer: Peer, action: z.infer<typeof command>, callId: string, operator: string) {
+  function execute(peer: Peer, action: Action, callId: string, operator: string) {
     const d = peer.device
     // Record administrative authorization durably before releasing a command.
     store.commitConfig(() =>
@@ -176,6 +150,7 @@ export function createSim(
     )
     if (action.action === 'hangup') hangup(peer, 'admin')
     else {
+      peer.brief = action.brief
       d.callId = callId
       d.status = action.action === 'dial' ? 'dialing' : 'answering'
       peer.deadline = Date.now() + 60000
@@ -201,6 +176,7 @@ export function createSim(
       deviceId: d.id,
       callId: d.callId,
       reason,
+      ...(d.flow && { flow: { ...d.flow } }),
       rxBytes: d.rxBytes,
       txBytes: d.txBytes,
       durationMs: Date.now() - d.startedAt!,
@@ -237,7 +213,7 @@ export function createSim(
     const expected = Buffer.from('Bearer ' + peer.config.token)
     const input = Buffer.from(bearer)
     if (expected.length !== input.length || !timingSafeEqual(expected, input)) return
-    return (socket: WebSocket, schedule: ReturnType<typeof voiceQueue>) => {
+    return (socket: WebSocket, schedule: ReturnType<typeof voiceQueue>, flow = false) => {
       if (peer.socket) return socket.terminate()
       peer.socket = socket
       const d = peer.device
@@ -247,6 +223,8 @@ export function createSim(
         delete d.sessionId
         delete d.callId
         delete d.startedAt
+        delete d.flow
+        delete peer!.brief
         d.rxBytes = d.txBytes = 0
         peer!.deadline = undefined
       }
@@ -323,8 +301,21 @@ export function createSim(
           }
           if (d.status === 'ending') return
           if (msg.type === 'played') return peer.media?.played(msg.clipId)
+          if (msg.type === 'uplink') {
+            if (!flow || !peer.media || !d.flow) return end('protocol')
+            d.flow.uploadTarget = msg.frames
+            return
+          }
+          if (msg.type === 'gap' || msg.type === 'consumed' || msg.type === 'barge') {
+            if (!flow || !peer.media) return end('protocol')
+            if (msg.type === 'gap') return peer.media.gap(msg.dropped)
+            if (msg.type === 'barge') return peer.media.barge(msg.clipId, msg.stopMs)
+            if (!peer.media.consumed(msg.clipId, msg.bytes)) end('protocol')
+            return
+          }
           if (!['dialing', 'answering'].includes(d.status) || !available(d)) return end('protocol')
-          const session = open(d.id, d.agentId)
+          const session = open(d.id, d.agentId, peer.brief)
+          delete peer.brief
           d.sessionId = session.id
           d.status = 'connected'
           d.startedAt = Date.now()
@@ -337,12 +328,14 @@ export function createSim(
             gateway,
             socket,
             schedule,
+            counters,
             canPause,
+            flow,
             fail: () => hangup(peer, 'media'),
           })
           store.emit('sim.connected', session.id, { deviceId: d.id, callId: d.callId })
           store.save()
-          socket.send(JSON.stringify({ type: 'stream', callId: d.callId }))
+          peer.media.begin()
         } catch {
           end('protocol')
         }
@@ -352,6 +345,7 @@ export function createSim(
   }
   return {
     router,
+    traffic,
     canTakeover: ready,
     authorize,
     close() {
