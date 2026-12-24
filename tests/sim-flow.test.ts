@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import { WebSocket } from 'ws'
 import { createApp } from '../server/app.ts'
@@ -20,7 +21,7 @@ async function listen(server: Server) {
   return '127.0.0.1:' + address.port
 }
 
-async function connect(t: TestContext, fullStart = false) {
+async function connect(t: TestContext, fullStart = false, mode: 'immediate' | 'semantic' = 'immediate') {
   const dataDir = mkdtempSync(join(tmpdir(), 'sc-sim-flow-'))
   const token = randomUUID(),
     password = credential()
@@ -60,7 +61,7 @@ async function connect(t: TestContext, fullStart = false) {
   const baseUrl = 'http://' + (await listen(model)) + '/v1'
   const service = await createApp({ dataDir, demos: false, detect: false })
   const { state } = service.store
-  state.interruption.mode = 'immediate'
+  state.interruption.mode = mode
   for (const kind of ['asr', 'tts'] as const)
     state.models.push({
       id: kind,
@@ -131,7 +132,7 @@ async function connect(t: TestContext, fullStart = false) {
   assert.equal(flow.windowBytes, 8192)
   assert.equal(flow.uploadFrames, 16)
   assert.equal(flow.adaptiveUpload, true)
-  assert.equal(flow.mode, 'immediate')
+  assert.equal(flow.mode, mode)
   await api('/auth/login', { name: 'admin', password })
 
   // A four-frame ACK is also an ordering barrier. Unwanted downlink data or
@@ -175,6 +176,7 @@ async function connect(t: TestContext, fullStart = false) {
     }
   }
   return {
+    database: join(dataDir, 'studio.sqlite'),
     drain,
     state,
     store: service.store,
@@ -248,6 +250,87 @@ test('SIM · 上行缺帧丢弃残句，静音恢复后只派发下一条完整�
   assert.equal(device.flow?.pendingBytes, 0)
   assert.equal(device.flow?.stops, 1)
   assert.equal(device.flow?.stopMs, 9)
+})
+
+for (const [mode, command] of [
+  ['immediate', 'stop'],
+  ['semantic', 'hold'],
+] as const) {
+  test(`SIM · ${mode} 在落盘前发出 ${command}，语音起点与关联观察按序持久化一次`, async (t) => {
+    const call = await connect(t, false, mode)
+    const clipId = await call.start()
+    await call.frames()
+    const sent = t.mock.method(WebSocket.prototype, 'send')
+    const exec = DatabaseSync.prototype.exec
+    const commandsAtBegin: string[][] = []
+    t.mock.method(DatabaseSync.prototype, 'exec', function (this: DatabaseSync, sql: string) {
+      if (sql === 'BEGIN IMMEDIATE' && this.location() === call.database)
+        commandsAtBegin.push(
+          sent.mock.calls.flatMap(({ arguments: [data] }) =>
+            typeof data === 'string' ? [JSON.parse(data).type] : [],
+          ),
+        )
+      return exec.call(this, sql)
+    })
+    const commits: string[][] = []
+    call.store.commitListeners.add((rows) => commits.push(rows.map((e) => e.type)))
+    const before = call.state.events.length
+    for (let i = 0; i < 4; i++) call.ws.send(Buffer.alloc(640, 17))
+    assert.equal((await call.control(command)).clipId, clipId)
+    await call.control('captured')
+    assert.deepEqual(commandsAtBegin, [[command]])
+    const types = ['audio.speech.started']
+    if (mode === 'immediate') types.push('sim.interrupted')
+    assert.deepEqual(commits, [types])
+    const events = call.state.events.slice(before)
+    assert.equal(events[0].traceId, events[0].data.speechId)
+    if (mode === 'immediate') {
+      assert.equal(events[1].data.clipId, clipId)
+      assert.equal(events[1].traceId, call.state.events.find((e) => e.type === 'message.received')!.traceId)
+      assert.notEqual(events[1].traceId, events[0].traceId)
+    }
+    const db = new DatabaseSync(call.database, { readOnly: true })
+    try {
+      const rows = db.prepare('SELECT body FROM events ORDER BY rowid DESC LIMIT ?').all(types.length)
+      assert.deepEqual(
+        rows.reverse().map((r) => String(r.body)),
+        events.map((e) => JSON.stringify(e)),
+      )
+    } finally {
+      db.close()
+    }
+  })
+}
+
+test('SIM · 中断事件落盘失败时，同一笔语音起点和中断一起回滚，断开后也不会重放', async (t) => {
+  const call = await connect(t)
+  await call.start()
+  await call.frames()
+  const db = new DatabaseSync(call.database)
+  try {
+    db.exec(`CREATE TRIGGER fail_interrupt BEFORE INSERT ON events
+      WHEN json_extract(NEW.body, '$.type') = 'sim.interrupted'
+      BEGIN SELECT RAISE(ABORT, 'reject interruption'); END`)
+    const prior = call.state.events.filter((e) => e.type === 'audio.speech.started')
+    const closed = once(call.ws, 'close', { signal: AbortSignal.timeout(3000) })
+    for (let i = 0; i < 4; i++) call.ws.send(Buffer.alloc(640, 17))
+    await closed
+    assert.equal(call.state.sessions[0].status, 'ended')
+    const types = ['audio.speech.started', 'sim.interrupted']
+    assert.deepEqual(
+      call.state.events.filter((e) => types.includes(e.type)),
+      prior,
+    )
+    const saved = db
+      .prepare("SELECT id FROM events WHERE json_extract(body, '$.type') IN (?,?)")
+      .all(...types)
+    assert.deepEqual(
+      saved.map((row) => row.id),
+      prior.map((e) => e.id),
+    )
+  } finally {
+    db.close()
+  }
 })
 
 test('SIM · 云端先停播时迟到的本地打断仅补记原轮次，不释放或中断新片段', async (t) => {

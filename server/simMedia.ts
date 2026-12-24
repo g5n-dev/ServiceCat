@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { simUplinks, type Uplink } from './simUplink.ts'
 import { simCapture } from './simCapture.ts'
 import { simPlayback } from './simPlayback.ts'
-import type { Changes } from './store.ts'
+import type { Changes, Observation } from './store.ts'
 import { speechDecision } from './speechDecision.ts'
 import type { RealtimeReply } from './realtime.ts'
 import { simDialogue, type CallContext } from './simDialogue.ts'
@@ -139,7 +139,9 @@ export function simMedia({
       if (session.messages[nextMessage++].id === spoken?.id) spoken = undefined
     }
   }
-  function interrupt(stopMs?: number) {
+  function interrupt(stopMs?: number, onset?: Observation) {
+    const observations = onset && [onset]
+    playback.interrupt(stopMs, observations && ((type, data) => observations.push({ type, data })))
     if (uplink) {
       resetUplink()
       capture.reset(store.state.interruption, true)
@@ -148,7 +150,7 @@ export function simMedia({
     recognition.abort()
     recognition = new AbortController()
     skipCommitted()
-    playback.interrupt(stopMs)
+    if (observations) store.appendEvents(session.id, observations)
     // A handoff can happen mid-sentence. Keep listening and respect this live onset.
     if (started && canPause && mode() === 'semantic') playback.hold(started)
     if (session.pendingReply) runtime.interrupt(session.id)
@@ -275,10 +277,13 @@ export function simMedia({
     if (!step) return
     if (step === 'start') {
       started = randomUUID()
-      event('audio.speech.started', { speechId: started, engine: 'sim' })
+      const onset = { type: 'audio.speech.started', data: { speechId: started, engine: 'sim' } }
       const policy = mode()
-      if (policy === 'semantic' && canPause) playback.hold(started)
-      if (policy === 'immediate') interrupt()
+      if (policy === 'immediate') interrupt(undefined, onset)
+      else {
+        if (policy === 'semantic' && canPause) playback.hold(started)
+        event(onset.type, onset.data)
+      }
       if (
         pcm24 &&
         d.engine === 'realtime' &&

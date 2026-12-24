@@ -60,9 +60,18 @@ export function simPlayback({
     counters.peakBytes = Math.max(counters.peakBytes, d.flow.pendingBytes)
     d.flow.peakBytes = Math.max(d.flow.peakBytes, s.peakBytes)
   }
-  function finish(clip: Active, interrupted: boolean, localMs?: number) {
+  function finish(clip: Active, interrupted: boolean, localMs?: number, publish = event) {
     active = undefined
-    clip.abort.abort()
+    // Put stop on the wire before provider cancellation or synchronous storage.
+    // An unavailable socket must still cancel the writer and its credit wait.
+    try {
+      if (interrupted && clip.started) {
+        if (localMs === undefined) interruptedClip = { id: clip.id, turnId: clip.turnId }
+        control({ type: 'stop', clipId: clip.id })
+      }
+    } finally {
+      clip.abort.abort()
+    }
     const stats = clip.flow.stats()
     const data = { turnId: clip.turnId, clipId: clip.id, bytes: stats.sentBytes }
     if (d.flow) {
@@ -82,11 +91,8 @@ export function simPlayback({
         stopMs: localMs,
       })
     }
-    if (interrupted) {
-      if (clip.started && localMs === undefined) interruptedClip = { id: clip.id, turnId: clip.turnId }
-      if (clip.started) control({ type: 'stop', clipId: clip.id })
-      event('sim.interrupted', data)
-    } else if (d.flow) event('sim.delivery', data)
+    if (interrupted) publish('sim.interrupted', data)
+    else if (d.flow) publish('sim.delivery', data)
   }
   async function pump() {
     if (closed || active || holds.size) return
@@ -181,9 +187,12 @@ export function simPlayback({
     for (const item of queue) release(item)
     queue.length = 0
   }
-  function discard(localMs?: number) {
-    clearQueue()
-    if (active) finish(active, true, localMs)
+  function discard(localMs?: number, publish = event) {
+    try {
+      if (active) finish(active, true, localMs, publish)
+    } finally {
+      clearQueue()
+    }
   }
   return {
     // Leave room for up to 12,000 characters of committed text.
@@ -220,9 +229,9 @@ export function simPlayback({
       if (active?.turnId === turnId) finish(active, true)
       void pump()
     },
-    interrupt(localMs?: number) {
+    interrupt(localMs?: number, publish = event) {
       holds.clear()
-      discard(localMs)
+      discard(localMs, publish)
     },
     lateStop(id: string, stopMs?: number) {
       if (interruptedClip?.id !== id || !d.flow || stopMs === undefined) return

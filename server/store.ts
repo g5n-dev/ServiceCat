@@ -22,6 +22,7 @@ export type Changes = {
   reset: boolean
 }
 export type { Token } from '../workspaceContracts.ts'
+export type Observation = Pick<EventRecord, 'type' | 'data'>
 
 // This is the UI/trace replay window only. Usage migrations read the original
 // events independently and must still fail if a counter cannot be rebuilt.
@@ -342,6 +343,25 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       }
       throw error
     }
+  }
+  // Observations in one synchronous media transition share a durable commit.
+  // Roll back every new audio trace if any observation fails to persist.
+  function appendEvents(sessionId: string, observations: readonly Observation[]) {
+    if (!observations.length) return
+    const keys = [sessionId, 'draft:' + sessionId]
+    for (const { data } of observations) {
+      if (typeof data.speechId === 'string') keys.push('audio:' + sessionId + ':' + data.speechId)
+    }
+    commitInteraction(
+      undefined,
+      [],
+      keys,
+      () => {
+        for (const { type, data } of observations) emit(type, sessionId, data)
+      },
+      undefined,
+      pending.length === 0,
+    )
   }
   function commitTask(
     job: Task,
@@ -714,17 +734,9 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     startSession,
     // Pure observations do not mutate conversation state. Never rewrite the
     // whole transcript or notify transcript subscribers just for a media event.
+    appendEvents,
     appendEvent(type: string, sessionId: string, data: Record<string, unknown>) {
-      const keys = [sessionId, 'draft:' + sessionId]
-      if (typeof data.speechId === 'string') keys.push('audio:' + sessionId + ':' + data.speechId)
-      commitInteraction(
-        undefined,
-        [],
-        keys,
-        () => emit(type, sessionId, data),
-        undefined,
-        pending.length === 0,
-      )
+      appendEvents(sessionId, [{ type, data }])
     },
     commitSession,
     saveReply,
