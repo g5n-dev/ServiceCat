@@ -8,13 +8,30 @@ export type TokenCounts = {
   estimated?: TokenField[]
 }
 
+export const MINIMAX_TTS_MODELS = [
+  'speech-2.8-turbo',
+  'speech-2.8-hd',
+  'speech-2.6-turbo',
+  'speech-2.6-hd',
+  'speech-02-turbo',
+  'speech-02-hd',
+  'speech-01-turbo',
+  'speech-01-hd',
+]
+export const MINIMAX_ENDPOINTS = [
+  'https://api.minimax.cn/v1',
+  'https://api-bj.minimaxi.com/v1',
+  'https://api.minimax.io/v1',
+  'https://api-uw.minimax.io/v1',
+]
+export const MINIMAX_VOICE = 'Chinese (Mandarin)_Lyrical_Voice'
 export const DASHSCOPE_ASR_MODEL = 'qwen-audio-3.0-asr-flash'
 
 // Only metadata belongs in application state. Provider credentials stay in the server vault.
 export interface ModelConfig {
   id: string
   name: string
-  provider: 'openai' | 'ollama' | 'anthropic' | 'dashscope'
+  provider: 'openai' | 'ollama' | 'anthropic' | 'dashscope' | 'minimax'
   model: string
   kind: 'chat' | 'asr' | 'tts'
   baseUrl: string

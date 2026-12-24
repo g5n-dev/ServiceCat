@@ -34,6 +34,14 @@
 
 [Token Plan 语音识别](https://help.aliyun.com/zh/model-studio/token-plan-speech-recognition)列出同一款模型。[套餐权限](https://help.aliyun.com/zh/model-studio/token-plan-permissions-and-usage)将调用限定在交互式工具场景，自建服务后端使用标准接口。测试使用本地协议服务验证请求格式、返回解析、地址变更、密钥保留和录音链路，不代表真实云端授权、识别精度或延迟已经验收。
 
+## MiniMax 级联语音合成
+
+1. 在[模型接入 → 语音合成](http://127.0.0.1:4318/studio#models?tab=tts)选择「MiniMax 语音合成」。预设使用 `speech-2.8-turbo` 和系统音色 `Chinese (Mandarin)_Lyrical_Voice`，也可切换到 HD 或其他支持的型号并填写有权使用的音色 ID。
+2. 使用和账号、密钥对应的服务地址。中国大陆默认 `https://api.minimax.cn/v1`，华北可用 `https://api-bj.minimaxi.com/v1`。国际站默认 `https://api.minimax.io/v1`，美国西部可用 `https://api-uw.minimax.io/v1`。填写 API Key 后测试连接，这会向所选地区发送短句，可能计费。
+3. 设为本租户默认语音合成并保存。级联模式继续由当前 ASR 转写，ServiceCat 处理意图和回复，再将回复文字交给 MiniMax。SIM 设备复用同一网关，收到音频块即可下发。浏览器朗读接口继续返回完整音频。实时端到端模型自行产生的语音无需再次合成。
+
+服务端根据[同步语音合成接口](https://platform.minimaxi.com/docs/api-reference/speech-t2a-http)向 `POST /v1/t2a_v2` 提交整段文字，接收 SSE 流式返回的单声道 MP3，逐帧解码十六进制音频。已播放的音频块不会因结束帧包含汇总音频被重复下发。连接取消、响应超时或流中断时停止读取。密钥仅由后台网关向模型服务发送。测试仅使用本地协议夹具，不验证真实账号权限、音质或云端首包时延。
+
 ## Rust 本机语音
 
 ServiceCat 的[语音活动检测](../voice/src/audio.rs)借鉴了 Pipecat 的四状态设计，在 Rust 中实现静音、起话确认、稳定讲话和结束确认。服务独立运行，不依赖 Pipecat。调整打断时先看问题发生在哪一层。

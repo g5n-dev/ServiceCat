@@ -560,6 +560,18 @@ export default {
   选择: 'Select ',
   '发布中…': 'Publishing…',
   // More
+  'MiniMax 语音合成': 'MiniMax speech synthesis',
+  '请填写 MiniMax API Key': 'Enter a MiniMax API key.',
+  '请填写 MiniMax 音色 ID': 'Enter a MiniMax voice ID.',
+  '请使用 MiniMax 官方服务地址，地址须以 /v1 结尾': 'Use an official MiniMax base URL ending in /v1.',
+  '请为 MiniMax 选择支持的语音合成模型': 'Choose a supported MiniMax speech model.',
+  'MiniMax 音频流意外中断': 'The MiniMax audio stream was interrupted.',
+  'MiniMax 音频帧无效': 'Invalid MiniMax audio frame.',
+  'MiniMax 语音合成失败，请检查模型、音色、密钥和额度':
+    'MiniMax synthesis failed. Check the model, voice, API key and quota.',
+  '请从预设中选择 MiniMax 语音模型': 'Choose a MiniMax speech model from the presets.',
+  '通过 MiniMax HTTP 接口流式合成 MP3。请使用与密钥匹配的地区地址和音色 ID。':
+    'Streams MP3 over the MiniMax HTTP API. Use the region and voice ID for your API key.',
   百炼语音识别: 'Qwen speech recognition',
   百炼地域: 'Model Studio region',
   '中国内地 · 北京': 'China · Beijing',

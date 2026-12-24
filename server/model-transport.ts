@@ -7,14 +7,9 @@ import {
   type ModelConfig,
 } from '../models.ts'
 
-export class ModelError extends Error {
-  constructor(
-    message: string,
-    readonly status = 400,
-  ) {
-    super(message)
-  }
-}
+import { ModelError } from './modelError.ts'
+import { checkMiniMax, miniMaxAudio, miniMaxRequest } from './minimax.ts'
+export { ModelError }
 
 export interface Connection {
   config: ModelConfig
@@ -182,6 +177,7 @@ async function readJson(response: ModelResponse) {
 export function discover(connection: Connection, signal: AbortSignal) {
   if (connection.config.provider === 'dashscope')
     throw new ModelError('百炼语音识别使用固定模型，不支持获取模型列表')
+  if (connection.config.provider === 'minimax') throw new ModelError('请从预设中选择 MiniMax 语音模型')
   const local = connection.config.provider === 'ollama'
   return request(connection, local ? '/api/tags' : '/models', null, signal, async (response) => {
     const result = await readJson(response)
@@ -525,6 +521,12 @@ export function streamSpeech(
   write: (data: Uint8Array, mime: string, signal: AbortSignal) => void | Promise<void>,
   limit = 8 * 1024 * 1024,
 ) {
+  if (connection.config.provider === 'minimax') {
+    checkMiniMax(connection)
+    return request(connection, '/t2a_v2', miniMaxRequest(connection.config, input), signal, (response) =>
+      miniMaxAudio(frames(response, false), response.signal, write, limit),
+    )
+  }
   const { model, voice } = connection.config
   return request(
     connection,

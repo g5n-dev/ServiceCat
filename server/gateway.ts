@@ -1,3 +1,5 @@
+import { checkMiniMax } from './minimax.ts'
+import { MINIMAX_VOICE } from '../models.ts'
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto'
 import { commitPrivateFile } from './privateFile.ts'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -18,7 +20,7 @@ import {
 } from './model-transport.ts'
 
 const inputSchema = z.object({
-  provider: z.enum(['openai', 'ollama', 'anthropic', 'dashscope']),
+  provider: z.enum(['openai', 'ollama', 'anthropic', 'dashscope', 'minimax']),
   kind: z.enum(['chat', 'asr', 'tts']).default('chat'),
   name: z.string().trim().min(1).max(80),
   model: z.string().trim().min(1).max(200),
@@ -166,6 +168,7 @@ export function createGateway({
       values.name ||= '连接测试'
       values.model ||= 'discovery'
     }
+    if (values.provider === 'minimax') values.voice ??= MINIMAX_VOICE
     const parsed = inputSchema.safeParse(values)
     if (!parsed.success) throw new ModelError('请检查模型参数 · ' + parsed.error.issues[0].path.join('.'))
     const { apiKey, clearKey, active, ...data } = parsed.data
@@ -173,6 +176,9 @@ export function createGateway({
     if (data.provider === 'dashscope') {
       if (discovery) throw new ModelError('百炼语音识别使用固定模型，不支持获取模型列表')
       data.stream = false
+    } else if (data.provider === 'minimax') {
+      if (discovery) throw new ModelError('请从预设中选择 MiniMax 语音模型')
+      data.stream = true
     } else if (data.provider !== 'openai' && data.kind !== 'chat')
       throw new ModelError('语音服务需要 OpenAI 兼容协议或百炼语音识别协议')
     if (saved && data.kind !== saved.kind) throw new ModelError('已保存的模型不能更改用途')
@@ -189,6 +195,7 @@ export function createGateway({
     const makeDefault = active ?? saved?.active ?? !state.models.some((m) => m.kind === data.kind && m.active)
     const config = { ...data, id: saved?.id ?? randomUUID(), active: makeDefault, hasKey: !!key }
     if (config.provider === 'dashscope') checkDashScope({ config, key })
+    if (config.provider === 'minimax') checkMiniMax({ config, key })
     return { config, key }
   }
 
