@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { CornerDownRight, Target, X } from 'lucide-react'
 import type { Intent, IntentRule } from '../shared'
-import { defaultTopic, type TopicConfig } from '../topic'
+import { defaultTopic, topicPresets, topicReply, type TopicConfig, type TopicNext } from '../topic'
 import { SearchField, Toggle } from './StudioControls'
 import { useT } from './i18n'
 import './topic.css'
@@ -58,11 +58,10 @@ function ReplyText({ label, text, change }: { label: string; text: string; chang
   const tr = useT()
   const id = useId()
   const box = useRef<HTMLTextAreaElement>(null)
-  function insert() {
+  function insert(token: string) {
     const input = box.current!
-    const next =
-      input.value.slice(0, input.selectionStart) + '{topic}' + input.value.slice(input.selectionEnd)
-    const nextPos = input.selectionStart + 7
+    const next = input.value.slice(0, input.selectionStart) + token + input.value.slice(input.selectionEnd)
+    const nextPos = input.selectionStart + token.length
     input.focus()
     if (next.length > 500) return
     change(next)
@@ -75,10 +74,18 @@ function ReplyText({ label, text, change }: { label: string; text: string; chang
         <button
           className="st-link"
           type="button"
-          onClick={insert}
+          onClick={() => insert('{topic}')}
           aria-label={tr(label) + ' · ' + tr('插入 {topic}')}
         >
           {tr('插入 {topic}')}
+        </button>
+        <button
+          className="st-link"
+          type="button"
+          onClick={() => insert('{next}')}
+          aria-label={tr(label) + ' · ' + tr('插入 {next}')}
+        >
+          {tr('插入 {next}')}
         </button>
       </div>
       <textarea
@@ -105,6 +112,7 @@ export function TopicControl({
 }) {
   const tr = useT()
   const [query, search] = useState('')
+  const [next, setNext] = useState<TopicNext>('general')
   const [example, choose] = useState('')
   const { byId, parents, counts } = useMemo(() => hierarchy(rules), [rules])
   const { roots, redirectAfter } = topic
@@ -116,7 +124,7 @@ export function TopicControl({
   const remove = (id: string) => change({ roots: roots.filter((root) => root !== id) })
   const name = (id: string) => byId.get(id)?.name || id
   const active = selected.has(example) ? example : roots[0]
-  const format = (line: string) => line.replaceAll('{topic}', () => name(active))
+  const format = (line: string) => topicReply(line, name(active), next)
   return (
     <div className="topic-control">
       <div className="topic-help">
@@ -224,6 +232,23 @@ export function TopicControl({
             </div>
             <p className="st-muted">{tr('连续偏离达到指定轮次前，发送边界话术。回到主题后重新计数。')}</p>
           </div>
+          <div className="topic-group">
+            <div className="topic-chips" role="group" aria-label={tr('引导模板')}>
+              {topicPresets.map(({ label, boundary, redirect }) => (
+                <button
+                  type="button"
+                  key={label}
+                  aria-pressed={topic.boundary === boundary && topic.redirect === redirect}
+                  onClick={() => change({ boundary, redirect })}
+                >
+                  {tr(label)}
+                </button>
+              ))}
+            </div>
+            <p className="st-muted">
+              {tr('选择模板会替换下方两段话术。{next} 会追问当前主题待补的信息，不会复述订单号或地址。')}
+            </p>
+          </div>
           <ReplyText label="边界话术" text={topic.boundary} change={(boundary) => change({ boundary })} />
           <ReplyText label="引导话术" text={topic.redirect} change={(redirect) => change({ redirect })} />
           {active && (
@@ -238,6 +263,15 @@ export function TopicControl({
                   ))}
                 </select>
               </div>
+              <label className="topic-line">
+                <span>{tr('模拟待补信息')}</span>
+                <select value={next} onChange={(e) => setNext(e.target.value as TopicNext)}>
+                  <option value="general">{tr('暂无待补信息')}</option>
+                  <option value="orderId">{tr('待补订单号')}</option>
+                  <option value="address">{tr('待补收货地址')}</option>
+                  <option value="choice">{tr('待选择业务')}</option>
+                </select>
+              </label>
               {redirectAfter > 1 && (
                 <div>
                   <strong>{tr('首次偏离')}</strong>
@@ -298,6 +332,9 @@ export function TopicDiagnosis({
         {tr(actions[topic.action])}
         {topic.drift > 0 && <> · {tr('连续偏离 {count} 轮').replace('{count}', String(topic.drift))}</>}
       </div>
+      {topic.next && topic.next !== 'general' && (
+        <div>{tr({ orderId: '待补订单号', address: '待补收货地址', choice: '待选择业务' }[topic.next])}</div>
+      )}
       {!!excluded.length && (
         <div className="muted">
           {tr('未办理的意图')} · {excluded.join(' / ')}

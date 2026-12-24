@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { matchesTerm } from '../intentTerms.ts'
 import type { Agent, Intent, IntentRule, Session, State } from '../shared.ts'
-import type { TopicConfig, TopicDecision } from '../topic.ts'
+import { topicReply, type TopicConfig, type TopicDecision, type TopicNext } from '../topic.ts'
+import { openRequests } from './intentOrder.ts'
 import type { Plan } from './intentPlan.ts'
 
 const change =
@@ -20,6 +21,18 @@ function tree(config: TopicConfig, rules: IntentRule[]) {
     }
   }
   return { byId, roots, resolve }
+}
+
+// The scoped journal already excludes old roots, closed contexts and turns
+// before an explicit topic change. Only the current pending request matters.
+function nextQuestion(context?: Session): TopicNext {
+  const pending = openRequests(context)[0]
+  if (!pending) return 'general'
+  if (pending.competing || (pending.disambiguation && pending.disambiguation.reason !== 'slots'))
+    return 'choice'
+  if (pending.missingSlot) return pending.missingSlot
+  if (pending.disambiguation?.reason === 'slots') return pending.entities.orderId ? 'address' : 'orderId'
+  return 'general'
 }
 
 export function checkTopic(config: TopicConfig | undefined, rules: IntentRule[]) {
@@ -146,7 +159,8 @@ export function scopedTurn(
         .filter(Boolean)
         .join('、') ||
       '当前业务'
-    const reply = config[action].replaceAll('{topic}', () => name)
+    if (config[action].includes('{next}')) topic.next = nextQuestion(context)
+    const reply = topicReply(config[action], name, topic.next)
     const intent: Intent = {
       id: randomUUID(),
       type: 'unknown',

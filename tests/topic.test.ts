@@ -282,3 +282,43 @@ test('配置校验、关联保护、旧客户端更新、快照重启与显式�
   await send('查物流 SC20260519')
   assert.equal((await read()).tasks[0].capabilityId, 'logistics.query')
 })
+
+test('引导模板只带回本主题的待补项，连续偏离保留问题，补齐或换题后清除', async (t) => {
+  const { agent, send, reply, last, state } = fixture(t, ['order.address', 'order.query'])
+  Object.assign(agent.topic!, { boundary: '{topic}。{next}', redirect: '回来。{next}' })
+  await send('修改地址')
+  await send('讲个故事')
+  assert.equal(reply(), '修改地址。请提供订单号。')
+  await send('今天天气呢')
+  assert.equal(reply(), '回来。请提供订单号。')
+  await send('SC20260519')
+  assert.equal(last().topic?.drift, 0)
+  await send('讲个故事')
+  assert.equal(reply(), '修改地址。请提供新的收货地址。')
+  assert.equal(last().topic?.next, 'address')
+  await send('天气如何')
+  assert.equal(reply(), '回来。请提供新的收货地址。')
+  assert.equal(state.tasks.length, 0)
+  await send('换个话题')
+  assert.equal(last().topic?.next, 'general')
+  await send('查订单 SC20260518')
+  await send('讲个故事')
+  assert.equal(reply(), '订单查询。请告诉我您想办理什么业务。')
+})
+
+test('等待互斥意图先澄清，不泄露单号，明确选择后回归主题', async (t) => {
+  const { agent, send, reply, state, last } = fixture(t, ['order.query'])
+  state.rules.find((r) => r.type === 'logistics.query')!.parentId = 'order.query'
+  Object.assign(agent.topic!, { boundary: '{topic}。{next}' })
+  await send('查订单还是查物流 SC20260519')
+  await send('讲个故事')
+  assert.equal(reply(), '订单查询。请明确您想先办理哪一项业务。')
+  assert.equal(last().topic?.next, 'choice')
+  assert.equal(state.tasks.length, 0)
+  await send('只查订单 SC20260519')
+  assert.equal(last().topic?.drift, 0)
+  assert.deepEqual(
+    state.tasks.map((j) => j.capabilityId),
+    ['order.query'],
+  )
+})
