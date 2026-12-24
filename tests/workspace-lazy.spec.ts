@@ -57,3 +57,54 @@ test('普通标注不下载听评器、AI 面板或环境录音，点开听评�
   expect(paths.some((p) => /TtsListening-.*\.js/.test(p))).toBeTruthy()
   expect(paths.some((p) => /\/ambience\//.test(p))).toBeFalsy()
 })
+
+test('中文首屏不下载英文词条，慢加载取消和重复切换不覆盖草稿或焦点', async ({ page }) => {
+  const { prefix } = await newWorkspace(page)
+  const pack = /\/assets\/english-[\w-]+\.js$/
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let loads = 0
+  await page.route(pack, async (route) => {
+    loads++
+    await pending
+    await route.continue()
+  })
+  await page.goto(prefix + '/studio#quality?tab=training')
+  const prompt = page.locator('#ta-prompt')
+  await prompt.fill('请帮我查一下进度')
+  const prefs = page.locator('.pref-trigger').first()
+  await prefs.click()
+  expect(loads).toBe(0)
+  const select = (name: string) => page.getByRole('radio', { name, exact: true }).check()
+  await select('English')
+  await expect.poll(() => loads).toBe(1)
+  await expect(page.getByText('Loading English…')).toBeVisible()
+  await select('简体中文')
+  const received = page.waitForResponse(pack)
+  release()
+  await received
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+  await select('English')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('Appearance & language')
+  await page.keyboard.press('Escape')
+  await expect(prefs).toBeFocused()
+  await expect(prompt).toHaveValue('请帮我查一下进度')
+  expect(loads).toBe(1)
+})
+test('英文词条下载失败仍可使用中文并保留标注内容', async ({ page }) => {
+  const { prefix } = await newWorkspace(page)
+  await page.route(/\/assets\/english-[\w-]+\.js$/, (route) => route.abort())
+  await page.goto(prefix + '/studio#quality?tab=training')
+  const prompt = page.locator('#ta-prompt')
+  await prompt.fill('未保存的内容')
+  await page.locator('.pref-trigger').first().click()
+  await page.getByRole('radio', { name: 'English' }).check()
+  await expect(page.getByRole('alert')).toContainText('English could not load')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+  await page.getByRole('radio', { name: '简体中文' }).check()
+  await page.keyboard.press('Escape')
+  await expect(prompt).toHaveValue('未保存的内容')
+})
