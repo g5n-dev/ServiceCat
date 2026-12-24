@@ -1,6 +1,6 @@
 # 从一通电话到一次可验证的改进
 
-[会话背景与候选策略](session-brief.md) · [自适应推拉流与 OpenTelemetry](streaming-performance.md) · [弱网对照](media-benchmark.md)
+[并行模型与计算窗口](compute-windows.md) · [会话背景与候选策略](session-brief.md) · [自适应推拉流与 OpenTelemetry](streaming-performance.md) · [弱网对照](media-benchmark.md)
 
 本手册面向负责接线的工程师、维护意图的运营人员和验收客服效果的负责人。完成一次调试的判断依据是，能定位原话与实际调用，能在隔离分支改动状态并继续提问，能把修复变成可复测的案例，且上线后能沿相同口径检查变化。
 

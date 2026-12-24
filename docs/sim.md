@@ -35,7 +35,7 @@ SERVICECAT_SIM_DEVICES='[{"tenant":"default","id":"front-01","agentId":"mia","to
 | `realtime` | 单路起话时可上传，话段结束后请求回复。支持增量 PCM24 的终端可以先播后补转写，旧终端回传完整 WAV。模型不触发业务工具 | 实时模型 |
 | `parallel` | 同时请求工作区 ASR 与实时模型。只播放胜出的一路，只有工作区流程能派发业务操作 | ASR、TTS 和实时模型 |
 
-详见[增量下发与打断](streaming-runtime.md)。级联低风险对话可按需启用 `SERVICECAT_SIM_PHRASES=1`。
+按终端设置 `computeWindows` 和 `initialBytes` 请看[计算与发送窗口](compute-windows.md)。详见[增量下发与打断](streaming-runtime.md)。级联低风险对话可按需启用 `SERVICECAT_SIM_PHRASES=1`。
 
 实时模型的 `provider` 取 `openai`（默认）或 `dashscope`。任意模式下人工接管均需配置工作区 ASR 和 TTS。接管后，不再为新输入启动实时模型，坐席录入文字后由工作区 TTS 向原终端播报。浏览器无法为 SIM 会话注入模拟客户文本、临时转写或麦克风流。
 
@@ -139,7 +139,7 @@ export SIM_ALLOW_DIAL=''
 
 升级服务端后再安装 0.5.0 配套网关。实时下行直通需要同时收到 `X-ServiceCat-Media: flow-v1` 和 `X-ServiceCat-Audio: pcm24-v1`。只有已选回复的 `play.mime` 为 `audio/pcm;rate=24000` 时，网关才将单声道 S16LE 分块交给 24 kHz 播放设备，跳过 FFmpeg。确认 USB 音频支持该格式，或使用 ALSA `plughw` 转换。需要回退时设置 `SIM_PCM24=0` 并重新连接。只支持旧协议时仍使用 WAV。级联 TTS 沿用模型返回的媒体格式。
 
-窗口协议从 0.3.1 起可用。网关携带 `X-ServiceCat-Media: flow-v1`，以 `stream.flow` 是否存在判断协商结果。未启用时沿用上表的 16 KiB 上限。协商后下行单块至多 2 KiB，累计未确认不超过 8 KiB。窗口缩小后已在途数据先排空，不重新发送。上行硬上限为 16 帧。
+窗口协议从 0.3.1 起可用。网关携带 `X-ServiceCat-Media: flow-v1`，以 `stream.flow` 是否存在判断协商结果。未启用时沿用上表的 16 KiB 上限。协商后默认从 2 KiB 在途额度起步。下行单块至多 2 KiB，累计未确认不超过 8 KiB。窗口缩小后已在途数据先排空，不重新发送。上行硬上限为 16 帧。
 
 窗口模式下 `played` 必须晚于 `playEnd`，且该片段的累计 `consumed` 已覆盖全部已发送数据。提前完成会触发协议断开。过期片段的回执不会释放新片段额度。坐席接管或手动打断在事务提交成功后停止对应会话的旧播放。
 

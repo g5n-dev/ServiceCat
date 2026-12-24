@@ -1,6 +1,6 @@
 # ServiceCat 模型与语音接入
 
-[SIM 终端实时模型](realtime.md)支持千问 Omni Realtime 与 OpenAI Realtime WebSocket，按设备选择语音路径。以下工作区模型用于级联和人工接管。
+[SIM 终端实时模型](realtime.md)支持千问 Omni Realtime 与 OpenAI Realtime WebSocket，按设备选择语音路径。以下工作区模型用于级联和人工接管。管理员可在智能体上配置[一路到三路对话模型及优先窗口](compute-windows.md)。
 
 ## 从工作台开始
 
