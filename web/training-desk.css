@@ -10,7 +10,7 @@
 }
 .ta-layout {
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-columns: 222px minmax(0, 1fr);
   align-items: start;
   gap: var(--ta-gap);
 }
@@ -38,7 +38,7 @@
 }
 .ta-modes {
   display: grid;
-  gap: 4px;
+  gap: 3px;
   padding: 10px;
   position: sticky;
   top: 0;
@@ -50,11 +50,18 @@
 .ta-modes > button {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   text-align: start;
-  gap: 6px;
-  border-radius: 8px;
+  gap: 10px;
+  min-width: 0;
+  border-radius: 9px;
   padding: 9px 10px;
+  color: var(--secondary);
+}
+.ta-modes > button > svg {
+  color: var(--muted);
+}
+.ta-modes > button[aria-pressed='true'] > svg {
+  color: inherit;
 }
 .ta-modes > button:hover,
 .ta-line:hover,
@@ -64,15 +71,24 @@
 .ta-modes > button[aria-pressed='true'] {
   background: var(--tint);
   color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .ta-modes > button[aria-pressed='true'] small {
   color: inherit;
 }
 .ta-modes > button span {
   display: grid;
-  gap: 2px;
+  min-width: 0;
+  gap: 1px;
+}
+.ta-modes > button span small {
+  font-size: 11px;
 }
 .ta-modes > button > small {
+  margin-inline-start: auto;
+  font: 500 11px/17px var(--mono);
+  min-width: 22px;
+  text-align: center;
   background: var(--soft);
   border-radius: 6px;
   padding: 2px 6px;
@@ -89,9 +105,25 @@
   padding-bottom: 0;
 }
 .ta-form > p {
-  color: var(--secondary);
+  color: var(--muted);
   line-height: 1.65;
-  margin: 6px 0 20px;
+  margin: 4px 0 16px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--line);
+}
+.ta-form .ta-method {
+  display: inline-block;
+  vertical-align: 1px;
+  font: 500 11.5px/1.5 var(--mono);
+  padding: 2px 7px;
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 6px;
+}
+.ta-body > .ta-between > small {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
 }
 .ta-form h2 small,
 .ta-library h2 small {
@@ -180,6 +212,45 @@
   flex: 1 1 170px;
   margin: 0;
 }
+.ta-foot .ta-status {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.ta-status > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.ta-status > span::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ta-status[data-state='dirty'] span {
+  color: var(--orange);
+}
+.ta-status[data-state='saved'] span {
+  color: var(--accent);
+}
+.ta-status kbd,
+.tf-option kbd {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 16px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  padding: 1px 5px;
+  background: var(--soft);
+  color: var(--muted);
+}
+.ta-status kbd {
+  white-space: nowrap;
+}
 .ta-foot small,
 .ta-pages small {
   margin-inline-end: auto;
@@ -219,8 +290,26 @@
   padding: 6px;
   border-top: 1px solid var(--line);
 }
+.ta-line[data-checked='true'] {
+  background: var(--tint);
+}
 .ta-line input {
   flex: none;
+  cursor: pointer;
+  width: 16px;
+  height: 16px;
+}
+.ta-line:focus-within,
+.ta-turn:focus-visible {
+  background: var(--tint);
+}
+.ta-count b {
+  font: 600 13px var(--mono);
+  color: var(--accent);
+  display: inline-block;
+}
+.ta-summary:hover b {
+  color: var(--accent);
 }
 .ta-summary {
   flex: 1;
@@ -284,7 +373,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ta-modes > button {
-    padding: 5px 7px;
+    padding: 6px 7px;
+    min-height: 40px;
+    gap: 7px;
   }
   .ta-modes > button > small {
     display: none;
@@ -317,8 +408,22 @@
   .ta-summary svg {
     display: none;
   }
-  .ta-modes > button span {
-    min-width: 0;
+  .ta-modes > button span small {
+    /* Keep the technical name accessible without a second row on phones. */
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .ta-modes > button b {
+    font-size: 12px;
+  }
+  .ta-form .ta-method {
+    display: block;
+    margin: 4px 0 0;
+    width: fit-content;
+    max-width: 100%;
   }
   .ta-page .page-head .btn {
     white-space: normal;
@@ -373,4 +478,52 @@
 }
 .ta-trace span {
   overflow-wrap: anywhere;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ta-modes > button:not(:disabled):hover > svg {
+    color: var(--accent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ta-count b,
+  .ta-form .ta-method,
+  .ta-modes button[aria-pressed='true'] > svg,
+  .ta-status[data-state='saved'] > span::before {
+    animation: ta-select var(--motion-enter) var(--ease-spring);
+  }
+  .ta-form .tf-fields,
+  .ta-library,
+  .ta-hint[open] pre,
+  .tr-transcript,
+  .ta-error {
+    animation: ta-reveal var(--motion-enter) var(--ease-out);
+  }
+  .ta-summary svg,
+  .ta-line,
+  .ta-modes button > svg {
+    transition:
+      color var(--motion-fast),
+      translate var(--motion-fast) var(--ease-out),
+      background-color var(--motion-fast);
+  }
+  .ta-summary:is(:hover, :focus-visible) svg {
+    color: var(--accent);
+    translate: 1px -1px;
+  }
+  .ta-batch progress::-webkit-progress-value {
+    transition: width var(--motion-enter) var(--ease-out);
+  }
+}
+@keyframes ta-select {
+  from {
+    opacity: 0.72;
+    scale: 0.83;
+  }
+}
+@keyframes ta-reveal {
+  from {
+    opacity: 0.68;
+    translate: 0 4px;
+  }
 }

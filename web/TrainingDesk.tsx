@@ -1,6 +1,15 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import {
   ArrowRight,
+  FileCheck2,
+  Gauge,
+  Columns2,
+  ListOrdered,
+  SlidersHorizontal,
+  Route,
+  Award,
+  Layers3,
+  LoaderCircle,
   Plus,
   Check,
   MessagesSquare,
@@ -43,6 +52,17 @@ import { api, Modal, toast, Status, type PageProps } from './ui'
 import { currentDraft, useVisitState } from './navigation'
 import { useT } from './i18n'
 import './training-desk.css'
+
+const modeIcons = {
+  sft: FileCheck2,
+  pointwise: Gauge,
+  pairwise: Columns2,
+  listwise: ListOrdered,
+  dimensions: SlidersHorizontal,
+  trajectory: Route,
+  ppo: Award,
+  grpo: Layers3,
+} satisfies Record<TrainingKind, typeof FileCheck2>
 
 type Draft = { input: TrainingInput; previous: TrainingRef | null; dirty: boolean; sampled: boolean }
 type Sample = { policy: string; rolloutId: string; responses: string[] }
@@ -172,6 +192,11 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
     () => board?.rows.filter((row) => row.reviewer === user?.id) || [],
     [board, user?.id],
   )
+  const methodCounts = useMemo(() => {
+    const counts = new Map<TrainingKind, number>()
+    for (const row of myRows) counts.set(row.kind, (counts.get(row.kind) ?? 0) + 1)
+    return counts
+  }, [myRows])
   const saved =
     source && !reward ? myRows.find((r) => sameSource(source, r.source) && r.kind === kind) : undefined
   // Store references only. Re-resolve against the live tenant snapshot and
@@ -287,6 +312,17 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
       }
     }
   }
+  const focusNext = useRef(false)
+  useEffect(() => {
+    if (!focusNext.current || busy) return
+    focusNext.current = false
+    const field = form.current?.querySelector<HTMLElement>(
+      '.tf-fields :is(textarea,input):not([readonly]):not(:disabled)',
+    )
+    field?.focus({ preventScroll: true })
+    field?.scrollIntoView({ block: 'nearest' })
+  }, [key, busy])
+
   function save(advance = false) {
     if (missing || busy || trajectoryStale) return
     if (invalid) {
@@ -315,8 +351,10 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
           (current) =>
             current && { ...current, rows: [meta, ...current.rows.filter((r) => r.id !== row.id)] },
         )
-        if (advance && next) setDraft(empty(kind, next))
-        else load(row)
+        if (advance && next) {
+          focusNext.current = true
+          setDraft(empty(kind, next))
+        } else load(row)
         reload()
       },
     )
@@ -410,41 +448,50 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
                 {tr('我的标注')} · {myRows.length}
               </small>
             </div>
-            {kindKeys.map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={kind === k}
-                disabled={busy}
-                onClick={() => changeKind(k)}
-              >
-                <span>
-                  <b>{tr(kinds[k][0])}</b>
-                  <small>{kinds[k][1]}</small>
-                </span>
-                <small>{myRows.filter((r) => r.kind === k).length}</small>
-              </button>
-            ))}
+            {kindKeys.map((k) => {
+              const Icon = modeIcons[k]
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={kind === k}
+                  disabled={busy}
+                  onClick={() => changeKind(k)}
+                >
+                  <Icon size={17} aria-hidden />
+                  <span>
+                    <b>{tr(kinds[k][0])}</b>
+                    <small>{kinds[k][1]}</small>
+                  </span>
+                  <small>{methodCounts.get(k) ?? 0}</small>
+                </button>
+              )
+            })}
           </aside>
           <form
             ref={form}
             className="panel ta-form"
+            aria-busy={busy}
             noValidate
             onSubmit={(e) => {
               e.preventDefault()
               save()
             }}
             onKeyDown={(e) => {
-              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+              if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
                 e.preventDefault()
-                save(!!next)
+                if (!e.repeat) save(!!next)
+              } else if (e.target instanceof HTMLInputElement) {
+                // Finishing an inline score must not submit all other edits.
+                e.preventDefault()
               }
             }}
           >
             <div className="ta-row ta-between">
               <h2>
                 {tr(name)}{' '}
-                <small>
+                <small key={method} className="ta-method">
                   {method}
                   {previous ? ' · v' + previous.revision : ''}
                 </small>
@@ -666,7 +713,10 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
                   {tr(error)}
                 </div>
               )}
-              <small>{tr(dirty ? '未保存' : '当前标注')} · Ctrl / ⌘ + Enter</small>
+              <small className="ta-status" data-state={dirty ? 'dirty' : previous ? 'saved' : 'new'}>
+                <span aria-live="polite">{tr(dirty ? '未保存' : previous ? '标注已保存' : '当前标注')}</span>
+                <kbd>Ctrl / ⌘ + Enter</kbd>
+              </small>
               {next && (
                 <button
                   className="btn"
@@ -679,7 +729,7 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
                 </button>
               )}
               <button type="submit" className="btn primary" disabled={busy || missing || trajectoryStale}>
-                <Check size={15} />
+                {busy && !sampling ? <LoaderCircle className="spin" size={15} /> : <Check size={15} />}
                 {tr(previous ? '保存修订' : '保存标注')}
               </button>
             </div>

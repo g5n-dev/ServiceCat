@@ -1,0 +1,139 @@
+.op-tests .op-summary {
+  background: linear-gradient(112deg, color-mix(in srgb, var(--tint) 56%, var(--panel)), var(--panel) 75%);
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.op-tests .op-summary > div:first-child > svg {
+  color: var(--accent);
+}
+.op-tests .op-summary .op-strip {
+  background: var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+  min-height: 7px;
+  gap: min(3px, 0.55cqw);
+}
+.op-tests .op-strip i {
+  border-radius: 1px;
+}
+.op-tests .op-strip .idle {
+  background: color-mix(in srgb, var(--muted) 27%, var(--line));
+}
+.op-tests .op-tabs {
+  gap: 3px;
+  border-radius: 10px;
+  background: var(--soft);
+  padding: 3px;
+  max-width: 100%;
+}
+.op-tests .op-tabs button {
+  border: 0;
+  height: 31px;
+  padding-inline: 10px;
+  border-radius: 7px;
+}
+.op-tests .op-tabs button[aria-pressed='true'] {
+  background: var(--panel);
+  color: var(--accent);
+  box-shadow:
+    0 1px 3px #132e4612,
+    inset 0 0 0 1px var(--line);
+}
+.op-tests .op-tabs small {
+  font: 500 11px var(--mono);
+}
+.op-tests .op-tabs [aria-pressed='true'] small {
+  color: inherit;
+}
+.op-tests .op-example:not(.op-labels):focus-within {
+  box-shadow: inset 3px 0 var(--accent);
+  background: var(--tint);
+}
+.op-tests .op-example[data-outcome='fail'] > code:nth-child(3) {
+  color: var(--red);
+}
+.op-tests .op-example .icon-btn:last-child:hover {
+  color: var(--red);
+}
+.op-tests .op-example .tag {
+  padding-block: 4px;
+  gap: 5px;
+}
+.op-tests .op-example .tag::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.op-tests .op-example[data-outcome='idle'] .tag::before {
+  width: 8px;
+  height: 8px;
+  border: 1px dashed currentColor;
+  background: transparent;
+}
+.eval-editor fieldset {
+  display: grid;
+  gap: 18px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.eval-editor .op-trial {
+  --trial-color: var(--red);
+  border: 1px solid color-mix(in srgb, var(--trial-color) 25%, var(--line));
+  background: color-mix(in srgb, var(--trial-color) 5%, var(--panel));
+}
+.eval-editor .op-trial[data-passed='true'] {
+  --trial-color: var(--accent);
+}
+.eval-editor .op-trial .between {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@container (max-width:660px) {
+  .op-tests .op-example .tag::before {
+    display: none;
+  }
+  .op-tests .op-tabs button {
+    padding-inline: 7px;
+  }
+}
+@container (max-width:470px) {
+  .op-tests .op-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .op-tests .op-tabs button {
+    justify-content: space-between;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .op-tests .op-summary .op-strip {
+    transform-origin: left;
+    animation: eval-results var(--motion-enter) var(--ease-out);
+  }
+  .op-tests .op-example {
+    transition:
+      background-color var(--motion-fast),
+      box-shadow var(--motion-fast);
+  }
+  .eval-editor .op-trial {
+    animation: eval-preview var(--motion-enter) var(--ease-out);
+  }
+}
+@keyframes eval-results {
+  from {
+    scale: 0.92 1;
+    opacity: 0.48;
+  }
+}
+@keyframes eval-preview {
+  from {
+    translate: 0 4px;
+    opacity: 0.55;
+  }
+}

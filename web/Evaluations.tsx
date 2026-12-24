@@ -3,7 +3,7 @@ import { routeResult, validSequence } from '../routing'
 import { IntentSequence } from './IntentSequence'
 import { SandboxEvaluationDialog } from './SandboxEvaluation'
 import { useT } from './i18n'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -19,6 +19,31 @@ import {
 import type { Evaluation, Intent, State } from '../shared'
 import { api, navigateHash, Empty, failed, format, Modal, toast, type PageProps } from './ui'
 import { SearchBox, Tabs, includes } from './OperationControls'
+import './evaluations.css'
+
+// Keep case browsing on the non-destructive controls only.
+function browseCases(event: KeyboardEvent<HTMLDivElement>) {
+  const { key, target } = event
+  if (
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.nativeEvent.isComposing ||
+    event.nativeEvent.keyCode === 229 ||
+    !(target instanceof HTMLButtonElement) ||
+    !target.classList.contains('op-stack')
+  )
+    return
+  const row = target.closest('.op-example')
+  const sibling =
+    key === 'ArrowDown' ? row?.nextElementSibling : key === 'ArrowUp' ? row?.previousElementSibling : null
+  const next = sibling?.querySelector<HTMLButtonElement>('button.op-stack')
+  if (next) {
+    event.preventDefault()
+    next.focus()
+  }
+}
 
 function useSubTab({ sub, onSub }: PageProps, allowed: string[]) {
   const current = sub && allowed.includes(sub) ? sub : 'all'
@@ -130,7 +155,7 @@ export default function Evaluations(props: PageProps) {
           </button>
         </div>
       </div>
-      <section className="panel op-main op-tests">
+      <section className="panel op-main op-tests" aria-busy={running}>
         <div className="op-summary">
           <div>
             <FlaskConical size={18} />
@@ -143,10 +168,16 @@ export default function Evaluations(props: PageProps) {
               <span className="muted">{tr('已测通过率')}</span>
             </div>
           )}
-          <div className="op-strip">
-            {all.map((e) => (
-              <i key={e.id} title={e.text} className={mark(e)} />
-            ))}
+          <div key={last} className="op-strip" aria-hidden="true">
+            {all.length <= 64 ? (
+              all.map((e) => <i key={e.id} title={e.text} className={mark(e)} />)
+            ) : (
+              <>
+                {!!pass && <i className="pass" style={{ flex: pass }} />}
+                {tested > pass && <i className="fail" style={{ flex: tested - pass }} />}
+                {all.length > tested && <i className="idle" style={{ flex: all.length - tested }} />}
+              </>
+            )}
           </div>
           <div className="op-totals">
             <span>
@@ -175,7 +206,7 @@ export default function Evaluations(props: PageProps) {
             ))}
           </select>
         </div>
-        <div className="op-rows">
+        <div className="op-rows" onKeyDown={browseCases}>
           <div className="op-grid op-example op-labels">
             <span>{tr('用户输入')}</span>
             <span>{tr('预期意图')}</span>
@@ -184,8 +215,8 @@ export default function Evaluations(props: PageProps) {
             <span>{tr('操作')}</span>
           </div>
           {rows.map((e) => (
-            <div key={e.id} className="op-grid op-example">
-              <button className="op-stack" onClick={() => show(e)}>
+            <div key={e.id} className="op-grid op-example" data-outcome={mark(e)}>
+              <button className="op-stack" aria-keyshortcuts="ArrowUp ArrowDown" onClick={() => show(e)}>
                 <strong className="ellipsis" title={e.text}>
                   {e.text}
                 </strong>
@@ -296,71 +327,94 @@ function EvaluationForm({ item, state, close }: { item: Evaluation; state: State
   const tr = useT()
   const [draft, update] = useState({ ...item })
   const [result, set] = useState<{ intent: Intent; intents: Intent[]; steps: string[] }>()
-  const [busy, lock] = useState(false)
+  const [busy, lock] = useState<'preview' | 'save'>()
+  const revision = useRef(0)
+  const disabled = !!busy || !draft.text.trim() || !draft.agentId || !validSequence(draft.expected)
   const [error, setError] = useState('')
   const exists = state.evaluations.some((e) => e.id === draft.id)
   function patch(data: Partial<Evaluation>) {
+    revision.current++
     update({ ...draft, ...data })
     set(undefined)
     setError('')
   }
   async function submit(preview = false) {
-    lock(true)
+    if (disabled) return
+    const version = revision.current
+    lock(preview ? 'preview' : 'save')
     setError('')
     try {
       const { id, text, expected, agentId } = draft
-      if (preview) set(await api('/preview', { text: text.trim(), agentId }))
-      else {
+      if (preview) {
+        const response = await api<NonNullable<typeof result>>('/preview', { text: text.trim(), agentId })
+        if (version === revision.current) set(response)
+      } else {
         await api('/evaluations', { id, text: text.trim(), expected, agentId })
         toast(tr('用例已保存，请运行全部测试更新回归结果'))
         close()
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : tr('保存失败'))
+      if (version === revision.current) setError(err instanceof Error ? err.message : tr('保存失败'))
     } finally {
-      lock(false)
+      lock(undefined)
     }
   }
   const { passed, actual } = routeResult(result?.intents ?? [], draft.expected)
   return (
     <Modal title={exists ? tr('编辑测试用例') : tr('新增测试用例')} onClose={() => !busy && close()}>
       <form
-        className="form"
+        className="form eval-editor"
+        aria-busy={!!busy}
+        onKeyDown={(event) => {
+          if (
+            event.key !== 'Enter' ||
+            !(event.ctrlKey || event.metaKey) ||
+            event.altKey ||
+            event.shiftKey ||
+            event.nativeEvent.isComposing ||
+            event.nativeEvent.keyCode === 229
+          )
+            return
+          event.preventDefault()
+          if (!event.repeat) void submit(true)
+        }}
         onSubmit={(e) => {
           e.preventDefault()
           void submit()
         }}
       >
-        <label className="field">
-          {tr('智能体')}
-          <select required value={draft.agentId} onChange={(e) => patch({ agentId: e.target.value })}>
-            <option value="">{tr('选择智能体')}</option>
-            {state.agents.map((a) => (
-              <option key={a.id} disabled={!a.enabled} value={a.id}>
-                {a.name}
-                {!a.enabled && tr('（未启用）')}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          {tr('用户输入')}
-          <textarea
-            data-initial-focus
-            rows={3}
-            value={draft.text}
-            required
-            placeholder={tr('例如，帮我查一下昨天的订单')}
-            onChange={(e) => patch({ text: e.target.value })}
+        <fieldset disabled={busy === 'save'}>
+          <label className="field">
+            {tr('智能体')}
+            <select required value={draft.agentId} onChange={(e) => patch({ agentId: e.target.value })}>
+              <option value="">{tr('选择智能体')}</option>
+              {state.agents.map((a) => (
+                <option key={a.id} disabled={!a.enabled} value={a.id}>
+                  {a.name}
+                  {!a.enabled && tr('（未启用）')}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            {tr('用户输入')}
+            <textarea
+              data-initial-focus
+              rows={3}
+              value={draft.text}
+              required
+              placeholder={tr('例如，帮我查一下昨天的订单')}
+              onChange={(e) => patch({ text: e.target.value })}
+            />
+          </label>
+          <IntentSequence
+            value={draft.expected}
+            rules={state.rules}
+            change={(expected) => patch({ expected })}
           />
-        </label>
-        <IntentSequence
-          value={draft.expected}
-          rules={state.rules}
-          change={(expected) => patch({ expected })}
-        />
+        </fieldset>
         {result && (
-          <div className="op-trial" aria-live="polite">
+          <div className="op-trial" data-passed={passed} aria-live="polite">
             <div className="between">
               <code>{actual}</code>
               <span className={'tag ' + (passed ? 'green' : 'red')}>
@@ -379,17 +433,16 @@ function EvaluationForm({ item, state, close }: { item: Evaluation; state: State
           <button
             type="button"
             className="btn"
-            disabled={busy || !draft.text.trim() || !draft.agentId || !validSequence(draft.expected)}
+            disabled={disabled}
+            aria-keyshortcuts="Control+Enter Meta+Enter"
+            title={tr('试跑') + ' · Ctrl / ⌘ + Enter'}
             onClick={() => submit(true)}
           >
-            <Play size={15} />
+            {busy === 'preview' ? <LoaderCircle className="spin" size={15} /> : <Play size={15} />}
             {tr('试跑')}
           </button>
-          <button
-            type="submit"
-            className="btn primary"
-            disabled={busy || !draft.text.trim() || !draft.agentId || !validSequence(draft.expected)}
-          >
+          <button type="submit" className="btn primary" disabled={disabled}>
+            {busy === 'save' && <LoaderCircle className="spin" size={15} />}
             {tr('保存用例')}
           </button>
         </div>
