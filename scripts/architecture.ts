@@ -100,9 +100,34 @@ export function sources(root: string) {
   )
 }
 
-// Media primitives are reusable without loading transports, providers or persistence.
-// Keep contracts type-only, including the negotiated reply type used by playback.
+// Limit runtime edges at domain boundaries. Contracts can still be imported as types.
 const runtimeImports = new Map([
+  // Task evidence and branch comparison read the same in-memory turn data.
+  ['turns.ts', []],
+  ['turnSignals.ts', ['turns.ts']],
+  ['sessionComparison.ts', ['turns.ts']],
+  ['trainingTask.ts', ['turnSignals.ts']],
+  ['trainingTts.ts', ['zod']],
+  ['training.ts', ['zod', 'trainingTts.ts']],
+  // The sampler receives a generator and store from its caller. Model usage
+  // helpers must stay independent of providers, and saving labels must never sample.
+  ['models.ts', []],
+  ['server/trainingSampling.ts', ['node:crypto', 'zod', 'models.ts']],
+  [
+    'server/training.ts',
+    [
+      'node:crypto',
+      'node:fs',
+      'node:path',
+      'node:sqlite',
+      'node:util',
+      'express',
+      'zod',
+      'training.ts',
+      'turns.ts',
+      'trainingTask.ts',
+    ],
+  ],
   ['server/knowledgeIndex.ts', ['server/knowledgeCopies.ts', 'server/knowledgeQuery.ts']],
   [
     'server/knowledgeLibrary.ts',

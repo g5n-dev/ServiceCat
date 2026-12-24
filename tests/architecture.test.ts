@@ -95,3 +95,72 @@ test('知识、轮次状态和增量流的核心模块不能绕过适配器直�
   assert.equal(result.violations.length, 9)
   assert.ok(result.violations.every((v) => v.includes('unexpected runtime dependency')))
 })
+
+test('任务判定与分支对比可共享轮次，采样可使用注入的接口类型和模型用量函数', async () => {
+  const result = await audit(
+    new Map([
+      ['turns.ts', ''],
+      ['turnSignals.ts', "import {turnStatus, type Turn} from './turns.ts'"],
+      ['sessionComparison.ts', "import {buildTurns} from './turns'"],
+      ['trainingTts.ts', "import {z} from 'zod'"],
+      ['training.ts', "import {z} from 'zod'; import {ttsLabelSchema} from './trainingTts'"],
+      [
+        'trainingTask.ts',
+        "import type {TrainingInput} from './training'; import {downlink} from './turnSignals'",
+      ],
+      ['models.ts', ''],
+      ['server/store.ts', ''],
+      [
+        'server/trainingSampling.ts',
+        `import {generationFields, type Generate} from '../models'
+         import {type openStore} from './store'
+         import type {Request} from 'express'
+         import 'node:crypto'
+         import 'zod'`,
+      ],
+      [
+        'server/training.ts',
+        `import 'node:sqlite'
+         import 'express'
+         import {trainingExport} from '../training'
+         import {taskEvidence} from '../trainingTask'`,
+      ],
+    ]),
+  )
+  assert.deepEqual(result.violations, [])
+  assert.deepEqual(result.staticCycles, [])
+})
+
+test('轮次、分支和训练判定不加载模型服务、存储或通信通道，TTS 标签不加载播放器', async () => {
+  const forbidden = new Map([
+    ['turns.ts', "import 'better-sqlite3'"],
+    ['turnSignals.ts', "import 'mqtt'"],
+    ['sessionComparison.ts', "import('./models')"],
+    ['trainingTask.ts', "export {generationFields} from './models'"],
+    ['trainingTts.ts', "import 'howler'"],
+    ['training.ts', "import './models.ts'"],
+    ['models.ts', "import 'openai'"],
+  ])
+  const { violations } = await audit(forbidden)
+  assert.deepEqual(
+    violations.map((v) => v.split(':')[0]),
+    [...forbidden.keys()],
+  )
+  assert.ok(violations.every((v) => v.includes('unexpected runtime dependency')))
+})
+
+test('训练建议与标注存储分离，采样不能自行加载数据库、网关或实时连接', async () => {
+  const result = await audit(
+    new Map([
+      ['server/gateway.ts', ''],
+      ['server/store.ts', ''],
+      ['server/training.ts', "import 'node:sqlite'; import './trainingSampling'"],
+      [
+        'server/trainingSampling.ts',
+        "import './store'; import 'node:sqlite'; import('./gateway'); import 'ws'; export * from './training'",
+      ],
+    ]),
+  )
+  assert.equal(result.violations.length, 6)
+  assert.ok(result.violations.every((v) => v.includes('unexpected runtime dependency')))
+})
