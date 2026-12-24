@@ -13,7 +13,9 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { version } from './seed.ts'
 import { isDeepStrictEqual } from 'node:util'
-import { isWrite, planPreview, planTurn } from './intent.ts'
+import { needsApproval } from '../capabilityRules.ts'
+import { validateSql, sqlSources } from './sql.ts'
+import { planPreview, planTurn } from './intent.ts'
 import { evaluateSandbox, mockResult, sandboxSchema } from './sandbox.ts'
 import { resolveCapability } from './connections.ts'
 import { saveConnection, deleteConnection, discoveryConnection } from './connectionConfig.ts'
@@ -96,7 +98,15 @@ const schemas = {
     description: text,
     risk,
     connectionId: id.optional(),
-    kind: z.enum(['builtin', 'http', 'mcp', 'a2a']),
+    kind: z.enum(['builtin', 'http', 'mcp', 'a2a', 'sql']),
+    source: z.string().trim().max(64).optional(),
+    query: z.string().trim().max(4096).optional(),
+    replyPath: z
+      .string()
+      .trim()
+      .max(256)
+      .regex(/^[\w-]+(?:\.[\w-]+)*$/)
+      .optional(),
     a2aVersion: z.enum(['1.0', '0.3']).optional(),
     url: z.string().max(4096).optional(),
     method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).optional(),
@@ -108,6 +118,7 @@ const schemas = {
     idempotent: z.boolean().optional(),
   }),
   rules: z.object({
+    prefetch: z.boolean().optional(),
     id,
     name,
     enabled: z.boolean(),
@@ -182,6 +193,18 @@ function secretFor(saved: Capability | undefined, url: string, secret?: string) 
   if (saved?.secret) check(saved.url === url, '变更接口地址需要重新输入凭证')
 }
 function external(item: Capability) {
+  if (item.schema?.trim()) JSON.parse(item.schema)
+  if (item.body?.trim()) {
+    const body = JSON.parse(item.body)
+    if (item.kind === 'sql')
+      check(body && typeof body === 'object' && !Array.isArray(body), '请求参数必须为 JSON 对象')
+    if (item.kind === 'a2a')
+      check(typeof body?.text === 'string' && body.text.trim(), 'A2A 消息必须包含非空 text 字段')
+  }
+  if (item.kind === 'sql') {
+    validateSql(item)
+    return ''
+  }
   check(item.url, '请填写服务地址')
   const u = new URL(item.url)
   check(
@@ -195,12 +218,6 @@ function external(item: Capability) {
   if (item.kind === 'http') check(item.method, '请选择请求方法')
   if (item.kind === 'mcp') check(item.tool?.trim(), '请填写工具名')
 
-  if (item.schema?.trim()) JSON.parse(item.schema)
-  if (item.body?.trim()) {
-    const body = JSON.parse(item.body)
-    if (item.kind === 'a2a')
-      check(typeof body?.text === 'string' && body.text.trim(), 'A2A 消息必须包含非空 text 字段')
-  }
   return item.url
 }
 const trial = z
@@ -236,6 +253,9 @@ export function configuration(
       emit('config.' + type, '', { operator: actor.getStore(), key })
     })
   }
+  router.get('/sql/sources', (_req, res) => {
+    res.json({ sources: sqlSources(store.sqlDir) })
+  })
   router.post('/connections', (req, res) => {
     const { connections, id } = saveConnection(state, req.body, gateway.encrypt)
     commit('connections.saved', { connections }, id)
@@ -312,6 +332,9 @@ export function configuration(
           )
           check(!item.connectionId, '内置能力不能绑定连接器')
           item.secret = undefined
+        } else if (item.kind === 'sql') {
+          external(item)
+          item.secret = undefined
         } else if (item.connectionId) {
           check(!item.secret, '请使用连接器设置的地址与凭据')
           external(resolveCapability(state, item))
@@ -329,6 +352,15 @@ export function configuration(
         const issue = flowError(item)
         if (issue) throw new Error(issue)
       }
+      // Older editors omit prefetch. Keep an explicit opt-out until an editor enables it.
+      if (
+        'keywords' in item &&
+        item.prefetch === undefined &&
+        current &&
+        'keywords' in current &&
+        current.prefetch === false
+      )
+        item.prefetch = false
       if ('keywords' in item)
         check(!state.rules.some((r) => r.id !== item.id && r.type === item.type), '意图标识重复')
       const list = [...state[key]]
@@ -502,31 +534,28 @@ export function configuration(
       res.json({ result, sandbox: true, elapsedMs: Math.round(performance.now() - start) })
       return
     }
-    check(
-      confirm ||
-        (cap.kind === 'http' &&
-          cap.method === 'GET' &&
-          cap.risk === 'low' &&
-          !isWrite(cap.id) &&
-          state.policy.approval !== 'all'),
-      '请先确认本次真实调用',
-    )
+    check(confirm || (!needsApproval(cap) && state.policy.approval !== 'all'), '请先确认本次真实调用')
     const url = external(cap)
-    if (!connection && !draft.clearSecret) secretFor(saved, url, draft.secret)
-    const token = connection
-      ? connection.secret
-        ? gateway.decrypt(connection.secret)
-        : ''
-      : draft.clearSecret
+    if (cap.kind !== 'sql' && !connection && !draft.clearSecret) secretFor(saved, url, draft.secret)
+    const token =
+      cap.kind === 'sql'
         ? ''
-        : draft.secret?.trim() || (saved?.secret ? gateway.decrypt(saved.secret) : '')
+        : connection
+          ? connection.secret
+            ? gateway.decrypt(connection.secret)
+            : ''
+          : draft.clearSecret
+            ? ''
+            : draft.secret?.trim() || (saved?.secret ? gateway.decrypt(saved.secret) : '')
     const controller = new AbortController()
     const abort = () => controller.abort()
     res.on('close', abort)
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(cap.timeoutMs)])
     const start = performance.now()
     try {
-      const result = await callTool(cap, input, randomUUID(), token, signal, connection)
+      const result = await callTool(cap, input, randomUUID(), token, signal, connection, {
+        sqlDir: store.sqlDir,
+      })
       check(result !== undefined, '外部接口没有返回结果')
       res.json({ result, elapsedMs: Math.round(performance.now() - start) })
     } catch (error) {

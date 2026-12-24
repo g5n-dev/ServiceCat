@@ -670,6 +670,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
   const timer = setInterval(trim, 3600000).unref()
   return {
     state,
+    sqlDir: join(dir, 'sql'),
     tokenUsage: meter.tokens,
     save,
     commitTask,

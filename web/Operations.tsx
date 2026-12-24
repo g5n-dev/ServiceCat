@@ -1,3 +1,4 @@
+import { isReadTransport } from '../capabilityRules.ts'
 import { ApprovalDag } from './ApprovalDag'
 import { ExplorationCard, ExplorationSettings, explorationKey } from './Exploration'
 import { SessionApm } from './SessionApm'
@@ -511,7 +512,7 @@ function TaskDetail({
   if (t.status === 'failed' && t.safe) permitted.push('retry')
   if (
     ['queued', 'waiting_approval', 'paused'].includes(t.status) ||
-    (t.status === 'running' && (cap?.kind === 'builtin' || (cap?.kind === 'http' && cap.method === 'GET')))
+    (t.status === 'running' && (cap?.kind === 'builtin' || (cap && isReadTransport(cap))))
   )
     permitted.push('cancel')
   if ((user && user.role !== 'admin') || t.receipt) permitted.length = 0
@@ -634,7 +635,9 @@ function TaskDetail({
               ? 'MCP'
               : cap?.kind === 'a2a'
                 ? 'A2A ' + (cap.a2aVersion || '1.0')
-                : cap?.method || tr('外部接口')}
+                : cap?.kind === 'sql'
+                  ? tr('SQL 查询')
+                  : cap?.method || tr('外部接口')}
         </dd>
         <dt>{tr('创建时间')}</dt>
         <dd>{format(t.createdAt)}</dd>
@@ -733,6 +736,16 @@ function TaskDetail({
                 <>
                   <dt>{tr('连接器')}</dt>
                   <dd>{connection.name}</dd>
+                </>
+              )}
+              {cap?.kind === 'sql' && cap.source && (
+                <>
+                  <dt>{tr('SQL 数据源别名')}</dt>
+                  <dd>{cap.source}</dd>
+                  <dt>{tr('只读查询')}</dt>
+                  <dd>
+                    <code>{cap.query}</code>
+                  </dd>
                 </>
               )}
               {(connection || cap?.url) && (

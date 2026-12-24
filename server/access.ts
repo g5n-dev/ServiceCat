@@ -197,8 +197,9 @@ export function project(state: State, user: User, changes?: Changes, streamRoot?
     }
   }
   const admin = user.role === 'admin'
-  const capabilities = state.capabilities.map(({ secret, url, body, schema, ...item }) =>
-    admin ? { ...item, url, body, schema, hasSecret: !!secret } : item,
+  const capabilities = state.capabilities.map(
+    ({ secret, url, body, schema, query, source, replyPath, ...item }) =>
+      admin ? { ...item, url, body, schema, query, source, replyPath, hasSecret: !!secret } : item,
   )
   const models = state.models.map((m) => (admin ? m : { ...m, baseUrl: '', hasKey: false }))
   return {

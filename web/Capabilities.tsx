@@ -10,6 +10,7 @@ import {
   CloudDownload,
   CodeXml,
   Cpu,
+  Database,
   FileJson,
   FlaskConical,
   Import,
@@ -37,17 +38,21 @@ import { importOperations, type ImportedOperation } from './openapi'
 import { ConnectorTest } from './ConnectorTest'
 import { ConnectionForm, Connections } from './Connections'
 import { EntrySettings } from './EntrySettings'
+import { lookupQuery, sqlExample } from '../sqlLookup.ts'
+import { SqlFields } from './SqlFields'
 import './connector.css'
 
 const kinds = {
   builtin: { icon: Braces, title: '内置' },
   http: { icon: CodeXml, title: 'HTTP' },
+  sql: { icon: Database, title: 'SQL' },
   mcp: { icon: Plug, title: 'MCP' },
   a2a: { icon: Bot, title: 'A2A' },
 }
 type Protocol = Exclude<Capability['kind'], 'builtin'>
 const methods = [
   { kind: 'http', title: 'HTTP 接入', hint: '业务接口与 Webhook', Icon: CodeXml },
+  { kind: 'sql', title: 'SQL 接入', hint: '只读查询与命名参数', Icon: Database },
   { kind: 'mcp', title: 'MCP 接入', hint: '发现并注册工具', Icon: Plug },
   { kind: 'a2a', title: 'A2A 接入', hint: '通过 Agent Card 发现智能体', Icon: Bot },
   { kind: 'models', title: 'OpenAI 兼容', hint: '连接模型服务', Icon: Cpu },
@@ -62,9 +67,10 @@ const blank = (kind: Protocol = 'http'): Capability => ({
   a2aVersion: kind === 'a2a' ? '1.0' : undefined,
   url: '',
   enabled: true,
-  risk: kind === 'http' ? 'low' : 'medium',
+  risk: kind === 'http' || kind === 'sql' ? 'low' : 'medium',
+  query: kind === 'sql' ? sqlExample : undefined,
   timeoutMs: 10000,
-  body: kind === 'a2a' ? defaultMessage : '{}',
+  body: kind === 'a2a' ? defaultMessage : kind === 'sql' ? '' : '{}',
   schema: '',
   idempotent: false,
 })
@@ -128,7 +134,9 @@ export function Capabilities({
             </button>
             <button
               className="btn primary"
-              onClick={() => setEditing(blank(tab === 'mcp' || tab === 'a2a' ? tab : 'http'))}
+              onClick={() =>
+                setEditing(blank(tab === 'sql' || tab === 'mcp' || tab === 'a2a' ? tab : 'http'))
+              }
             >
               <CirclePlus size={16} />
               {tr('注册能力')}
@@ -523,6 +531,7 @@ function CapabilityEditor({
   const busy = saving.busy || discovery.busy
   const update = (data: Partial<Capability>) => setDraft({ ...draft, ...data })
   const builtin = draft.kind === 'builtin'
+  const sql = draft.kind === 'sql'
   const mcp = draft.kind === 'mcp'
   const a2a = draft.kind === 'a2a'
   const [exists] = useState(() => state.capabilities.some((c) => c.id === original.id))
@@ -564,7 +573,13 @@ function CapabilityEditor({
     if (!testing && !draft.name.trim()) throw Error('请填写能力名称')
     if (builtin) return
     if (unavailable) throw Error('请选择已启用的连接器')
-    serviceURL(endpoint)
+    if (sql) {
+      if (!draft.source || !/^[A-Za-z][\w-]{0,63}$/.test(draft.source))
+        throw Error('请填写有效的 SQL 数据源别名')
+      lookupQuery(draft.query)
+    } else serviceURL(endpoint)
+    if (draft.replyPath && !/^[\w-]+(?:\.[\w-]+)*$/.test(draft.replyPath))
+      throw Error('请用点号分隔回复字段，例如 data.status')
     if (bound && draft.kind === 'http') {
       const path = draft.url || ''
       if (
@@ -605,7 +620,7 @@ function CapabilityEditor({
     check(testing)
     const item = {
       ...draft,
-      name: draft.name.trim() || serviceURL(endpoint).hostname.slice(0, 100),
+      name: draft.name.trim() || (sql ? draft.source! : serviceURL(endpoint).hostname.slice(0, 100)),
       url: bound && (mcp || a2a) ? '' : draft.url,
       secret: bound ? undefined : draft.secret?.trim() || undefined,
       clearSecret: !bound && clearSecret,
@@ -674,7 +689,7 @@ function CapabilityEditor({
       >
         {!exists && (
           <div className="st-tabs">
-            {(['http', 'mcp', 'a2a'] as const).map((kind) => {
+            {(['http', 'sql', 'mcp', 'a2a'] as const).map((kind) => {
               const Icon = kinds[kind].icon
               return (
                 <button
@@ -732,7 +747,8 @@ function CapabilityEditor({
             onChange={(e) => update({ description: e.target.value })}
           />
         </label>
-        {!builtin && (
+        {sql && <SqlFields draft={draft} update={update} />}
+        {!builtin && !sql && (
           <>
             <div className="connector-binding">
               <label className="field">
@@ -975,16 +991,35 @@ function CapabilityEditor({
                 )}
               </>
             )}
-            <details className="st-template" open={!!draft.schema || (!exists && !mcp)}>
+          </>
+        )}
+        {!builtin && (
+          <>
+            {(sql || draft.kind === 'http') && (
+              <label className="field">
+                {tr('回复字段（可选）')}
+                <input
+                  className="mono"
+                  value={draft.replyPath ?? ''}
+                  maxLength={256}
+                  placeholder={sql ? 'rows.0.status' : 'data.status'}
+                  onChange={(e) => update({ replyPath: e.target.value || undefined })}
+                />
+                <small className="st-muted">{tr('用点号选择返回值中的文本或数字。留空沿用默认回复。')}</small>
+              </label>
+            )}
+            <details className="st-template" open={!!draft.schema || (!exists && !mcp && !sql)}>
               <summary>{tr('参数模板与校验')}</summary>
               <label className="field">
-                {mcp
-                  ? tr('工具参数')
-                  : a2a
-                    ? tr('消息模板')
-                    : draft.method === 'GET'
-                      ? tr('查询参数')
-                      : tr('请求体')}
+                {sql
+                  ? tr('绑定参数')
+                  : mcp
+                    ? tr('工具参数')
+                    : a2a
+                      ? tr('消息模板')
+                      : draft.method === 'GET'
+                        ? tr('查询参数')
+                        : tr('请求体')}
                 （JSON）
                 <textarea
                   className="mono"
@@ -995,7 +1030,9 @@ function CapabilityEditor({
                 />
                 <small className="st-muted">
                   {tr('可用变量')} {'{{text}}、{{orderId}}、{{address}}、{{intent}}'}
-                  {a2a ? (
+                  {sql ? (
+                    tr('。留空按同名参数绑定。')
+                  ) : a2a ? (
                     <>
                       <br />
                       {tr('仅发送 text 字段。模板留空时使用客户原话。')}
@@ -1052,7 +1089,7 @@ function CapabilityEditor({
           <Toggle checked={draft.enabled} onChange={(enabled) => update({ enabled })}>
             {tr('启用能力')}
           </Toggle>
-          {!builtin && (
+          {!builtin && !sql && (
             <Toggle checked={!!draft.idempotent} onChange={(idempotent) => update({ idempotent })}>
               {tr('接口支持幂等')}
             </Toggle>
@@ -1092,7 +1129,7 @@ function CapabilityEditor({
           </button>
         </footer>
       </form>
-      {connectorForm && draft.kind !== 'builtin' && (
+      {connectorForm && draft.kind !== 'builtin' && draft.kind !== 'sql' && (
         <ConnectionForm
           original={connectorForm === 'new' ? undefined : connectorForm}
           protocol={draft.kind}
@@ -1113,6 +1150,10 @@ function CapabilityEditor({
           capability={test}
           connection={connection}
           confirmAll={state.policy.approval === 'all'}
+          onReplyPath={(replyPath) => {
+            update({ replyPath })
+            setTest(undefined)
+          }}
           onClose={() => setTest(undefined)}
         />
       )}

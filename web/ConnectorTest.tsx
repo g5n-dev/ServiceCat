@@ -1,3 +1,5 @@
+import { needsApproval } from '../capabilityRules.ts'
+import { lookupQuery } from '../sqlLookup.ts'
 import { useRef, useState } from 'react'
 import { CheckCircle2, CircleAlert, LoaderCircle, Send } from 'lucide-react'
 import { SandboxPanel, parseSandbox, type SandboxDraft } from './Sandbox'
@@ -12,6 +14,27 @@ type Props = {
   connection?: Connection
   confirmAll: boolean
   onClose: () => void
+  onReplyPath: (path: string) => void
+}
+
+// Bound traversal on external responses. Show field names only and keep
+// complex objects out of the reply picker.
+function scalarPaths(raw: unknown) {
+  const paths: string[] = []
+  let budget = 250
+  function inspect(value: unknown, parent: string, depth: number) {
+    if (value === null || typeof value !== 'object' || depth > 8) return
+    for (const [key, child] of Object.entries(value)) {
+      if (--budget < 0 || paths.length >= 40) break
+      if (!/^[\w-]+$/.test(key)) continue
+      const path = parent ? parent + '.' + key : key
+      if (path.length > 256) continue
+      if (typeof child === 'number' || (typeof child === 'string' && child.trim())) paths.push(path)
+      else inspect(child, path, depth + 1)
+    }
+  }
+  inspect(raw, '', 0)
+  return paths
 }
 
 function sample(cap: Capability, tr: (s: string) => string) {
@@ -24,7 +47,11 @@ function sample(cap: Capability, tr: (s: string) => string) {
   const variables = new Set(
     Array.from(((cap.url || '') + ' ' + (cap.body || '')).matchAll(/\{\{\s*([\w.-]+)\s*\}\}/g), (m) => m[1]),
   )
-  if (!cap.body?.trim()) variables.add('text')
+  if (!cap.body?.trim()) {
+    if (cap.kind === 'sql') {
+      for (const key of lookupQuery(cap.query).params) variables.add(key)
+    } else variables.add('text')
+  }
   return JSON.stringify(
     Object.fromEntries([...variables].map((key) => [key, Object.hasOwn(values, key) ? values[key] : ''])),
     null,
@@ -32,7 +59,7 @@ function sample(cap: Capability, tr: (s: string) => string) {
   )
 }
 
-export function ConnectorTest({ capability: cap, connection, confirmAll, onClose }: Props) {
+export function ConnectorTest({ capability: cap, connection, confirmAll, onClose, onReplyPath }: Props) {
   const tr = useT()
   const [text, setText] = useState(() => sample(cap, tr))
   const [sandbox, setSandbox] = useState<SandboxDraft>()
@@ -43,14 +70,14 @@ export function ConnectorTest({ capability: cap, connection, confirmAll, onClose
   const { busy, run, alert, setError } = useMutation()
   const locked = useRef(false)
   const method =
-    cap.kind === 'http'
-      ? cap.method
-      : cap.kind === 'a2a'
-        ? 'A2A ' + (cap.a2aVersion || '1.0')
-        : 'MCP · ' + cap.tool
-  const mustCheck =
-    !sandbox &&
-    (serverCheck || confirmAll || cap.kind !== 'http' || cap.method !== 'GET' || cap.risk !== 'low')
+    cap.kind === 'sql'
+      ? 'SQL · ' + cap.source
+      : cap.kind === 'http'
+        ? cap.method
+        : cap.kind === 'a2a'
+          ? 'A2A ' + (cap.a2aVersion || '1.0')
+          : 'MCP · ' + cap.tool
+  const mustCheck = !sandbox && (serverCheck || confirmAll || needsApproval(cap))
   function send() {
     if (locked.current || busy || (mustCheck && !confirm)) return
     locked.current = true
@@ -92,6 +119,13 @@ export function ConnectorTest({ capability: cap, connection, confirmAll, onClose
       locked.current = false
     })
   }
+  const mapping = cap.replyPath
+    ? (response?.result as { raw?: unknown; mappingError?: unknown } | undefined)
+    : undefined
+  const paths =
+    response && (cap.kind === 'sql' || cap.kind === 'http')
+      ? scalarPaths(mapping ? mapping.raw : response.result)
+      : []
   const output = response ? (JSON.stringify(response.result, null, 2) ?? 'null') : ''
   return (
     <Modal title={tr('能力试调')} width={585} onClose={() => !locked.current && onClose()}>
@@ -105,7 +139,9 @@ export function ConnectorTest({ capability: cap, connection, confirmAll, onClose
                 (cap.url && !cap.url.startsWith('?')
                   ? connection.url.replace(/\/$/, '') + '/' + cap.url.replace(/^\//, '')
                   : connection.url + (cap.url ?? ''))
-              : cap.url}
+              : cap.kind === 'sql'
+                ? cap.query
+                : cap.url}
           </code>
         </div>
         <label className="field">
@@ -143,7 +179,11 @@ export function ConnectorTest({ capability: cap, connection, confirmAll, onClose
         {!sandbox && (
           <div className="connector-warning">
             <CircleAlert size={16} />
-            <p>{tr('这会使用当前配置向目标服务发送真实请求。请使用测试数据，避免重复操作。')}</p>
+            <p>
+              {cap.kind === 'sql'
+                ? tr('将对本租户的数据源执行只读查询。')
+                : tr('这会使用当前配置向目标服务发送真实请求。请使用测试数据，避免重复操作。')}
+            </p>
             {mustCheck && (
               <label>
                 <input
@@ -165,6 +205,22 @@ export function ConnectorTest({ capability: cap, connection, confirmAll, onClose
               {tr(response.sandbox ? '沙盒模拟成功' : '调用成功')}
               <small>{response.elapsedMs} ms</small>
             </h4>
+            {!!mapping?.mappingError && <p className="connector-caution">{tr('未找到可用的回复字段')}</p>}
+            {paths.length > 0 && (
+              <label className="field">
+                {tr('选为回复并返回草稿')}
+                <select className="mono" defaultValue="" onChange={(e) => onReplyPath(e.target.value)}>
+                  <option disabled value="">
+                    {tr('选择返回字段')}
+                  </option>
+                  {paths.map((path) => (
+                    <option key={path} value={path}>
+                      {path}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <pre className="json mono">{cap.secret ? output.replaceAll(cap.secret, '••••••') : output}</pre>
           </section>
         )}

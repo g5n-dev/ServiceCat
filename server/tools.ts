@@ -1,3 +1,4 @@
+import { prepareSql, sqlLookup } from './sql.ts'
 import { Ajv, type ValidateFunction } from 'ajv'
 import addFormats from 'ajv-formats'
 import { overridesMethod } from '../capabilityRules.ts'
@@ -76,6 +77,10 @@ function parameters(cap: Capability, input: Values): Values {
 
 export function prepare(cap: Capability, input: Values) {
   const payload = parameters(cap, input)
+  if (cap.kind === 'sql') {
+    const lookup = prepareSql(cap, payload)
+    return { url: new URL('sqlite:' + cap.source), payload, lookup }
+  }
   const url = validateUrl(cap.url || '', input, !!cap.connectionId && cap.kind === 'http')
   if (cap.kind === 'a2a' && (typeof payload.text !== 'string' || !payload.text.trim()))
     throw new ToolError('A2A 消息必须包含非空 text 字段')
@@ -266,13 +271,25 @@ export async function callTool(
   token: string,
   signal: AbortSignal,
   connection?: Connection,
-  purpose?: 'evidence',
+  {
+    purpose,
+    prepared,
+    sqlDir,
+  }: {
+    purpose?: 'evidence'
+    prepared?: ReturnType<typeof prepare>
+    sqlDir?: string
+  } = {},
 ) {
   if (purpose === 'evidence' && (cap.kind !== 'http' || cap.method !== 'GET'))
     throw new ToolError('请选择可用的低风险只读 HTTP GET 能力')
   if (cap.connectionId !== undefined && cap.connectionId !== connection?.id)
     throw new ToolError('绑定的连接不可用')
-  const { url, payload } = prepare(cap, input)
+  const { url, payload, lookup } = prepared ?? prepare(cap, input)
+  if (cap.kind === 'sql') {
+    if (!lookup || connection || token) throw new ToolError('SQL 仅使用租户数据源，不能附带网络地址或凭据')
+    return mapReply(cap, await sqlLookup(sqlDir, cap, lookup, signal))
+  }
   if (purpose === 'evidence' && [...url.searchParams.keys()].some(overridesMethod))
     throw new ToolError('请选择可用的低风险只读 HTTP GET 能力')
   if (connection) checkTarget(connection, cap.kind, url)
@@ -305,11 +322,28 @@ export async function callTool(
   })
   const result = await read(response, secrets, undefined, purpose === 'evidence')
   if (purpose === 'evidence' && result == null) throw new ToolError('接口未返回有效的评测数据')
-  return httpResult(result, response.status)
+  const value = httpResult(result, response.status)
+  return purpose === 'evidence' ? value : mapReply(cap, value)
 }
 
 export function httpResult(result: unknown, status = 200) {
   const value = result as { success?: unknown; ok?: unknown; error?: unknown } | null
   if (value?.success === false || value?.ok === false || value?.error) throw new ToolError('接口返回业务失败')
   return result ?? { status }
+}
+
+// Keep the business result available for review. A missing reply field must
+// never retry a successful write or leak an unrelated customer-facing field.
+export function mapReply(cap: Capability, raw: unknown) {
+  if (!cap.replyPath || (cap.kind !== 'http' && cap.kind !== 'sql')) return raw
+  let value = raw
+  for (const part of cap.replyPath.split('.')) {
+    value =
+      value && typeof value === 'object' && Object.hasOwn(value, part) ? (value as Values)[part] : undefined
+  }
+  const message = typeof value === 'string' || typeof value === 'number' ? String(value) : undefined
+  if (message?.trim()) return { message, raw }
+  const rows = (raw as Values)?.rows
+  if (cap.kind === 'sql' && Array.isArray(rows) && !rows.length) return { message: '未查询到匹配记录。', raw }
+  return { raw, mappingError: '未找到可用的回复字段' }
 }

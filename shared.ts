@@ -59,7 +59,10 @@ export type Capability = {
   id: string
   name: string
   description: string
-  kind: 'builtin' | 'http' | 'mcp' | 'a2a'
+  kind: 'builtin' | 'http' | 'mcp' | 'a2a' | 'sql'
+  source?: string
+  query?: string
+  replyPath?: string
   a2aVersion?: '1.0' | '0.3'
   url?: string
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
