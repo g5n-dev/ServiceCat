@@ -192,6 +192,8 @@ export function TurnDetail(props: Props) {
         if (e.target === ref.current) dismiss()
       }}
       onKeyDown={(e) => {
+        // A child dialog in a portal owns its shortcuts while it is open.
+        if (e.target instanceof Element && e.target.closest('dialog') !== e.currentTarget) return
         if (e.nativeEvent.isComposing || e.repeat || e.altKey || e.shiftKey || busy || manual) return
         const trigger = (key: string) => {
           const btn = e.currentTarget.querySelector<HTMLButtonElement>(

@@ -25,6 +25,7 @@ export const eventLabels: Record<string, string> = {
   'session.pause': '会话暂停',
   'audio.configured': '语音配置生效',
   'audio.speech.started': '检测到语音',
+  'asr.clarification': '转写待确认',
   'asr.completed': '转写完成',
   'asr.preview': '预转写',
   'asr.failed': '转写失败',

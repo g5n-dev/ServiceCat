@@ -31,6 +31,7 @@ export type TurnCall = {
 }
 export type TurnCallHistory = { calls: TurnCall[]; dropped: number }
 export type Intent = {
+  disambiguation?: { reason: 'choice' | 'collision' | 'slots' | 'competing'; candidates: string[] }
   wasMissing?: true
   briefOrder?: boolean
   preloads?: TurnCallHistory

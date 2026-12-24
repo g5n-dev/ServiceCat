@@ -112,7 +112,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .op-tests .op-summary .op-strip {
+  .op-tests .op-summary .op-strip[data-results] {
     transform-origin: left;
     animation: eval-results var(--motion-enter) var(--ease-out);
   }

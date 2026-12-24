@@ -106,6 +106,7 @@ export function registerIntent(
       parentIntentId: intent.parentIntentId,
       resumesId: intent.resumesId,
       interruptedId: intent.interruptedId,
+      ...(intent.disambiguation && { disambiguation: intent.disambiguation }),
       confidence: intent.confidence,
       entities: intent.entities,
       revision: intent.revision,

@@ -174,6 +174,10 @@ try {
       2,
     ),
   )
+  for (const trial of after) {
+    assert.ok(Math.abs(trial.afterUserScroll - 100) < 2, trial.view + ' lost reading position')
+    assert.ok(trial.writes < frames / 2 && trial.reads < frames / 2, trial.view + ' excessive scroll work')
+  }
 } finally {
   await browser.close()
 }

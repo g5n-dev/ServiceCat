@@ -487,12 +487,12 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .ta-count b,
-  .ta-form .ta-method,
-  .ta-modes button[aria-pressed='true'] > svg,
+  .ta-modes:focus-within + .ta-form .ta-method,
+  .ta-modes button:focus[aria-pressed='true'] > svg,
   .ta-status[data-state='saved'] > span::before {
     animation: ta-select var(--motion-enter) var(--ease-spring);
   }
-  .ta-form .tf-fields,
+  .ta-modes:focus-within + .ta-form .tf-fields,
   .ta-library,
   .ta-hint[open] pre,
   .tr-transcript,
@@ -524,6 +524,40 @@
 @keyframes ta-reveal {
   from {
     opacity: 0.68;
-    translate: 0 4px;
   }
+}
+.ta-ai-open.btn {
+  justify-self: start;
+  color: var(--accent);
+  background: var(--tint);
+  border-color: transparent;
+}
+.ta-quick-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ta-quick-reasons button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 30px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--secondary);
+  padding: 4px 9px;
+}
+.ta-quick-reasons button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--tint);
+}
+@media (pointer: coarse) {
+  .ta-quick-reasons button {
+    min-height: 40px;
+  }
+}
+.tts-add {
+  justify-self: start;
 }

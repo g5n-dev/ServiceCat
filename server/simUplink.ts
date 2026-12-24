@@ -18,6 +18,7 @@ export function simUplinks(device: SimDevice, session: Session, call: AbortSigna
     }
     if (turn.aborted) cancel()
     else turn.addEventListener('abort', cancel, { once: true })
+    let voice: string | undefined
     let model = '',
       messages = 0
     const result = realtimeTurn(
@@ -26,7 +27,8 @@ export function simUplinks(device: SimDevice, session: Session, call: AbortSigna
       device.provider,
       voiceHistory(session, device),
       true,
-      (name, n) => {
+      (name, n, selected) => {
+        voice = selected
         model = name
         messages = n
       },
@@ -60,9 +62,9 @@ export function simUplinks(device: SimDevice, session: Session, call: AbortSigna
       push: input.push,
       finish: input.finish,
       cancel,
-      async reply(submitted: (model: string, messages: number) => void) {
+      async reply(submitted: (model: string, messages: number, voice?: string) => void) {
         const reply = await result
-        submitted(model, messages)
+        submitted(model, messages, voice)
         return reply
       },
     }

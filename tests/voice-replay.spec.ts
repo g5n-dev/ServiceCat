@@ -83,6 +83,7 @@ test('打断的回复不会自动播报，下一轮手动朗读该片段仍归�
     expect(speech).toHaveLength(1)
     expect(speech[0].traceId).toBe(firstTurn.traceId)
     expect(speech[0].data.turnId).toBe(firstTurn.input.id)
+    expect(speech[0].data).toMatchObject({ model: 'tts', provider: 'openai', voice: 'alloy' })
 
     // The portal uses a different session and API prefix. Both responses
     // deliberately have identical text, so only the message ID is reliable.

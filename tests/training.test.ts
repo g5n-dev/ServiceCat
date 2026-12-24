@@ -168,7 +168,20 @@ test('每种训练格式只导出对应字段，备注、来源和标注员信�
     { source: tagged.source, task, taskEvidence: tagged.taskEvidence },
   ])
   assert.deepEqual(trainingRows(tagged, 'sft'), [{ prompt, response }])
-  const covered = new Set(['raw', 'task'])
+  const tts = {
+    clipId: 'clip-1',
+    transcript: response,
+    voice: 'v1',
+    naturalness: 4,
+    emotion: 4,
+    pauses: 3,
+    pace: 4,
+    pronunciation: 5,
+    issues: ['机械感'],
+  }
+  assert.deepEqual(trainingRows({ ...tagged, tts }, 'tts'), [{ source: tagged.source, tts }])
+  assert.deepEqual(trainingRows({ ...tagged, tts }, 'sft'), [{ prompt, response }])
+  const covered = new Set(['raw', 'task', 'tts'])
   for (const [label, projection] of table) {
     const row = record(label)
     for (const key of Object.keys(projection)) covered.add(key)

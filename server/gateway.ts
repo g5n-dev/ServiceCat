@@ -378,6 +378,7 @@ export function createGateway({
     const started = performance.now()
     const { audio, mime } = await speech(connection, text, signalFor(res))
     observe(res, 'tts.completed', {
+      voice: connection.config.voice,
       ...(res.locals.turn ? { turnId: res.locals.turn } : {}),
       bytes: audio.length,
       latencyMs: Math.round(performance.now() - started),

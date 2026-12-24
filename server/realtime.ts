@@ -46,7 +46,7 @@ export function realtimeConfigured(provider: RealtimeProvider = 'openai') {
   return !!settings(provider)
 }
 const instructions =
-  '你是电话客服。使用简短自然的口语回复，任何业务操作均需交给服务流程处理，不得声称已查询、执行或确认操作。'
+  '你是电话客服。使用简短自然的口语回复。没听清时请对方重述，业务意图、订单号或地址有歧义时先追问，不替对方选择。任何业务操作均需交给服务流程处理，不得声称已查询、执行或确认操作。'
 function session(provider: RealtimeProvider, model: string, voice?: string) {
   if (provider === 'dashscope') {
     const legacy = /^qwen3-omni-/.test(model)
@@ -92,7 +92,7 @@ export function realtimeTurn(
   provider: RealtimeProvider,
   context: Exchange[],
   pcm24: boolean,
-  submittedContext?: (model: string, messages: number) => void,
+  submittedContext?: (model: string, messages: number, voice?: string) => void,
   incremental?: boolean | 'early',
 ): Promise<RealtimeReply>
 export async function realtimeTurn(
@@ -101,7 +101,7 @@ export async function realtimeTurn(
   provider: RealtimeProvider = 'openai',
   context: Exchange[] = [],
   pcm24 = false,
-  submittedContext?: (model: string, messages: number) => void,
+  submittedContext?: (model: string, messages: number, voice?: string) => void,
   incremental: boolean | 'early' = false,
 ): Promise<RealtimeReply> {
   signal.throwIfAborted()
@@ -203,7 +203,11 @@ export async function realtimeTurn(
                 },
               })
             }
-          submittedContext?.(cfg.model, provider === 'openai' ? Math.min(context.length, 6) : 0)
+          submittedContext?.(
+            cfg.model,
+            provider === 'openai' ? Math.min(context.length, 6) : 0,
+            cfg.voice || (provider === 'openai' ? 'marin' : undefined),
+          )
           const rate = provider === 'openai' ? 24000 : 16000
           function append(audio: string) {
             if (ws.bufferedAmount > 1024 * 1024) return fail()

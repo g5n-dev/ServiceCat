@@ -1,6 +1,3 @@
-.tts-add {
-  justify-self: start;
-}
 .tts-review {
   /* Keep a single container around the form as validation toggles the adjacent details element. */
   display: grid;

@@ -802,10 +802,10 @@ export function Knowledge({ user, sub, onSub, state }: PageProps) {
             {tr('重试')}
           </button>
         </div>
-      ) : !view ? (
-        <div className="empty">{tr('正在读取知识库…')}</div>
       ) : tab === 'ontology' ? (
         <KnowledgeStars library={view} />
+      ) : !view ? (
+        <div className="empty">{tr('正在读取知识库…')}</div>
       ) : tab === 'integration' ? (
         <Integration view={view} admin={user?.role === 'admin'} refresh={load} />
       ) : tab === 'search' ? (

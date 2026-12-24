@@ -1,3 +1,4 @@
+import { BranchButton } from './BranchButton'
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowLeft,
@@ -350,6 +351,10 @@ export function SessionCompare({ state, go, id, user }: PageProps) {
     return requested.flatMap((key) => index.get(key) ?? []).slice(0, columns.length)
   }, [id, requested, state.sessions])
   const ids = sessions.map((s) => s.id)
+  const branch =
+    sessions.find((s) => s.fork && ids.includes(s.fork.sessionId)) ??
+    sessions.find((s) => s.fork) ??
+    state.sessions.find((s) => s.fork && ids.includes(s.fork.sessionId))
   const [picking, pick] = useState(!!id && requested.length === 1 && sessions.length === 1)
   const [selection, setSelection] = useState<Turn[]>()
   const [alignment, align] = useVisitState<Alignment>('compare.align', 'ordinal')
@@ -444,6 +449,7 @@ export function SessionCompare({ state, go, id, user }: PageProps) {
       <header className="page-head">
         <div className="scmp-title">
           <h1>{tr('会话对比')}</h1>
+          {branch && <BranchButton key={branch.id} state={state} go={go} seed={branch.id} />}
           {ready && (user?.role === 'admin' || user?.role === 'operator') && (
             <button
               className="row"

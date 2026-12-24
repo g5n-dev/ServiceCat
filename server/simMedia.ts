@@ -114,7 +114,8 @@ export function simMedia({
     async synthesize(text, signal, write) {
       const model = gateway.resolve('tts')
       const { bytes } = await streamSpeech(model, text, signal, write, undefined, flow)
-      return { bytes, model: model.config.model }
+      const { id: modelId, model: name, voice, provider } = model.config
+      return { bytes, model: name, modelId, voice, provider }
     },
     first(turnId, latencyMs, bytes) {
       const input = session.messages.findLast((m) => m.id === turnId && m.role === 'user')

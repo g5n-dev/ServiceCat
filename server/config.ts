@@ -74,6 +74,17 @@ const modelRoute = z.strictObject({
   alternatives: z.array(z.string().min(1).max(128)).max(maxAlternatives),
   preferMs: z.number(),
 })
+const promptLine = z.string().trim().min(1).max(240)
+const clarification = z.strictObject({
+  minConfidence: z.number().min(0).max(1),
+  mergeReads: z.boolean(),
+  low: promptLine,
+  conflict: promptLine,
+  choice: promptLine,
+  collision: promptLine,
+  slots: promptLine,
+  competing: promptLine,
+})
 const schemas = {
   agents: z.object({
     id,
@@ -89,6 +100,7 @@ const schemas = {
       .optional(),
     flowId: text.optional(),
     capabilityIds: z.array(id),
+    clarification: clarification.optional(),
     topic: z
       .object({
         enabled: z.boolean(),
@@ -157,6 +169,7 @@ function references(state: State) {
   const chats = new Set(state.models.filter((model) => model.kind === 'chat').map((model) => model.id))
   for (const a of state.agents) {
     checkTopic(a.topic, state.rules)
+    if (a.clarification !== undefined) clarification.parse(a.clarification)
     check(!a.modelId || chats.has(a.modelId), '请检查智能体绑定的模型')
     if (a.modelRoute !== undefined) {
       // A restored version doesn't pass through the agent form schema.
@@ -254,6 +267,14 @@ export function configuration(
   entryAgent?: () => string | undefined,
 ) {
   function checkAgentBindings(agents: State['agents'], res: Response, routeConfirmed = true) {
+    if (res.locals.user.role !== 'admin') {
+      const settings = (items: State['agents']) =>
+        new Map(items.filter((a) => a.clarification).map((a) => [a.id, a.clarification]))
+      if (!isDeepStrictEqual(settings(agents), settings(state.agents))) {
+        res.status(403).json({ error: '仅管理员可更改消歧话术与识别阈值。' })
+        return false
+      }
+    }
     // Protect all paths that can add destinations, including restoring a snapshot.
     if (!isDeepStrictEqual(routedAgents(state.agents), routedAgents(agents))) {
       if (res.locals.user.role !== 'admin') {
@@ -348,6 +369,7 @@ export function configuration(
       // Older clients can still edit the agent without silently removing
       // configured boundaries. Disabling a topic requires an explicit flag.
       if ('prompt' in item && current && 'prompt' in current) {
+        if (current.clarification && !item.clarification) item.clarification = current.clarification
         if (current.topic && !item.topic) item.topic = current.topic
         // A stale full form cannot undo a separate avatar edit, including a reset.
         // Keep explicit legacy avatar updates available to existing API clients.

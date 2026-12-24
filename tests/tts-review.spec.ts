@@ -22,6 +22,7 @@ async function openReview(page: Page) {
     },
   })
   expect(config.status()).toBe(201)
+  const preset = { modelId: (await config.json()).id, provider: 'openai', model: 'fixture', voice }
   await page.goto(prefix + '/studio#quality?tab=training')
   const desk = page.locator('.ta-page')
   const review = desk.locator('.tts-review')
@@ -37,11 +38,11 @@ async function openReview(page: Page) {
   page.on('request', (req) => {
     if (req.method() !== 'GET' && req.method() !== 'HEAD') writes.push(req)
   })
-  return { api, desk, review, button, radio, clip, transcript, file, writes }
+  return { api, desk, review, button, radio, clip, transcript, file, writes, preset }
 }
 
 test('本地音频只写入指纹，保留合成文本、音色和五维评分，可导出和继续修订', async ({ page }) => {
-  const { api, desk, review, button, radio, clip, transcript, file, writes } = await openReview(page)
+  const { api, desk, review, button, radio, clip, transcript, file, writes, preset } = await openReview(page)
   const buffer = stereoRecording()
   const clipId = 'sha256:' + createHash('sha256').update(buffer).digest('hex')
   const privateName = 'private-recording.wav'
@@ -78,6 +79,7 @@ test('本地音频只写入指纹，保留合成文本、音色和五维评分�
     clipId,
     transcript: text,
     voice,
+    preset,
     naturalness: 5,
     emotion: 2,
     pauses: 4,
@@ -95,17 +97,28 @@ test('本地音频只写入指纹，保留合成文本、音色和五维评分�
   expect(writes).toHaveLength(1)
   expect(writes[0].postDataJSON().input.tts).toEqual(tts)
   expect(writes[0].postData()).not.toContain(privateName)
+  expect(writes[0].postData()).not.toContain('127.0.0.1')
   const exported = await page.request.post(api + '/training/export', {
     data: { records: [{ id, revision }], format: 'tts' },
   })
   expect(exported.ok()).toBeTruthy()
   expect(JSON.parse((await exported.json()).jsonl)).toEqual({ tts })
 
+  // Reconfiguring the same model ID must never change historical provenance.
+  const changed = await page.request.put(api + '/models/' + preset.modelId, { data: { model: 'fixture-v2' } })
+  expect(changed.ok()).toBeTruthy()
   await page.reload()
   await button('记录与导出 · 1').click()
   await desk.locator('.ta-summary').filter({ hasText: prompt }).click()
-  await page.getByRole('dialog', { name: '标注详情' }).getByRole('button', { name: '修订标注' }).click()
+  const details = page.getByRole('dialog', { name: '标注详情' })
+  await expect(details.getByText('标注人所选模型 · openai · fixture', { exact: true })).toBeVisible()
+  await details.getByRole('button', { name: '修订标注' }).click()
   await expect(clip).toHaveValue(clipId)
+  await expect(review.getByText('标注人所选模型 · openai · fixture', { exact: true })).toBeVisible()
+  await button(voice + ' · openai · fixture-v2').click()
+  await expect(button('另存为新听评')).toBeVisible()
+  await button('原听评预设 · ' + voice + ' · fixture').click()
+  await expect(button('保存修订')).toBeVisible()
   await expect(review.locator('audio')).toHaveCount(0)
   await expect(transcript).toHaveValue(text)
   await expect(button('咖啡厅')).toHaveAttribute('aria-pressed', 'true')
@@ -225,4 +238,70 @@ test('读取期间可取消并改写，迟到的音频读取不回填旧草稿',
   await expect(transcript).toHaveValue('新的合成文本')
   await expect(review.getByLabel('音色名称')).toHaveValue(voice)
   expect(writes).toHaveLength(0)
+})
+
+test('已保存听评变更录音、音色或混音条件时另存，恢复原条件后仍可修订', async ({ page }) => {
+  const { api, desk, review, button, radio, file, clip, writes } = await openReview(page)
+  const sample = 'public/ambience/street.mp3'
+  await file.setInputFiles(sample)
+  await expect(clip).toHaveValue(/^sha256:/)
+  await button(voice).click()
+  await radio('拟人度 1 分').focus()
+  await page.keyboard.type('52413')
+  const saved = () =>
+    page
+      .waitForResponse((r) => r.url().endsWith(api + '/training') && r.request().method() === 'POST')
+      .then((r) => r.json())
+  const first = saved()
+  await button('保存标注').click()
+  const dry = await first
+  await expect(button('保存修订')).toBeVisible()
+  await file.setInputFiles(sample)
+  await button('咖啡厅').click()
+  await expect(button('另存为新听评')).toBeVisible()
+  await button('原声').click()
+  await expect(button('保存修订')).toBeVisible()
+  await button('咖啡厅').click()
+  await radio('拟人度 3 分').click()
+  const second = saved()
+  await button('另存为新听评').click()
+  const cafe = await second
+  expect(cafe.id).not.toBe(dry.id)
+  expect(cafe.tts.mix).toEqual({ scene: 'cafe', gainDb: -12 })
+  expect(writes.at(-1)?.postDataJSON().previous).toBeNull()
+  const gain = review.getByRole('slider', { name: '背景增益' })
+  await gain.press('ArrowLeft')
+  await expect(button('另存为新听评')).toBeVisible()
+  // The shortcut must use the same create-versus-revise decision after navigation.
+  await page.locator('.quick-space').getByRole('button', { name: '快速前往测试评估' }).click()
+  await expect(page.locator('.op-tests')).toBeVisible()
+  await page.goBack()
+  await expect(gain).toHaveValue('-13')
+  const third = saved()
+  await gain.press('Control+Enter')
+  const quieter = await third
+  expect(new Set([dry.id, cafe.id, quieter.id]).size).toBe(3)
+  expect(writes.at(-1)?.postDataJSON().previous).toBeNull()
+  await expect(button('保存修订')).toBeVisible()
+  const voiceName = review.getByLabel('音色名称')
+  await voiceName.fill('另一个音色')
+  await expect(button('另存为新听评')).toBeVisible()
+  await voiceName.fill(voice + ' ')
+  await expect(review).toContainText('手动音色，未关联模型')
+  await expect(button(voice)).toHaveAttribute('aria-pressed', 'false')
+  await expect(button('另存为新听评')).toBeVisible()
+  await button(voice).click()
+  await expect(button('保存修订')).toBeVisible()
+  await clip.fill('another-clip')
+  await expect(button('另存为新听评')).toBeVisible()
+  await clip.fill(dry.tts.clipId)
+  await radio('语速 4 分').click()
+  const revision = saved()
+  await button('保存修订').click()
+  expect(await revision).toMatchObject({ id: quieter.id, revision: 2 })
+  await expect(desk.locator('form h2')).toContainText('v2')
+  for (const row of [dry, cafe]) {
+    const persisted = await page.request.get(api + '/training/' + row.id)
+    expect(await persisted.json()).toEqual(row)
+  }
 })

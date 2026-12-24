@@ -400,3 +400,19 @@
     font-size: 16px;
   }
 }
+.tm-item[data-fork] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.tm-branch-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--accent);
+  background: var(--tint);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}

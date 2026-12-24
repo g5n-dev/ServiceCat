@@ -17,6 +17,8 @@ export function voiceHistory(session: Session, device: SimDevice) {
   // linked answer without the matching input in this authorized window.
   const inputs = new Set<string>()
   return window.flatMap((m) => {
+    const decision = m.caseInfo?.recognition?.decision
+    if (decision === 'conflict' || decision === 'low') return []
     if (m.role === 'user') inputs.add(m.turnId ?? m.id)
     else if (m.role !== 'assistant' || (m.turnId && !inputs.has(m.turnId))) return []
     return [{ role: m.role, text: m.text.slice(0, 600) }]
@@ -37,7 +39,8 @@ export function voiceRouting(device: SimDevice) {
         since = performance.now()
         record.status = 'cancelled'
       },
-      submitted(model: string, history = 0) {
+      submitted(model: string, history = 0, voice?: string) {
+        if (voice && voice.length <= 128) record.voice = voice
         record.model = model
         if (engine === 'realtime') historyMessages = history
       },

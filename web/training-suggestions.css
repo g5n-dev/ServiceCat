@@ -1,0 +1,71 @@
+.ta-suggest {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 13px;
+  border-radius: 12px;
+  background: linear-gradient(116deg, var(--tint), var(--bg));
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+}
+.ta-suggest strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+}
+.ta-suggest .icon-btn {
+  margin-inline-start: auto;
+}
+.ta-suggest select {
+  width: auto;
+  max-width: min(100%, 255px);
+  font-size: 12px;
+  padding: 6px 9px;
+}
+.ta-suggest p {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.ta-suggest p[role='alert'] {
+  color: var(--red);
+}
+.ta-candidate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.ta-candidate > span {
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 9em;
+  overscroll-behavior: contain;
+  line-height: 1.65;
+}
+.ta-candidate:is(:hover, :focus-within) {
+  border-color: var(--accent);
+}
+.ta-candidate button:enabled {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ta-candidate {
+    animation: fade-in var(--motion-fast) ease-out;
+  }
+}
+@container training (max-width:540px) {
+  .ta-suggest select {
+    flex: 1 1 85px;
+  }
+  .ta-candidate {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ta-candidate button {
+    width: 100%;
+  }
+}

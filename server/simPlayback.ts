@@ -22,7 +22,7 @@ type Output = {
     text: string,
     signal: AbortSignal,
     write: (data: Uint8Array, mime: string, deadline: AbortSignal) => Promise<void>,
-  ) => Promise<{ bytes: number; model: string }>
+  ) => Promise<{ bytes: number; model: string; modelId: string; provider: string; voice?: string }>
   first: (turnId: string, ms: number, bytes: number) => void
   event: (type: string, data: Record<string, unknown>) => void
   failed: (stage: 'tts' | 'downlink', turnId?: string) => void
@@ -160,6 +160,9 @@ export function simPlayback({
         event('tts.completed', {
           turnId,
           model: result.model,
+          modelId: result.modelId,
+          provider: result.provider,
+          voice: result.voice,
           bytes,
           latencyMs: Math.round(performance.now() - start),
         })

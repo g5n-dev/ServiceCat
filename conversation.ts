@@ -20,7 +20,14 @@ export type ModelDecision = {
     readyMs?: number
   }[]
 }
+export type SpeechAssessment = {
+  confidence?: number
+  threshold: number
+  alternatives: number
+  decision: 'accepted' | 'equivalent' | 'low' | 'conflict'
+}
 export type TurnCaseInfo = {
+  recognition?: SpeechAssessment
   modelDecision?: ModelDecision
   voiceRouting?: import('./sim.ts').VoiceDecision
   dispatch?: {

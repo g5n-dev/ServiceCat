@@ -61,6 +61,7 @@ export const simGreetings = [
 
 // Staff-only decision metadata. Excludes transcript, speculative response, device token and endpoint.
 export type VoiceCandidate = {
+  voice?: string
   engine: 'cascade' | 'realtime'
   provider: string
   model?: string

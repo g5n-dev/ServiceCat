@@ -50,6 +50,8 @@ export const formats: Record<TrainingFormat, string> = {
   listwise: 'Listwise',
   dimensions: 'Multi-dimensional',
   trajectory: 'Trajectory',
+  task: '任务目标、工具与终态',
+  tts: 'TTS 拟人度听评',
   raw: '原始标注（含人员与备注）',
 }
 export const kindKeys = Object.keys(kinds) as TrainingKind[]
@@ -118,6 +120,8 @@ export function reviewError(input: TrainingInput) {
   const parsed = trainingInputSchema.safeParse(input)
   if (parsed.success) return ''
   const issue = parsed.error.issues[0]
+  if (issue.path[0] === 'tts') return '请核对录音编号、合成文本、音色及五项评分'
+  if (issue.path[0] === 'task') return '请核对任务目标、预期工具和预期终态'
   if (issue.code === 'custom') return issue.message
   if (issue.path[0] === 'prompt') return '请填写客户原话'
   if (issue.path.includes('choice')) return '请选择偏好判断'

@@ -89,7 +89,12 @@ export function decideReply(
     }
     if (intent.status === 'blocked' || intent.status === 'missing') {
       controlled = true
-      responses.push(intent.status === 'missing' ? phrase('missing', intent.reason!) : phrase('blocked'))
+      const clarification = intent.disambiguation && agent.clarification?.[intent.disambiguation.reason]
+      responses.push(
+        intent.status === 'missing'
+          ? (clarification ?? phrase('missing', intent.reason!))
+          : phrase('blocked'),
+      )
       continue
     }
     const pending = jobs.find((j) => j.status !== 'completed')

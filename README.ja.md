@@ -15,12 +15,14 @@
 
 <p align="center">
   <a href="#クイックスタート"><b>クイックスタート</b></a> · <a href="#設計方針">設計方針</a> · <a href="#担当者による承認">担当者による承認</a> · <a href="#管理画面">管理画面</a> · <a href="#指標と比較">指標と比較</a> · <a href="#学習用アノテーション">学習用アノテーション</a> · <a href="#ベンチマーク">ベンチマーク</a> · <a href="#検証結果">検証結果</a>
-  <br><sub><a href="docs/metrics.md">11 層の評価 · 43 指標</a>　·　<a href="docs/training.md">8 種類の評価方法 · 10 種類の JSONL 形式</a>　·　<a href="docs/guide.md">詳細ガイド（中国語）</a></sub>
+  <br><sub><a href="docs/metrics.md">11 層の評価 · 43 指標</a>　·　<a href="docs/training.md">8 種類の評価方法 · 2 種類の追加評価 · 12 種類の JSONL 形式</a>　·　<a href="docs/guide.md">詳細ガイド（中国語）</a></sub>
 </p>
 
 ![音声による注文照会のデモ。発話に合わせて字幕が更新され、注文照会の意図を認識すると注文状況のカードが表示されます](docs/showcase/voice.gif)
 
 <p align="center"><sub>Chrome で画面を収録 · 中国語の合成音声を仮想マイクから入力 · ローカルの Whisper で認識 · サンプル注文を使用 · GIF は無音</sub></p>
+
+[聞き返しと話題誘導](docs/clarification.md) · [タスク評価と音声の自然さ](docs/training.md) · [設計と性能の検証](docs/interaction-performance.md)（中国語）
 
 ## クイックスタート
 

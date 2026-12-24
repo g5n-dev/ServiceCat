@@ -16,6 +16,8 @@ function history(session: Session, filter: (message: Message) => string) {
     const m = session.messages[n]
     if (m.role === 'system' || !(m.text || m.attachments?.length)) continue
     considered++
+    const decision = m.caseInfo?.recognition?.decision
+    if (decision === 'conflict' || decision === 'low') continue
     // Keep the original transcript intact. Never remove customer input or
     // refill filtered slots with older conversation outside this window.
     const text = m.role === 'assistant' ? filter(m) : m.text

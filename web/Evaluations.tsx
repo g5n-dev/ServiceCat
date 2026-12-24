@@ -168,7 +168,7 @@ export default function Evaluations(props: PageProps) {
               <span className="muted">{tr('已测通过率')}</span>
             </div>
           )}
-          <div key={last} className="op-strip" aria-hidden="true">
+          <div key={last} className="op-strip" data-results={tested || undefined} aria-hidden="true">
             {all.length <= 64 ? (
               all.map((e) => <i key={e.id} title={e.text} className={mark(e)} />)
             ) : (

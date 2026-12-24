@@ -1,4 +1,7 @@
 import { responseText, digest, content } from './phrases.ts'
+import { uncertainRecognition, type RecognitionEvidence } from '../recognition.ts'
+import { defaultClarification } from '../clarification.ts'
+import { assessSpeech } from './recognitionDecision.ts'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Attachment, Intent, Message, Session } from '../shared.ts'
@@ -140,11 +143,18 @@ export function createRuntime(
     current?.abort()
   }
 
-  function partial(id: string, text: string): Intent | null {
+  function partial(id: string, text: string, recognition?: RecognitionEvidence): Intent | null {
     const session = active(id)
     const commit = (stage: () => void, provisional?: Intent) =>
       commitSession(session, stage, undefined, provisional)
-    if (!text.trim()) {
+    if (
+      !text.trim() ||
+      (recognition &&
+        uncertainRecognition(
+          recognition,
+          state.agents.find((a) => a.id === session.agentId)?.clarification?.minConfidence,
+        ))
+    ) {
       const previous = lastDraft(session)
       if (previous) commit(() => stopDraft(session), previous)
       return null
@@ -205,6 +215,7 @@ export function createRuntime(
     receipt?: Pick<Message, 'id' | 'clientMessageId'>,
     voiceRouting?: import('../sim.ts').VoiceDecision,
     voicePhrase?: VoicePhrase,
+    recognition?: RecognitionEvidence,
   ) {
     const session = active(id)
     const sandbox = session.simulation?.sandbox
@@ -213,9 +224,21 @@ export function createRuntime(
     if (!agent?.enabled) throw new Error('会话智能体未启用')
     const text = raw.trim()
     if (!text && !attachments.length) throw new Error('消息不能为空')
-    const act = dialogueAct(text, state.interruption)
-    const switching = agent.topic?.enabled && switchesTopic(text)
     const started = Date.now()
+    const clarification = agent.clarification ?? defaultClarification
+    const assessment =
+      recognition &&
+      assessSpeech(text, recognition, clarification, (candidate) =>
+        dialogueAct(candidate, state.interruption) === 'normal' &&
+        !agent.flowId &&
+        !agent.topic?.enabled &&
+        !switchesTopic(candidate)
+          ? planTurn(state, agent.id, candidate, session)
+          : [],
+      )
+    const uncertain = assessment?.decision === 'low' || assessment?.decision === 'conflict'
+    const act = uncertain ? 'normal' : dialogueAct(text, state.interruption)
+    const switching = !uncertain && agent.topic?.enabled && switchesTopic(text)
     const acknowledgement = act === 'backchannel' && !attachments.length
     const policy = effectivePolicy(state, agent.id, session.brief)
     if (!acknowledgement && turns.has(id)) {
@@ -228,7 +251,7 @@ export function createRuntime(
     // contacting a model. A failed receipt must leave no runnable work behind.
     const messageId = receipt?.id ?? randomUUID()
     const intentChange: IntentChange = {
-      policyVersion: digest([policy, state.interruption, agent.topic]).slice(0, 12),
+      policyVersion: digest([policy, state.interruption, agent.topic, agent.clarification]).slice(0, 12),
     }
     let caseInfo: NonNullable<Message['caseInfo']> = acknowledgement
       ? { backchannel: true }
@@ -237,6 +260,7 @@ export function createRuntime(
           policyVersion: intentChange.policyVersion,
         }
     if (voiceRouting) caseInfo.voiceRouting = voiceRouting
+    if (assessment) caseInfo.recognition = assessment
     const accept = () => {
       if (acknowledgement) stopDraft(session)
       append(session, 'user', text, {
@@ -309,6 +333,32 @@ export function createRuntime(
     try {
       const planTime = Date.now()
       const planningStarted = performance.now()
+      // Clarify before withdrawal, semantic routing, knowledge lookup or task
+      // creation. An uncertain "cancel" must not revoke a prior approval.
+      if (uncertain) {
+        stopDraft(session)
+        caseInfo.dispatch = {
+          ...closeHistory(provisional?.preloads),
+          planMs: elapsed(planningStarted),
+          prepared: 0,
+          reused: 0,
+          partial: 0,
+          direct: 0,
+          bound: 0,
+        }
+        const prompt = assessment.decision === 'low' ? clarification.low : clarification.conflict
+        const reply = append(session, 'assistant', prompt, { turnId: messageId })
+        session.latencyMs = caseInfo.latency = Date.now() - started
+        session.updatedAt = Date.now()
+        emit('asr.clarification', id, { turnId: messageId, ...assessment })
+        emit('response.generated', id, {
+          messageId: reply.id,
+          turnId: messageId,
+          durationMs: caseInfo.latency,
+          scene: 'missing',
+        })
+        return
+      }
       const withdrawal = planWithdrawal(state, session, text, act, !!switching, ctx.search)
       if (withdrawal) {
         const { scoped } = withdrawal

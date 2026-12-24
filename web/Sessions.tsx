@@ -1,3 +1,5 @@
+import { BranchButton } from './BranchButton'
+import { branchIndex } from './branchIndex'
 import { useLiveTail, useLiveSignal } from './useLiveMotion'
 import { handlesPolicy } from './BriefFields'
 import { NewSession } from './NewSession'
@@ -18,6 +20,7 @@ import {
   Suspense,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useSyncExternalStore,
   useRef,
   useState,
@@ -76,6 +79,7 @@ import {
   type PageProps,
 } from './ui'
 import './sessions.css'
+import './sessionBranches.css'
 
 const PolicyCandidate = lazy(() => import('./PolicyCandidate'))
 export function EventDetails({ event, onClose }: { event: EventRecord; onClose: () => void }) {
@@ -367,6 +371,7 @@ function Conversation({
   const effects = useIntentEffect(props.user?.id)
   const [menu, show] = useState('')
   const deliver = useDelivery(state.sessions)
+  const forks = useMemo(() => branchIndex(state.sessions), [state.sessions]).get(s.id)
   const key = draftKey(s)
   const messageId = props.messageId
   const position = threadKey(s) + (messageId ? ':' + messageId : '')
@@ -376,7 +381,11 @@ function Conversation({
   const [dialog, view] = useState<Task>()
   const [ending, askEnd] = useState(false)
   const [changing, statusPending] = useState('')
-  const [pausedAt, pauseAt] = useState(memory.positions.has(position) ? s.messages.length : undefined)
+  // A search hit stays pinned until the user explicitly resumes, even if
+  // it was the final message and positioning caused no scroll event.
+  const [pausedAt, pauseAt] = useState(
+    messageId || memory.positions.has(position) ? s.messages.length : undefined,
+  )
   const away = pausedAt !== undefined
   const unread = away ? Math.max(0, s.messages.length - pausedAt) : 0
   const body = useLiveTail(s.id, s.messages, !away && !messageId)
@@ -529,6 +538,7 @@ function Conversation({
         {menu === 'actions' && (
           <div className="popover head-menu">
             <EffectSwitch {...effects} />
+            {(s.fork || forks) && <BranchButton state={state} go={go} seed={s.id} />}
             <button
               onClick={() => {
                 show('')
@@ -587,7 +597,7 @@ function Conversation({
         onScroll={(e) => {
           const el = e.currentTarget
           if (!el.clientHeight) return
-          const reading = el.scrollHeight - el.clientHeight - el.scrollTop > 20
+          const reading = !!messageId || el.scrollHeight - el.clientHeight - el.scrollTop > 20
           if (reading) memory.positions.set(position, el.scrollTop)
           else memory.positions.delete(position)
           if (reading !== away) pauseAt(reading ? list.length : undefined)
@@ -624,6 +634,7 @@ function Conversation({
                 </div>
               )
             const user = m.role === 'user'
+            const branches = user ? forks?.get(m.id) : undefined
             const prev = list[n - 1]
             const related = user
               ? []
@@ -685,6 +696,14 @@ function Conversation({
                         </a>
                       ))}
                     </div>
+                    {branches && branches.length > 0 && (
+                      <BranchButton
+                        seed={branches[0].id}
+                        state={state}
+                        go={go}
+                        label={tr('分支') + ' · ' + branches.length}
+                      />
+                    )}
                     {m.card && (
                       <ResultCard
                         card={m.card}
@@ -727,7 +746,7 @@ function Conversation({
           )}
         </div>
       </div>
-      {away && (
+      {away && (!messageId || unread > 0) && (
         <div className="session-bottom">
           <button className="btn sm" onClick={bottom}>
             <ArrowDown size={13} />

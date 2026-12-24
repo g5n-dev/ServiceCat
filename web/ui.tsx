@@ -105,11 +105,13 @@ export function Modal({
   onClose,
   children,
   width = 500,
+  className,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   width?: number
+  className?: string
 }) {
   const tr = useT()
 
@@ -126,7 +128,7 @@ export function Modal({
   }, [])
   return createPortal(
     <dialog
-      className="dialog"
+      className={className ? 'dialog ' + className : 'dialog'}
       aria-label={title}
       ref={ref}
       onCancel={(e) => {

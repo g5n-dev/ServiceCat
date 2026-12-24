@@ -1,3 +1,4 @@
+import { branchIndex } from './branchIndex'
 import { DispatchDialog } from './DispatchDialog'
 import { RuleCases } from './RuleCases'
 import type { CaseScope } from '../ruleCases'
@@ -50,6 +51,8 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
   const [caseScope, setCaseScope] = useVisitState<CaseScope | undefined>('case.scope', undefined)
   const [selection, select] = useState<Turn[]>()
   const turns = useMemo(() => buildTurns(state), [state.sessions, state.events, state.tasks, state.badCases])
+  const forks = useMemo(() => branchIndex(state.sessions), [state.sessions])
+  const forkCount = (t: Turn) => forks.get(t.session.id)?.get(t.input.id)?.length ?? 0
   const linked = useMemo(() => linkedIntents(turns), [turns])
   const [snapshot, setSnapshot] = useVisitState<DashboardTurnScope | undefined>('turn.dashboard', undefined)
   const sample = useMemo(() => snapshot && new Set(snapshot.ids), [snapshot])
@@ -114,6 +117,7 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
     ['passed', '已通过', scope.filter((t) => !!t.review && !t.issue)],
     ['multi', '多意图', scope.filter((t) => t.intents.length > 1)],
     ['nested', '嵌套意图', scope.filter(nested)],
+    ['branches', '有分支', scope.filter(forkCount)],
     ['linked', '跨轮衔接', scope.filter((t) => t.intents.some((i) => linked.has(i.id)))],
     ['problems', '需关注', scope.filter(problemTurn)],
     ['approval', '待审批', scope.filter((t) => turnStatus(t) === '待审批')],
@@ -312,10 +316,16 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
           ))}
         </div>
         {rows.slice(0, count).map((t) => {
+          const branches = forkCount(t)
           const present = new Set(t.events.map((e) => stage(e.type)))
           const names = ordered(t).map((i) => intentName(state, i))
           return (
-            <button className="tm-grid tm-item" key={t.input.id} onClick={() => inspect(t)}>
+            <button
+              className="tm-grid tm-item"
+              data-fork={branches || undefined}
+              key={t.input.id}
+              onClick={() => inspect(t)}
+            >
               <span className="tm-col">
                 <b className="ellipsis">{t.session.name}</b>
                 <small>
@@ -327,6 +337,12 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
                 <span className="ellipsis">{messageText(t.input)}</span>
                 <small>
                   {format(t.input.createdAt)}{' '}
+                  {branches || t.session.fork ? (
+                    <span className="tm-branch-count">
+                      <GitBranch size={12} aria-hidden />
+                      {branches ? tr('分支') + ' · ' + branches : tr('分支会话')}
+                    </span>
+                  ) : null}
                   {t.issue ? (
                     <span className="tm-reviewed issue">
                       <Flag size={12} />

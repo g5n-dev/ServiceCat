@@ -253,7 +253,7 @@
     transform: translateX(2px);
   }
   .ks-wave {
-    animation: ks-select 400ms var(--ease-out, ease-out);
+    animation: ks-select 280ms var(--ease-out, ease-out);
   }
   .ks-path[data-highlight] {
     animation: ks-trace 280ms var(--ease-out, ease-out);

@@ -32,6 +32,7 @@ export type Agent = {
   id: string
   name: string
   topic?: import('./topic.ts').TopicConfig
+  clarification?: import('./clarification.ts').Clarification
   description: string
   phrases?: import('./quality.ts').Phrases
   prompt: string

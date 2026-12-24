@@ -40,8 +40,28 @@ export type TrainingLabel =
 export type TrainingKind = TrainingLabel['kind']
 export type TrainingSource = { sessionId: string; messageId: string }
 export type TrainingScope = 'manual' | 'live' | 'demo' | 'sandbox'
+export type TrainingTask = {
+  goal: string
+  expectedTools: string[]
+  expectedState: string
+  observedState: string
+}
+export type TaskVerdict = 'pass' | 'fail' | 'unknown'
+export type TaskEvidence = {
+  turns: {
+    messageId: string
+    ordinal: number
+    tvoiceMs: number | null
+    tools: { id: string; capabilityId: string; status: string }[]
+  }[]
+  tools: TaskVerdict
+  state: TaskVerdict
+  verdict: TaskVerdict
+}
 export type TrainingInput = {
+  tts?: TtsLabel
   source?: TrainingSource
+  task?: TrainingTask
   prompt: string
   label: TrainingLabel
   note: string
@@ -57,14 +77,26 @@ export type TrainingMeta = {
   scope: TrainingScope
   source?: TrainingSource
 }
-export type TrainingRecord = TrainingInput & TrainingMeta
+export type TrainingRecord = TrainingInput & TrainingMeta & { readonly taskEvidence?: TaskEvidence }
 export type TrainingBoard = { rows: TrainingMeta[]; limit: number }
 export type TrainingRef = { id: string; revision: number }
 export type TrainingFormat =
-  'sft' | 'rm' | 'dpo' | 'ppo' | 'grpo' | 'pointwise' | 'listwise' | 'dimensions' | 'trajectory' | 'raw'
+  | 'sft'
+  | 'rm'
+  | 'dpo'
+  | 'ppo'
+  | 'grpo'
+  | 'pointwise'
+  | 'listwise'
+  | 'dimensions'
+  | 'trajectory'
+  | 'task'
+  | 'tts'
+  | 'raw'
 export type TrainingExport = { jsonl: string; count: number; skipped: number; used: number }
 
 import { z } from 'zod'
+import { presetKey, ttsLabelSchema, type TtsLabel } from './trainingTts.ts'
 import type { Session } from './conversation.ts'
 
 // A turn starts at a customer message. System events stay in their original
@@ -115,12 +147,29 @@ export const trainingFormats: TrainingFormat[] = [
   'listwise',
   'dimensions',
   'trajectory',
+  'task',
+  'tts',
   'raw',
 ]
 const text = z.string().trim().min(1).max(12000)
 const id = z.string().trim().min(1).max(120)
 const score = z.number().int().min(0).max(100)
 const reward = z.number().min(-10000).max(10000)
+// Used by both the editor and the durable sample identity. No listening
+// dimensions means no extra identity fields for historical text-only labels.
+export function listeningCondition(tts?: TtsLabel) {
+  if (!tts) return []
+  const fields = [
+    'tts',
+    tts.clipId.trim(),
+    tts.voice.trim(),
+    tts.mix?.scene ?? 'dry',
+    String(tts.mix?.gainDb ?? 0),
+  ]
+  // Preserve the original key for legacy and hand-entered voices.
+  if (tts.preset) fields.push(presetKey(tts.preset))
+  return fields
+}
 export const normalizeAnswer = (x: string) => x.normalize('NFKC').replace(/\s+/gu, ' ').trim()
 export function isOriginalReply(replies: DialogueStep[], text: string) {
   const answers = replies.filter((r) => r.role !== 'system').map((r) => r.text)
@@ -196,10 +245,20 @@ export const trainingInputSchema = z
   .strictObject({
     prompt: text,
     source: z.strictObject({ sessionId: id, messageId: id }).optional(),
+    tts: ttsLabelSchema.optional(),
+    task: z
+      .strictObject({
+        goal: z.string().trim().min(1).max(2000),
+        expectedTools: z.array(id).max(100),
+        expectedState: z.string().trim().min(1).max(2000),
+        observedState: z.string().trim().max(2000),
+      })
+      .optional(),
     label: labelSchema,
     note: z.string().trim().max(1000),
   })
-  .superRefine(({ prompt, label, source }, ctx) => {
+  .superRefine(({ prompt, label, source, task }, ctx) => {
+    if (task && !source) ctx.addIssue({ code: 'custom', path: ['task'], message: '任务评测需要原始轮次' })
     const invalid = (message: string) => ctx.addIssue({ code: 'custom', path: ['label'], message })
     if (label.kind === 'pairwise' && !unique([label.a, label.b])) invalid('回答不能重复')
     if (label.kind === 'trajectory') {
@@ -257,11 +316,20 @@ export function relativeRewards(rewards: number[]) {
 }
 
 type Row = Record<string, unknown>
-export function trainingRows(record: TrainingInput, format: TrainingFormat): Row[] {
+export function trainingRows(
+  record: TrainingInput & { taskEvidence?: TaskEvidence },
+  format: TrainingFormat,
+): Row[] {
   const { label: l, prompt } = record
   // Metadata and reviewer notes are deliberately opt-in. Keep wire formats
   // compatible with trainers expecting only the named data columns.
   if (format === 'raw') return [record as Row]
+  if (format === 'tts')
+    return record.tts ? [{ ...(record.source && { source: record.source }), tts: record.tts }] : []
+  if (format === 'task') {
+    const { source, task, taskEvidence } = record
+    return source && task && taskEvidence ? [{ source, task, taskEvidence }] : []
+  }
   if (format === 'dpo' || format === 'rm') {
     if (l.kind === 'pairwise') {
       if (l.choice === 'tie' || l.choice === 'neither') return []

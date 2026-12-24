@@ -20,6 +20,7 @@
   height: 100%;
 }
 .content {
+  position: relative;
   min-width: 0;
   min-height: 0;
   background: var(--bg);
@@ -215,17 +216,6 @@ kbd {
   top: 4px;
   right: 5px;
 }
-.command {
-  display: grid;
-  max-height: 65dvh;
-  overflow: auto;
-}
-.command input {
-  margin: 0 0 12px;
-}
-.command button ~ .no-results {
-  display: none;
-}
 .burger {
   display: none;
 }
@@ -354,14 +344,14 @@ kbd {
   position: absolute;
   right: 4px;
   top: 50%;
-  width: 22px;
-  height: 27px;
+  width: 27px;
+  height: 29px;
   transform: translateY(-50%);
   border-radius: 6px;
   color: var(--dim);
 }
 .branch .navlink {
-  padding-right: 28px;
+  padding-right: 31px;
 }
 .nav-arrow:hover {
   background: var(--line);
@@ -455,18 +445,6 @@ kbd {
   min-width: 0;
   max-width: 22vw;
   overflow: hidden;
-}
-.command .navlink:focus-visible {
-  background: var(--tint);
-  outline: 1px solid var(--accent);
-  outline-offset: -1px;
-}
-.command .navlink {
-  min-width: 0;
-  overflow: hidden;
-}
-.command {
-  grid-template-columns: minmax(0, 1fr);
 }
 @media (max-width: 1050px) {
   .topbar .cmd {
@@ -583,13 +561,6 @@ kbd {
 .command .navlink.message-hit {
   height: 54px;
 }
-.command .navlink > small {
-  max-width: 40%;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  flex: none;
-}
 .task-notice small {
   flex: none;
 }
@@ -618,19 +589,6 @@ kbd {
     line-height: 36px;
   }
 }
-.command .navlink > svg {
-  flex: none;
-}
-.command input {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--panel);
-}
-.command {
-  scroll-padding-top: 56px;
-}
-
 .connection-retry {
   flex-wrap: wrap;
   align-content: center;
@@ -771,4 +729,99 @@ kbd {
 .folded .sidebar .navlink[aria-expanded='true'] {
   background: var(--tint);
   color: var(--accent);
+}
+
+/* The route accent is mounted only when a new destination has resolved.
+   Keep the scrolling surface and all hit targets in their original positions. */
+.route-arrival {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  z-index: 3;
+  background: linear-gradient(90deg, var(--accent), var(--accent2) 23%, transparent 72%);
+  transform-origin: left;
+  opacity: 0;
+  pointer-events: none;
+}
+.sidebar .workspace {
+  box-shadow: var(--control-shadow);
+  margin-bottom: 5px;
+}
+.sidebar .navlink {
+  border-radius: 9px;
+}
+.sidebar .navlink.selected {
+  background: linear-gradient(105deg, var(--active), var(--tint));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.sidebar .subnav button {
+  padding-right: 6px;
+  border-radius: 0 6px 6px 0;
+}
+.sidebar .subnav button[aria-current] {
+  background-color: color-mix(in srgb, var(--accent) 5%, transparent);
+  font-weight: 700;
+}
+.sidebar .subnav button:not([aria-current]):hover {
+  background-color: var(--soft);
+}
+.sidebar .menu-heading {
+  min-height: 24px;
+  letter-spacing: 0.025em;
+}
+.topbar .cmd {
+  background-color: var(--bg);
+  color: var(--secondary);
+}
+.topbar .cmd kbd {
+  background-color: var(--panel);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    0 1px 1px #11273408;
+  line-height: 1.65;
+}
+.topbar .cmd:is(:hover, :focus-visible) {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  background-color: var(--panel);
+}
+.topbar .icon-btn:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--tint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .route-arrival {
+    animation: route-accent 200ms var(--ease-out);
+  }
+  .menu-heading svg {
+    transition: transform var(--motion-fast) var(--ease-out);
+  }
+  .menu-flyout {
+    animation: surface-enter 160ms var(--ease-out);
+  }
+  .nav-mask {
+    animation: veil-in var(--motion-fast) ease-out;
+  }
+  .topbar .theme-quick svg {
+    animation: theme-in var(--motion-enter) var(--ease-spring);
+  }
+}
+@keyframes route-accent {
+  from {
+    transform: scaleX(0.12);
+    opacity: 0.7;
+  }
+  48% {
+    opacity: 0.8;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+@keyframes theme-in {
+  from {
+    rotate: -36deg;
+    scale: 0.84;
+  }
 }

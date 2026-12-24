@@ -8,7 +8,7 @@
   "historyLength": 26,
   "frames": 60,
   "manualScrollTop": 100,
-  "runs": 1,
+  "runs": 3,
   "before": [
     {
       "run": 1,
@@ -20,6 +20,38 @@
     },
     {
       "run": 1,
+      "view": "sessions",
+      "reads": 62,
+      "writes": 60,
+      "distance": 0,
+      "afterUserScroll": 100
+    },
+    {
+      "run": 2,
+      "view": "voice",
+      "reads": 60,
+      "writes": 60,
+      "distance": 0,
+      "afterUserScroll": 1470
+    },
+    {
+      "run": 2,
+      "view": "sessions",
+      "reads": 62,
+      "writes": 60,
+      "distance": 0,
+      "afterUserScroll": 100
+    },
+    {
+      "run": 3,
+      "view": "voice",
+      "reads": 60,
+      "writes": 60,
+      "distance": 0,
+      "afterUserScroll": 1470
+    },
+    {
+      "run": 3,
       "view": "sessions",
       "reads": 62,
       "writes": 60,
@@ -38,6 +70,38 @@
     },
     {
       "run": 1,
+      "view": "sessions",
+      "reads": 4,
+      "writes": 2,
+      "distance": 0,
+      "afterUserScroll": 100
+    },
+    {
+      "run": 2,
+      "view": "voice",
+      "reads": 4,
+      "writes": 2,
+      "distance": 0,
+      "afterUserScroll": 100
+    },
+    {
+      "run": 2,
+      "view": "sessions",
+      "reads": 4,
+      "writes": 2,
+      "distance": 0,
+      "afterUserScroll": 100
+    },
+    {
+      "run": 3,
+      "view": "voice",
+      "reads": 4,
+      "writes": 2,
+      "distance": 0,
+      "afterUserScroll": 100
+    },
+    {
+      "run": 3,
       "view": "sessions",
       "reads": 4,
       "writes": 2,

@@ -1,3 +1,5 @@
+import { TaskDetails } from './TaskReview'
+import { ambienceScenes } from '../trainingTts'
 import { useState } from 'react'
 import { ArrowUpRight, Download, Trash2, RefreshCw } from 'lucide-react'
 import type {
@@ -149,6 +151,32 @@ function LabelDetails({ record }: { record: TrainingRecord }) {
           </blockquote>
         ))}
       {label.kind === 'trajectory' && <TrajectoryDetails label={label} />}
+      {record.task && <TaskDetails task={record.task} evidence={record.taskEvidence} />}
+      {record.tts && (
+        <section className="ta-review">
+          <b>
+            {tr('TTS 拟人度听评')} · {record.tts.voice}
+          </b>
+          <small className="ta-wrap">
+            {record.tts.preset
+              ? [tr('标注人所选模型'), record.tts.preset.provider, record.tts.preset.model].join(' · ')
+              : tr('未关联音色模型')}
+          </small>
+          <p className="ta-wrap">{record.tts.transcript}</p>
+          <div className="ta-row">
+            {(['naturalness', 'emotion', 'pauses', 'pace', 'pronunciation'] as const).map((k, i) => (
+              <span className="tag" key={k}>
+                {tr(['拟人度', '情绪', '停顿', '语速', '发音'][i])} {record.tts![k]} / 5
+              </span>
+            ))}
+          </div>
+          <p>{record.tts.issues.map(tr).join(' · ')}</p>
+          <small className="ta-wrap">
+            {tr(record.tts.mix ? ambienceScenes[record.tts.mix.scene] : '原声')}
+            {record.tts.mix && ' ' + record.tts.mix.gainDb + ' dB'} · {record.tts.clipId}
+          </small>
+        </section>
+      )}
       {record.note && <p className="ta-wrap">{record.note}</p>}
     </>
   )

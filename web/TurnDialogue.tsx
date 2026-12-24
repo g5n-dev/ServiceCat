@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { settled } from '../turnSignals'
 import { GitFork } from 'lucide-react'
+import { TurnBranches } from './TurnBranches'
 import { TurnProbe } from './TurnProbe'
 import {
   ArrowUpRight,
@@ -90,6 +91,7 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
           </button>
         </div>
       </div>
+      <TurnBranches key={t.input.id} state={state} turn={t} go={go} />
       <div className="td-messages">
         <div className="td-sender">
           <Avatar s={t.session} size={23} />

@@ -33,9 +33,12 @@ export function normalizeRecognition(text: string, raw: unknown): RecognitionEvi
   return score !== undefined || evidence.alternatives ? evidence : undefined
 }
 
-export function uncertainRecognition(evidence?: RecognitionEvidence): boolean {
+export function uncertainRecognition(
+  evidence?: RecognitionEvidence,
+  threshold = minimumRecognitionConfidence,
+): boolean {
   return (
     !!evidence?.alternatives?.length ||
-    (evidence?.confidence !== undefined && evidence.confidence < minimumRecognitionConfidence)
+    (evidence?.confidence !== undefined && evidence.confidence < threshold)
   )
 }

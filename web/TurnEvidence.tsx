@@ -1,3 +1,4 @@
+import { TurnDecisions } from './TurnDecisions'
 import { TurnTools } from './TurnTools'
 import { useRef } from 'react'
 import { ArrowUpRight, ChevronRight, CornerDownRight, GitBranch, ListFilter, Route, X } from 'lucide-react'
@@ -15,7 +16,7 @@ type Props = { turn: Turn; related: Turn[]; move: (to: Turn) => void } & Pick<Pa
 // Preserve all failures and manual decisions. Repeated speech fragments and
 // intermediate scheduling steps are available in the full timeline.
 const keyEvent = (e: EventRecord) =>
-  /^(planning\.|voice\.|sim\.|message\.|interaction\.|runtime\.|audio\.speech\.started|asr\.completed|intent\.(recognized|corrected|stopped)|execution\.(dispatched|completed|cancelled|waiting_approval|approved|paused|uncertain)|model\.(first_token|arbitrated)|response\.|tts\.completed)/.test(
+  /^(planning\.|voice\.|sim\.|message\.|interaction\.|runtime\.|audio\.speech\.started|asr\.(completed|clarification)|intent\.(recognized|corrected|stopped)|execution\.(dispatched|completed|cancelled|waiting_approval|approved|paused|uncertain)|model\.(first_token|arbitrated)|response\.|tts\.completed)/.test(
     e.type,
   ) ||
   e.type.endsWith('.failed') ||
@@ -86,6 +87,7 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
   }
   return (
     <>
+      <TurnDecisions turn={turn} />
       <TurnTools turn={turn} state={state} go={go} />
       {!!items.length && (
         <section className="tm-sequence">

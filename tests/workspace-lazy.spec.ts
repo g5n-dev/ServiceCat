@@ -39,3 +39,21 @@ test('工作台按路由加载，智能体与普通追踪首屏均不加载流�
   await enter('flow', 'FlowStudio')
   await expect(page.getByRole('button', { name: '新建流程', exact: true })).toBeVisible()
 })
+
+test('普通标注不下载听评器、AI 面板或环境录音，点开听评后才加载播放控件', async ({ page }) => {
+  const { prefix } = await newWorkspace(page)
+  const paths: string[] = []
+  page.on('request', (r) => paths.push(new URL(r.url()).pathname))
+  await page.goto(prefix + '/studio#quality?tab=training')
+  const button = page.getByRole('button', { name: '添加 TTS 拟人度听评' })
+  await expect(button).toBeVisible()
+  expect(
+    paths.filter((p) =>
+      /TrainingLibrary-|TaskReview-|TtsListening-|TrainingSuggestions-|\/ambience\//.test(p),
+    ),
+  ).toEqual([])
+  await button.click()
+  await expect(page.locator('.tts-review')).toBeVisible()
+  expect(paths.some((p) => /TtsListening-.*\.js/.test(p))).toBeTruthy()
+  expect(paths.some((p) => /\/ambience\//.test(p))).toBeFalsy()
+})

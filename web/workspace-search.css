@@ -1,0 +1,184 @@
+/* Only show the workbench strip when the breadcrumb and the account
+   controls leave enough room. The same links stay available in search. */
+.quick-space {
+  min-width: 0;
+  container: shortcuts / inline-size;
+}
+.workflow-jumps {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.workflow-jumps button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 9px;
+  color: var(--secondary);
+  font-weight: 650;
+  font-size: 12px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.workflow-jumps button:is(:hover, :focus-visible, [aria-current]) {
+  color: var(--accent);
+  background-color: var(--tint);
+}
+.quick-space .workflow-jumps {
+  display: none;
+  width: max-content;
+  margin-inline: auto;
+  gap: 2px;
+}
+@container shortcuts (min-width: 287px) {
+  :lang(zh) .quick-space .workflow-jumps {
+    display: flex;
+  }
+}
+@container shortcuts (min-width: 334px) {
+  .quick-space .workflow-jumps {
+    display: flex;
+  }
+}
+.dialog.command-dialog {
+  margin: min(13dvh, 116px) auto auto;
+  max-height: 85dvh;
+  border-radius: 18px;
+}
+.dialog.command-dialog > div {
+  padding: 0;
+}
+.dialog.command-dialog > div > header {
+  padding: 14px 16px 0 22px;
+  margin-bottom: 10px;
+}
+.command {
+  display: flex;
+  flex-direction: column;
+  max-height: min(660px, calc(85dvh - 60px));
+  overflow: hidden;
+}
+.command-field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin: 0 20px 8px;
+  position: relative;
+}
+.command-field svg {
+  position: absolute;
+  left: 13px;
+  color: var(--accent);
+  pointer-events: none;
+}
+.command-field input:not([type='checkbox']) {
+  width: 100%;
+  padding-left: 40px;
+  font-size: 14px;
+  height: 44px;
+  border-radius: 11px;
+}
+.command-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px 12px;
+  scroll-padding-block: 8px;
+}
+.command-scroll h3 {
+  margin: 11px 10px 7px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+.command-scroll .workflow-jumps {
+  padding: 0 8px 4px;
+}
+.command-scroll .workflow-jumps button {
+  background: var(--soft);
+  min-height: 40px;
+  white-space: normal;
+}
+.command-scroll .workflow-jumps button svg {
+  color: var(--accent);
+}
+.command-scroll .workflow-jumps button:is(:hover, :focus-visible) {
+  background: var(--tint);
+}
+.command .navlink {
+  min-width: 0;
+  overflow: hidden;
+  min-height: 38px;
+  border-radius: 9px;
+}
+.command .navlink > svg {
+  color: var(--muted);
+}
+.command-field:focus-within + .command-scroll .navlink:first-of-type,
+.command .navlink:focus-visible {
+  background: var(--tint);
+  color: var(--accent);
+}
+.command .navlink:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.command .navlink:hover {
+  background-color: var(--soft);
+}
+.command .navlink > small {
+  max-width: 40%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  flex: none;
+}
+.command footer {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex: none;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11.5px;
+  background: var(--bg);
+  padding: 10px 21px;
+}
+.command footer span {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.command footer span:last-child {
+  margin-left: auto;
+}
+.command footer kbd {
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  padding: 1px 5px;
+  background: var(--panel);
+  border-radius: 5px;
+}
+@media (max-width: 540px) {
+  .command-scroll .workflow-jumps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .command .navlink {
+    min-height: 42px;
+  }
+  .command-field input:not([type='checkbox']) {
+    font-size: 16px;
+  }
+  .command-field {
+    margin-inline: 14px;
+  }
+}
+@media (max-height: 550px), (max-width: 420px), (pointer: coarse) {
+  .dialog.command-dialog {
+    margin-top: 5dvh;
+  }
+  .command footer {
+    display: none;
+  }
+}

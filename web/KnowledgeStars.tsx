@@ -527,7 +527,9 @@ function Edit({
   )
 }
 
-export function KnowledgeStars({ library }: { library: LibraryView }) {
+// The graph and document library are independent reads. Start both on
+// navigation, but only allow inspection and editing once both have loaded.
+export function KnowledgeStars({ library }: { library: LibraryView | undefined }) {
   const tr = useT()
   const [data, update] = useState<Ontology>(),
     [error, warn] = useState(''),
@@ -552,6 +554,7 @@ export function KnowledgeStars({ library }: { library: LibraryView }) {
     return () => c.abort()
   }, [attempt])
   const network = useMemo(() => graph(data ?? { nodes: [], edges: [], truncated: false }), [data])
+  if (!library) return <div className="empty">{tr('正在读取知识库…')}</div>
   const { byId, sorted, adjacent } = network
   const initial = sorted.find((n) => n.type === 'category' && n.source === 'tenant') ?? sorted[0]
   const focus = byId.get(path.at(-1) ?? '') ?? initial
@@ -655,7 +658,7 @@ export function KnowledgeStars({ library }: { library: LibraryView }) {
       {data.truncated && <p role="status">{tr('图谱已达到显示上限，仅展示部分自动关系。')}</p>}
       <div
         className="ks-body panel"
-        onPointerOver={(e) => e.pointerType !== 'touch' && preview(e.currentTarget, e.target)}
+        onPointerMove={(e) => e.pointerType !== 'touch' && preview(e.currentTarget, e.target)}
         onPointerLeave={(e) => preview(e.currentTarget)}
         onFocus={(e) => preview(e.currentTarget, e.target)}
         onBlur={(e) => preview(e.currentTarget)}

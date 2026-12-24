@@ -14,7 +14,7 @@ declare global {
 
 // Feed the same EventSource channels as a real chat. No microphone, TTS
 // provider, customer session or SIM device is needed for these UI checks.
-async function liveConversation(page: Page, view: 'voice' | 'sessions') {
+async function liveConversation(page: Page, view: 'voice' | 'sessions', search = '') {
   const { prefix } = await newWorkspace(page)
   await page.addInitScript(() => {
     const events: string[] = []
@@ -74,7 +74,7 @@ async function liveConversation(page: Page, view: 'voice' | 'sessions') {
       }
     }
   })
-  await page.goto(prefix + '/studio#' + view + '/stream-fixture')
+  await page.goto(prefix + '/studio#' + view + '/stream-fixture' + search)
   const log = page.locator(view === 'voice' ? '.captions' : '.transcript')
   const field = page.locator(view === 'voice' ? '.voice-footer form input' : '.composer textarea')
   await expect(log).toContainText('历史消息 25')
@@ -140,3 +140,20 @@ for (const view of ['voice', 'sessions'] as const)
         .evaluate((el) => getComputedStyle(el).animationName),
     ).toBe('none')
   })
+
+test('搜索定位在最后一句时仍能看到新消息数，回到最新后恢复跟随', async ({ page }) => {
+  const { log, distance } = await liveConversation(page, 'sessions', '?message=m-25')
+  await expect(log.locator('[data-match]')).toContainText('历史消息 25')
+  const jump = page.getByRole('button', { name: '回到最新', exact: true })
+  await expect(jump).toBeHidden()
+  await page.evaluate(() => window.liveCapture.send('append', '新增回复'.repeat(90)))
+  await expect(jump.locator('b')).toHaveText('1')
+  await expect.poll(distance).toBeGreaterThan(20)
+  await jump.click()
+  await expect(log.locator('[data-match]')).toHaveCount(0)
+  await expect.poll(distance).toBeLessThan(2)
+  await page.evaluate(() => window.liveCapture.send('tokens', '后续内容'.repeat(180)))
+  await expect(log).toContainText('后续内容')
+  await expect.poll(distance).toBeLessThan(2)
+  await expect(jump).toBeHidden()
+})

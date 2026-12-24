@@ -53,7 +53,20 @@ const clientId = z.uuid().optional()
 function deliveryId(...parts: string[]) {
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 32)
 }
+// Optional evidence can make a turn more conservative. It never grants
+// permission to execute a tool or replaces the policy's intent threshold.
+const confidence = z.number().min(0).max(1).optional()
+const recognitionInput = z
+  .strictObject({
+    confidence,
+    alternatives: z
+      .array(z.strictObject({ text: z.string().trim().min(1).max(500), confidence }))
+      .max(3)
+      .optional(),
+  })
+  .optional()
 const input = z.object({
+  recognition: recognitionInput,
   clientMessageId: clientId,
   text: message,
   attachments: z
@@ -502,7 +515,11 @@ export function createWorkspace({
   })
   api.post('/sessions/:id/partial', (req, res) => {
     check(session(req.params.id).channel !== 'sim', 'SIM 通话仅接收设备上行语音')
-    const intent = runtime.partial(req.params.id, message.parse(req.body.text))
+    const intent = runtime.partial(
+      req.params.id,
+      message.parse(req.body.text),
+      recognitionInput.parse(req.body.recognition),
+    )
     res.json(res.locals.user.role === 'customer' ? { ok: true } : { intent })
   })
   api.post('/sessions/:id/messages', async (req, res) => {
@@ -511,7 +528,7 @@ export function createWorkspace({
       '执行方式在创建会话时确定，请另建会话',
     )
     const s = session(req.params.id)
-    const { text, attachments, clientMessageId } = input.parse(req.body)
+    const { text, attachments, clientMessageId, recognition } = input.parse(req.body)
     const user: User = res.locals.user
     const receipt = clientMessageId
       ? { clientMessageId, id: deliveryId(tenantId, s.id, user.id, clientMessageId) }
@@ -569,7 +586,7 @@ export function createWorkspace({
         },
         sentId,
       )
-    } else await runtime.send(s.id, text, attachments, receipt)
+    } else await runtime.send(s.id, text, attachments, receipt, undefined, undefined, recognition)
     res.json({ ok: true })
   })
   api.post('/sessions/:id/:action', (req, res) => {

@@ -2,6 +2,9 @@ import sessionBrief from './locales/sessionBrief'
 import frequency from './locales/frequency'
 import turnOps from './locales/turnOps'
 import trajectoryReview from './locales/trajectoryReview'
+import taskReview from './locales/taskReview'
+import ttsReview from './locales/ttsReview'
+import ttsPlayer from './locales/ttsPlayer'
 import training from './locales/training'
 import trainingFields from './locales/trainingFields'
 import receiptReview from './locales/receiptReview'
@@ -52,6 +55,7 @@ import studio from './locales/studio'
 import support from './locales/support'
 import { createContext, useContext } from 'react'
 import common from './locales/common'
+import clarification from './locales/clarification'
 
 // Localize only interface copy. Customer text, prompts, uploaded files and
 // knowledge content are never submitted to a translator or rewritten.
@@ -60,6 +64,7 @@ const english: Record<string, string> = {
   ...studio,
   ...support,
   ...common,
+  ...clarification,
   ...badcases,
   ...prompts,
   ...comparison,
@@ -108,6 +113,9 @@ const english: Record<string, string> = {
   ...observability,
   ...abResults,
   ...training,
+  ...taskReview,
+  ...ttsReview,
+  ...ttsPlayer,
   ...trainingFields,
   ...frequency,
   ...trajectoryReview,

@@ -254,6 +254,7 @@ function VoicePath({ turn }: { turn: Turn }) {
                     <code>
                       {c.engine === 'cascade' && 'ASR · '}
                       {c.model}
+                      {typeof c.voice === 'string' && ' · ' + c.voice}
                     </code>
                   )}
                 </div>

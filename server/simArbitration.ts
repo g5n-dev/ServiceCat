@@ -18,7 +18,7 @@ type Request = {
   realtime: (
     signal: AbortSignal,
     context: { role: 'user' | 'assistant'; text: string }[],
-    submitted: (model: string, messages: number) => void,
+    submitted: (model: string, messages: number, voice?: string) => void,
   ) => Promise<RealtimeReply>
 }
 
@@ -122,7 +122,13 @@ async function select(
     const { text, recognition } = transcript
     signal.throwIfAborted()
     if (changed()) return { engine: 'cascade', ...transcript, reason: 'changed' }
-    if (!text || uncertainRecognition(recognition) || !canUseRealtime(device, state, session, text))
+    const uncertain = () =>
+      recognition &&
+      uncertainRecognition(
+        recognition,
+        state.agents.find((a) => a.id === session.agentId)?.clarification?.minConfidence,
+      )
+    if (!text || uncertain() || !canUseRealtime(device, state, session, text))
       return { engine: 'cascade', ...transcript, reason: 'policy' }
     let timeout = false
     const reply = await Promise.race([
@@ -137,7 +143,7 @@ async function select(
     signal.throwIfAborted()
     if (!reply || ('stream' in reply && reply.stream.invalid()))
       return { engine: 'cascade', ...transcript, reason: timeout ? 'timeout' : 'unavailable' }
-    if (changed() || !canUseRealtime(device, state, session, text))
+    if (changed() || uncertain() || !canUseRealtime(device, state, session, text))
       return { engine: 'cascade', ...transcript, reason: 'changed' }
     if (speechKey(text) !== speechKey(reply.transcript))
       return { engine: 'cascade', ...transcript, reason: 'disagreement' }

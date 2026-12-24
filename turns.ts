@@ -36,6 +36,8 @@ export const turnStatus = (t: Turn) => {
   if (t.input.caseInfo?.backchannel || t.events.some((e) => e.type === 'interaction.backchannel'))
     return '短回应'
   if (t.responses.some((r) => r.streaming)) return '生成中'
+  const speech = t.input.caseInfo?.recognition?.decision
+  if (speech === 'low' || speech === 'conflict') return '待补充'
   if (t.intents.some((i) => i.status === 'unknown')) return '未匹配'
   if (t.intents.some((i) => i.status === 'missing')) return '待补充'
   if (t.responses.length || t.latency !== undefined) return '已回复'
