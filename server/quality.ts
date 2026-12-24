@@ -295,7 +295,12 @@ export function qualityRoutes(
     const { sessionId, messageId, action, expectedAt } = reviewInput.parse(req.body)
     const session = store.getSession(sessionId)
     const message = session?.messages.find((m) => m.id === messageId)
-    if (!session || message?.role !== 'user' || (!message.text.trim() && !message.attachments?.length)) {
+    if (
+      !session ||
+      message?.role !== 'user' ||
+      (message.inherited && action === 'pass') ||
+      (!message.text.trim() && !message.attachments?.length)
+    ) {
       res.status(404).json({ error: '找不到该轮客户消息' })
       return
     }

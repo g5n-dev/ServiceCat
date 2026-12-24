@@ -89,8 +89,11 @@ export function TurnDetail(props: Props) {
   }
   const title = tr('轮次') + ' ' + t.ordinal
   const status = turnStatus(t)
-  const prev = props.related[t.ordinal - 2],
-    next = props.related[t.ordinal]
+  // A fork carries a read-only prefix. It remains available via intent
+  // evidence but is never a review target or a shortcut destination.
+  const before = props.related[t.ordinal - 2]
+  const prev = before?.input.inherited ? undefined : before
+  const next = props.related[t.ordinal]
   const queue = props.queue ?? props.related
   const index = queue.findIndex((o) => o.input.id === t.input.id)
   const ready = (o: Turn) =>
@@ -106,7 +109,7 @@ export function TurnDetail(props: Props) {
     }
   }
   async function save(action: FeedbackAction, draft?: ReturnType<typeof newFeedback>) {
-    if (busy) return
+    if (busy || t.input.inherited) return
     const { id: sessionId } = t.session
     const messageId = t.input.id
     const href = location.href
@@ -416,126 +419,132 @@ function ReviewBody({
           )}
         </div>
       </div>
-      <footer className="td-foot">
-        {error && (
-          <p role="alert" className="danger">
-            {tr(error)}
-          </p>
-        )}
-        <div className="td-review-label" role="status">
-          <ClipboardCheck size={17} />
-          {notice?.previous || notice?.text === '页面链接已复制' ? (
-            <>
-              <b>
-                {tr(
-                  notice.previous
-                    ? notice.text === '复核通过'
-                      ? '上一条已通过'
-                      : '上一条已收录'
-                    : notice.text,
+      {t.input.inherited ? (
+        <footer className="td-foot">
+          <span className="tag">{tr('继承记录')}</span>
+        </footer>
+      ) : (
+        <footer className="td-foot">
+          {error && (
+            <p role="alert" className="danger">
+              {tr(error)}
+            </p>
+          )}
+          <div className="td-review-label" role="status">
+            <ClipboardCheck size={17} />
+            {notice?.previous || notice?.text === '页面链接已复制' ? (
+              <>
+                <b>
+                  {tr(
+                    notice.previous
+                      ? notice.text === '复核通过'
+                        ? '上一条已通过'
+                        : '上一条已收录'
+                      : notice.text,
+                  )}
+                </b>
+                {notice.previous && (
+                  <button className="tm-related" onClick={() => move(notice.previous)}>
+                    {tr('回看上一条')}
+                  </button>
                 )}
-              </b>
-              {notice.previous && (
-                <button className="tm-related" onClick={() => move(notice.previous)}>
-                  {tr('回看上一条')}
-                </button>
-              )}
-            </>
-          ) : t.issue ? (
-            <b>{tr('已收录 Badcase')}</b>
-          ) : t.review ? (
-            <>
-              <b>{tr('复核通过')}</b>
+              </>
+            ) : t.issue ? (
+              <b>{tr('已收录 Badcase')}</b>
+            ) : t.review ? (
+              <>
+                <b>{tr('复核通过')}</b>
+                <small>
+                  {t.review.by} · {format(t.review.at)}
+                </small>
+              </>
+            ) : (
+              <>
+                <b>{tr('人工复核')}</b>
+                {t.jobs.some((j) => j.status === 'waiting_approval') && <small>{tr('不影响业务审批')}</small>}
+              </>
+            )}
+            {(!t.review || notice?.previous) && (
               <small>
-                {t.review.by} · {format(t.review.at)}
+                {tr(queue ? '当前筛选' : '本会话')} · {tr('待复核')} {remaining}
               </small>
-            </>
-          ) : (
-            <>
-              <b>{tr('人工复核')}</b>
-              {t.jobs.some((j) => j.status === 'waiting_approval') && <small>{tr('不影响业务审批')}</small>}
-            </>
-          )}
-          {(!t.review || notice?.previous) && (
-            <small>
-              {tr(queue ? '当前筛选' : '本会话')} · {tr('待复核')} {remaining}
-            </small>
-          )}
-        </div>
-        <div className="td-buttons">
-          {editing ? (
-            <>
-              <button className="btn" disabled={busy} onClick={() => edit(false)}>
-                {tr('返回详情')}
-              </button>
-              <button
-                className="btn primary"
-                aria-keyshortcuts="Control+Enter Meta+Enter"
-                disabled={busy || !canSubmit(t, draft, state)}
-                onClick={() => save('collect', draft)}
-              >
-                <Flag size={15} />
-                {tr('收录并继续')}
-                <kbd aria-hidden="true">{confirmShortcut}</kbd>
-              </button>
-            </>
-          ) : (
-            <>
-              {!t.issue && !t.review && following && (
-                <button
-                  className="td-skip"
-                  aria-keyshortcuts="S"
-                  disabled={busy}
-                  onClick={() => move(following)}
-                >
-                  {tr('跳过')}
-                  <kbd aria-hidden="true">S</kbd>
+            )}
+          </div>
+          <div className="td-buttons">
+            {editing ? (
+              <>
+                <button className="btn" disabled={busy} onClick={() => edit(false)}>
+                  {tr('返回详情')}
                 </button>
-              )}
-              {t.issue ? (
-                <button className="btn" onClick={mark} disabled={busy}>
-                  <Flag size={14} />
-                  {tr('查看 Badcase')}
-                </button>
-              ) : (
-                <button className="btn" aria-keyshortcuts="F" disabled={busy} onClick={() => edit(true)}>
-                  <Flag size={14} />
-                  {tr('标记问题')}
-                  <kbd aria-hidden="true">F</kbd>
-                </button>
-              )}
-              {t.review && !t.issue && (
-                <button className="btn" disabled={busy} onClick={() => save('undo')}>
-                  <Undo2 size={14} />
-                  {tr('撤销通过')}
-                </button>
-              )}
-              {unreviewed(t) ? (
                 <button
                   className="btn primary"
                   aria-keyshortcuts="Control+Enter Meta+Enter"
-                  disabled={busy || generating(t)}
-                  onClick={(e) => {
-                    if (e.detail < 2) save('pass')
-                  }}
-                  title={tr('只记录本轮复核结果，不会批准业务任务。')}
+                  disabled={busy || !canSubmit(t, draft, state)}
+                  onClick={() => save('collect', draft)}
                 >
-                  <Check size={16} />
-                  {tr('通过并继续')}
+                  <Flag size={15} />
+                  {tr('收录并继续')}
                   <kbd aria-hidden="true">{confirmShortcut}</kbd>
                 </button>
-              ) : (
-                following && (
-                  <button className="btn primary" disabled={busy} onClick={() => move(following)}>
-                    {tr('继续复核')}
-                    <ArrowRight size={15} />
+              </>
+            ) : (
+              <>
+                {!t.issue && !t.review && following && (
+                  <button
+                    className="td-skip"
+                    aria-keyshortcuts="S"
+                    disabled={busy}
+                    onClick={() => move(following)}
+                  >
+                    {tr('跳过')}
+                    <kbd aria-hidden="true">S</kbd>
                   </button>
-                )
-              )}
-            </>
-          )}
-        </div>
-      </footer>
+                )}
+                {t.issue ? (
+                  <button className="btn" onClick={mark} disabled={busy}>
+                    <Flag size={14} />
+                    {tr('查看 Badcase')}
+                  </button>
+                ) : (
+                  <button className="btn" aria-keyshortcuts="F" disabled={busy} onClick={() => edit(true)}>
+                    <Flag size={14} />
+                    {tr('标记问题')}
+                    <kbd aria-hidden="true">F</kbd>
+                  </button>
+                )}
+                {t.review && !t.issue && (
+                  <button className="btn" disabled={busy} onClick={() => save('undo')}>
+                    <Undo2 size={14} />
+                    {tr('撤销通过')}
+                  </button>
+                )}
+                {unreviewed(t) ? (
+                  <button
+                    className="btn primary"
+                    aria-keyshortcuts="Control+Enter Meta+Enter"
+                    disabled={busy || generating(t)}
+                    onClick={(e) => {
+                      if (e.detail < 2) save('pass')
+                    }}
+                    title={tr('只记录本轮复核结果，不会批准业务任务。')}
+                  >
+                    <Check size={16} />
+                    {tr('通过并继续')}
+                    <kbd aria-hidden="true">{confirmShortcut}</kbd>
+                  </button>
+                ) : (
+                  following && (
+                    <button className="btn primary" disabled={busy} onClick={() => move(following)}>
+                      {tr('继续复核')}
+                      <ArrowRight size={15} />
+                    </button>
+                  )
+                )}
+              </>
+            )}
+          </div>
+        </footer>
+      )}
     </>
   )
 }

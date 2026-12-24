@@ -3,7 +3,7 @@ import { discardedModel } from '../modelEvents.ts'
 import type { Turn } from '../turns'
 import type { Intent, State } from '../shared'
 import { navigateHash } from './navigation.ts'
-export const unreviewed = (t: Turn) => !t.issue && !t.review
+export const unreviewed = (t: Turn) => !t.input.inherited && !t.issue && !t.review
 export const duration = (n?: number) => (n === undefined ? '—' : n + ' ms')
 export const messageText = (m: Turn['input']) => m.text || m.attachments?.map((a) => a.name).join('、') || '—'
 export const phases = ['识别', '意图', '策略', '工具', '模型', '回复', '合成']

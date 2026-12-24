@@ -134,7 +134,7 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
           </small>
         )}
       </div>
-      {!editing && (
+      {!editing && !t.input.inherited && (
         <div className="td-tools">
           {agent?.enabled && settled(t) && (
             <button className="btn sm" aria-expanded={fork} onClick={() => showFork(!fork)}>
@@ -188,8 +188,8 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
           <ForkTurn turn={t} state={state} go={go} />
         </Suspense>
       )}
-      {!editing && <TurnProbe turn={t} state={state} />}
-      {issue && (
+      {!editing && !t.input.inherited && <TurnProbe turn={t} state={state} />}
+      {issue && !t.input.inherited && (
         <section className="td-case">
           <div className="td-heading">
             <h3>{tr(caseCauses[issue.cause])}</h3>

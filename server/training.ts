@@ -81,7 +81,7 @@ function scopeOf(store: Store, { source, prompt, label }: TrainingInput): Traini
   if (!source) return 'manual'
   const session = store.getSession(source.sessionId)
   const input = session?.messages.find((m) => m.id === source.messageId)
-  if (!session || input?.role !== 'user' || input.text.trim() !== prompt)
+  if (!session || input?.role !== 'user' || input.inherited || input.text.trim() !== prompt)
     conflict('原始轮次不存在或原话已变化，请重新选择')
   // Match buildTurns for historical replies without turnId. A late stream
   // carrying its own turnId must not invalidate an unrelated single turn.

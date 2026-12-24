@@ -405,7 +405,7 @@ export function SessionCompare({ state, go, id, user }: PageProps) {
       // Assign all real turns from each matching row, including the baseline
       // and those beyond the current display batch. Missing cells are not tasks.
       for (const turn of row.cells) {
-        if (turn) selected.set(turn.session.id + '/' + turn.input.id, turn)
+        if (turn && !turn.input.inherited) selected.set(turn.session.id + '/' + turn.input.id, turn)
       }
     })
     const targets = [...selected.values()]
