@@ -186,12 +186,16 @@ async function mcp(
   signal: AbortSignal,
   connection?: Connection,
   resume?: Continuation,
+  revalidate?: () => void,
 ) {
   const { headers: common, secrets } = credentials(token, connection)
   common.set('Content-Type', 'application/json')
   common.set('Accept', 'application/json, text/event-stream')
   let seq = resume?.seq ?? 0
   async function rpc(method: string, params?: Values, notify = false, key?: string) {
+    // An approval covers one configuration. Each awaited handshake step
+    // gives the operator a chance to revoke access before the next request.
+    if (method !== 'initialize') revalidate?.()
     const id = notify ? undefined : ++seq
     const h = new Headers(common)
     if (key) h.set('Idempotency-Key', key)
@@ -285,10 +289,12 @@ export async function callTool(
   {
     purpose,
     prepared,
+    revalidate,
     sqlDir,
   }: {
     purpose?: 'evidence'
     prepared?: ReturnType<typeof prepare>
+    revalidate?: () => void
     sqlDir?: string
   } = {},
 ) {
@@ -305,7 +311,7 @@ export async function callTool(
     throw new ToolError('请选择可用的低风险只读 HTTP GET 能力')
   if (connection) checkTarget(connection, cap.kind, url)
   if (cap.kind === 'mcp') {
-    const { rpc } = await mcp(url, token, signal, connection)
+    const { rpc } = await mcp(url, token, signal, connection, undefined, revalidate)
     const res = await rpc('tools/call', { name: cap.tool, arguments: payload }, false, key)
     return res.structuredContent ?? res.content
   }

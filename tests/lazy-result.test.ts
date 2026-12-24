@@ -50,3 +50,39 @@ test('大工具结果按需读取，工作台快照不传正文，重启可查�
   await env.reopenWorkspace()
   await verify()
 })
+
+test('长输入的全量保存不重复读大结果，修改元数据和替换正文仍按次持久化', async (t) => {
+  const env = await environment(t)
+  const { id } = await env.admin.call('/sessions', { agentId: 'mia' }, 201)
+  await env.admin.call('/sessions/' + id + '/messages', { text: '查订单 SC20260519' })
+  const task = env.store.state.tasks[0]
+  const text = '模拟长输入'.repeat(1300)
+  const result = { answer: 'x'.repeat(25000) }
+  task.input.text = text
+  task.result = result
+  env.store.save(true)
+  const descriptor = Object.getOwnPropertyDescriptor(task, 'result')!
+  let reads = 0
+  Object.defineProperty(task, 'result', {
+    ...descriptor,
+    get() {
+      reads++
+      return descriptor.get!()
+    },
+  })
+  env.store.save(true)
+  assert.equal(reads, 0)
+  task.input.text = text + ' 更新'
+  env.store.save(true)
+  assert.equal(reads, 1)
+  env.store.save(true)
+  assert.equal(reads, 1)
+  await env.reopenWorkspace()
+  const saved = env.store.getTask(task.id)!
+  assert.equal(saved.input.text, text + ' 更新')
+  assert.deepEqual(saved.result, result)
+  saved.result = { answer: '已更新' }
+  env.store.save(true)
+  await env.reopenWorkspace()
+  assert.deepEqual(env.store.getTask(task.id)?.result, { answer: '已更新' })
+})

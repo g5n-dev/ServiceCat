@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import type { Session } from '../shared.ts'
 import { createRuntime } from '../server/runtime.ts'
 import { seed } from '../server/seed.ts'
+import { taskQueue } from '../server/taskQueue.ts'
 
 function fixture(t: TestContext, delayMs = 0) {
   const state = seed(false)
@@ -167,4 +168,60 @@ test('撤单已完成后打断尚未返回的同轮查询，补发撤单回执�
   )
   assert.equal(session.messages[1].turnId, session.messages[0].id)
   assert.match(session.messages[1].text, /订单 SC20260518 已取消。/)
+})
+
+test('排在前面的智能体达到专属并发上限时，后续其他智能体仍可按自身策略派发', async (t) => {
+  const { runtime, state, session } = fixture(t, 30)
+  state.policy = { ...state.policy, agentId: session.agentId, maxConcurrent: 1 }
+  state.agents.push({ ...state.agents[0], id: 'other' })
+  state.sessions.push(
+    { ...session, id: 'same', intents: [], messages: [] },
+    { ...session, id: 'other', agentId: 'other', intents: [], messages: [], simulation: undefined },
+  )
+  const all = Promise.all(state.sessions.map((s) => runtime.send(s.id, '查订单 SC20260519')))
+  await Promise.resolve()
+  const status = (id: string) => state.tasks.find((task) => task.sessionId === id)?.status
+  const initial = [status(session.id), status('same'), status('other')]
+  await all
+  assert.deepEqual(initial, ['running', 'queued', 'completed'])
+  assert.ok(state.tasks.every((task) => task.status === 'completed' && task.attempts === 1))
+})
+
+test('其他智能体在途请求不占用专属策略名额，先后顺序不应改变调度结果', async (t) => {
+  const { runtime, state, session } = fixture(t, 30)
+  state.policy = { ...state.policy, agentId: session.agentId, maxConcurrent: 1 }
+  state.agents.push({ ...state.agents[0], id: 'other' })
+  state.sessions.unshift({ ...session, id: 'other', agentId: 'other', intents: [], messages: [] })
+  const all = Promise.all(state.sessions.map((s) => runtime.send(s.id, '查订单 SC20260519')))
+  await Promise.resolve()
+  const running = state.tasks.filter((task) => task.status === 'running').length
+  await all
+  assert.equal(running, 2)
+})
+
+test('专属策略和默认策略共用池上限，切换生效对象会重算在途任务', () => {
+  const state = seed(false)
+  state.policy = { ...state.policy, agentId: 'a', maxConcurrent: 1 }
+  const byId = new Map(['a1', 'a2', 'b1', 'b2', 'b3', 'b4'].map((id) => [id, { id, agentId: id[0] }]))
+  const workers = new Map<string, AbortController>()
+  const queue = taskQueue(state, byId, workers)
+  for (const job of byId.values()) queue.add(job)
+  const pump = () =>
+    queue.drain(
+      () => false,
+      (job) => workers.set(job.id, new AbortController()),
+    )
+  pump()
+  assert.deepEqual([...workers.keys()], ['a1', 'b1', 'b2', 'b3'])
+  state.policy = { ...state.policy, agentId: 'b' }
+  workers.delete('b1')
+  pump()
+  assert.deepEqual([...workers.keys()], ['a1', 'b2', 'b3', 'a2'])
+  workers.delete('b2')
+  pump()
+  assert.equal(queue.size, 1)
+  workers.delete('b3')
+  pump()
+  assert.equal(queue.size, 0)
+  assert.ok(workers.has('b4'))
 })

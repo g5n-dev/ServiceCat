@@ -8,6 +8,7 @@ import { callTool, prepare, ToolError } from './tools.ts'
 import { deliveryJob, knowledgeSource, toolAnswer, type KnowledgeContext } from './taskReply.ts'
 import { cardForTask } from '../cards.ts'
 import { agentAnswer, resolveAnswer, unconfirmedAnswer, type KnowledgePrompt } from './knowledgeQuery.ts'
+import { taskQueue } from './taskQueue.ts'
 import { inspectPlan, digest, orderAction } from './taskPlan.ts'
 import { mockResult } from './sandbox.ts'
 import { resolveCapability } from './connections.ts'
@@ -145,7 +146,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
   const preparations = new WeakMap<Job, Preparation>()
   const observers = new Map<Job, (failure?: Error) => void>()
   const deferred = new WeakMap<NonNullable<Session['pendingReply']>, Set<Job>>()
-  const ready = new Set<Job>()
+  const ready = taskQueue(state, byId, workers)
   const starters = new Map<string, Set<Job>>()
   const timers = new Map<Job, NodeJS.Timeout>()
   let scheduled = false
@@ -229,7 +230,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
   }
 
   function schedule(job: Job) {
-    ready.delete(job)
+    ready.remove(job)
     trackStart(job)
     const timer = timers.get(job)
     if (timer) {
@@ -603,6 +604,10 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
         const result = await callTool(resolved, job.input, job.id, token, signal, connection, {
           prepared: binding,
           sqlDir: ctx.sqlDir,
+          revalidate() {
+            const checked = inspectPlan(state, sessions.get(job.sessionId), intents.get(job.intentId), job)
+            if (typeof checked === 'string') throw new ToolError(checked)
+          },
         })
         if (closed) return
         if (result === undefined) throw new ToolError('外部接口没有返回结果', true)
@@ -645,10 +650,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     queueMicrotask(() => {
       scheduled = false
       if (closed) return
-      for (const job of ready) {
-        if (workers.size >= effectivePolicy(state, job.agentId || '').maxConcurrent) break
-        if (aheadOfTurn(job)) continue
-        ready.delete(job)
+      ready.drain(aheadOfTurn, (job) => {
         void run(job).catch((cause) => {
           // Even recording the failure can fail on an unavailable disk. Leave
           // recovery to the last durable checkpoint, never replay a remote call here.
@@ -656,7 +658,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
           console.error(error.message, job.id)
           observers.get(job)?.(error)
         })
-      }
+      })
     })
   }
 

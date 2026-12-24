@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Task, EventRecord } from '../shared.ts'
 
@@ -7,14 +8,15 @@ const deferred = new WeakSet<object>()
 const threshold = 8192
 // A long prompt must not suppress a short answer or a knowledge reference.
 const metadata = new WeakMap<Task, string>()
+// Long inputs must neither pin a second transcript in memory nor force a
+// database read of every large result during an unrelated full save.
+function signature(t: Task) {
+  const encoded = JSON.stringify(summary(t))
+  return encoded.length <= 4096 ? encoded : createHash('sha256').update(encoded).digest('hex')
+}
 export function unchangedResult(t: Task) {
   const saved = metadata.get(t)
-  return (
-    saved !== undefined &&
-    deferred.has(t) &&
-    Object.hasOwn(t, 'result') &&
-    saved === JSON.stringify(summary(t))
-  )
+  return saved !== undefined && deferred.has(t) && Object.hasOwn(t, 'result') && saved === signature(t)
 }
 function defer(target: Record<string, unknown>, read: () => unknown) {
   if (deferred.has(target) || !Object.hasOwn(target, 'result')) return
@@ -38,11 +40,7 @@ export function resultReader(db: DatabaseSync) {
       if (t.status === 'completed' && t.capabilityId !== 'knowledge.query' && length > threshold) {
         const id = t.id
         defer(t, () => JSON.parse(String(job.get(id)!.body)).result)
-        if (deferred.has(t)) {
-          const snapshot = JSON.stringify(summary(t))
-          if (snapshot.length <= 4096) metadata.set(t, snapshot)
-          else metadata.delete(t)
-        }
+        if (deferred.has(t)) metadata.set(t, signature(t))
       }
     },
     event(e: EventRecord, length: number) {
