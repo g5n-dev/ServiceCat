@@ -322,3 +322,26 @@ test('等待互斥意图先澄清，不泄露单号，明确选择后回归主�
     ['order.query'],
   )
 })
+
+test('仅一个候选属于当前主题，过滤其他候选也不能替用户选择或提前查询', async (t) => {
+  const { runtime, session, state, send, last } = fixture(t, ['logistics.query'])
+  const text = '查物流还是取消 SC20260519'
+  const draft = runtime.partial(session.id, text)!
+  assert.equal(draft.preview, undefined)
+  assert.equal(draft.preloads, undefined)
+  await send(text)
+  assert.equal(last().topic?.action, 'filter')
+  assert.deepEqual(last().disambiguation, { reason: 'choice', candidates: ['logistics.query'] })
+  assert.deepEqual(last().entities, {})
+  assert.equal(last().status, 'missing')
+  assert.equal(state.tasks.length, 0)
+  await send('只查物流 SC20260519')
+  assert.deepEqual(
+    state.tasks.map((job) => [job.capabilityId, job.input.orderId]),
+    [['logistics.query', 'SC20260519']],
+  )
+  assert.equal(
+    session.intents.some((i) => i.status === 'missing'),
+    false,
+  )
+})

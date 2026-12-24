@@ -229,21 +229,38 @@ export function scopedTurn(
       safe = [...words, ...(ids.length === 1 ? ids : [])].filter(Boolean).join('，')
     }
     if (!safe) return boundary()
-    plans = select(plan(safe, context), (p) => {
-      const i = p.intent
-      const before = allowed.find(({ intent }) => intent.type === i.type)
-      if (!before || (before.intent.parentIntentId && !i.parentIntentId)) return false
-      // Filtering must never turn an ambiguous or conditional change into
-      // an unconditional write, attach a different order, or skip its parent.
-      if (i.risk !== 'low' || p.calls.some((call) => call.approval)) {
-        const original = before.intent
-        if (i.status === 'matched' && (synthetic || original.status !== 'matched')) return false
-        if (original.entities.shipping_status !== i.entities.shipping_status) return false
-        if (i.entities.orderId && original.entities.orderId !== i.entities.orderId) return false
-        if (i.entities.address && original.entities.address !== i.entities.address) return false
+    // Removing an out-of-scope alternative is not the customer's consent
+    // to run the remaining one. Keep the original clarification even for
+    // read-only tools; re-parsing the filtered words would erase the choice.
+    const clarifying = allowed.every(
+      (p) =>
+        p.intent.status === 'missing' && p.intent.disambiguation && p.intent.competing && !p.calls.length,
+    )
+    if (clarifying) {
+      safe = root.name
+      for (const { intent } of allowed) {
+        // Neither candidates nor slot values from the excluded branch
+        // should be offered on the next turn.
+        intent.disambiguation!.candidates = [...types].slice(0, 8)
+        intent.entities = {}
+        delete intent.orderIdConfirmed
       }
-      return true
-    })
+    } else
+      plans = select(plan(safe, context), (p) => {
+        const i = p.intent
+        const before = allowed.find(({ intent }) => intent.type === i.type)
+        if (!before || (before.intent.parentIntentId && !i.parentIntentId)) return false
+        // Filtering must never turn an ambiguous or conditional change into
+        // an unconditional write, attach a different order, or skip its parent.
+        if (i.risk !== 'low' || p.calls.some((call) => call.approval)) {
+          const original = before.intent
+          if (i.status === 'matched' && (synthetic || original.status !== 'matched')) return false
+          if (original.entities.shipping_status !== i.entities.shipping_status) return false
+          if (i.entities.orderId && original.entities.orderId !== i.entities.orderId) return false
+          if (i.entities.address && original.entities.address !== i.entities.address) return false
+        }
+        return true
+      })
     if (!plans.length) return boundary()
   }
   for (const [i, p] of plans.entries()) {
