@@ -87,6 +87,8 @@ SERVICECAT_DETECT=0 npm run dev
 
 ## 工作台
 
+[问题与调用排行](docs/frequency.md)支持按工具反查高频问题，从问法查看相关工具、预取和模型，并能打开原始轮次。
+
 | **知识星图** · 从实体追溯知识来源 | **会话对比** · 按轮次或原话对齐 2–4 段会话 |
 | --- | --- |
 | [![知识星图](docs/screenshots/knowledge-map.png)](docs/knowledge.md) | [![多会话对比](docs/screenshots/session-compare.png)](docs/quality.md#多会话对比) |
