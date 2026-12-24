@@ -22,6 +22,8 @@ export type ModelDecision = {
 }
 export type SpeechAssessment = {
   confidence?: number
+  minSegmentConfidence?: number
+  incompleteAlternatives?: boolean
   threshold: number
   alternatives: number
   decision: 'accepted' | 'equivalent' | 'low' | 'conflict'

@@ -1,5 +1,7 @@
 export type RecognitionEvidence = {
   confidence?: number
+  minSegmentConfidence?: number
+  incompleteAlternatives?: boolean
   alternatives?: { text: string; confidence?: number }[]
 }
 export type Transcription = { text: string; recognition?: RecognitionEvidence }
@@ -15,22 +17,39 @@ export function normalizeRecognition(text: string, raw: unknown): RecognitionEvi
   if (!raw || typeof raw !== 'object') return
   const score = confidence('confidence' in raw ? raw.confidence : undefined)
   const evidence: RecognitionEvidence = score === undefined ? {} : { confidence: score }
+  const segment = confidence('minSegmentConfidence' in raw ? raw.minSegmentConfidence : undefined)
+  if (segment !== undefined) evidence.minSegmentConfidence = segment
+  if ('incompleteAlternatives' in raw && raw.incompleteAlternatives === true)
+    evidence.incompleteAlternatives = true
   if ('alternatives' in raw && Array.isArray(raw.alternatives)) {
     const key = (value: string) => value.normalize('NFKC').trim().replace(/\s+/gu, ' ')
     const seen = new Set([key(text)])
+    if (raw.alternatives.length > 32) evidence.incompleteAlternatives = true
     for (const item of raw.alternatives.slice(0, 32)) {
       const value = typeof item === 'string' ? item : (item?.text ?? item?.transcript)
-      if (typeof value !== 'string' || value.length > 500 || !value.trim()) continue
+      if (typeof value !== 'string' || !value.trim()) continue
+      if (value.length > 500) {
+        evidence.incompleteAlternatives = true
+        continue
+      }
       const id = key(value)
       if (seen.has(id)) continue
+      if (seen.size > 3) {
+        evidence.incompleteAlternatives = true
+        break
+      }
       seen.add(id)
       const candidate = confidence(item?.confidence)
       const alternatives = (evidence.alternatives ??= [])
       alternatives.push({ text: value.trim(), ...(candidate !== undefined && { confidence: candidate }) })
-      if (alternatives.length === 3) break
     }
   }
-  return score !== undefined || evidence.alternatives ? evidence : undefined
+  return score !== undefined ||
+    segment !== undefined ||
+    evidence.incompleteAlternatives ||
+    evidence.alternatives
+    ? evidence
+    : undefined
 }
 
 export function uncertainRecognition(
@@ -39,6 +58,8 @@ export function uncertainRecognition(
 ): boolean {
   return (
     !!evidence?.alternatives?.length ||
+    !!evidence?.incompleteAlternatives ||
+    (evidence?.minSegmentConfidence !== undefined && evidence.minSegmentConfidence < threshold) ||
     (evidence?.confidence !== undefined && evidence.confidence < threshold)
   )
 }

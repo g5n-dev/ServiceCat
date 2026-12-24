@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
-import { normalizeRecognition, type RecognitionEvidence } from '../recognition'
+import type { RecognitionEvidence } from '../recognition'
+import { browserUpdates } from './browserTranscript'
 import type { Session, State } from '../shared'
 import type { PublicVoice, SpeechDecision } from '../workspaceContracts'
 import {
@@ -53,18 +54,6 @@ export async function voiceRequest(path: string, body: object, signal: AbortSign
   return response
 }
 
-// A browser score describes one segment, not a concatenation of segments.
-// Some engines use zero when confidence is unavailable. Leave the browser's
-// default alternative count alone and only forward candidates already given.
-function browserEvidence(text: string, segment?: SpeechRecognitionResult) {
-  if (!text || !segment) return
-  const score = (value: number) => (value > 0 ? value : undefined)
-  const alternatives = []
-  for (let i = 1; i < segment.length && i <= 3; ++i)
-    alternatives.push({ text: segment[i].transcript, confidence: score(segment[i].confidence) })
-  return normalizeRecognition(text, { confidence: score(segment[0].confidence), alternatives })
-}
-
 function browserRecognition(callbacks: Capture) {
   const browser = window as Window & {
     SpeechRecognition?: new () => Recognition
@@ -76,32 +65,29 @@ function browserRecognition(callbacks: Capture) {
   const { signal, partial, final, fail } = callbacks
   let timer: number | undefined
   let lastInterim = ''
+  let lastGuard: number | undefined
   service.lang = 'zh-CN'
   service.continuous = true
   service.interimResults = true
   service.onresult = (event) => {
     if (signal.aborted) return
-    let draft = '',
-      confirmed = ''
-    let draftSegment: SpeechRecognitionResult | undefined
-    let finalSegment: SpeechRecognitionResult | undefined
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const result = event.results[i]
-      if (result.isFinal) {
-        finalSegment = confirmed ? undefined : result
-        confirmed += result[0].transcript
-      } else {
-        draftSegment = draft ? undefined : result
-        draft += result[0].transcript
-      }
-    }
-    if (confirmed.trim()) {
+    const { complete, preview } = browserUpdates(event.results, event.resultIndex)
+    if (complete.text) {
       lastInterim = ''
-      final(confirmed.trim(), undefined, browserEvidence(confirmed, finalSegment))
+      lastGuard = undefined
+      final(complete.text, undefined, complete.recognition)
     }
-    if (lastInterim !== draft.trim()) {
-      lastInterim = draft.trim()
-      partial(lastInterim, browserEvidence(lastInterim, draftSegment))
+    // The same words can acquire lower scores or alternatives. Invalidate
+    // earlier speculative work even when the displayed interim did not change.
+    const evidence = preview.recognition
+    const guard =
+      evidence?.alternatives?.length || evidence?.incompleteAlternatives
+        ? -1
+        : (evidence?.minSegmentConfidence ?? evidence?.confidence)
+    if (lastInterim !== preview.text || lastGuard !== guard) {
+      lastInterim = preview.text
+      lastGuard = guard
+      partial(lastInterim, evidence)
     }
   }
   service.onerror = ({ error }) => {
@@ -118,6 +104,7 @@ function browserRecognition(callbacks: Capture) {
     if (signal.aborted) return
     if (lastInterim) {
       lastInterim = ''
+      lastGuard = undefined
       partial('')
     }
     timer = window.setTimeout(() => {

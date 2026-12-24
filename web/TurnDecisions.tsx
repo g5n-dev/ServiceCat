@@ -18,6 +18,7 @@ const reasons = {
 export function TurnDecisions({ turn }: { turn: Turn }) {
   const tr = useT()
   const assessment = turn.input.caseInfo?.recognition
+  const score = assessment?.minSegmentConfidence ?? assessment?.confidence
   const decisions = new Set<string>()
   for (const { disambiguation } of turn.intents) {
     if (disambiguation)
@@ -54,16 +55,18 @@ export function TurnDecisions({ turn }: { turn: Turn }) {
             <p>
               <strong>{tr(speech[assessment.decision])}</strong> · {tr('备选转写数')}{' '}
               {assessment.alternatives}
+              {assessment.incompleteAlternatives && ' · ' + tr('备选未完整保留')}
             </p>
           )}
           {(assessment || asr) && (
             <p>
               ASR ·{' '}
-              {assessment?.confidence === undefined ? (
+              {!assessment || score === undefined ? (
                 tr('未提供识别分数')
               ) : (
                 <>
-                  {Number((assessment.confidence * 100).toFixed(2))}% · {tr('转写门槛')}{' '}
+                  {assessment.minSegmentConfidence !== undefined && tr('最低分段置信度') + ' '}
+                  {Number((score * 100).toFixed(2))}% · {tr('转写门槛')}{' '}
                   {Number((assessment.threshold * 100).toFixed(2))}%
                 </>
               )}

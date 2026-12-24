@@ -16,6 +16,8 @@ export default {
   业务参数待核实: 'Verify parameters',
   变更请求互斥: 'Conflicting changes',
   备选转写数: 'Alternative transcripts',
+  备选未完整保留: 'Some alternatives omitted',
+  最低分段置信度: 'Lowest segment confidence',
   实际合成配置: 'Synthesis settings used',
   未提供识别分数: 'Recognition score unavailable',
   追问后再处理: 'Clarify first',

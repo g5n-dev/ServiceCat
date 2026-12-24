@@ -37,7 +37,11 @@ test('仅保留原生置信度和三个不同备选，剔除过长文本，不�
         '订单5',
       ],
     }),
-    { confidence: 0, alternatives: [{ text: '订单2', confidence: 1 }, { text: '订单3' }, { text: '订单4' }] },
+    {
+      confidence: 0,
+      incompleteAlternatives: true,
+      alternatives: [{ text: '订单2', confidence: 1 }, { text: '订单3' }, { text: '订单4' }],
+    },
   )
   assert.equal(uncertainRecognition(), false)
   assert.equal(uncertainRecognition({ confidence: 0.7 }), false)

@@ -40,9 +40,20 @@ export function assessSpeech(
 ): SpeechAssessment | undefined {
   const evidence = raw && normalizeRecognition(text, raw)
   if (!evidence) return
-  const { confidence, alternatives = [] } = evidence
-  const info = { confidence, threshold, alternatives: alternatives.length }
-  if (confidence !== undefined && confidence < threshold) return { ...info, decision: 'low' }
+  const { confidence, minSegmentConfidence, incompleteAlternatives, alternatives = [] } = evidence
+  const info = {
+    confidence,
+    threshold,
+    alternatives: alternatives.length,
+    ...(minSegmentConfidence !== undefined && { minSegmentConfidence }),
+    ...(incompleteAlternatives && { incompleteAlternatives }),
+  }
+  if (
+    (confidence !== undefined && confidence < threshold) ||
+    (minSegmentConfidence !== undefined && minSegmentConfidence < threshold)
+  )
+    return { ...info, decision: 'low' }
+  if (incompleteAlternatives) return { ...info, decision: 'conflict' }
   if (!alternatives.length) return { ...info, decision: 'accepted' }
   if (!mergeReads) return { ...info, decision: 'conflict' }
   const primary = readKey(previewRead(text))

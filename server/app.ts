@@ -59,6 +59,8 @@ const confidence = z.number().min(0).max(1).optional()
 const recognitionInput = z
   .strictObject({
     confidence,
+    minSegmentConfidence: confidence,
+    incompleteAlternatives: z.boolean().optional(),
     alternatives: z
       .array(z.strictObject({ text: z.string().trim().min(1).max(500), confidence }))
       .max(3)
