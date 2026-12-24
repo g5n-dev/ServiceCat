@@ -46,6 +46,7 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
       !user ||
       user.role === 'agent' ||
       !s ||
+      s.channel === 'sim' ||
       !mayUse(user, s) ||
       !model ||
       !['active', 'human'].includes(s.status) ||

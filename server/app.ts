@@ -440,6 +440,7 @@ export function createWorkspace({
     res.json(speechDecision(state, s.agentId, text, partial))
   })
   api.post('/sessions/:id/partial', (req, res) => {
+    check(session(req.params.id).channel !== 'sim', 'SIM 通话仅接收设备上行语音')
     const intent = runtime.partial(req.params.id, message.parse(req.body.text))
     res.json(res.locals.user.role === 'customer' ? { ok: true } : { intent })
   })
@@ -475,6 +476,12 @@ export function createWorkspace({
     if (req.body.expectedStatus !== undefined && req.body.expectedStatus !== s.status) {
       res.status(409).json({ error: '会话状态已变化，请核对发送身份后重试' })
       return
+    }
+    if (s.channel === 'sim') {
+      check(
+        s.status === 'human' && user.role !== 'customer' && req.body.role !== 'user' && !attachments.length,
+        'SIM 通话仅支持接管后发送坐席文字回复',
+      )
     }
     check(text || attachments.length, '请输入消息')
     if (user.role === 'agent') check(s.status === 'human', '请先接管会话')
@@ -516,6 +523,8 @@ export function createWorkspace({
       return
     }
     check(s.status !== 'ended', '会话已结束')
+    if (s.channel === 'sim' && act === 'takeover')
+      check(sim.canTakeover(), '人工接管前请启用语音识别和合成模型')
     if (act === 'interrupt') runtime.interrupt(s.id)
     else {
       const actions = { pause: 'paused', resume: 'active', takeover: 'human', end: 'ended' } as const
