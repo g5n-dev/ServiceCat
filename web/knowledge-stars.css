@@ -99,6 +99,14 @@
 .ks-row .icon-btn {
   flex: none;
 }
+.ks-space.graph-grid {
+  background-image:
+    radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 4%, transparent), transparent 68%),
+    radial-gradient(color-mix(in srgb, var(--graph-dot) 72%, transparent) 0.85px, transparent 1px);
+  background-size:
+    100% 100%,
+    18px 18px;
+}
 .ks-space {
   position: relative;
   isolation: isolate;
@@ -120,15 +128,55 @@
   left: 19px;
   font-variant-numeric: tabular-nums;
 }
-.ks-scope i,
 .ks-legend i {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
 }
-.ks-scope i {
-  box-shadow: 0 0 9px var(--accent);
+.ks-scope svg {
+  color: var(--accent);
+}
+.ks-kind {
+  gap: 5px;
+  background: color-mix(in srgb, currentColor 10%, var(--panel));
+}
+.ks-kind::before,
+.ks-relation i {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.ks-body .ks-relation {
+  border: 0;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 8px;
+  margin-block: 1px;
+}
+.ks-relation > span {
+  flex: 1;
+}
+.ks-relation > svg {
+  opacity: 0.25;
+}
+.ks-item[data-highlight] {
+  color: var(--accent);
+  background: var(--tint);
+}
+.ks-item[data-highlight] > svg {
+  opacity: 1;
+}
+.ks-case-actions .ks-doc {
+  border-radius: 7px;
+  gap: 5px;
+  padding-inline: 5px;
+}
+.ks-case-actions .ks-doc:is(:hover, :focus-visible) {
+  background: var(--tint);
 }
 .ks-zoom {
   top: 12px;
@@ -154,12 +202,89 @@
   stroke-width: 3px;
   stroke-linejoin: round;
 }
-.ks-star:is(:focus-visible, :hover) text {
-  fill: currentColor;
+.ks-halo {
+  opacity: 0.1;
 }
-.ks-star:is(:focus-visible, :hover) circle:nth-of-type(2) {
-  stroke: var(--accent);
+.ks-rim {
+  opacity: 0.28;
+}
+.ks-core {
+  stroke: var(--graph-surface);
+  stroke-width: 1.5px;
+}
+.ks-star[aria-pressed='true'] .ks-rim {
+  opacity: 0.65;
+  stroke-dasharray: 3 2;
+}
+.ks-wave {
+  opacity: 0;
+  pointer-events: none;
+}
+.ks-star:is(:focus-visible, [data-highlight]) text {
+  fill: currentColor;
+  font-weight: 700;
+}
+.ks-star:is(:focus-visible, [data-highlight]) .ks-halo {
+  opacity: 0.2;
+}
+.ks-star:is(:focus-visible, [data-highlight]) .ks-rim {
   opacity: 1;
+  stroke-width: 2px;
+}
+.ks-path {
+  pointer-events: none;
+}
+.ks-path[data-highlight] {
+  opacity: 1;
+  stroke-width: 2.3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ks-sky {
+    transition: transform var(--motion-enter, 240ms) var(--ease-out, ease-out);
+  }
+  .ks-halo,
+  .ks-rim,
+  .ks-relation > svg {
+    transition:
+      opacity var(--motion-fast, 135ms),
+      transform var(--motion-fast, 135ms);
+  }
+  .ks-item[data-highlight] > svg {
+    transform: translateX(2px);
+  }
+  .ks-wave {
+    animation: ks-select 400ms var(--ease-out, ease-out);
+  }
+  .ks-path[data-highlight] {
+    animation: ks-trace 280ms var(--ease-out, ease-out);
+  }
+  .ks-body h2 {
+    animation: ks-reveal var(--motion-enter, 240ms) var(--ease-out, ease-out);
+  }
+}
+@keyframes ks-select {
+  from {
+    opacity: 0.8;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@keyframes ks-trace {
+  from {
+    stroke-dasharray: 0.15 0.85;
+  }
+  to {
+    stroke-dasharray: 1 0;
+  }
+}
+@keyframes ks-reveal {
+  from {
+    opacity: 0.6;
+    transform: translateY(3px);
+  }
 }
 @container stars (max-width:760px) {
   .ks-body {
@@ -210,7 +335,7 @@
 }
 .ks-case-actions {
   display: flex;
-  gap: 4px 16px;
+  gap: 4px;
   flex-wrap: wrap;
   margin-block: 10px;
 }

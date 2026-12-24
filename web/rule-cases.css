@@ -43,9 +43,10 @@
   gap: 8px;
 }
 .rc-edit {
-  background: var(--tint);
+  background: color-mix(in srgb, var(--tint) 42%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
   padding: 12px;
-  border-radius: 9px;
+  border-radius: 10px;
   display: grid;
   gap: 8px;
   grid-template-columns: minmax(0, 1fr);
@@ -149,8 +150,28 @@
   height: auto;
   min-height: 23px;
 }
-.rc-panel .rc-tags button.tag:hover {
+.rc-panel .rc-tags button.tag:enabled:is(:hover, :focus-visible) {
+  color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
+}
+.rc-edit .rc-tags button.tag:enabled:is(:hover, :focus-visible) {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 9%, var(--panel));
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rc-edit .rc-tags [data-added='true'] {
+    animation: rc-added var(--motion-enter) var(--ease-spring);
+  }
+  .rc-row {
+    transition: background-color var(--motion-fast);
+  }
+}
+@keyframes rc-added {
+  from {
+    opacity: 0.5;
+    transform: translateY(3px) scale(0.96);
+  }
 }
 .rc-edit > div:nth-child(2) {
   max-height: 9em;

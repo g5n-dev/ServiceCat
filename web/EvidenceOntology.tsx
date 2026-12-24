@@ -10,7 +10,23 @@ import {
   type NodeMap,
 } from './EvidenceOverride'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, Check, ChevronRight, FileUp, RefreshCw, Search, Tags, Undo2 } from 'lucide-react'
+import {
+  ArrowUpRight,
+  Check,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  CircleOff,
+  Columns2,
+  FileUp,
+  GitFork,
+  RefreshCw,
+  Search,
+  Sparkle,
+  Tags,
+  Undo2,
+} from 'lucide-react'
 import type { EvidenceReport, Sample } from '../evidence'
 import {
   changedDocument,
@@ -48,10 +64,22 @@ const pageSize = 60
 type TagReturn = { anchor: TurnAnchor; group?: string; search: string; limit: number }
 const key = (g: TagGroup) => JSON.stringify([g.run, g.label])
 const pending = (g: TagGroup | TagOverride) => g.status !== 'confirmed' && g.status !== 'ignored'
-function badge(status: TagGroup['status']) {
+const statusIcons = {
+  confirmed: CircleCheck,
+  ignored: CircleOff,
+  stale: CircleAlert,
+  suggested: Sparkle,
+  ambiguous: GitFork,
+  unmatched: CircleDashed,
+}
+function ReviewBadge({ group }: { group: TagGroup }) {
+  const tr = useT()
+  const Icon = statusIcons[group.status]
   return (
-    'tag ' +
-    (status === 'confirmed' ? 'green' : status === 'stale' ? 'red' : status === 'ambiguous' ? 'orange' : '')
+    <span className="tag eo-state" data-state={group.status}>
+      <Icon size={12} aria-hidden="true" />
+      {tr(statusLabel(group))}
+    </span>
   )
 }
 
@@ -358,13 +386,15 @@ function Workspace({ report, data, node, filterNode, go, onImport, busy, save, r
               show(false)
             }}
           >
+            <Tags size={14} aria-hidden="true" />
             {tr('标签复核')}
           </button>
           <button aria-pressed={compare} onClick={() => show(true)}>
+            <Columns2 size={14} aria-hidden="true" />
             {tr('样本对照')}
           </button>
         </div>
-        <small>
+        <small className="eo-summary">
           {data.groups.length} {tr('个批次标签')} · {tr('待处理')} {counts.todo} · {tr('已确认')}{' '}
           {counts.done}
           {!!incremental.total && (
@@ -562,8 +592,7 @@ function Workspace({ report, data, node, filterNode, go, onImport, busy, save, r
                   <span>
                     <strong>{g.label}</strong>
                     <small>
-                      <span className={badge(g.status)}>{tr(statusLabel(g))}</span> · {g.sampleIds.length}{' '}
-                      {tr('条样本')}
+                      <ReviewBadge group={g} /> · {g.sampleIds.length} {tr('条样本')}
                       {incremental.counts.has(g) && (
                         <span className="eo-count">
                           {tr('增量待复核')} {incremental.counts.get(g)}
@@ -711,10 +740,10 @@ function Editor({
   const linked = g.status === 'confirmed' && g.nodeId ? nodes.get(g.nodeId) : undefined
   const preview = linked ?? selected
   return (
-    <div className="eo-editor">
-      <div className="eo-row">
+    <div className="eo-editor" data-state={g.status}>
+      <div className="eo-row" role="status">
         <h3>{g.label}</h3>
-        <span className={badge(g.status)}>{tr(statusLabel(g))}</span>
+        <ReviewBadge group={g} />
       </div>
       <small>
         {tr('批次')} · {g.run}
@@ -966,6 +995,65 @@ function Samples({
     seedVisitState('ev.tagReturn', point)
     go('quality', anchor.turnId, 'metrics')
   }
+  type Row = NonNullable<(typeof rows)[number]['a']>
+  // The quick action and the original review action share all scope guards.
+  // A paired comparison can display an uneditable peer, and document review
+  // permits changes only to the originating label.
+  function reviewable(row: Row) {
+    if (entity && !row.ids.has(entity)) return []
+    if (restrictToFocus && focus) return row.groups.includes(focus) ? [focus] : []
+    return row.groups
+  }
+  function reviewSample(row: Row, side: number, tag?: TagGroup) {
+    const groups = reviewable(row)
+    if (busy || !groups.length || (tag && !groups.includes(tag))) return
+    open({
+      sample: row.sample,
+      runRevision: (side ? report.other! : report.run).revision,
+      side: side ? 'B' : 'A',
+      groups,
+      initial:
+        tag ??
+        (focus && groups.includes(focus)
+          ? focus
+          : (row.increments[0] ??
+            row.exceptions.find((x) => x.value.status === 'stale')?.group ??
+            row.exceptions[0]?.group ??
+            groups[0])),
+    })
+  }
+  function tagButtons(row: Row, side: number) {
+    if (!row.tags.length) return '—'
+    // Resolve just the rendered sample, at most twelve tags. Preserve the
+    // imported spelling even when the batch key uses another case.
+    const editable = reviewable(row)
+    const groups = new Map(row.groups.map((group) => [tagKey(group.label), group]))
+    return row.tags.map((label) => {
+      const group = groups.get(tagKey(label))
+      const state = group && effectiveTag(group, row.sample.id).status
+      if (!group || !state || !editable.includes(group))
+        return (
+          <span key={label} className="eo-chip" data-state={state}>
+            {label}
+          </span>
+        )
+      return (
+        <button
+          key={label}
+          type="button"
+          className="eo-chip"
+          data-state={state}
+          aria-haspopup="dialog"
+          aria-label={[tr('导入标签'), label, tr(labels[state])].join(' · ')}
+          title={[tr('单样本复核'), label, tr(labels[state])].join(' · ')}
+          disabled={busy}
+          onClick={() => reviewSample(row, side, group)}
+        >
+          {label}
+        </button>
+      )
+    })
+  }
   if (!rows.length) return <p>{tr('没有符合条件的样本')}</p>
   return (
     <div className="eo-pairs">
@@ -1025,8 +1113,8 @@ function Samples({
                         row.sample.data.reply ||
                         '—'}
                     </p>
-                    <small>
-                      {tr('导入标签')} · {row.tags.join(' · ') || '—'}
+                    <small className="eo-chips">
+                      {tr('导入标签')} · {tagButtons(row, i)}
                     </small>
                     <small>
                       {tr('已确认实体')} ·{' '}
@@ -1049,25 +1137,11 @@ function Samples({
                     {entity && !row.ids.has(entity) ? (
                       <small>{tr('仅供对照，清除实体筛选后可复核')}</small>
                     ) : (
-                      !!row.groups.length && (
+                      !!reviewable(row).length && (
                         <button
                           className="ev-link eo-review"
                           disabled={busy}
-                          onClick={() =>
-                            open({
-                              sample: row.sample,
-                              runRevision: (i ? report.other! : report.run).revision,
-                              side: i ? 'B' : 'A',
-                              groups: restrictToFocus && focus ? [focus] : row.groups,
-                              initial:
-                                focus && row.groups.includes(focus)
-                                  ? focus
-                                  : (row.increments[0] ??
-                                    row.exceptions.find((x) => x.value.status === 'stale')?.group ??
-                                    row.exceptions[0]?.group ??
-                                    row.groups[0]),
-                            })
-                          }
+                          onClick={() => reviewSample(row, i)}
                         >
                           {tr('单样本复核')}
                         </button>

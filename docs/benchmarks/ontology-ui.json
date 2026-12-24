@@ -1,0 +1,262 @@
+{
+  "baseline": "299adafb926845f8b7ed97fad8984610cd68f37d",
+  "node": "v24.22.3",
+  "checkWidths": [
+    320,
+    510,
+    880
+  ],
+  "timedWidth": 880,
+  "height": 540,
+  "warmups": 3,
+  "rounds": 13,
+  "layoutsPerRound": 500,
+  "cases": [
+    {
+      "nodes": 51,
+      "edges": 96,
+      "matchingLayouts": 153,
+      "before": {
+        "medianMsPerLayout": 0.04476,
+        "medianCpuMsPerLayout": 0.064544,
+        "sortedIndexReadsAcrossChecks": 7803,
+        "samplesPerLayout": [
+          {
+            "wallMs": 0.121237,
+            "cpuMs": 0.18968
+          },
+          {
+            "wallMs": 0.042503,
+            "cpuMs": 0.057006
+          },
+          {
+            "wallMs": 0.035959,
+            "cpuMs": 0.054938
+          },
+          {
+            "wallMs": 0.056895,
+            "cpuMs": 0.06566
+          },
+          {
+            "wallMs": 0.041666,
+            "cpuMs": 0.075092
+          },
+          {
+            "wallMs": 0.04476,
+            "cpuMs": 0.044814
+          },
+          {
+            "wallMs": 0.033152,
+            "cpuMs": 0.033128
+          },
+          {
+            "wallMs": 0.151773,
+            "cpuMs": 0.145928
+          },
+          {
+            "wallMs": 0.063733,
+            "cpuMs": 0.064544
+          },
+          {
+            "wallMs": 0.110968,
+            "cpuMs": 0.112052
+          },
+          {
+            "wallMs": 0.078803,
+            "cpuMs": 0.078728
+          },
+          {
+            "wallMs": 0.037432,
+            "cpuMs": 0.037506
+          },
+          {
+            "wallMs": 0.030214,
+            "cpuMs": 0.030286
+          }
+        ]
+      },
+      "after": {
+        "medianMsPerLayout": 0.029788,
+        "medianCpuMsPerLayout": 0.049764,
+        "sortedIndexReadsAcrossChecks": 607,
+        "samplesPerLayout": [
+          {
+            "wallMs": 0.026101,
+            "cpuMs": 0.040556
+          },
+          {
+            "wallMs": 0.026662,
+            "cpuMs": 0.02628
+          },
+          {
+            "wallMs": 0.027637,
+            "cpuMs": 0.049852
+          },
+          {
+            "wallMs": 0.029492,
+            "cpuMs": 0.048516
+          },
+          {
+            "wallMs": 0.029788,
+            "cpuMs": 0.049764
+          },
+          {
+            "wallMs": 0.09454,
+            "cpuMs": 0.107114
+          },
+          {
+            "wallMs": 0.028052,
+            "cpuMs": 0.028124
+          },
+          {
+            "wallMs": 0.069544,
+            "cpuMs": 0.070108
+          },
+          {
+            "wallMs": 0.062894,
+            "cpuMs": 0.063174
+          },
+          {
+            "wallMs": 0.059827,
+            "cpuMs": 0.058936
+          },
+          {
+            "wallMs": 0.069984,
+            "cpuMs": 0.070284
+          },
+          {
+            "wallMs": 0.033936,
+            "cpuMs": 0.033888
+          },
+          {
+            "wallMs": 0.023329,
+            "cpuMs": 0.02341
+          }
+        ]
+      }
+    },
+    {
+      "nodes": 2000,
+      "edges": 5000,
+      "matchingLayouts": 180,
+      "before": {
+        "medianMsPerLayout": 0.182957,
+        "medianCpuMsPerLayout": 0.140696,
+        "sortedIndexReadsAcrossChecks": 360000,
+        "samplesPerLayout": [
+          {
+            "wallMs": 0.15438,
+            "cpuMs": 0.137724
+          },
+          {
+            "wallMs": 0.161387,
+            "cpuMs": 0.140936
+          },
+          {
+            "wallMs": 0.165492,
+            "cpuMs": 0.140022
+          },
+          {
+            "wallMs": 0.215528,
+            "cpuMs": 0.181044
+          },
+          {
+            "wallMs": 0.182957,
+            "cpuMs": 0.135736
+          },
+          {
+            "wallMs": 0.171262,
+            "cpuMs": 0.133502
+          },
+          {
+            "wallMs": 0.168294,
+            "cpuMs": 0.136382
+          },
+          {
+            "wallMs": 0.166932,
+            "cpuMs": 0.136402
+          },
+          {
+            "wallMs": 0.203559,
+            "cpuMs": 0.181168
+          },
+          {
+            "wallMs": 0.201435,
+            "cpuMs": 0.140696
+          },
+          {
+            "wallMs": 0.343453,
+            "cpuMs": 0.145794
+          },
+          {
+            "wallMs": 0.295439,
+            "cpuMs": 0.226088
+          },
+          {
+            "wallMs": 1.313106,
+            "cpuMs": 0.886486
+          }
+        ]
+      },
+      "after": {
+        "medianMsPerLayout": 0.026484,
+        "medianCpuMsPerLayout": 0.026584,
+        "sortedIndexReadsAcrossChecks": 180,
+        "samplesPerLayout": [
+          {
+            "wallMs": 0.026484,
+            "cpuMs": 0.026584
+          },
+          {
+            "wallMs": 0.024801,
+            "cpuMs": 0.024614
+          },
+          {
+            "wallMs": 0.028948,
+            "cpuMs": 0.026946
+          },
+          {
+            "wallMs": 0.02631,
+            "cpuMs": 0.025412
+          },
+          {
+            "wallMs": 0.025791,
+            "cpuMs": 0.025786
+          },
+          {
+            "wallMs": 0.024563,
+            "cpuMs": 0.02458
+          },
+          {
+            "wallMs": 0.025971,
+            "cpuMs": 0.025882
+          },
+          {
+            "wallMs": 0.026469,
+            "cpuMs": 0.025642
+          },
+          {
+            "wallMs": 0.027442,
+            "cpuMs": 0.027488
+          },
+          {
+            "wallMs": 0.069507,
+            "cpuMs": 0.027728
+          },
+          {
+            "wallMs": 0.095226,
+            "cpuMs": 0.040416
+          },
+          {
+            "wallMs": 0.068066,
+            "cpuMs": 0.04656
+          },
+          {
+            "wallMs": 0.140265,
+            "cpuMs": 0.047398
+          }
+        ]
+      }
+    }
+  ]
+}
