@@ -1024,7 +1024,10 @@ export function Models({ state, go, sub, user, onSub }: PageProps) {
           {visible.map((item) => {
             const count = agents.filter(
               (agent) =>
-                item.kind === 'chat' && (agent.modelId === item.id || (!agent.modelId && item.active)),
+                item.kind === 'chat' &&
+                (agent.modelId === item.id ||
+                  agent.modelRoute?.alternatives.includes(item.id) ||
+                  (!agent.modelId && item.active)),
             ).length
             const Icon = icons[item.kind]
             const check = checks[item.id]?.signature === JSON.stringify(item) && checks[item.id]

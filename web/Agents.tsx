@@ -32,6 +32,8 @@ import {
   dismissStudioDetail,
 } from './StudioControls'
 import { TopicControl, topicError, savedTopic } from './TopicControl'
+import { modelRouteIssue } from '../modelRouteRules'
+import { AgentModels } from './AgentModels'
 import './studio.css'
 
 const templates = [
@@ -65,6 +67,7 @@ type AgentForm = { draft: Agent; previous: Agent | null }
 export default function Agents(props: StudioProps) {
   const { state, go, id, sub, onSub } = props
   const tr = useT()
+  const admin = props.user?.role === 'admin'
   const [fromConnector] = useVisitState('connector.capability', '')
 
   const [pending, retain] = useVisitState<AgentForm | undefined>('agent.editor.' + (id || ''), undefined)
@@ -156,7 +159,10 @@ export default function Agents(props: StudioProps) {
                 <span className="st-agent-data">
                   <Braces size={15} />
                   {tr('对话模型')}
-                  <span>{model?.name || (a.modelId ? tr('模型不可用') : tr('本地规则'))}</span>
+                  <span>
+                    {a.modelRoute && tr('并行') + ' × ' + (a.modelRoute.alternatives.length + 1) + ' · '}
+                    {model?.name || (a.modelId ? tr('模型不可用') : tr('本地规则'))}
+                  </span>
                 </span>
                 <span className="st-agent-data">
                   <GitBranch size={15} />
@@ -193,7 +199,13 @@ export default function Agents(props: StudioProps) {
                     title={tr('复制智能体')}
                     aria-label={tr('复制智能体')}
                     onClick={() =>
-                      setEdit({ ...a, id: uid('agent'), name: a.name + ' 副本', enabled: false })
+                      setEdit({
+                        ...a,
+                        id: uid('agent'),
+                        name: a.name + ' 副本',
+                        enabled: false,
+                        modelRoute: undefined,
+                      })
                     }
                   >
                     <Copy size={15} />
@@ -260,6 +272,7 @@ export default function Agents(props: StudioProps) {
       {edit && (
         <AgentEditor
           agent={edit}
+          admin={admin}
           previous={pending ? pending.previous : edit}
           focusCapability={fromConnector}
           state={state}
@@ -278,6 +291,7 @@ export default function Agents(props: StudioProps) {
 
 function AgentEditor({
   agent,
+  admin,
   previous,
   focusCapability,
   retain,
@@ -286,6 +300,7 @@ function AgentEditor({
   go,
 }: Pick<StudioProps, 'state' | 'go'> & {
   agent: Agent
+  admin: boolean
   focusCapability: string
   previous: Agent | null
   retain: (form: AgentForm) => void
@@ -299,7 +314,9 @@ function AgentEditor({
   const { run, busy, alert, isCurrent } = useMutation()
   const exists = state.agents.some((a) => a.id === agent.id)
   const update = (data: Partial<Agent>) => set({ ...draft, ...data })
-  const active = state.models.find((m) => m.kind === 'chat' && m.active)
+  const chats = state.models.filter((m) => m.kind === 'chat')
+  const invalidRoute = modelRouteIssue(draft, new Set(chats.map((m) => m.id)))
+  const locked = !!base?.modelRoute && !admin
   const selectedFlow = state.flows.find((f) => f.id === draft.flowId)
   const invalidTopic = topicError(draft.topic, state.rules)
   const unauthorized = selectedFlow?.nodes.filter(
@@ -313,7 +330,7 @@ function AgentEditor({
         inert={busy}
         onSubmit={(e) => {
           e.preventDefault()
-          if (!draft.name.trim()) {
+          if (!draft.name.trim() || invalidRoute) {
             setTab('base')
             return
           }
@@ -325,6 +342,7 @@ function AgentEditor({
             await api('/agents', {
               ...draft,
               name: draft.name.trim(),
+              modelRoute: draft.modelRoute ?? (base?.modelRoute ? null : undefined),
               topic: savedTopic(draft.topic),
               previous: base,
             })
@@ -375,21 +393,7 @@ function AgentEditor({
                 onChange={(e) => update({ description: e.target.value })}
               />
             </label>
-            <label className="field">
-              {tr('对话模型')}
-              <select value={draft.modelId} onChange={(e) => update({ modelId: e.target.value })}>
-                <option value="">
-                  {tr('跟随默认 ·')} {active?.name || tr('本地规则')}
-                </option>
-                {state.models
-                  .filter((m) => m.kind === 'chat')
-                  .map((m) => (
-                    <option value={m.id} key={m.id}>
-                      {m.name} · {m.model}
-                    </option>
-                  ))}
-              </select>
-            </label>
+            <AgentModels agent={draft} chats={chats} update={update} admin={admin} />
             <label className="field">
               {tr('编排流程')}
               <select value={draft.flowId || ''} onChange={(e) => update({ flowId: e.target.value })}>
@@ -402,9 +406,9 @@ function AgentEditor({
                 ))}
               </select>
             </label>
-            {!state.models.some((m) => m.kind === 'chat') && (
+            {(!chats.length || (admin && chats.length < 2)) && (
               <span className="st-muted">
-                {tr('可在模型接入页添加对话模型。')}
+                {chats.length ? tr('并行调用需要至少两个对话模型。') : tr('可在模型接入页添加对话模型。')}
                 <button
                   type="button"
                   className="st-link"
@@ -419,7 +423,7 @@ function AgentEditor({
                 </button>
               </span>
             )}
-            <Toggle checked={draft.enabled} onChange={(enabled) => update({ enabled })}>
+            <Toggle disabled={locked} checked={draft.enabled} onChange={(enabled) => update({ enabled })}>
               {tr('启用智能体')}
             </Toggle>
           </>
@@ -487,6 +491,16 @@ function AgentEditor({
             {tr('未获授权，运行时将受限。')}
           </p>
         )}
+        {invalidRoute && (
+          <div className="st-error" role="alert">
+            {tr(invalidRoute)}
+            {tab !== 'base' && (
+              <button type="button" className="st-link" onClick={() => setTab('base')}>
+                {tr('多模型路由')}
+              </button>
+            )}
+          </div>
+        )}
         {!!invalidTopic && (
           <div className="st-error" role="alert">
             {tr(invalidTopic)}
@@ -499,13 +513,16 @@ function AgentEditor({
         )}
         {alert}
         <footer className="st-submit">
-          {exists && (
+          {exists && !locked && (
             <Remove path={'/agents/' + encodeURIComponent(agent.id)} name={agent.name} onClose={onClose} />
           )}
           <button type="button" className="btn" onClick={onClose}>
             {tr('取消')}
           </button>
-          <button className="btn primary" disabled={busy || !draft.name.trim() || !!invalidTopic}>
+          <button
+            className="btn primary"
+            disabled={busy || !draft.name.trim() || !!invalidTopic || !!invalidRoute}
+          >
             <Save size={15} />
             {tr('保存智能体')}
           </button>

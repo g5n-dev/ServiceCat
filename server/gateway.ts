@@ -277,7 +277,11 @@ export function createGateway({
   }
   router.delete('/:id', (req, res) => {
     const target = find(req.params.id)
-    if (state.agents.some((agent) => agent.modelId === target.id))
+    if (
+      state.agents.some(
+        (agent) => agent.modelId === target.id || agent.modelRoute?.alternatives.includes(target.id),
+      )
+    )
       throw new ModelError('仍有智能体绑定此模型，请先更改智能体的模型配置', 409)
     keys.write(target, '', () =>
       commit(

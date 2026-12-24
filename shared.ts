@@ -37,6 +37,8 @@ export type Agent = {
   prompt: string
   knowledge: string
   modelId: string
+  /** Opt-in chat candidates alongside modelId. The grace period starts at first usable output. */
+  modelRoute?: { alternatives: string[]; preferMs: number }
   capabilityIds: string[]
   enabled: boolean
   flowId?: string

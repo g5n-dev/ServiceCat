@@ -11,7 +11,8 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { validateWords, type Interruption } from '../speech.ts'
 import { compareInterruptions, restoreInterruption } from '../interruptionReplay.ts'
 import { flowError } from '../flowRules.ts'
-import { Router } from 'express'
+import { maxAlternatives, modelRouteIssue } from '../modelRouteRules.ts'
+import { Router, type Response } from 'express'
 import { z } from 'zod'
 import { version } from './seed.ts'
 import { isDeepStrictEqual } from 'node:util'
@@ -69,6 +70,10 @@ const avatarUpdate = z.strictObject({
   id,
   avatarChange: z.strictObject({ previous: avatar, value: avatar }),
 })
+const modelRoute = z.strictObject({
+  alternatives: z.array(z.string().min(1).max(128)).max(maxAlternatives),
+  preferMs: z.number(),
+})
 const schemas = {
   agents: z.object({
     id,
@@ -78,6 +83,10 @@ const schemas = {
     prompt: text,
     knowledge: text,
     modelId: text,
+    modelRoute: modelRoute
+      .nullable()
+      .transform((value) => value ?? undefined)
+      .optional(),
     flowId: text.optional(),
     capabilityIds: z.array(id),
     topic: z
@@ -145,12 +154,16 @@ function known(state: State, key: 'agents' | 'models' | 'flows' | 'capabilities'
   return state[key].some((it) => it.id === id)
 }
 function references(state: State) {
+  const chats = new Set(state.models.filter((model) => model.kind === 'chat').map((model) => model.id))
   for (const a of state.agents) {
     checkTopic(a.topic, state.rules)
-    check(
-      !a.modelId || state.models.some((m) => m.id === a.modelId && m.kind === 'chat'),
-      '请检查智能体绑定的模型',
-    )
+    check(!a.modelId || chats.has(a.modelId), '请检查智能体绑定的模型')
+    if (a.modelRoute !== undefined) {
+      // A restored version doesn't pass through the agent form schema.
+      modelRoute.parse(a.modelRoute)
+      const issue = modelRouteIssue(a, chats)
+      if (issue) throw new Error(issue)
+    }
     check(!a.flowId || known(state, 'flows', a.flowId), '请先解除智能体与流程的绑定')
     check(
       a.capabilityIds.every((c) => known(state, 'capabilities', c)),
@@ -227,15 +240,34 @@ const trial = z
     sandbox: sandboxSchema.optional(),
   })
   .strict()
+function routedAgents(agents: State['agents']) {
+  return new Map(
+    agents
+      .filter((a) => a.modelRoute)
+      .map(({ id, enabled, modelId, modelRoute }) => [id, { enabled, modelId, modelRoute }] as const),
+  )
+}
 export function configuration(
   store: ReturnType<typeof openStore>,
   gateway: ReturnType<typeof createGateway>,
   search?: (text: string) => import('../knowledge.ts').Match[],
   entryAgent?: () => string | undefined,
 ) {
-  function checkBinding(agents: State['agents']) {
+  function checkAgentBindings(agents: State['agents'], res: Response, routeConfirmed = true) {
+    // Protect all paths that can add destinations, including restoring a snapshot.
+    if (!isDeepStrictEqual(routedAgents(state.agents), routedAgents(agents))) {
+      if (res.locals.user.role !== 'admin') {
+        res.status(403).json({ error: '仅管理员可以更改多模型路由' })
+        return false
+      }
+      if (!routeConfirmed) {
+        res.status(409).json({ error: '请先核对多模型路由，再更改主模型或启停状态。' })
+        return false
+      }
+    }
     const bound = entryAgent?.()
     check(!bound || agents.some((a) => a.id === bound && a.enabled), '请先关闭对外服务或更换绑定的智能体')
+    return true
   }
   const { state, emit } = store
   function interruptionRegression(next: Interruption) {
@@ -307,6 +339,12 @@ export function configuration(
         if (!isDeepStrictEqual(base, saved))
           return res.status(409).json({ error: '智能体配置已更新，请重新打开后核对修改。' })
       }
+      // Explicit null disables routing. Older clients omit the field on unrelated edits.
+      if ('prompt' in item) {
+        if (req.body.modelRoute === null) delete item.modelRoute
+        else if (!item.modelRoute && current && 'prompt' in current && current.modelRoute)
+          item.modelRoute = current.modelRoute
+      }
       // Older clients can still edit the agent without silently removing
       // configured boundaries. Disabling a topic requires an explicit flag.
       if ('prompt' in item && current && 'prompt' in current) {
@@ -365,7 +403,11 @@ export function configuration(
       const list = [...state[key]]
       if (current) list[list.indexOf(current)] = item
       else list.push(item)
-      if (key === 'agents') checkBinding(list as State['agents'])
+      if (
+        key === 'agents' &&
+        !checkAgentBindings(list as State['agents'], res, req.body.modelRoute !== undefined)
+      )
+        return
       const next = { ...state, [key]: list }
       references(next)
       if ('prompt' in item && current && 'prompt' in current) {
@@ -390,7 +432,7 @@ export function configuration(
       if ('kind' in current) check(current.kind !== 'builtin', '内置能力可停用')
       const list = state[key].filter((i) => i !== current)
       if (key === 'agents') check(list.length, '至少保留一个智能体')
-      if (key === 'agents') checkBinding(list as State['agents'])
+      if (key === 'agents' && !checkAgentBindings(list as State['agents'], res)) return
       references({ ...state, [key]: list })
       const changes: Partial<State> = { [key]: list }
       if (key === 'agents')
@@ -707,7 +749,7 @@ export function configuration(
     const blocked = interruptionRegression(interruption)
     if (blocked) return res.status(409).json(blocked)
     const next = { ...state, policy, flows, rules, agents, interruption }
-    checkBinding(agents)
+    if (!checkAgentBindings(agents, res)) return
     references(next)
     // Evaluate both configurations now, on the same ordered set of formal cases.
     // A stale result or an existing failure must not prevent recovery.
