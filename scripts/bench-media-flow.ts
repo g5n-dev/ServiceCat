@@ -28,6 +28,9 @@ const cases = [
   { name: 'large', bytes: 2 * 1024 * KiB, rate: 0, consumer: 0 },
   { name: 'slow-consumer', bytes: 2 * 1024 * KiB, rate: 0, consumer: 16 * KiB },
   { name: 'slow-link', bytes: 2 * 1024 * KiB, rate: 512 * KiB, consumer: 16 * KiB },
+  // The first full-window ACK takes about 500 ms with this consumer. Allow
+  // several samples so that the 320 ms control isn't mistaken for adaptation.
+  { name: 'sustained', bytes: 2 * 1024 * KiB, rate: 512 * KiB, consumer: 16 * KiB, interruptMs: 1450 },
   { name: 'short-weak-link', bytes: 32 * KiB, rate: 64 * KiB, consumer: 16 * KiB },
 ]
 type Case = (typeof cases)[number]
@@ -71,7 +74,9 @@ function relay(port: number, rate: number) {
   })
 }
 
-async function trial(setup: Case, flow: boolean) {
+type Feedback = { targetBytes: number; adjustments: number; ackMs?: number }
+async function trial(setup: Case, feedback?: Feedback[]) {
+  const flow = !!feedback
   const dir = (!flow && values['baseline-dir']) || '.'
   const load = (file: string) => import(pathToFileURL(resolve(dir, 'server', file)).href)
   const { createApp }: typeof import('../server/app.ts') = await load('app.ts')
@@ -118,7 +123,7 @@ async function trial(setup: Case, flow: boolean) {
       // Already captured onset, as in tests/sim.test.ts. Measure the cloud
       // control path, deliberately bypassing the gateway-local cut-off.
       for (let i = 0; i < 4; i++) client.send(Buffer.alloc(640, 17))
-    }, interruptMs)
+    }, setup.interruptMs ?? interruptMs)
     if (!setup.source) return res.end(input)
     // Model a paced stream as a control. The other cases inject one burst.
     const block = setup.source / 32
@@ -213,7 +218,18 @@ async function trial(setup: Case, flow: boolean) {
           const stopped = performance.now()
           assert.ok(trigger && first && clipId)
           assert.equal(event.clipId, clipId)
-          if (flow) assert(peak <= window && window > 0)
+          if (feedback) {
+            assert(peak <= window && window > 0)
+            const data = state.events.find(
+              (e) => e.type === 'sim.interrupted' && e.data.clipId === clipId,
+            )?.data
+            assert(data && data.consumedBytes === read)
+            const { targetBytes, adjustments, ackMs } = data
+            assert(typeof targetBytes === 'number' && targetBytes >= 2048 && targetBytes <= window)
+            assert(typeof adjustments === 'number' && Number.isSafeInteger(adjustments) && adjustments >= 0)
+            assert(ackMs === undefined || (typeof ackMs === 'number' && ackMs >= 0))
+            feedback.push({ targetBytes, adjustments, ackMs })
+          }
           return {
             firstMs: first - start,
             stopMs: stopped - trigger,
@@ -255,10 +271,11 @@ function median(rows: Sample[], key: keyof Sample) {
 const result = []
 for (const setup of cases) {
   const baseline: Sample[] = [],
-    candidate: Sample[] = []
+    candidate: Sample[] = [],
+    feedback: Feedback[] = []
   for (let i = 0; i < runs; i++) {
     for (const flow of i % 2 ? [true, false] : [false, true])
-      (flow ? candidate : baseline).push(await trial(setup, flow))
+      (flow ? candidate : baseline).push(await trial(setup, flow ? feedback : undefined))
   }
   const summary = Object.fromEntries(
     (Object.keys(baseline[0]) as (keyof Sample)[]).map((key) => {
@@ -267,7 +284,7 @@ for (const setup of cases) {
       return [key, { before, after, ratio: after === 0 ? null : before / after }]
     }),
   )
-  result.push({ setup, summary, baseline, candidate })
+  result.push({ setup, summary, baseline, candidate, feedback })
 }
 console.log(
   JSON.stringify(
