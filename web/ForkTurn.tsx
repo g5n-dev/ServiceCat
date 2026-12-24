@@ -18,6 +18,10 @@ export default function ForkTurn({ turn: t, state, go }: { turn: Turn } & Pick<P
   const [error, fail] = useState<Error>()
   const [busy, lock] = useState(false)
   const ref = useRef<AbortController | null>(null)
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    panel.current?.scrollIntoView({ block: 'nearest' })
+  }, [override])
   useEffect(() => () => ref.current?.abort(), [])
   async function create() {
     if (busy) return
@@ -45,7 +49,7 @@ export default function ForkTurn({ turn: t, state, go }: { turn: Turn } & Pick<P
     }
   }
   return (
-    <section className="td-case td-fork" onKeyDown={(e) => e.stopPropagation()}>
+    <section ref={panel} className="td-case td-fork" onKeyDown={(e) => e.stopPropagation()}>
       <h3>{tr('从本轮继续对话')}</h3>
       <small>{tr('复制到本轮为止的对话和意图。在独立沙盒中继续，不接通电话或调用真实业务接口。')}</small>
       <label>

@@ -2,7 +2,7 @@
    two reading surfaces scroll. Keep review and navigation actions in reach. */
 dialog.td-shell {
   width: min(1140px, 94vw);
-  height: min(812px, 92dvh);
+  height: min(960px, 92dvh);
   max-height: 95dvh;
   overflow: hidden;
   border-radius: 16px;
