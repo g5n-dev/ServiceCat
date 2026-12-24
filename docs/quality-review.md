@@ -1,5 +1,7 @@
 # ServiceCat 代码审查与轮次编排
 
+> 本页保留审查时的结论和行号。[后续实现与验证](streaming-runtime.md)覆盖下文的轮次拆分、历史分支、设备归属、增量语音、页面拆分与知识索引。
+
 **结论**　存在职责混杂和边界失效。风险最高的地方是工具执行权、打断期间的状态归属、语音候选的数据范围。已修复下表中列出的复现路径。会话主循环、任务事务、历史状态重建和设备归属仍然需要收敛。
 
 本次按仓库的 2026-12-24 UTC 记录，先审查 `59ba263..93b3f77` 的 36 次提交，涉及 168 个文件，新增 16,343 行、删除 750 行。随后对问题修复和新能力再做复测。代码复测点为 [38c0e56](https://github.com/g5n-dev/ServiceCat/tree/38c0e56b97338ba15fc5bb8119839c8b8dda209c)。重点追踪授权、回滚、异步交错、语音与热路径。依赖检查覆盖生产 JS/TS 源文件，Python 设备端另做协议测试。该范围不等于逐行审计全部语言、依赖和部署环境。
@@ -16,7 +18,7 @@ P1 表示可能越权、错执行、丢失关键交互或错误合并数据。P2
 | P1 | A 的识别晚于 B 的起话，A 会解除 B 的暂停。接管后旧播报仍在继续。网关可在未消费完时提前报告完成 | [播放控制](../server/simPlayback.ts)分开清队列、解除暂停和中止整段。[通话协调](../server/simMedia.ts)在手动操作提交后只中断目标会话。完成回执必须匹配片段与累计字节。见[并发与回执](../tests/sim-flow.test.ts) |
 | P1 | 模拟慢链路下，缺帧通知能不断抢占下一帧。播放器提前退出后，父进程持有管道使解码器等待 | [采集](../sdk/sim/servicecat_sim/media.py)合并控制通知并发送新帧。[播放](../sdk/sim/servicecat_sim/playback.py)监督子进程并关闭多余句柄。见[设备测试](../tests/sim_gateway.py)。挂断前尚未上报的末尾缺口仍可能未计入统计 |
 | P1 | 使用相同追踪编号的不同租户或会话被合并。ASR 排队与识别重叠，迟报首帧可能早于根跨度 | [性能汇总](../server/performance.ts)使用租户与会话边界。[OTLP](../server/otel.ts)修正时间归属并对丢弃计数。见[真实 HTTP 接收器测试](../tests/performance.test.ts) |
-| P2 | 从旧轮次分支会恢复已撤回或已被竞争意图取代的请求。预取撤回事务拒写后，内存快照和持久状态不一致 | [分支重建](../server/sessionFork.ts)和运行时共享撤回范围。缓存只在提交后更换。见[事务及打断回归](../tests/turn-lifecycle.test.ts) |
+| P2 | 从旧轮次分支会恢复已撤回或已被竞争意图取代的请求。预取撤回事务拒写后，内存快照和持久状态不一致 | [分支重建](https://github.com/g5n-dev/ServiceCat/blob/38c0e56b97338ba15fc5bb8119839c8b8dda209c/server/sessionFork.ts)和运行时共享撤回范围。缓存只在提交后更换。见[事务及打断回归](../tests/turn-lifecycle.test.ts) |
 | P2 | 智能体专属并发占满后，后面仍有可用额度的任务无法启动 | [队列](../server/taskQueue.ts)只管理就绪顺序与分组额度，按在途任务重算。共享上限取默认和专属额度的较大值。见[双向阻塞回归](../tests/task-dispatch.test.ts) |
 | P2 | 长参数导致无关保存读取所有历史大结果。校验器退出缓存后，编译器仍持有历史函数。ASR 与 TTS 日志还会重写会话 | [结果摘要](../server/lazyResult.ts)对长元数据使用固定长度摘要。[校验器](../server/toolValidation.ts)按 64 条或 512 KiB 定义源轮换编译器。语音观察单独追加。见[大结果](../tests/lazy-result.test.ts)、[定义缓存](../tests/connector-schema-cache.test.ts)、[网关落库](../tests/performance-voice.test.ts) |
 
@@ -29,21 +31,21 @@ P1 表示可能越权、错执行、丢失关键交互或错误合并数据。P2
 | 决定哪些模型参与 | [语音仲裁](../server/simArbitration.ts) | 级联按工作区 ASR、业务规则或对话模型、TTS 处理。端到端不执行工具。并行仅让一致的简单问候采用实时回复，业务轮无需等待候选超时 |
 | 向模型提供历史 | [历史投影和候选记录](../server/voiceRouting.ts) | OpenAI 实时单路默认 6 条，并行默认 0 条。设备绑定的 `historyLimit` 可设 0 至 6，最多从最近八条消息取已完成的用户与助手文字，每条截到 600 字符。千问当前只发送本段。历史为零时，有资格的模型仍接收当前音频 |
 | 预取与共享 | [轮次编排](../server/turnHarness.ts)、[快照](../server/turnPrefetch.ts) | 同一轮连续 40 次相同订单转写只扫描订单表一次。修订沿用最早来源，五秒计时不刷新。过期、实体或源状态变化会重取。撤权、停用、审批要求和沙盒隔离仍有效。预测不发外部请求 |
-| 生效与回滚 | [会话](../server/runtime.ts)、[任务](../server/tasks.ts) | 输入提交后才创建正式任务。只有选中的路径能提交回复。中断先保存已发生的调度，再释放临时引用。每个工作区至多 128 个临时假设，每轮保存最近 32 条调用摘要 |
-| 调试与续聊 | [轮次详情](../web/TurnTools.tsx)、[分支](../server/sessionFork.ts) | 查看路由原因、候选状态、耗时、共享历史条数、预取来源修订与执行任务。分支可改背景与沙盒订单继续交互。不能把候选的音频、凭据或旧审批复制为可执行授权 |
+| 生效与回滚 | [会话](../server/runtime.ts)、[任务](https://github.com/g5n-dev/ServiceCat/blob/38c0e56b97338ba15fc5bb8119839c8b8dda209c/server/tasks.ts) | 输入提交后才创建正式任务。只有选中的路径能提交回复。中断先保存已发生的调度，再释放临时引用。每个工作区至多 128 个临时假设，每轮保存最近 32 条调用摘要 |
+| 调试与续聊 | [轮次详情](../web/TurnTools.tsx)、[分支](https://github.com/g5n-dev/ServiceCat/blob/38c0e56b97338ba15fc5bb8119839c8b8dda209c/server/sessionFork.ts) | 查看路由原因、候选状态、耗时、共享历史条数、预取来源修订与执行任务。分支可改背景与沙盒订单继续交互。不能把候选的音频、凭据或旧审批复制为可执行授权 |
 
 **验证一轮**　进入「轮次观测」，选择一条有两次相同临时转写的订单查询。详情应显示「沿用预取 v1」、首次调度和同一任务的结果。若查单变成撤单，确认旧预取作废，新的写意图等待批准。再从该轮前一个节点创建分支，覆盖沙盒订单后续聊，确认原会话与原订单不变。语音路径使用「语音仲裁」核对模型和理由。事件轮转后仍可从原输入的员工摘要恢复详情，旧版缺少的耗时显示为空。
 
-## 还有哪些职责不清
+## 审查时尚未拆清的职责
 
 生产依赖检查覆盖 358 个模块，含 56 个共享模块、98 个服务端模块、197 个 Web 模块、6 个 JS/TS SDK 模块及一个浏览器工作线程。跨层违规和各类环为零。仍有 13 个千行以上模块，其中 12 个在 Web 端。文件长度用于定位复核对象，职责判断依据是同一处代码承担的变更原因。
 
 | 优先顺序 | 未收敛的责任 | 建议的下一道边界和验收方法 |
 | --- | --- | --- |
-| 1 | [runtime.send](../server/runtime.ts#L224) 仍串联接收、撤回、意图事件、工具响应、模型流和失败恢复。[tasks](../server/tasks.ts) 同时负责依赖、审批回执、重试和事务 | 先拆纯回复决策与任务状态转换。保留同一提交边界。用写入拒绝、交错取消、进程恢复对比事件次序与副作用次数 |
-| 2 | [历史分支](../server/sessionFork.ts) 仍会用当前部分规则解释过去话术。规则升级后历史决定可能偏移 | 落库当时的意图关闭事件和策略版本，在同一历史节点分别验证原状态还原与新策略试算 |
+| 1 | [runtime.send](https://github.com/g5n-dev/ServiceCat/blob/38c0e56b97338ba15fc5bb8119839c8b8dda209c/server/runtime.ts#L224) 仍串联接收、撤回、意图事件、工具响应、模型流和失败恢复。[tasks](https://github.com/g5n-dev/ServiceCat/blob/38c0e56b97338ba15fc5bb8119839c8b8dda209c/server/tasks.ts) 同时负责依赖、审批回执、重试和事务 | 先拆纯回复决策与任务状态转换。保留同一提交边界。用写入拒绝、交错取消、进程恢复对比事件次序与副作用次数 |
+| 2 | [历史分支](https://github.com/g5n-dev/ServiceCat/blob/38c0e56b97338ba15fc5bb8119839c8b8dda209c/server/sessionFork.ts) 仍会用当前部分规则解释过去话术。规则升级后历史决定可能偏移 | 落库当时的意图关闭事件和策略版本，在同一历史节点分别验证原状态还原与新策略试算 |
 | 3 | [设备管理](../server/sim.ts) 保留单进程设备归属。[实时适配器](../server/realtime.ts) 等待整段音频及完整转写，单回复可达 4 MiB。流控窗口不能限制模型端累计内存 | 多实例先验证设备所有权、过期与防双拨，再试验带取消确认的增量交付。先实测端上首声和尾音，再决定是否放宽等待策略 |
-| 4 | [Operations](../web/Operations.tsx) 1,722 行，混合任务、轨迹、回放和评估。[Studio](../web/Studio.tsx) 1,706 行，混合智能体、意图、策略与发布。[知识服务](../server/knowledge.ts) 混合索引、发布和接口 | 沿既有路由拆页面，按需加载，同时验证深链、返回焦点、语言和窄屏。知识索引单独验证构建时间和发布一致性 |
+| 4 | [Operations](https://github.com/g5n-dev/ServiceCat/blob/38c0e56b97338ba15fc5bb8119839c8b8dda209c/web/Operations.tsx) 1,722 行，混合任务、轨迹、回放和评估。[Studio](https://github.com/g5n-dev/ServiceCat/blob/38c0e56b97338ba15fc5bb8119839c8b8dda209c/web/Studio.tsx) 1,706 行，混合智能体、意图、策略与发布。[知识服务](https://github.com/g5n-dev/ServiceCat/blob/38c0e56b97338ba15fc5bb8119839c8b8dda209c/server/knowledge.ts) 混合索引、发布和接口 | 沿既有路由拆页面，按需加载，同时验证深链、返回焦点、语言和窄屏。知识索引单独验证构建时间和发布一致性 |
 
 已切出的独立包是[流控 SDK](../sdk/media-flow/README.md)和[Linux SIM 网关](../sdk/sim/README.md)。[管理接口](../server/simControl.ts)已从设备连接分离，[PCM 转换](../server/pcm.ts)不再加载 HTTP 网关。[依赖检查](../scripts/architecture.ts)限制音频基础模块和轮次编排的直接运行时依赖。当前的轮次编排仍依赖工作区数据类型和业务预取规则。要独立发布 SDK，需先稳定事件兼容、取消语义和存储契约。
 

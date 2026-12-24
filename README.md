@@ -24,7 +24,7 @@
 
 ## 轮次调试和 SIM 接入
 
-[代码审查与轮次编排](docs/quality-review.md) · [会话背景与候选策略](docs/session-brief.md) · [自适应推拉流与 OpenTelemetry](docs/streaming-performance.md) · [弱网对照](docs/media-benchmark.md)
+[增量语音与性能实测](docs/streaming-runtime.md) · [路由加载对照](docs/route-loading.md) · [代码审查与轮次编排](docs/quality-review.md) · [会话背景与候选策略](docs/session-brief.md) · [自适应推拉流与 OpenTelemetry](docs/streaming-performance.md) · [弱网对照](docs/media-benchmark.md)
 
 新建会话可以带入开场背景，限定受理意图。在「实时会话 → 候选策略」预演下一句，再用隔离分支继续联调。「系统 APM」按周期显示首帧、工具、积压和停播，可从曲线定位同期轮次。
 

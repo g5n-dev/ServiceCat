@@ -10,7 +10,7 @@
 | 验证模型的自然对话、语气、发音 | `realtime` | 上行话段交给一个音频模型，直接使用返回的语音，记录输入转写和回复。没有业务执行权，也不跑工作区话术、主题限制及工具策略。需要强约束时选择级联 |
 | 评估简单问候的两路效果，同时保留业务流程 | `parallel` | 同一话段并行发给工作区 ASR 和实时服务，两路都可能计费。只有一份回复能进入下行队列。业务执行只发生在级联路径 |
 
-模型端 WebSocket 和网关 WebSocket 是两条独立连接。设备长连接承载控制、上行 PCM 和下行音频。云端目前按话段建立模型连接，先收齐本轮模型语音与两端文字，再决定播放，避免把候选语音泄漏给通话对端。这会增加首帧时间。级联模式支持 TTS 分块到达即下发。双向实时传送并不意味着每个模型都能边听边答。
+模型端 WebSocket 和网关 WebSocket 是两条独立连接。设备长连接承载控制、上行 PCM 和下行音频。模型连接按话段隔离。协商了流控和 PCM24 的纯实时线路可以在用户说话时上传，在用户停顿后提交输入，收到第一块有效音频便能下发。双路候选依然要等仲裁，只有胜出的一路可播放。见[时序、开关与实测](streaming-runtime.md)。
 
 ## 注入配置
 
@@ -43,7 +43,11 @@ export SERVICECAT_SIM_DEVICES='[{"tenant":"default","id":"front-01","agentId":"m
 | 音频与文字 | `response.output_audio.delta`、`response.output_audio_transcript.*` | `response.audio.delta`、`response.audio_transcript.*` |
 | 返回终端 | 24 kHz PCM16。有直通协议时复用原分块，其他情况封装为 WAV | 相同 |
 
-每段按约 100 ms 分块送入 `input_audio_buffer.append`，然后发送一次 `input_audio_buffer.commit` 和一次 `response.create`。输入转写可能晚于 `response.done`。只有文字、语音和成功的结束事件齐全才接受结果。出错、取消或超限时关闭该连接，不向界面回传模型错误原文。握手上限 5 秒，整次请求上限 30 秒，输入 WAV 与单条 WebSocket 消息各限 1 MiB，接收最多 4096 帧，音频合计最多 4 MiB。以上是模型适配器上限，设备侧还有独立的流量和队列限制。
+单路空闲时，确认起话就建连，发送预留的起话帧和后续 20 ms 采集帧。千问使用 16 kHz，OpenAI 插值转换最多需要再等一帧。有前序识别排队或并行仲裁时先完成分段，再以约 100 ms 的块送入 `input_audio_buffer.append`。两条路径都在本地确认话段结束时发送一次 `input_audio_buffer.commit` 和一次 `response.create`。
+
+协商 `flow-v1` 和 `pcm24-v1` 后，默认启用增量交付。纯实时且无需识别附和词时可先播后补转写。并行假设和要区分附和词的输入先等转写。模型回复须有有效音频、输出文字和成功的 `response.done` 才记录成功。迟到的输入转写只回填原消息，完成后最多保留两个待转写连接，每个最长 2 秒。缺少输入原文的关联回复不会成为下一轮历史。设置 `SERVICECAT_REALTIME_INCREMENTAL=0` 可在重启服务后退回整轮交付。未协商直通的设备继续使用 WAV。
+
+握手上限 5 秒，整次请求上限 30 秒，输入 WAV 与单条 WebSocket 消息各限 1 MiB，最多接收 4096 帧，音频累计最多 4 MiB。增量单块解码后最多 64 KiB。未获准入前缓存超过 64 KiB 即淘汰，已进入模型队列时以 64/16 KiB 暂停和恢复读取，128 KiB 是队列硬上限。设备下行仍有独立额度。出错、取消或超限时关闭连接，界面不回传模型错误原文。
 
 参考 [OpenAI Realtime](https://developers.openai.com/api/docs/guides/realtime/)、[百炼实时交互](https://help.aliyun.com/zh/model-studio/realtime)、[百炼客户端事件](https://help.aliyun.com/zh/model-studio/client-events)。兼容服务须支持表中消息、输入转写与 PCM 输出。只兼容 Chat Completions 的网关无法使用此路径。
 
@@ -51,7 +55,7 @@ export SERVICECAT_SIM_DEVICES='[{"tenant":"default","id":"front-01","agentId":"m
 
 设备模式在空闲时配置。候选拿到有限的文本副本，不能获取业务任务执行权。并行时工作区识别决定正式输入，候选等待期间有新消息、补槽状态或话题约束发生变化时重新判断。两路转写不一致、超时或供应商失败会交给级联处理。中断、坐席接管或断开连接会取消旧请求。端到端单路不自动换供应商。
 
-在轮次详情查看「语音仲裁」。`caseInfo.voiceRouting` 保留选中路径、原因、送入实时模型的历史条数、各候选模型、状态和耗时。旧数据从 `voice.arbitrated` 事件读取。级联行的时间只覆盖识别与排队，实时行覆盖该路等待和模型返回，二者可能重叠。仲裁耗时不含后续工具和播放。完整首帧口径见[流控与观测](streaming-performance.md)。候选的文字、音频或密钥不会复制进摘要。历史文字可能包含客户敏感信息，启用前确认接收方和用途。
+在轮次详情查看「语音仲裁」。`caseInfo.voiceRouting` 保留选中路径、原因、送入实时模型的历史条数、各候选模型、状态和耗时。旧数据从 `voice.arbitrated` 事件读取。级联行的时间只覆盖识别与排队，实时行从仲裁器开始等待到该路可用或被放弃，增量模式不含已提前完成的上行和后续生成，二者可能重叠。仲裁耗时不含后续工具和播放。完整首帧口径见[流控与观测](streaming-performance.md)。候选的文字、音频或密钥不会复制进摘要。历史文字可能包含客户敏感信息，启用前确认接收方和用途。
 
 ## 并行仲裁及故障演练
 

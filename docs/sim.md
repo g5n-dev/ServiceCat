@@ -32,8 +32,10 @@ SERVICECAT_SIM_DEVICES='[{"tenant":"default","id":"front-01","agentId":"mia","to
 | engine | 调用与执行 | 所需服务 |
 | --- | --- | --- |
 | `cascade`（默认） | 工作区 ASR → 统一会话运行时 → 流式 TTS。业务操作遵循原有的校验与审批 | ASR、TTS |
-| `realtime` | 语音片段交给端到端模型，收到完整的音频、转写及回复后按协商推送 24 kHz PCM16 或 WAV。记录双方原文，不触发业务工具 | 实时模型 |
+| `realtime` | 单路起话时可上传，话段结束后请求回复。支持增量 PCM24 的终端可以先播后补转写，旧终端回传完整 WAV。模型不触发业务工具 | 实时模型 |
 | `parallel` | 同时请求工作区 ASR 与实时模型。只播放胜出的一路，只有工作区流程能派发业务操作 | ASR、TTS 和实时模型 |
+
+详见[增量下发与打断](streaming-runtime.md)。级联低风险对话可按需启用 `SERVICECAT_SIM_PHRASES=1`。
 
 实时模型的 `provider` 取 `openai`（默认）或 `dashscope`。任意模式下人工接管均需配置工作区 ASR 和 TTS。接管后，不再为新输入启动实时模型，坐席录入文字后由工作区 TTS 向原终端播报。浏览器无法为 SIM 会话注入模拟客户文本、临时转写或麦克风流。
 
