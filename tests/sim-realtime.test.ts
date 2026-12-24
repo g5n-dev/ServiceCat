@@ -9,6 +9,7 @@ import { test } from 'node:test'
 import { WebSocket, WebSocketServer } from 'ws'
 import { createApp } from '../server/app.ts'
 import { mountVoice } from '../server/voice.ts'
+import type { SimDevice } from '../sim.ts'
 
 async function listen(server: Server) {
   server.listen(0, '127.0.0.1')
@@ -23,7 +24,11 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
   const token = randomUUID(),
     skillToken = randomUUID(),
     fallbackToken = randomUUID(),
+    cascadeToken = randomUUID(),
     key = randomUUID()
+  const discardedAudio = Buffer.from('discarded-audio-v1')
+  const discardedText = '未选中的模拟候选回复'
+  const discardedTranscript = '改订单-未选中的转写'
   let utterance = '你好',
     transcriptions = 0,
     syntheses = 0,
@@ -67,13 +72,20 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
         return
       }
       answers++
+      const disagreement = utterance === 'hello'
       for (const event of [
         {
           type: 'conversation.item.input_audio_transcription.completed',
-          transcript: utterance === 'hello' ? '改订单' : utterance,
+          transcript: disagreement ? discardedTranscript : utterance,
         },
-        { type: 'response.output_audio.delta', delta: 'AAAAAA==' },
-        { type: 'response.output_audio_transcript.done', transcript: '你好，请问有什么需要？' },
+        {
+          type: 'response.output_audio.delta',
+          delta: disagreement ? discardedAudio.toString('base64') : 'AAAAAA==',
+        },
+        {
+          type: 'response.output_audio_transcript.done',
+          transcript: disagreement ? discardedText : '你好，请问有什么需要？',
+        },
         { type: 'response.done', response: { status: 'completed' } },
       ])
         peer.send(JSON.stringify(event))
@@ -90,6 +102,14 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
         engine: 'parallel',
       },
       { tenant: 'default', id: 'a', token, agentId: 'mia', autoAnswer: true, engine: 'realtime' },
+      {
+        tenant: 'default',
+        id: 'd',
+        token: cascadeToken,
+        agentId: 'mia',
+        autoAnswer: true,
+        engine: 'cascade',
+      },
       {
         tenant: 'default',
         id: 'b',
@@ -132,7 +152,7 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
     rmSync(dataDir, { recursive: true, force: true })
   })
 
-  async function connect(id: string, secret: string) {
+  async function connect(id: string, secret: string, mode: SimDevice['engine']) {
     const socket = new WebSocket('ws://' + root + '/api/sim/' + id + '/stream', {
       headers: { Authorization: 'Bearer ' + secret },
     })
@@ -154,6 +174,7 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
       submitted = new Promise<void>((resolve) => {
         onSubmit = resolve
       })
+      if (mode === 'cascade') onSubmit()
       for (let i = 0; i < 30; i++) socket.send(Buffer.alloc(640, i < 4 ? 17 : 0))
       return submitted
     }
@@ -169,18 +190,44 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
       if (mime === 'audio/wav') {
         assert.equal(bytes.readUInt32LE(24), 24000)
         assert.deepEqual(bytes.subarray(44), Buffer.alloc(4))
-      } else assert.equal(bytes.length, 5)
+      } else assert.deepEqual(bytes, Buffer.alloc(5))
       const end = await read()
       assert.deepEqual(end, { type: 'playEnd', bytes: bytes.length, clipId: start.clipId, callId })
       socket.send(JSON.stringify({ type: 'played', clipId: end.clipId, callId }))
+      const input = session.messages.findLast((m) => m.role === 'user')!
+      assert.equal(input.text, text)
+      const decision = input.caseInfo?.voiceRouting
+      assert.ok(decision)
+      const records = state.events.filter(
+        (e) => e.sessionId === session.id && e.type === 'voice.arbitrated' && e.data.turnId === input.id,
+      )
+      assert.equal(records.length, 1)
+      const { engine, provider, reason, mode: recordedMode, ...routing } = decision
+      assert.equal(recordedMode, mode)
+      assert.equal(engine, mime === 'audio/wav' ? 'realtime' : 'cascade')
+      const data = records[0].data
+      assert.deepEqual([data.engine, data.provider, data.mode, data.reason], [engine, provider, mode, reason])
+      assert.deepEqual(data.routing, routing)
+      assert.ok(Number.isFinite(routing.durationMs) && routing.durationMs >= 0)
+      assert.ok(Number.isSafeInteger(routing.historyMessages) && routing.historyMessages >= 0)
+      const winners = routing.candidates.filter((candidate) => candidate.status === 'selected')
+      assert.equal(winners.length, 1)
+      assert.equal(winners[0].engine, engine)
+      assert.equal(winners[0].provider, provider)
+      for (const candidate of routing.candidates) {
+        assert.ok(candidate.provider)
+        if (candidate.durationMs !== undefined)
+          assert.ok(Number.isFinite(candidate.durationMs) && candidate.durationMs >= 0)
+      }
+      return decision
     }
     return { turn, upload, session, socket }
   }
-  const a = await connect('a', token)
-  await a.turn('你好', 'audio/wav')
+  const a = await connect('a', token, 'realtime')
+  assert.equal((await a.turn('你好', 'audio/wav')).historyMessages, 0)
   state.interruption.mode = 'immediate'
   await a.upload('waiting')
-  await a.turn('在吗', 'audio/wav')
+  assert.equal((await a.turn('在吗', 'audio/wav')).historyMessages, 2)
   state.interruption.mode = 'semantic'
   assert.equal(
     state.events.some((e) => e.type === 'voice.failed'),
@@ -205,18 +252,23 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
       provider: 'openai',
       maxTokens: 100,
     })
-  const b = await connect('b', skillToken)
-  await b.turn('您好', 'audio/wav')
+  const b = await connect('b', skillToken, 'parallel')
+  const greeting = await b.turn('您好', 'audio/wav')
+  assert.equal(greeting.provider, 'dashscope')
+  assert.ok(greeting.candidates.some((c) => c.engine === 'cascade' && c.status === 'discarded'))
   assert.equal(state.tasks.length, 0)
-  await b.turn('喂', 'audio/mpeg')
+  const timeout = await b.turn('喂', 'audio/mpeg')
+  assert.equal(timeout.historyMessages, 0) // DashScope receives only the current utterance.
+  assert.ok(timeout.candidates.some((c) => c.engine === 'realtime' && c.status === 'timeout'))
   assert.ok(
     state.events.some(
       (e) => e.type === 'voice.failed' && e.data.stage === 'realtime' && e.data.reason === 'timeout',
     ),
   )
   await b.turn('你好', 'audio/mpeg') // Not in the selected subset.
-  await b.turn('查询订单 SC20260519', 'audio/mpeg')
+  const business = await b.turn('查询订单 SC20260519', 'audio/mpeg')
   await canceled
+  assert.ok(business.candidates.some((c) => c.engine === 'realtime' && c.status === 'cancelled'))
   assert.equal(answers, 4)
   assert.equal(transcriptions, 4)
   assert.equal(syntheses, 3)
@@ -225,9 +277,21 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
   const decisions = state.events.filter((e) => e.type === 'voice.arbitrated').map((e) => e.data.reason)
   assert.deepEqual(decisions, ['configured', 'configured', 'greeting', 'timeout', 'policy', 'policy'])
   b.socket.terminate()
-  const c = await connect('c', fallbackToken)
-  await c.turn('早上好', 'audio/mpeg')
-  await c.turn('hello', 'audio/mpeg')
+  const c = await connect('c', fallbackToken, 'parallel')
+  const failed = await c.turn('早上好', 'audio/mpeg')
+  assert.ok(failed.candidates.some((c) => c.engine === 'realtime' && c.status === 'failed'))
+  const disagreement = await c.turn('hello', 'audio/mpeg')
+  assert.ok(disagreement.candidates.some((c) => c.engine === 'realtime' && c.status === 'discarded'))
+  // Neither the turn nor its evidence should contain the losing provider's payload.
+  const saved = JSON.stringify([c.session, state.events.filter((e) => e.sessionId === c.session.id)])
+  for (const marker of [
+    discardedTranscript,
+    discardedText,
+    discardedAudio.toString('base64'),
+    discardedAudio.join(','),
+    key,
+  ])
+    assert.ok(!saved.includes(marker))
   const fallback = state.events.filter((e) => e.sessionId === c.session.id && e.type === 'voice.arbitrated')
   assert.deepEqual(
     fallback.map((e) => e.data.reason),
@@ -237,6 +301,13 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
   assert.equal(c.session.messages.length, 4)
   assert.equal(state.tasks.filter((t) => t.sessionId === c.session.id).length, 0)
   c.socket.terminate()
+  const d = await connect('d', cascadeToken, 'cascade')
+  const before = answers
+  const cascade = await d.turn('你好', 'audio/mpeg')
+  assert.equal(cascade.reason, 'configured')
+  assert.ok(cascade.candidates.some((c) => c.engine === 'realtime' && c.status === 'skipped'))
+  assert.equal(answers, before)
+  d.socket.terminate()
 })
 
 test('SIM · 直通 PCM24 必须协商双头，输入转写和回复完成前绝不泄露候选字节', { timeout: 15000 }, async (t) => {
