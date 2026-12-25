@@ -15,13 +15,27 @@ import {
 } from 'lucide-react'
 import type { SessionBrief } from '../sessionBrief'
 import { BriefFields, briefIssue, cleanBrief } from './BriefFields'
-import type { SimDevice } from '../sim'
+import { voiceHistoryLimit, type SimDevice } from '../sim'
 import { api, format, Modal, tenantPrefix, type PageProps } from './ui'
 import { useT } from './i18n'
 import './sim-devices.css'
 
 type Fleet = { devices: SimDevice[]; ready: boolean }
 const engines = { cascade: '级联', realtime: '端到端', parallel: '并行仲裁' }
+function routeHint(d: SimDevice, engine = d.engine) {
+  if (engine === 'cascade') return '使用工作区语音识别、对话和语音合成。'
+  if (engine === 'parallel')
+    return d.greetings?.length === 0
+      ? '未授权并行问候，只有工作区接收音频。'
+      : '符合条件时，音频同时发送给两个引擎，只有一致的问候语可由端到端引擎回复。'
+  if (d.realtimeRouting === 'guided')
+    return '工作区可按策略向模型发送本地知识或订单状态。单号明确时可提前拟答，终稿核实后才播报。敏感请求由工作区处理并使用 TTS 回复。'
+  if (d.realtimeRouting !== 'intent') return '实时模型直接回复，不触发工作区预取或工具。'
+  return d.greetings?.length === 0
+    ? '问候清单为空。实时模型只提供转写终稿，工作区按策略处理并使用 TTS 回复。'
+    : '等待转写终稿。只有规则允许的清单内问候使用原生语音，其他输入交给工作区按策略处理并使用 TTS 回复。'
+}
+
 const disconnects: Record<string, string> = {
   timeout: '连接超时',
   protocol: '协议错误',
@@ -50,6 +64,7 @@ export default function SimDevices({ state, go }: PageProps) {
   const [busy, lock] = useState(false)
   const devices = fleet?.devices || []
   const active = devices.find((d) => d.id === id) ?? devices[0]
+  const routed = active?.engine === 'realtime' && (active.realtimeRouting ?? 'direct') !== 'direct'
   const agent = state.agents.find((a) => a.id === active?.agentId)
   const call = active?.sessionId ? state.sessions.find((s) => s.id === active.sessionId) : undefined
   const utterance = call?.messages.findLast((m) => m.role === 'user')
@@ -216,12 +231,15 @@ export default function SimDevices({ state, go }: PageProps) {
                 <div className="sd-pipeline">
                   <strong>{tr(engines[active.engine])}</strong>
                   {active.engine !== 'realtime' && <span>ASR → {tr('对话引擎')} → TTS</span>}
-                  {active.engine !== 'realtime' && agent?.modelRoute && (
+                  {routed && (
+                    <span>{tr(active.realtimeRouting === 'guided' ? '只读结果注入' : '实时转写分流')}</span>
+                  )}
+                  {(active.engine !== 'realtime' || routed) && agent?.modelRoute && (
                     <span>
                       {tr('对话模型上限')} × {1 + agent.modelRoute.alternatives.length}
                     </span>
                   )}
-                  {active.engine !== 'realtime' && active.computeWindows && (
+                  {(active.engine !== 'realtime' || routed) && active.computeWindows && (
                     <span>
                       {tr('合成目标字数')} {active.computeWindows.join(' → ')}
                     </span>
@@ -232,7 +250,14 @@ export default function SimDevices({ state, go }: PageProps) {
                     </span>
                   )}
                   {active.engine !== 'cascade' && (
-                    <span>{active.provider === 'dashscope' ? 'Qwen Omni Realtime' : 'OpenAI Realtime'}</span>
+                    <>
+                      <span>
+                        {active.provider === 'dashscope' ? 'Qwen Omni Realtime' : 'OpenAI Realtime'}
+                      </span>
+                      <span>
+                        {tr('实时模型历史消息上限')} {voiceHistoryLimit(active)}
+                      </span>
+                    </>
                   )}
                   {active.engine === 'parallel' && (
                     <span>
@@ -240,8 +265,20 @@ export default function SimDevices({ state, go }: PageProps) {
                     </span>
                   )}
                 </div>
+                {active.engine === 'realtime' && <small>{tr(routeHint(active))}</small>}
                 {!active.ready && active.engine !== 'cascade' && (
-                  <small>{tr('请核对端到端引擎的服务地址和密钥。')}</small>
+                  <small>
+                    {tr('请核对端到端引擎的服务地址和密钥。')}
+                    {routed && (
+                      <>
+                        {' '}
+                        {tr('转写分流还需启用工作区语音合成。')}{' '}
+                        <button className="tm-related" onClick={() => go('models', undefined, 'audio')}>
+                          {tr('语音配置')} ↗
+                        </button>
+                      </>
+                    )}
+                  </small>
                 )}
                 {['idle', 'offline'].includes(active.status) &&
                   (active.engine === 'parallel' || (active.allowedEngines?.length ?? 0) > 1) && (
@@ -579,13 +616,12 @@ function Engine({ d, disabled, apply }: { d: SimDevice; disabled: boolean; apply
         </button>
       </div>
       <small>
-        {tr(
-          engine === 'cascade'
-            ? '使用工作区语音识别、对话和语音合成。'
-            : engine === 'parallel'
-              ? '音频同时发送给两个引擎，只有一致的问候语可由端到端引擎回复。'
-              : '音频发送给端到端服务，此路径不执行业务工具。',
-        )}{' '}
+        {engine !== d.engine && engine !== 'cascade' && (
+          <>
+            {tr('实时模型历史消息上限')} {voiceHistoryLimit(d, engine)} ·{' '}
+          </>
+        )}
+        {(engine !== d.engine || engine !== 'realtime') && tr(routeHint(d, engine))}{' '}
         {tr('重启后恢复部署配置。')}
       </small>
     </details>

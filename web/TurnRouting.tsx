@@ -1,0 +1,344 @@
+import { AudioLines, Split } from 'lucide-react'
+import type { ModelDecision, VoiceWindow } from '../conversation'
+import type { Turn } from '../turns'
+import type { VoiceCandidate, VoiceGuidance, VoicePath as TriggerPath, VoiceRouting } from '../sim'
+import { useT } from './i18n'
+
+const reasons: Record<string, string> = {
+  human: '人工接管',
+  configured: '按设备配置',
+  policy: '业务规则优先',
+  intent: '转写终稿交给工作区',
+  guided: '实时模型收到工作区引导',
+  greeting: '问候语一致',
+  disagreement: '识别不一致',
+  unavailable: '端到端不可用',
+  timeout: '仲裁超时',
+  changed: '等待期间会话或策略发生变化',
+}
+const modelReasons: Record<ModelDecision['reason'], string> = {
+  first: '采用首个可用回复',
+  primary: '主模型在优先窗口内可用',
+  timeout: '优先窗口结束，采用最早可用的备选回复',
+  fallback: '主模型失败，采用备选回复',
+  failed: '没有可用回复',
+  cancelled: '仲裁前被打断',
+}
+const windowReasons: Record<VoiceWindow['reason'], string> = {
+  target: '达到目标',
+  drain: '播放队列已空',
+  limit: '扫描达到上限',
+}
+const modelStatus: Record<ModelDecision['candidates'][number]['status'], string> = {
+  selected: '已采用',
+  discarded: '未采用',
+  failed: '失败',
+  cancelled: '已取消',
+}
+const routeStatus: Record<VoiceCandidate['status'], string> = {
+  ...modelStatus,
+  transcribed: '仅使用转写',
+  skipped: '已跳过',
+  timeout: '超时',
+}
+
+function routingDetails(value: unknown): value is VoiceRouting {
+  if (!value || typeof value !== 'object') return false
+  const route = value as Partial<VoiceRouting>
+  return (
+    Number.isFinite(route.durationMs) &&
+    Number.isSafeInteger(route.historyMessages) &&
+    Array.isArray(route.candidates) &&
+    route.candidates.every(
+      (c) =>
+        c &&
+        (c.engine === 'cascade' || c.engine === 'realtime') &&
+        typeof c.provider === 'string' &&
+        (c.model === undefined || typeof c.model === 'string') &&
+        (c.durationMs === undefined || Number.isFinite(c.durationMs)) &&
+        Object.hasOwn(routeStatus, c.status),
+    )
+  )
+}
+
+function modelDetails(value: unknown): value is ModelDecision {
+  if (!value || typeof value !== 'object') return false
+  const route = value as Partial<ModelDecision>
+  return (
+    Number.isFinite(route.preferMs) &&
+    Number.isFinite(route.durationMs) &&
+    typeof route.reason === 'string' &&
+    Object.hasOwn(modelReasons, route.reason) &&
+    Array.isArray(route.candidates) &&
+    route.candidates.every(
+      (c) =>
+        c &&
+        typeof c.id === 'string' &&
+        typeof c.name === 'string' &&
+        typeof c.provider === 'string' &&
+        Number.isFinite(c.durationMs) &&
+        (c.readyMs === undefined || Number.isFinite(c.readyMs)) &&
+        Object.hasOwn(modelStatus, c.status),
+    )
+  )
+}
+
+export function ModelPath({ turn }: { turn: Turn }) {
+  const tr = useT()
+  const route =
+    turn.input.caseInfo?.modelDecision ?? turn.events.find((e) => e.type === 'model.arbitrated')?.data
+  if (!modelDetails(route)) return null
+  const selected = route.candidates.find((c) => c.status === 'selected')
+  return (
+    <section className="tt-route tt-models" aria-label={tr('模型仲裁')}>
+      <div className="td-heading">
+        <h3>
+          <Split size={16} />
+          {tr('模型仲裁')}
+        </h3>
+        <small>
+          {tr('仲裁耗时')} · {route.durationMs} ms
+        </small>
+      </div>
+      <p>
+        {selected && (
+          <>
+            <strong>{selected.name}</strong> ·{' '}
+          </>
+        )}
+        {tr(modelReasons[route.reason])} · {tr('主模型优先窗口')} {route.preferMs} ms
+      </p>
+      <ul>
+        {route.candidates.map((c, i) => (
+          <li key={c.id} data-status={c.status}>
+            <div>
+              <b>{i === 0 ? tr('主模型') : tr('备选模型') + ' ' + i}</b> · {c.provider}
+              <code>{c.name}</code>
+            </div>
+            <span>{tr(modelStatus[c.status])}</span>
+            <small title={tr('截至仲裁时的耗时')}>
+              {tr('耗时')} {c.durationMs} ms
+              {c.readyMs !== undefined && (
+                <>
+                  <br />
+                  {tr('回复可用')} {c.readyMs} ms
+                </>
+              )}
+            </small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function SpeechWindows({ windows }: { windows: VoiceWindow[] }) {
+  const tr = useT()
+  const scale = Math.max(1, ...windows.map((w) => Math.max(w.target, w.characters)))
+  return (
+    <figure className="tt-windows">
+      <figcaption>
+        {tr('合成计算窗口')} · {tr('目标 / 实际字符数')}
+      </figcaption>
+      <dl>
+        {windows.map(({ target, characters, reason }, i) => (
+          <div key={i}>
+            <dt>
+              {target} / <b>{characters}</b>
+            </dt>
+            <dd>
+              {tr(windowReasons[reason])}
+              <i aria-hidden="true" style={{ width: (characters / scale) * 100 + '%' }} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </figure>
+  )
+}
+
+function VoiceDelivery({ turn }: { turn: Turn }) {
+  const tr = useT()
+  const info = turn.input.caseInfo
+  const phrase = info?.voicePhrase
+  const peak = info?.modelQueuePeakBytes
+  const first = info?.simDownlinkMs
+  if (!phrase && peak === undefined && first === undefined) return null
+  return (
+    <dl className="tt-delivery">
+      {phrase && (
+        <>
+          <div>
+            <dt>{tr('首段入队')}</dt>
+            <dd>{phrase.durationMs} ms</dd>
+          </div>
+          <div>
+            <dt>{tr('增量入队段数')}</dt>
+            <dd>{phrase.count}</dd>
+          </div>
+        </>
+      )}
+      {first !== undefined && (
+        <div title={tr('首帧从语音分段结束算起，不含终端播放')}>
+          <dt>Tvoice</dt>
+          <dd>{first} ms</dd>
+        </div>
+      )}
+      {peak !== undefined && (
+        <div>
+          <dt>{tr('模型音频队列峰值')}</dt>
+          <dd>{(peak / 1024).toFixed(1)} KiB</dd>
+        </div>
+      )}
+    </dl>
+  )
+}
+
+const triggers = {
+  workspace: '工作区对话',
+  transcript: '实时转写分流',
+  realtime: '实时模型回复',
+  operator: '人工接管',
+} satisfies Record<TriggerPath['trigger'], string>
+
+const outputs = {
+  tts: '工作区 TTS',
+  audio: '原生语音',
+  operator: '坐席回复',
+} satisfies Record<TriggerPath['playback'], string>
+
+const steps = {
+  intent: '意图判断',
+  order: '订单状态',
+  logistics: '物流状态',
+  knowledge: '知识检索',
+  clarify: '消歧追问',
+  guidance: '话术引导',
+} satisfies Record<VoiceGuidance['steps'][number], string>
+
+function VoiceTrigger({ routing }: { routing: VoiceRouting }) {
+  const tr = useT()
+  const { input, trigger, playback, guidance } = routing
+  // Historical records have no trigger evidence. Never guess from the device's current settings.
+  if (!trigger || !Object.hasOwn(triggers, trigger) || (input !== 'asr' && input !== 'realtime')) return null
+  if (!playback || !Object.hasOwn(outputs, playback)) return null
+  const guided =
+    guidance &&
+    (guidance.status === 'applied' || guidance.status === 'fallback') &&
+    Number.isFinite(guidance.durationMs) &&
+    Array.isArray(guidance.steps) &&
+    guidance.steps.every((s) => typeof s === 'string' && Object.hasOwn(steps, s))
+  const tools =
+    trigger === 'workspace' || trigger === 'transcript'
+      ? '按工作区策略'
+      : guided && guidance.status === 'applied'
+        ? '只读子流程'
+        : '此路径不触发'
+  return (
+    <dl className="tt-trigger">
+      <div>
+        <dt>{tr('输入来源')}</dt>
+        <dd>{tr(input === 'asr' ? '工作区 ASR' : '实时模型转写')}</dd>
+      </div>
+      <div>
+        <dt>{tr('触发方式')}</dt>
+        <dd>{tr(triggers[trigger])}</dd>
+      </div>
+      <div>
+        <dt>{tr('播报路径')}</dt>
+        <dd>{tr(outputs[playback])}</dd>
+      </div>
+      <div>
+        <dt>{tr('预取与工具')}</dt>
+        <dd>{tr(tools)}</dd>
+      </div>
+      {guided && (
+        <div className="tt-guidance">
+          <dt>
+            {tr('回复前子流程')} · <b>{tr(guidance.status === 'applied' ? '已注入' : '已转工作区')}</b> ·{' '}
+            {guidance.durationMs} ms
+            {guidance.early === true && <> · {tr('终稿前已生成候选')}</>}
+          </dt>
+          {guidance.steps.length > 0 && <dd>{guidance.steps.map((s) => tr(steps[s])).join(' → ')}</dd>}
+        </div>
+      )}
+    </dl>
+  )
+}
+
+export function VoicePath({ turn }: { turn: Turn }) {
+  const tr = useT()
+  // The compact decision survives event rotation. Older traces may only
+  // contain the winning path and its reason, without candidate timings.
+  const saved = turn.input.caseInfo?.voiceRouting
+  const event = saved ? undefined : turn.events.find((e) => e.type === 'voice.arbitrated')?.data
+  const decision = saved ?? event
+  const windows = turn.input.caseInfo?.voicePhrase?.windows
+  const delivery = (
+    <>
+      <VoiceDelivery turn={turn} />
+      {!!windows?.length && <SpeechWindows windows={windows} />}
+    </>
+  )
+  if (!decision || (decision.engine !== 'realtime' && decision.engine !== 'cascade')) return delivery
+  const detail = saved ?? event?.routing
+  const routing = routingDetails(detail) ? detail : undefined
+  const engine = (value: VoiceCandidate['engine']) => tr(value === 'realtime' ? '端到端' : '级联')
+  const reason = typeof decision.reason === 'string' ? decision.reason : ''
+  const reasonLabel =
+    reason === 'greeting' && decision.mode === 'realtime'
+      ? tr('允许原生语音回复问候')
+      : Object.hasOwn(reasons, reason)
+        ? tr(reasons[reason])
+        : reason
+  return (
+    <section className="tt-route" aria-label={tr('语音仲裁')}>
+      <div className="td-heading">
+        <h3>
+          <AudioLines size={16} />
+          {tr('语音仲裁')}
+          {decision.mode === 'parallel' && <span>{tr('双路并行')}</span>}
+        </h3>
+        {routing && (
+          <small>
+            {tr('仲裁耗时')} · {routing.durationMs} ms
+          </small>
+        )}
+      </div>
+      <p>
+        <strong>
+          {engine(decision.engine)}
+          {typeof decision.provider === 'string' && ' · ' + decision.provider}
+        </strong>
+        {reasonLabel && <> · {reasonLabel}</>}
+      </p>
+      {routing && <VoiceTrigger routing={routing} />}
+      {delivery}
+      {routing && (
+        <>
+          <ul>
+            {routing.candidates.map((c) => (
+              <li key={c.engine} data-status={c.status}>
+                <div>
+                  <b>{engine(c.engine)}</b> · {c.provider}
+                  {c.model && (
+                    <code>
+                      {c.engine === 'cascade' && 'ASR · '}
+                      {c.model}
+                      {c.status !== 'transcribed' && typeof c.voice === 'string' && ' · ' + c.voice}
+                    </code>
+                  )}
+                </div>
+                <span>{tr(routeStatus[c.status])}</span>
+                <small>{c.durationMs === undefined ? '—' : c.durationMs + ' ms'}</small>
+              </li>
+            ))}
+          </ul>
+          <small>
+            {tr('提供给实时模型的历史消息')} · {routing.historyMessages}
+          </small>
+        </>
+      )}
+    </section>
+  )
+}

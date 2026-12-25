@@ -26,6 +26,7 @@ export function simResponse({ session, store, failure, playLive, flush }: Channe
     endpoint: number,
     signal: AbortSignal,
     reply?: RealtimeReply,
+    dispatch?: import('../conversation.ts').TurnCaseInfo['dispatch'],
   ) {
     const input: Message = {
       id: turnId,
@@ -34,7 +35,7 @@ export function simResponse({ session, store, failure, playLive, flush }: Channe
       createdAt: Date.now(),
       role: 'user',
       text,
-      caseInfo: { voiceRouting },
+      caseInfo: { voiceRouting, ...(dispatch && { dispatch }) },
     }
     if (reply && 'stream' in reply)
       input.caseInfo!.orchestration = { reason: 'realtime_pending', at: input.createdAt }
@@ -52,6 +53,7 @@ export function simResponse({ session, store, failure, playLive, flush }: Channe
         createdAt: session.updatedAt,
         role: 'assistant',
         text: content,
+        ...(voiceRouting.guidance?.status === 'applied' && { guided: true as const }),
         model: voiceRouting.provider + ' Realtime',
       })
       store.emit('response.generated', session.id, {

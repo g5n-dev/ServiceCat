@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { simUplinks, type Uplink } from './simUplink.ts'
 import { simCapture } from './simCapture.ts'
 import { simPlayback } from './simPlayback.ts'
 import type { Changes, Observation } from './store.ts'
@@ -32,7 +31,6 @@ export function simMedia({
 }: Media) {
   const connection = new AbortController()
   const { signal } = connection
-  const openUplink = simUplinks(d, session, signal, runtime.historyFilter)
   const capture = simCapture(store.state.interruption)
   const endpoints = new Map<string, number>()
   let nextMessage = 0
@@ -41,8 +39,15 @@ export function simMedia({
   let spoken: { id: string; prefix: string } | undefined
   let recognition = new AbortController()
   let started: string | undefined
-  let uplink: Uplink | undefined
+  let uplink: ReturnType<typeof recognize.open>
+  let preview: ReturnType<typeof recognize.preview>
+  let operator: ReturnType<typeof recognize.operator>
+  let previewAt = 0
   function resetUplink() {
+    previewAt = 0
+    operator = undefined
+    preview?.close()
+    preview = undefined
     uplink?.cancel()
     uplink = undefined
   }
@@ -142,13 +147,14 @@ export function simMedia({
   function interrupt(stopMs?: number, onset?: Observation) {
     const observations = onset && [onset]
     playback.interrupt(stopMs, observations && ((type, data) => observations.push({ type, data })))
-    if (uplink) {
+    if (uplink || preview) {
       resetUplink()
       capture.reset(store.state.interruption, true)
       started = undefined
     }
     recognition.abort()
     recognition = new AbortController()
+    if (started && !onset) operator = recognize.operator(recognition.signal)
     skipCommitted()
     if (observations) store.appendEvents(session.id, observations)
     // A handoff can happen mid-sentence. Keep listening and respect this live onset.
@@ -235,6 +241,7 @@ export function simMedia({
   store.listeners.add(watch)
   store.speechListeners.add(refresh)
   const recognize = simDialogue({
+    connection: signal,
     voicePhrase: flow && process.env.SERVICECAT_SIM_PHRASES === '1' ? voicePhrase : undefined,
     pcm24,
     d,
@@ -274,7 +281,11 @@ export function simMedia({
     d.rxBytes += 640
     counters.rxBytes += 640
     if (flow && capture.count() % 4 === 0) send({ type: 'captured', frames: capture.count() })
-    if (!step) return
+    if (!step) {
+      if (previewAt && capture.count() === previewAt && started)
+        preview = recognize.preview(capture.snapshot, started, recognition.signal)
+      return
+    }
     if (step === 'start') {
       started = randomUUID()
       const onset = { type: 'audio.speech.started', data: { speechId: started, engine: 'sim' } }
@@ -284,21 +295,22 @@ export function simMedia({
         if (policy === 'semantic' && canPause) playback.hold(started)
         event(onset.type, onset.data)
       }
-      if (
-        pcm24 &&
-        d.engine === 'realtime' &&
-        session.status === 'active' &&
-        !pending &&
-        process.env.SERVICECAT_REALTIME_INCREMENTAL !== '0'
-      ) {
-        const early = policy !== 'semantic' || !playback.busy()
-        uplink = openUplink(recognition.signal, early)
-        capture.forward(uplink.push)
+      operator = recognize.operator(recognition.signal)
+      if (!pending && !operator) {
+        uplink = recognize.open(recognition.signal, policy !== 'semantic' || !playback.busy())
+        if (uplink) capture.forward(uplink.push)
+        else if (recognize.previewFrames) previewAt = capture.count() + recognize.previewFrames
       }
       return
     }
     if (!started) return
     if (pending >= 3) return failure('asr', started)
+    const candidate = preview
+    const pipeline = operator ?? candidate?.pipeline
+    operator = undefined
+    candidate?.finish()
+    preview = undefined
+    previewAt = 0
     const id = started
     const input = step === 'streamed' ? uplink : step
     uplink = undefined
@@ -308,13 +320,14 @@ export function simMedia({
     const current = AbortSignal.any([signal, recognition.signal])
     pending++
     chain = chain
-      .then(() => recognize(input, id, now, current))
+      .then(() => recognize(input, id, now, current, pipeline))
       .catch(() => {
         if (!current.aborted)
           failure(d.engine === 'realtime' && session.status !== 'human' ? 'realtime' : 'asr', id)
       })
       .finally(() => {
         pending--
+        candidate?.close()
       })
   }
   return {
@@ -350,6 +363,7 @@ export function simMedia({
     close() {
       store.listeners.delete(watch)
       store.speechListeners.delete(refresh)
+      resetUplink()
       connection.abort()
       playback.close()
     },

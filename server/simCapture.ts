@@ -36,6 +36,12 @@ export function simCapture(config: Interruption) {
       write(frame)
     }
   }
+  function snapshot() {
+    if (!frames.length || writer) throw Error('Capture no longer buffered')
+    const wav = pcmWave(frames.length * 640)
+    frames.forEach((chunk, i) => chunk.copy(wav, 44 + i * 640))
+    return wav
+  }
   function accept(data: Buffer, now: number) {
     credit = Math.min(2000, credit + now - lastFrame) - 20
     if (data.length !== 640 || credit < 0 || forwarded + frames.length >= 1100)
@@ -69,11 +75,17 @@ export function simCapture(config: Interruption) {
     }
     if (!started && frames.length > Math.ceil(config.attackMs / 20) + 10) frames.shift()
     if (step !== 'submit' || !started) return
-    const wav = pcmWave(frames.length * 640)
-    frames.forEach((chunk, i) => chunk.copy(wav, 44 + i * 640))
+    const wav = snapshot()
     frames = []
     started = false
     return wav
   }
-  return { accept, reset, forward, live: () => performance.now() - lastFrame < 10000, count: () => received }
+  return {
+    accept,
+    reset,
+    forward,
+    snapshot,
+    live: () => performance.now() - lastFrame < 10000,
+    count: () => received,
+  }
 }

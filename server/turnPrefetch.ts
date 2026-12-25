@@ -1,7 +1,9 @@
 import { needsApproval } from '../capabilityRules.ts'
+import { transcriptKey } from '../speech.ts'
 import type { Intent, Policy, Session, State, Task } from '../shared.ts'
 import type { TurnCall, TurnCallHistory } from '../routing.ts'
 import type { Plan } from './intentPlan.ts'
+import { dialogueAct, orderNumbers } from './intent.ts'
 import { agentAnswer } from './knowledgeQuery.ts'
 import { orderAction } from './taskPlan.ts'
 import type { prepare } from './tools.ts'
@@ -25,6 +27,35 @@ export function localRead(state: State, policy: Policy, plan: Plan) {
   const cap = state.capabilities.find((item) => item.id === first.id)
   if (!cap?.enabled || cap.kind !== 'builtin' || needsApproval(cap)) return
   if (['order.query', 'logistics.query', 'knowledge.query'].includes(cap.id)) return cap.id
+}
+
+// The planner may infer an order from context. Speculative replies require
+// exactly one explicit identifier and no hint of a second, sensitive action.
+export function explicitOrderRead(plan: Plan, text: string) {
+  const ids = orderNumbers(text)
+  return (
+    ids.length === 1 &&
+    ids[0] === plan.intent.entities.orderId &&
+    !/取消|撤单|改址|地址|退款|退货|支付|cancel|refund|address/i.test(text)
+  )
+}
+
+function canDraft(state: State, plan: Plan, capabilityId: string, text: string) {
+  const { intent } = plan
+  return (
+    (capabilityId === 'order.query' || capabilityId === 'logistics.query') &&
+    intent.type === capabilityId &&
+    intent.risk === 'low' &&
+    !intent.disambiguation &&
+    !intent.reviewSupport &&
+    plan.calls.length === 1 &&
+    !plan.waitMs &&
+    !plan.reply &&
+    plan.model === undefined &&
+    plan.handoff === undefined &&
+    dialogueAct(text, state.interruption) === 'normal' &&
+    explicitOrderRead(plan, text)
+  )
 }
 
 const ttl = 5000
@@ -83,6 +114,19 @@ function sameInput(read: Preparation, job: Input) {
     keys.length === Object.keys(job.input).length &&
     keys.every((key) => read.input[key] === job.input[key])
   )
+}
+
+// ASR commonly adds punctuation on finalization. Rebind only the private
+// copy of an eligible reply. Dispatch still compares every exact job field.
+function matchesFrame(read: Preparation, job: Input, candidate: boolean) {
+  if (read.call.replyCandidate) {
+    if (!candidate) return false
+    if (read.input.text !== job.input.text) {
+      if (transcriptKey(String(read.input.text)) !== transcriptKey(String(job.input.text))) return false
+      read.input = { ...read.input, text: job.input.text }
+    }
+  }
+  return sameInput(read, job)
 }
 
 export function currentRead(read: Preparation | undefined, job: Input) {
@@ -191,7 +235,12 @@ export function prefetch(
       if (!capabilityId || plan.intent.status !== 'matched') continue
       const started = performance.now()
       const job = { capabilityId, input: functionInput(plan, text) }
-      const index = draft?.findIndex((read) => sameInput(read, job)) ?? -1
+      const candidate =
+        (phase === 'partial' || !!draft?.[0]?.call.replyCandidate) &&
+        plans.length === 1 &&
+        policy.approval !== 'all' &&
+        canDraft(state, plan, capabilityId, text)
+      const index = draft?.findIndex((read) => matchesFrame(read, job, candidate)) ?? -1
       const prior = index >= 0 ? currentRead(draft!.splice(index, 1)[0], job) : undefined
       if (prior) {
         if (phase === 'partial') {
@@ -200,6 +249,7 @@ export function prefetch(
             phase,
             revision: plans[0].intent.revision,
             sourceRevision: prior.call.sourceRevision ?? prior.call.revision,
+            ...(candidate && { replyCandidate: true }),
             outcome: 'prepared',
             durationMs: elapsed(started),
           })
@@ -215,6 +265,7 @@ export function prefetch(
         capabilityId,
         phase,
         revision: plans[0].intent.revision,
+        ...(candidate && phase === 'partial' && result?.value.kind === 'order' && { replyCandidate: true }),
         outcome: result ? 'prepared' : 'miss',
         durationMs: elapsed(started),
       })

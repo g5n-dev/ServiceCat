@@ -523,3 +523,31 @@ test('SIM · 片段独立地小窗起步，快确认逐步放大，打断后立�
   assert.equal(delivered?.initialBytes, 2048)
   assert.equal(delivered?.consumedBytes, 16384)
 })
+
+test('SIM · 坐席接听期间开始的原话，即使说到一半恢复自动接待也只转写', { timeout: 10000 }, async (t) => {
+  const call = await connect(t)
+  const session = call.state.sessions[0]
+  const path = '/sessions/' + session.id
+  await call.api(path + '/takeover', {})
+  await call.frames(true)
+  await call.api(path + '/resume', {})
+  const received = new Promise<void>((resolve) => {
+    const observe = () => {
+      if (!session.messages.some((m) => m.role === 'user')) return
+      call.store.commitListeners.delete(observe)
+      resolve()
+    }
+    call.store.commitListeners.add(observe)
+  })
+  for (let i = 0; i < 6; i++) await call.frames()
+  await received
+  const input = session.messages.find((m) => m.role === 'user')!
+  assert.equal(input.text, '查订单 SC20260519')
+  assert.equal(input.caseInfo?.voiceRouting?.trigger, 'operator')
+  assert.equal(session.pendingReply, undefined)
+  assert.equal(session.intents.length, 0)
+  assert.equal(session.status, 'active')
+  // The next utterance is independent and now belongs to the agent.
+  await call.start()
+  assert.equal(session.messages.filter((m) => m.role === 'assistant').length, 1)
+})

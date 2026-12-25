@@ -125,6 +125,7 @@ export function citedHistoryText(
   ctx: KnowledgeContext,
   external?: Job,
 ) {
+  if (message.guided) return ''
   const { source, turnId } = message
   function current(job: Job) {
     const { search, externalAnswer } = ctx

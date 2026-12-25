@@ -27,12 +27,13 @@ SERVICECAT_SIM_DEVICES='[{"tenant":"default","id":"front-01","agentId":"mia","to
 
 ### 为每台设备选择语音路径
 
-每条绑定还可以增加 `engine`、`provider`、`arbitrationMs`、`historyLimit` 和 `greetings`。这些选项由云端配置，客户端使用相同的双向音频和控制协议。先阅读[实时语音模型配置和数据边界](realtime.md)，确认音频和对话上下文允许发送给对应服务商。
+每条绑定还可以增加 `engine`、`realtimeRouting`、`provider`、`arbitrationMs`、`historyLimit` 和 `greetings`。这些选项由云端配置，客户端使用相同的双向音频和控制协议。先阅读[实时语音模型配置和数据边界](realtime.md)，确认音频和对话上下文允许发送给对应服务商。
 
 | engine | 调用与执行 | 所需服务 |
 | --- | --- | --- |
 | `cascade`（默认） | 工作区 ASR → 统一会话运行时 → 流式 TTS。业务操作遵循原有的校验与审批 | ASR、TTS |
-| `realtime` | 单路起话时可上传，话段结束后请求回复。支持增量 PCM24 的终端可以先播后补转写，旧终端回传完整 WAV。模型不触发业务工具 | 实时模型 |
+| `realtime` + `intent` 或 `guided` | 采用实时转写，按规则分流到工作区，或将核实的只读结果注入实时模型。见[控制与时序](voice-pipeline.md) | 实时模型、工作区 TTS。人工接管另需 ASR |
+| `realtime` + `direct`（默认） | 单路起话时可上传，话段结束后请求回复。支持增量 PCM24 的终端可以先播后补转写，旧终端回传完整 WAV。模型不触发业务工具 | 实时模型 |
 | `parallel` | 同时请求工作区 ASR 与实时模型。只播放胜出的一路，只有工作区流程能派发业务操作 | ASR、TTS 和实时模型 |
 
 按终端设置 `computeWindows` 和 `initialBytes` 请看[计算与发送窗口](compute-windows.md)。详见[增量下发与打断](streaming-runtime.md)。级联低风险对话可按需启用 `SERVICECAT_SIM_PHRASES=1`。

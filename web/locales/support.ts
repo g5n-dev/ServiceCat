@@ -319,6 +319,8 @@ export default {
   检测到语音: 'Speech detected',
   转写完成: 'Transcription complete',
   预转写: 'Partial transcript',
+  预转写完成: 'Partial transcription complete',
+  预转写失败: 'Partial transcription failed',
   转写失败: 'Transcription failed',
   转写队列已满: 'Transcription queue full',
   人工操作: 'Manual action',

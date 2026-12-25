@@ -7,6 +7,7 @@ import { unconfirmedAnswer } from './knowledgeQuery.ts'
 import { deliveryJob, knowledgeSource, toolAnswer, type KnowledgeContext } from './taskReply.ts'
 import { interpolate } from './tools.ts'
 import { responseText } from './phrases.ts'
+import { handoffIssue } from './voicePolicy.ts'
 import type { Scene } from '../quality.ts'
 
 type Group = { plan: Plan; jobs: readonly Task[] }
@@ -30,6 +31,22 @@ export function refreshReplies(
         intent.reason = '主题配置已变更，请重新发起请求。'
       }
       checkDirectAnswer(plan, text, ctx.search)
+    }
+    // A flow can hand off without ever running human.transfer, or only
+    // after a wait. Recheck at delivery, before using its success wording.
+    if (
+      plan.handoff !== undefined &&
+      (intent.status === 'matched' || intent.status === 'completed') &&
+      jobs.every((j) => j.status === 'completed')
+    ) {
+      const issue = handoffIssue(ctx.state, session)
+      if (issue) {
+        intent.status = 'failed'
+        intent.reason = issue
+        // Previous tools keep their own receipts in the execution journal.
+        // The reply now belongs to the failed handoff, not a preceding tool.
+        return { plan, jobs: [] }
+      }
     }
     if (
       (intent.status === 'failed' && intent.reason) ||

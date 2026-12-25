@@ -26,6 +26,9 @@ export type TurnCall = {
   outcome: 'prepared' | 'reused' | 'discarded' | 'stale' | 'dispatched' | 'miss'
   revision: number
   sourceRevision?: number
+  // Presence means the partial read prepared a draft reply. Only 'reused'
+  // confirms that it was used after final input validation.
+  replyCandidate?: true
   durationMs: number
   taskId?: string
 }

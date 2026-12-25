@@ -1,15 +1,18 @@
 import { uncertainRecognition, type Transcription } from '../recognition.ts'
 import type { Session, State } from '../shared.ts'
-import { simGreetings, type SimDevice } from '../sim.ts'
+import type { SimDevice } from '../sim.ts'
 import { voiceHistory, voiceRouting, type HistoryFilter } from './voiceRouting.ts'
 import { speechKey } from '../speech.ts'
-import { planTurn } from './intent.ts'
-import type { RealtimeReply } from './realtime.ts'
+import { canUseRealtime } from './voicePolicy.ts'
+import { Stage, Frame } from './voiceFrames.ts'
+import { voicePipeline, type Processors, type VoicePipeline } from './voicePipeline.ts'
+import type { RealtimeReply, RealtimeRedirect, RealtimeGate } from './realtime.ts'
 
 type Decision =
   | ({ engine: 'cascade'; reason: string } & Transcription)
   | { engine: 'realtime'; text: string; reason: string; reply: RealtimeReply }
-type Request = {
+type Request = Processors & {
+  pipeline?: VoicePipeline
   device: SimDevice
   state: State
   session: Session
@@ -20,106 +23,66 @@ type Request = {
     signal: AbortSignal,
     context: { role: 'user' | 'assistant'; text: string }[],
     submitted: (model: string, messages: number, voice?: string) => void,
-  ) => Promise<RealtimeReply>
+    gate?: RealtimeGate,
+  ) => Promise<RealtimeReply | RealtimeRedirect>
 }
 
-// If no realtime candidate could win, do not send customer audio or
-// history to a second provider. Eligibility can change during recognition.
-function eligible(device: SimDevice, state: State, session: Session) {
-  if (
-    device.greetings?.length === 0 ||
-    session.status !== 'active' ||
-    session.pendingReply ||
-    session.intents.some((i) => i.status === 'missing' && !i.contextClosed)
-  )
-    return false
-  const agent = state.agents.find((a) => a.id === session.agentId)
-  return !!agent?.enabled && !agent.topic?.enabled
-}
-function canUseRealtime(device: SimDevice, state: State, session: Session, text: string) {
-  if (!eligible(device, state, session)) return false
-  const key = speechKey(text)
-  if (!(device.greetings ?? simGreetings).some((phrase) => speechKey(phrase) === key)) return false
-  const plans = planTurn(state, session.agentId, text, session)
+type Route = ReturnType<typeof voiceRouting>
+function valid(reply: RealtimeReply) {
+  if ('stream' in reply) return !reply.stream.invalid()
+  const length = 'audio' in reply ? reply.audio.length : reply.bytes
   return (
-    plans.length === 1 &&
-    plans[0].intent.type === 'unknown' &&
-    plans[0].intent.status === 'unknown' &&
-    !plans[0].calls.length &&
-    plans[0].handoff === undefined &&
-    !plans[0].reply
+    length > 0 &&
+    length <= 8 * 1024 * 1024 &&
+    !!reply.text.trim() &&
+    reply.text.length <= 12000 &&
+    !!reply.transcript.trim() &&
+    reply.transcript.length <= 12000
   )
 }
 
-// Realtime can draft audio but cannot dispatch tools. Only the selected cascade
-// goes on to runtime.send. Approved tools therefore have one execution path.
-export async function arbitrate(request: Request) {
-  const route = voiceRouting(request.device)
-  const choice = await select(request, route)
+async function recognize(request: Request, route: Route): Promise<Transcription> {
+  route.cascade.begin()
+  const result = await request.recognize(route.cascade.submitted)
   request.signal.throwIfAborted()
-  return { ...choice, routing: route.snapshot(choice.engine, choice.reason) }
+  const transcript = typeof result === 'string' ? { text: result } : result
+  route.cascade.finish(!!transcript.text)
+  return transcript
 }
 
-async function select(
-  { device, state, session, signal, historyFilter, recognize: transcribe, realtime }: Request,
-  route: ReturnType<typeof voiceRouting>,
+// Only a parallel turn needs an independent cancellation scope and a timer.
+async function race(
+  request: Request,
+  route: Route,
+  pipeline: VoicePipeline,
+  context: ReturnType<typeof voiceHistory>,
 ): Promise<Decision> {
-  async function recognize() {
-    route.cascade.begin()
-    const result = await transcribe(route.cascade.submitted)
-    const transcript = typeof result === 'string' ? { text: result } : result
-    route.cascade.finish(!!transcript.text)
-    return transcript
-  }
-  signal.throwIfAborted()
-  if (device.engine === 'cascade' || session.status === 'human') {
-    return {
-      engine: 'cascade',
-      reason: session.status === 'human' ? 'human' : 'configured',
-      ...(await recognize()),
-    }
-  }
-  if (device.engine === 'parallel' && !eligible(device, state, session))
-    return { engine: 'cascade', reason: 'policy', ...(await recognize()) }
+  const { device, state, session, signal, realtime } = request
   const own = new AbortController()
-  const context = historyFilter === false ? [] : voiceHistory(session, device, historyFilter)
   const last = session.messages.at(-1)
   const count = session.messages.length
   const changed = () => session.messages.length !== count || session.messages.at(-1) !== last
   route.realtime.begin()
   const pending = realtime(AbortSignal.any([signal, own.signal]), context, route.realtime.submitted)
     .then((result) => {
-      if ('stream' in result) return result
-      const length = 'audio' in result ? result.audio.length : result.bytes
-      if (
-        length > 8 * 1024 * 1024 ||
-        !length ||
-        !result.text.trim() ||
-        result.text.length > 12000 ||
-        !result.transcript.trim() ||
-        result.transcript.length > 12000
-      )
+      if (own.signal.aborted) {
+        if ('stream' in result) result.stream.cancel()
         return
-      return result
+      }
+      const ok = !('redirect' in result) && valid(result)
+      route.realtime.finish(ok)
+      if (ok) return result
     })
-    .catch(() => undefined)
-    .then((result) => {
-      route.realtime.finish(!!result)
-      return result
+    .catch(() => {
+      if (!own.signal.aborted) route.realtime.finish(false)
+      return undefined
     })
   let timer: NodeJS.Timeout | undefined
   let streaming = false
   try {
-    if (device.engine === 'realtime') {
-      const reply = await pending
-      signal.throwIfAborted()
-      if (!reply || ('stream' in reply && reply.stream.invalid())) throw new Error('端到端语音服务不可用')
-      streaming = 'stream' in reply
-      return { engine: 'realtime', text: reply.transcript, reply, reason: 'configured' }
-    }
     // The primary recognizer is authoritative. Never wait on speculative audio
     // before a business turn, a transfer, a correction or an ambiguous request.
-    const transcript = await recognize()
+    const transcript = await recognize(request, route)
     const { text, recognition } = transcript
     signal.throwIfAborted()
     if (changed()) return { engine: 'cascade', ...transcript, reason: 'changed' }
@@ -131,6 +94,7 @@ async function select(
       )
     if (!text || uncertain() || !canUseRealtime(device, state, session, text))
       return { engine: 'cascade', ...transcript, reason: 'policy' }
+    pipeline.push(Frame.Eligible)
     let timeout = false
     const reply = await Promise.race([
       pending,
@@ -154,4 +118,52 @@ async function select(
     clearTimeout(timer)
     if (!streaming) own.abort()
   }
+}
+
+async function select(request: Request, route: Route, pipeline: VoicePipeline): Promise<Decision> {
+  const { initial } = pipeline
+  const { device, signal, historyFilter, session } = request
+  if (initial === Stage.Recognize || initial === Stage.Transcribe) {
+    const transcript = await recognize(request, route)
+    pipeline.push(Frame.Final)
+    const reason =
+      initial === Stage.Transcribe ? 'human' : device.engine === 'parallel' ? 'policy' : 'configured'
+    return { engine: 'cascade', reason, ...transcript }
+  }
+  const context = historyFilter === false ? [] : voiceHistory(session, device, historyFilter)
+  if (initial === Stage.Race) return race(request, route, pipeline, context)
+  route.realtime.begin()
+  const reply = await request.realtime(signal, context, route.realtime.submitted, pipeline.gate)
+  signal.throwIfAborted()
+  route.realtime.finish(true)
+  const text = reply.transcript
+  if ('redirect' in reply) {
+    pipeline.redirect(text)
+    return { engine: 'cascade', text, reason: 'intent' }
+  }
+  if (!valid(reply)) throw Error('端到端语音服务不可用')
+  if (!pipeline.admit(text)) {
+    if ('stream' in reply) reply.stream.cancel()
+    pipeline.redirect(text)
+    return { engine: 'cascade', text, reason: 'intent' }
+  }
+  const reason = initial === Stage.Direct ? 'configured' : initial === Stage.Inspect ? 'greeting' : 'guided'
+  return { engine: 'realtime', text, reply, reason }
+}
+
+// Both adapters must acquire the same single-use right to dispatch. A
+// transcript-only handoff skips ASR and reaches the normal workspace once.
+export async function arbitrate(request: Request) {
+  const { device, state, session, signal } = request
+  signal.throwIfAborted()
+  const pipeline = request.pipeline ?? voicePipeline(device, state, session, signal, request)
+  const route = voiceRouting(device)
+  const choice = await select(request, route, pipeline)
+  signal.throwIfAborted()
+  if (pipeline.initial === Stage.Race)
+    pipeline.push(choice.engine === 'realtime' ? Frame.Native : Frame.Workspace)
+  const guidance = pipeline.take()
+  const routing = route.snapshot(choice.engine, choice.reason)
+  if (guidance) routing.guidance = guidance
+  return { ...choice, routing, dispatch: pipeline.dispatch() }
 }

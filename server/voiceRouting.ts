@@ -1,4 +1,5 @@
-import type { SimDevice, VoiceCandidate, VoiceRouting } from '../sim.ts'
+import { voiceHistoryLimit } from '../sim.ts'
+import type { SimDevice, VoiceCandidate, VoiceRouting, VoicePath } from '../sim.ts'
 import type { Message, Session } from '../shared.ts'
 
 export type HistoryFilter = (session: Session) => (message: Message) => string
@@ -6,10 +7,9 @@ export type HistoryFilter = (session: Session) => (message: Message) => string
 // Project only committed dialogue. The DashScope socket uses a single turn.
 // Never send system instructions, tool records or pending assistant fragments.
 export function voiceHistory(session: Session, device: SimDevice, historyFilter?: HistoryFilter) {
-  // Parallel candidates only answer greetings. Sending prior business context
-  // to the speculative provider requires an explicit device-level opt-in.
-  const limit =
-    device.provider === 'openai' ? (device.historyLimit ?? (device.engine === 'realtime' ? 6 : 0)) : 0
+  // Only direct, single-provider speech inherits the legacy history default.
+  // Inspection and speculative routes require explicit device authorization.
+  const limit = voiceHistoryLimit(device)
   if (!limit) return []
   const window = session.messages
     .slice(-8)
@@ -23,7 +23,18 @@ export function voiceHistory(session: Session, device: SimDevice, historyFilter?
   let filter: ReturnType<HistoryFilter> | undefined
   return window.flatMap((m) => {
     const decision = m.caseInfo?.recognition?.decision
-    if (decision === 'conflict' || decision === 'low') return []
+    const safety = m.caseInfo?.safety
+    // Filter after slicing. Dropping one reply must never reach farther into
+    // the conversation or disclose a new input outside the granted window.
+    if (
+      m.guided ||
+      decision === 'conflict' ||
+      decision === 'low' ||
+      safety?.injection ||
+      safety?.memory === 'saved' ||
+      safety?.memory === 'forgotten'
+    )
+      return []
     if (m.role === 'user') inputs.add(m.turnId ?? m.id)
     else if (m.role !== 'assistant' || (m.turnId && !inputs.has(m.turnId))) return []
     let text = m.text
@@ -73,13 +84,21 @@ export function voiceRouting(device: SimDevice) {
     cascade,
     realtime,
     snapshot(engine: VoiceCandidate['engine'], reason: string): VoiceRouting {
+      const path: VoicePath =
+        engine === 'realtime'
+          ? { trigger: 'realtime', input: 'realtime', playback: 'audio' }
+          : reason === 'intent'
+            ? { trigger: 'transcript', input: 'realtime', playback: 'tts' }
+            : reason === 'human'
+              ? { trigger: 'operator', input: 'asr', playback: 'operator' }
+              : { trigger: 'workspace', input: 'asr', playback: 'tts' }
+      const remote = realtime.snapshot(engine === 'realtime', reason === 'timeout')
+      if (reason === 'intent') remote.status = 'transcribed'
       return {
+        ...path,
         durationMs: elapsed(start),
         historyMessages,
-        candidates: [
-          cascade.snapshot(engine === 'cascade'),
-          realtime.snapshot(engine === 'realtime', reason === 'timeout'),
-        ],
+        candidates: [cascade.snapshot(engine === 'cascade'), remote],
       }
     },
   }

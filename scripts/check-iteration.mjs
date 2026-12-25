@@ -3,6 +3,15 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const read = (name) => JSON.parse(readFileSync(join(process.argv[2], name + '.json'), 'utf8'))
+const engines = read('voice-engines')
+assert.equal(engines.cancellationChecked, true)
+assert.equal(engines.scenarios.length, 5)
+for (const { name, before, after } of engines.scenarios) {
+  assert.deepEqual(before.callsPerBatch, after.callsPerBatch)
+  assert.equal(after.batches.length, 9)
+  // Allow timer noise, but never spend another 1% of a 20 ms packet on routing.
+  assert.ok(after.p95Us <= before.p95Us + 200, name + ' voice routing p95 drift')
+}
 const { original, incremental, packetBytes, intervalMs } = read('realtime')
 assert.equal(original.samples.length, 9)
 assert.equal(incremental.samples.length, 9)

@@ -1,3 +1,4 @@
+import { voiceGuidance } from './voiceGuidance.ts'
 import { responseText, digest, content } from './phrases.ts'
 import { uncertainRecognition, type RecognitionEvidence } from '../recognition.ts'
 import { defaultClarification } from '../clarification.ts'
@@ -926,9 +927,14 @@ export function createRuntime(
     send,
     partial,
     interrupt,
+    guideVoice(session: Session, text: string, early = false) {
+      if (closed || getSession(session.id) !== session) return
+      return voiceGuidance(state, session, text, ctx, early)
+    },
     historyFilter(session: Session) {
       const prompt = ctx.promptFilter?.()
-      return (message: Message) => (prompt ? tasks.historyText(session, message, prompt) : message.text)
+      return (message: Message) =>
+        message.guided ? '' : prompt ? tasks.historyText(session, message, prompt) : message.text
     },
     task: tasks.task,
     sessionTasks: tasks.sessionTasks,

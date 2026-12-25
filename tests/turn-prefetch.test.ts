@@ -63,6 +63,77 @@ function setup(t: TestContext) {
   }
 }
 
+function countOrderLookups(state: ReturnType<typeof seed>) {
+  let lookups = 0
+  state.orders = new Proxy(state.orders!, {
+    get(target, key, receiver) {
+      if (key === 'findIndex') lookups++
+      return Reflect.get(target, key, receiver)
+    },
+  })
+  return () => lookups
+}
+
+test('临时转写先拟答，终稿仅增加标点时沿用同一结果，不提前投递或复制私密话术', async (t) => {
+  const { state, session, partial, send, last, tokens } = setup(t)
+  const text = '查物流 SC20260519'
+  const lookups = countOrderLookups(state)
+  const first = partial(text)?.preloads?.calls[0]
+  assert.equal(first?.replyCandidate, true)
+  assert.equal(first?.outcome, 'prepared')
+  assert.equal(partial(text + '？')?.preloads?.calls.at(-1)?.sourceRevision, 1)
+  assert.equal(state.tasks.length, 0)
+  assert.equal(session.messages.length, 0)
+  await send(text + '。')
+  assert.equal(lookups(), 1)
+  assert.equal(state.tasks.length, 1)
+  assert.equal(state.tasks[0].input.text, text + '。')
+  assert.equal(state.tasks[0].attempts, 1)
+  assert.deepEqual(tokens, [])
+  assert.equal(session.messages.at(-1)?.text, (state.tasks[0].result as { message: string }).message)
+  assert.match(session.messages.at(-1)!.text, /杭州转运中心/)
+  assert.equal(last().partial, 1)
+  assert.deepEqual(
+    last()
+      .calls?.filter((c) => c.replyCandidate)
+      .map((c) => [c.revision, c.outcome, c.taskId]),
+    [
+      [1, 'discarded', undefined],
+      [2, 'reused', state.tasks[0].id],
+    ],
+  )
+  assert.doesNotMatch(JSON.stringify(last()), /SC20260519|转运中心|西湖区/)
+})
+
+test('只有唯一明确的只读请求能提前拟答，改口、低置信、权限变化均撤销旧候选', async (t) => {
+  const { state, session, runtime, partial, send, last } = setup(t)
+  const text = '查订单 SC20260518'
+  for (const input of [
+    '查询昨天的订单',
+    '查订单 SC20260',
+    '查订单 SC20260518，查物流 SC20260519',
+    '查订单 SC20260518 还是 SC20260519',
+    '取消订单 SC20260518',
+    '营业时间',
+  ])
+    assert.ok(!partial(input)?.preloads?.calls.some((c) => c.replyCandidate))
+  assert.equal(partial(text)?.preloads?.calls.at(-1)?.replyCandidate, true)
+  assert.equal(runtime.partial(session.id, text, { confidence: 0.1 }), null)
+  assert.equal(session.intents.at(-1)?.preloads?.calls.at(-1)?.outcome, 'discarded')
+  assert.equal(state.tasks.length, 0)
+  partial(text)
+  await send('查订单 SC20260519')
+  assert.equal(last().partial, 0)
+  assert.equal(last().calls?.find((c) => c.replyCandidate)?.outcome, 'discarded')
+  assert.match(session.messages.at(-1)!.text, /SC20260519/)
+  partial(text)
+  state.policy.allowPredict = false
+  await send(text)
+  assert.equal(last().calls?.find((c) => c.replyCandidate)?.outcome, 'discarded')
+  assert.equal(last().partial, 0)
+  assert.equal(partial(text)?.preloads, undefined)
+})
+
 test('正式文本和语音走同一任务链，临时结果仅能复用一次，指标不复制私密参数', async (t) => {
   const { state, session, plans, partial, send, last } = setup(t)
   const text = '查订单 SC20260519'
@@ -311,13 +382,7 @@ test('并发假设超过内存预算时，最早的快照被淘汰，保留诊�
 test('连续假设共用原始快照，重复转写不刷新五秒有效期，确认只执行一次', async (t) => {
   const { state, send, partial, last } = setup(t)
   const query = '查订单 SC20260518'
-  let lookups = 0
-  state.orders = new Proxy(state.orders!, {
-    get(target, key, receiver) {
-      if (key === 'findIndex') lookups++
-      return Reflect.get(target, key, receiver)
-    },
-  })
+  const lookups = countOrderLookups(state)
   let now = Date.now()
   t.mock.method(Date, 'now', () => now)
   const first = partial(query)!
@@ -327,11 +392,11 @@ test('连续假设共用原始快照，重复转写不刷新五秒有效期，�
     assert.equal(current.sourceRevision, 1)
   }
   assert.equal(first.preloads!.calls[0].outcome, 'prepared')
-  assert.equal(lookups, 1)
+  assert.equal(lookups(), 1)
   now += 1100
   const next = partial(query)!
   assert.equal(next.preloads!.calls.at(-1)?.sourceRevision, undefined)
-  assert.equal(lookups, 2)
+  assert.equal(lookups(), 2)
   const reused = partial(query)!
   assert.equal(reused.preloads!.calls.at(-1)?.sourceRevision, 41)
   assert.equal(state.tasks.length, 0)

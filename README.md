@@ -75,7 +75,9 @@
 
 [并行模型、计算窗口与语音下行](docs/compute-windows.md) · [高频问题与反向统计](docs/frequency.md)
 
-在「智能体」指定主模型，可再选一至两个备选。主模型优先窗口填 0 就采用首个可用回复。SIM 终端设为纯端到端时，自动接待只走指定实时模型。支持流控的级联线路可分别配置合成字数与起始发送额度。轮次详情展示每路的选择结果与逐段合成记录。
+[Rust 语音帧管线](docs/voice-pipeline.md)分别控制何时准备答案、何时允许生成、何时播放。级联可利用本机临时转写提前准备查单回复。千问与 OpenAI Realtime 可按设备选择直接回复、转写分流或只读结果注入。用户改口时撤销旧候选，取消订单等操作统一进入工作区审批。轮次详情显示输入来源、预取是否复用、获选路径和实际播放方式。
+
+在「智能体」指定主模型，可再选一至两个备选。主模型优先窗口填 0 就采用首个可用回复。支持流控的级联线路可分别配置合成字数与起始发送额度。
 
 [增量语音与性能实测](docs/streaming-runtime.md) · [路由加载对照](docs/route-loading.md) · [代码审查与轮次编排](docs/quality-review.md) · [会话背景与候选策略](docs/session-brief.md) · [自适应推拉流与 OpenTelemetry](docs/streaming-performance.md) · [弱网对照](docs/media-benchmark.md)
 
@@ -253,7 +255,7 @@ node --import tsx docs/examples/compare.mjs
 | --- | --- |
 | [React 工作台](web/) | 客户入口、坐席收件箱、运营配置、评测和链路图 |
 | [TypeScript 服务](server/) | 身份与租户、语义打断、意图路由、知识召回、模型调用、审批、SQLite 与 SSE |
-| [Rust 语音服务](voice/) | PCM 重采样、语音活动检测、分段、Whisper 转写、系统语音合成和录音分析 |
+| [Rust 语音服务](voice/) | 语音帧控制、PCM 重采样、语音活动检测、分段、Whisper 转写、系统语音合成和录音分析 |
 | [接入工具](sdk/) | 评测数据采集、目录同步、操作回执和运营助手 |
 
 ### 验证结果

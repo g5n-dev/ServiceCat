@@ -1,5 +1,6 @@
 //! Streaming PCM16 input. The resampler and endpoint detector keep their state
 //! across WebSocket packets. No buffering or allocation per input sample.
+use servicecat_voice::pipeline::{Frame, Stage, accepts_preview, advance};
 use std::collections::VecDeque;
 use std::f64::consts::PI;
 use std::sync::OnceLock;
@@ -120,7 +121,7 @@ pub struct Voice {
     pause_rms: [f32; MAX_PAUSE_FRAMES],
     // A hard WAV split does not end acoustic activity. Wait for actual
     // continuation before announcing another segment to the recognizer.
-    announced: bool,
+    stage: Stage,
     previews: bool,
     next: usize,
 }
@@ -148,7 +149,7 @@ impl Voice {
             noise: 0.003,
             activity: Activity::Quiet,
             pause_rms: [0.; MAX_PAUSE_FRAMES],
-            announced: false,
+            stage: Stage::Idle,
             previews,
             next: HZ,
         })
@@ -289,16 +290,16 @@ impl Voice {
     fn segment(&mut self, silence: u16, emit: &mut impl FnMut(Event)) {
         // Include a soft tail rescued by a live sustain edit, even when
         // the next frame itself is quiet. Never submit a silence-only WAV.
-        if !self.announced && self.speech.len() > usize::from(silence) * FRAME {
-            self.announced = true;
+        if self.stage == Stage::Idle && self.speech.len() > usize::from(silence) * FRAME {
+            self.stage = advance(self.stage, Frame::Cascade);
             self.next = HZ + FRAME * 10;
             emit(Event::Start);
         }
         let ended = silence * 20 >= self.gate.end_ms;
         if ended || self.speech.len() >= 20 * HZ {
-            if self.announced {
+            if advance(self.stage, Frame::Final) == Stage::Workspace {
                 emit(Event::End(wav(&self.speech)));
-                self.announced = false;
+                self.stage = Stage::Idle;
             }
             self.speech.clear();
             if ended {
@@ -306,7 +307,12 @@ impl Voice {
             } else if self.rate != HZ {
                 self.after_split = true;
             }
-        } else if self.previews && self.speech.len() >= self.next && silence < 8 {
+        } else if self.previews
+            && self.speech.len() >= self.next
+            && silence < 8
+            && accepts_preview(self.stage)
+        {
+            self.stage = advance(self.stage, Frame::Preview);
             self.next = self.speech.len() + HZ;
             emit(Event::Preview(wav(&self.speech)));
         }

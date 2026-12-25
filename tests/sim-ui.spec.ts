@@ -216,3 +216,74 @@ test('来电换线后清空上次草稿，仅接听携带背景，端到端终�
     [incoming.id, { action: 'hangup', callId: incoming.callId }],
   ])
 })
+
+test('转写分流仅在授权实时模式显示，预览路径不能调整部署授权', async ({ page }) => {
+  const routed = gateway('routed', {
+    engine: 'realtime',
+    realtimeRouting: 'intent',
+    provider: 'dashscope',
+    historyLimit: 6,
+    ready: false,
+    computeWindows: [5, 10, 20],
+  })
+  const direct = gateway('direct', { engine: 'realtime' })
+  const guided = gateway('guided', { engine: 'realtime', realtimeRouting: 'guided' })
+  const switchable = gateway('switchable', {
+    engine: 'cascade',
+    realtimeRouting: 'intent',
+    allowedEngines: ['cascade', 'realtime', 'parallel'],
+    historyLimit: 3,
+    greetings: [],
+  })
+  const { station, commands, select, checkWidth, button } = await openFleet(
+    page,
+    [routed, direct, switchable, guided],
+    360,
+  )
+  await expect(station).toContainText('实时转写分流')
+  await expect(station).toContainText('实时模型历史消息上限 0')
+  await expect(station).toContainText('等待转写终稿')
+  await expect(station).toContainText('转写分流还需启用工作区语音合成')
+  await expect(station).toContainText('合成目标字数 5 → 10 → 20')
+  await expect(station).not.toContainText('ASR →')
+  await expect(station.locator('.sd-brief')).toHaveCount(0)
+  await station.getByLabel('被叫号码').fill('+12025550111')
+  await expect(button('拨号')).toBeDisabled()
+  await checkWidth()
+  await select(direct.id)
+  await expect(station).toContainText('实时模型历史消息上限 6')
+  await expect(station).toContainText('不触发工作区预取或工具')
+  await expect(station).not.toContainText('实时转写分流')
+  await select(guided.id)
+  await expect(station).toContainText('实时模型历史消息上限 0')
+  await expect(station).toContainText('终稿核实后才播报')
+  await expect(station).toContainText('只读结果注入')
+  await expect(station).toContainText('向模型发送本地知识或订单状态')
+  await expect(station).not.toContainText('不触发工作区预取或工具')
+  await checkWidth()
+  await select(switchable.id)
+  await expect(station).not.toContainText('实时模型历史消息上限')
+  await expect(station).not.toContainText('实时转写分流')
+  await station.locator('.sd-engine summary').click()
+  await station.locator('.sd-engine select').selectOption('realtime')
+  await expect(station).toContainText('实时模型历史消息上限 3')
+  await expect(station).toContainText('问候清单为空')
+  await expect(station).not.toContainText('不触发工作区预取或工具')
+  await station.locator('.sd-engine select').selectOption('parallel')
+  await expect(station).not.toContainText('问候清单为空')
+  await expect(station).toContainText('未授权并行问候，只有工作区接收音频')
+  await checkWidth()
+  await select(routed.id)
+  await page.getByRole('button', { name: '外观与语言' }).click()
+  await page.getByRole('radio', { name: 'English', exact: true }).check()
+  await page.keyboard.press('Escape')
+  await expect(station).toContainText('Transcript routing')
+  await expect(station).toContainText('only approved greetings')
+  await checkWidth()
+  await select(guided.id)
+  await expect(station).toContainText('Read-only context')
+  await expect(station).toContainText('Real-time model history limit 0')
+  await expect(station).toContainText('local knowledge or order status')
+  await checkWidth()
+  expect(commands).toEqual([])
+})

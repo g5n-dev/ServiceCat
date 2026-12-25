@@ -94,6 +94,9 @@ export type IntentChange = {
   closed?: string[]
 }
 export type Message = {
+  // Visible in the transcript, never reusable as model context. A guided
+  // answer is only authorized for the original call and evidence snapshot.
+  guided?: true
   intentChange?: IntentChange
   inherited?: true
   injected?: true

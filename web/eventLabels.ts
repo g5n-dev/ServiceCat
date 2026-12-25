@@ -28,6 +28,8 @@ export const eventLabels: Record<string, string> = {
   'asr.clarification': '转写待确认',
   'asr.completed': '转写完成',
   'asr.preview': '预转写',
+  'asr.preview.completed': '预转写完成',
+  'asr.preview.failed': '预转写失败',
   'asr.failed': '转写失败',
   'asr.overloaded': '转写队列已满',
   'exploration.configured': '沙箱探索设置',

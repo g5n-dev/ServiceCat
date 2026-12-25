@@ -164,3 +164,25 @@ test('训练建议与标注存储分离，采样不能自行加载数据库、�
   assert.equal(result.violations.length, 6)
   assert.ok(result.violations.every((v) => v.includes('unexpected runtime dependency')))
 })
+
+test('语音帧处理、授权与仲裁不能直接执行工具，轮次提交不加载供应商实现', async () => {
+  const modules = [
+    'voiceFrames',
+    'voicePipeline',
+    'voicePolicy',
+    'voiceGuidance',
+    'realtimeGate',
+    'simArbitration',
+    'voiceEngines',
+    'simDialogue',
+  ]
+  const files = new Map([
+    ['server/tasks.ts', ''],
+    ['server/realtime.ts', ''],
+  ])
+  for (const name of modules)
+    files.set('server/' + name + '.ts', name === 'simDialogue' ? "import './realtime'" : "import('./tasks')")
+  const result = await audit(files)
+  assert.equal(result.violations.length, modules.length)
+  assert.ok(result.violations.every((v) => v.includes('unexpected runtime dependency')))
+})
