@@ -15,6 +15,7 @@ test('从预取指标连续标注跨会话原话，试跑不会执行撤单或�
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await click('Tvoice')
   await expect(page.locator('.tm-summary')).toContainText('首帧 P95')
+  await expect(page.locator('.tm-scope')).toContainText('终端通话从话段结束到服务端发出首帧，不含终端播放')
   await click('预取与执行')
   await page.locator('.tm-summary button').filter({ hasText: '预取复用率' }).click()
   await expect(page.locator('.tm-item')).toHaveCount(2)

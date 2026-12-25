@@ -10,6 +10,7 @@ out=$(mktemp -d "$PWD/artifacts/iteration.XXXXXXXX")
 echo "Iteration report: $out"
 printf 'base=%s\nhead=%s\nnode=%s\n' "$base" "$(git rev-parse HEAD)" "$(node -v)" > "$out/environment.txt"
 git status --porcelain >> "$out/environment.txt"
+npm run --silent docs:check
 npm run --silent verify:architecture | tee "$out/architecture.json"
 npm run build
 
@@ -63,6 +64,6 @@ node scripts/check-iteration.mjs "$out" || failed=1
 
 # Functional tests run after measurements, never concurrently with the timers.
 node --import tsx --test --test-concurrency=3 tests/*.test.ts | tee "$out/tests.txt" || failed=1
-npm run e2e -- tests/{agent-assistance,knowledge-semantic,knowledge-rag,knowledge-answer,turn-orchestration,clarification-control,topic,topic-variants,ui-topic-chain,turn-clarification,turn-routing,voice-ui,voice-order,voice-overlap,voice-backchannel,voice-recovery,voice-replay,workspace-motion,ontology-motion,live-motion,training-controls,training-links,ux-shell,workspace-lazy,streaming-tokens,copilot,dashboard,token-usage,workspace-menu,navigation,session-continuity,sim-ui,rule-cases,ontology,preferences,training,turn-ops,studio-navigation,directory-setup,performance,evidence-ontology,knowledge-hit-links,session-compare,session-tree,session-tree-edges,session-branches,turn-branches,turn-review,turn-tree,task-review,training-suggestions,tts-player,tts-review}.spec.ts | tee "$out/browser.txt" || failed=1
+npm run e2e -- tests/{doc-diagrams,agent-assistance,knowledge-semantic,knowledge-rag,knowledge-answer,turn-orchestration,clarification-control,topic,topic-variants,ui-topic-chain,turn-clarification,turn-routing,voice-ui,voice-order,voice-overlap,voice-backchannel,voice-recovery,voice-replay,workspace-motion,ontology-motion,live-motion,training-controls,training-links,ux-shell,workspace-lazy,streaming-tokens,copilot,dashboard,token-usage,workspace-menu,navigation,session-continuity,sim-ui,rule-cases,ontology,preferences,training,turn-ops,studio-navigation,directory-setup,performance,evidence-ontology,knowledge-hit-links,session-compare,session-tree,session-tree-edges,session-branches,turn-branches,turn-review,turn-tree,task-review,training-suggestions,tts-player,tts-review}.spec.ts | tee "$out/browser.txt" || failed=1
 echo "Iteration report: $out"
 exit "$failed"

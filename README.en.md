@@ -68,11 +68,22 @@ Administrators can connect Ollama, an OpenAI-compatible endpoint, or Anthropic. 
 | --- | --- |
 | Separate views by role | Customers see their own chat. Agents manage the queue. Operations staff review intents and tasks. Administrators manage access, usage and approvals. [Dashboards](docs/dashboard.md) |
 | Combine acoustic and semantic signals | Rust detects speech and segments audio. The workspace distinguishes a brief acknowledgment from a stop request or a new question before interrupting playback. [Voice policy](docs/agent-evolution.md) |
-| Route each voice turn once | Choose a cascade (ASR → dialogue → TTS) or an end-to-end voice model. Both use the [Rust turn controller](docs/voice-pipeline.md). An optional second recognizer can compare transcripts without generating a reply. An interruption stops old audio while a delayed transcript can still fill its original turn. Staff can inspect control signals, interrupted fragments and device receipts separately. |
 | Check dependencies before acting | Preview the effect of approval. If a client already acted, review its receipt. Reading or labeling the conversation never replays the action. [Human review](docs/human-review.md) |
 | Compare changes on the same inputs | Replay both policies offline, then check release gates, reviews and version history. Measure live effects separately. [Release workflow](docs/strategy-workflow.md) |
 
 [Detailed design (Chinese)](docs/design.md) · [Navigation](docs/navigation.md) · [Integrations](docs/connectors.md) · [Models and voice](docs/models.md)
+
+### Voice endpoints and call control
+
+Use your **browser microphone** for voice chat or simulated calls. The browser captures and plays audio without a SIM card. To connect a **voice endpoint**, implement the [gateway protocol](docs/sim.md#协议与排查) for authentication, call control, two-way audio and playback receipts. ServiceCat uses the tenant, device and call IDs to send each reply back to the right call.
+
+The [Linux reference gateway](sdk/sim/) adds cellular calling through a SIM-equipped modem. It uses AT commands over a serial port for call control and USB audio via ALSA for speech. Under **Voice → Voice endpoints**, administrators can select a gateway to answer a call or dial a number authorized by both the server and the gateway.
+
+Choose one primary path per connected endpoint. A cascade runs ASR, workspace dialogue and tools, then TTS. An end-to-end model handles audio directly. In guided mode, Qwen and OpenAI Realtime can use verified read-only results. The workspace retains control of business actions and approvals.
+
+![A connected endpoint uses either a cascade or an end-to-end model. Rust combines speech onset and the primary transcript to control one playback queue. A second transcript and playback receipts feed turn analytics.](docs/design/voice-pipeline-en.svg)
+
+The [Rust turn controller](docs/voice-pipeline.md) stops interrupted audio and preserves committed history. A late transcript updates its original turn. Staff can review control signals, interrupted fragments and playback receipts separately. An optional second recognizer provides a transcript for comparison only and requires separate authorization.
 
 ## Human approval
 
@@ -162,7 +173,7 @@ Administrators can preview and download JSONL. The workspace handles sampling, r
 
 Each metric is the median of three independent runs per scenario. The HTTP client and server ran in separate processes with 400 conversations per run, local SQLite storage, built-in rules, and simulated orders. The table measures message submissions only. It excludes model inference and voice processing.
 
-![Order lookup throughput and P95 latency for 1 to 64 clients](docs/design/order-load.svg)
+![Order lookup throughput and P95 latency for 1 to 64 clients](docs/design/order-load-en.svg)
 
 <sub>Recomputed from the original public benchmark records.</sub>
 
@@ -200,4 +211,4 @@ With dependencies and Chromium installed in a full Git clone, run `PW_CHANNEL=ch
 
 Browser tests use Chrome by default. Voice and local model integration tests require the corresponding services. [Verification notes](docs/verification.md) · [Acceptance checklist](docs/acceptance.md) · [Workspace navigation](docs/navigation.md)
 
-> ServiceCat listens on localhost by default. Order, shipping, and phone scenarios use sample data or simulations. Before connecting live systems, verify tool permissions, approval conditions, and failure handling in the sandbox. Keep `.data/`, model credentials, and real customer data out of version control.
+> ServiceCat listens on localhost by default. The default demo uses sample orders, simulated shipping and simulated calls. Calls through a cellular gateway may incur carrier charges. Before connecting live systems, verify tool permissions, approval conditions, and failure handling in the sandbox. Keep `.data/`, model credentials, and real customer data out of version control.

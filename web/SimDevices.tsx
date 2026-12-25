@@ -11,7 +11,6 @@ import {
   PhoneCall,
   PhoneOff,
   RefreshCw,
-  RadioTower,
 } from 'lucide-react'
 import type { SessionBrief } from '../sessionBrief'
 import { BriefFields, briefIssue, cleanBrief } from './BriefFields'
@@ -133,8 +132,10 @@ export default function SimDevices({ state, go }: PageProps) {
     <div className="page sd-page">
       <header className="page-head">
         <div>
-          <h1>{tr('SIM 终端')}</h1>
-          <p>{tr('管理蜂窝通话，查看网关与云端的双向音频。')}</p>
+          <h1>{tr('语音终端')}</h1>
+          <p>
+            {tr('管理通过设备协议接入的终端，查看通话状态和双向音频。使用浏览器麦克风请前往「实时语音」。')}
+          </p>
         </div>
         <div className="row">
           <button className="btn" disabled={busy} onClick={refresh}>
@@ -167,17 +168,17 @@ export default function SimDevices({ state, go }: PageProps) {
             <div>
               <Cpu />
               <section>
-                <b>Linux {tr('网关')}</b>
+                <b>{tr('已绑定终端')}</b>
                 <small>
                   {tr('在线')} {online} / {devices.length}
                 </small>
               </section>
             </div>
-            <span>AT + ALSA</span>
+            <span>{tr('双向音频')}</span>
             <div>
-              <RadioTower />
+              <PhoneCall />
               <section>
-                <b>{tr('蜂窝网络')}</b>
+                <b>{tr('终端通话')}</b>
                 <small>
                   {tr('通话中')} {connected}
                 </small>
@@ -439,7 +440,7 @@ export default function SimDevices({ state, go }: PageProps) {
           <details className="panel sd-setup" open={!devices.length}>
             <summary>
               <Cable size={17} />
-              {tr('接入 Linux 网关')}
+              {tr('接入示例 · Linux SIM 网关')}
             </summary>
             <ol>
               <li>
@@ -500,7 +501,7 @@ function Controls({
       {issue && <small role="alert">{tr(issue)}</small>}
     </details>
   )
-  if (d.status === 'offline') return <p>{tr('等待网关连接')}</p>
+  if (d.status === 'offline') return <p>{tr('等待终端连接')}</p>
   if (d.status !== 'idle')
     return (
       <>
@@ -554,7 +555,7 @@ function Controls({
             <p>
               {d.id} → <b>{number}</b>
             </p>
-            <p>{tr('将使用该设备的 SIM 卡呼出，可能产生运营商费用。')}</p>
+            <p>{tr('将通过所选终端呼出，可能产生通话费用。使用 SIM 网关时请核对运营商资费。')}</p>
             <div className="sd-confirm">
               <button className="btn" data-initial-focus onClick={() => ask(false)}>
                 {tr('取消')}

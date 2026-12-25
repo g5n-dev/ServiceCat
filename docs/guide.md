@@ -203,7 +203,7 @@ npm run local
 - [语音交互](http://127.0.0.1:4318/studio#voice) 的「交互设置」和实时会话的「会话操作」共享意图流星开关。设置按浏览器、租户和账号保存。标签来自当前意图的预测、修正、执行和完成状态。系统开启减少动态效果时改为静态标签。客户界面隐藏内部判断与模型配置。
 - [打断策略](http://127.0.0.1:4318/studio#voice?tab=interruptions) 将声学检测和语义判断放在同一条策略中。联合打断会先暂停，附和确认后续播，纠正或新问题会打断。即时模式在检测到说话时打断。关闭后按序处理。停播不会自动撤销已提交的外部操作。
 - 运营可标注模拟表达并回放候选修改。独立验证使用 8 个合成场景。管理员可在「策略上线 → 配置门禁」开启「保护打断策略」，当保存或回滚工作空间会导致原本通过的场景失败时，系统将阻止这次操作。[联合打断与策略回放示例、Personal Agent 扩展范围](agent-evolution.md)
-- 实时音频由 AudioWorklet 采集，经已登录的 WebSocket 传入 Rust。Rust 执行流式重采样、语音活动检测、分段，调用 whisper.cpp 转写并调度系统 TTS。中文语义打断采用可配置词组和规则。未接入语音模型时，网页可回退到浏览器提供的识别和朗读，取决于浏览器与系统。
+- 实时音频由 AudioWorklet 采集，经已登录的 WebSocket 发给工作台。Node.js 将音频交给 Rust 重采样、检测起话和分段，再按工作区配置调度 ASR。可选用本机 Whisper 和系统合成。中文语义打断采用可配置词组和规则。未接入语音模型时，网页可回退到浏览器提供的识别和朗读，取决于浏览器与系统。
 - [实时会话](http://127.0.0.1:4318/studio#sessions) 展示消息、意图、工具结果和关联链路。任务支持暂停、重试、审批及撤销等受限操作。对无法确认结果的外部写操作，需人工核实。回放读取已保存的事件。
 
 [打断配置截图](screenshots/interruptions.png) · [实时会话截图](screenshots/sessions.png) · [客户截图](screenshots/customer.png)
@@ -218,21 +218,9 @@ npm run local
 
 ## 运行结构
 
-```mermaid
-flowchart LR
-  Studio[员工工作台] --> API[Node.js 服务 4318]
-  Chat[客户入口] --> API
-  API --> Auth[按路径选择租户并校验登录与角色]
-  Auth --> Runtime[意图识别与任务调度]
-  Auth -->|PCM WebSocket| Voice[Rust 语音服务 4321]
-  Voice --> Whisper[Whisper 与系统合成]
-  Runtime --> Data[(各租户 SQLite 和凭证)]
-  Runtime --> Library[(已发布的平台知识)]
-  Runtime --> Tools[内置能力 / HTTP / MCP / A2A]
-  Runtime --> Model[Ollama / 兼容模型接口]
-  Runtime -->|按角色过滤的 SSE| Studio
-  Runtime -->|个人消息与结果卡片| Chat
-```
+![员工和客户按租户和角色访问 Node 工作台服务，语音终端独立鉴权。工作区调用租户数据、知识、工具和模型，浏览器音频经 Node 转交 Rust](design/topology.svg)
+
+[浏览器语音时序](design.md#3-实时语音如何接入同一轮对话)和[外接终端路径](voice-pipeline.md)分别说明网页与设备的上行、播放和控制。具备通话状态与音频能力的终端可按[设备协议](sim.md)接入，蜂窝通话参考 Linux 网关实现。
 
 控制台和 Rust 服务默认只监听本机回环地址。默认数据目录为 `.data`，子租户保存在 `.data/tenants/<标识>`。停止服务后备份整个数据目录，须同时保护主密钥、密文、登录库和业务数据。租户独立数据库和服务内权限适合本机联调，当前进程和硬件仍共享。
 

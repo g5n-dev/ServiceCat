@@ -1,6 +1,6 @@
 # ServiceCat 模型与语音接入
 
-[SIM 终端实时模型](realtime.md)支持千问 Omni Realtime 与 OpenAI Realtime WebSocket，按设备选择语音路径。以下工作区模型用于级联和人工接管。管理员可在智能体上配置[一路到三路对话模型及优先窗口](compute-windows.md)。
+[外接终端的实时语音模型](realtime.md)支持千问 Omni Realtime 与 OpenAI Realtime WebSocket，按设备选择语音路径。以下工作区模型用于级联和人工接管。管理员可在智能体上配置[一路到三路对话模型及优先窗口](compute-windows.md)。
 
 ## 从工作台开始
 
@@ -40,9 +40,9 @@
 
 1. 在[模型接入 → 语音合成](http://127.0.0.1:4318/studio#models?tab=tts)选择「MiniMax 语音合成」。预设使用 `speech-2.8-turbo` 和系统音色 `Chinese (Mandarin)_Lyrical_Voice`，也可切换到 HD 或其他支持的型号并填写有权使用的音色 ID。
 2. 使用和账号、密钥对应的服务地址。中国大陆默认 `https://api.minimax.cn/v1`，华北可用 `https://api-bj.minimaxi.com/v1`。国际站默认 `https://api.minimax.io/v1`，美国西部可用 `https://api-uw.minimax.io/v1`。填写 API Key 后测试连接，这会向所选地区发送短句，可能计费。
-3. 设为本租户默认语音合成并保存。级联模式继续由当前 ASR 转写，ServiceCat 处理意图和回复，再将回复文字交给 MiniMax。SIM 设备复用同一网关，收到音频块即可下发。浏览器朗读接口继续返回完整音频。实时端到端模型自行产生的语音无需再次合成。
+3. 设为本租户默认语音合成并保存。级联模式继续由当前 ASR 转写，ServiceCat 处理意图和回复，再将回复文字交给 MiniMax。服务端收到音频块即可向通话中的外接终端下发。浏览器朗读接口继续返回完整音频。实时端到端模型自行产生的语音无需再次合成。
 
-支持流控的 SIM 线路可设置 `SERVICECAT_SIM_PHRASES=1`。低风险的流式纯对话可以先送最多五段连续短语，每段独立发起一次 TTS。队列按终端播放回执推进，余文在终稿验证后补齐。可能增加请求次数、费用和段间停顿。需要整句审核时保持关闭。详见[适用条件与验收](streaming-runtime.md)。
+使用支持流控的语音终端时，可在服务端设置 `SERVICECAT_SIM_PHRASES=1`。低风险的流式纯对话可以先送最多五段连续短语，每段独立发起一次 TTS。队列按终端播放回执推进，余文在终稿验证后补齐。可能增加请求次数、费用和段间停顿。需要整句审核时保持关闭。详见[适用条件与验收](streaming-runtime.md)。
 
 服务端根据[同步语音合成接口](https://platform.minimaxi.com/docs/api-reference/speech-t2a-http)向 `POST /v1/t2a_v2` 提交本次合成的文字，接收 SSE 流式返回的单声道 MP3，逐帧解码十六进制音频。已播放的音频块不会因结束帧包含汇总音频被重复下发。连接取消、响应超时或流中断时停止读取。密钥仅由后台网关向模型服务发送。测试仅使用本地协议夹具，不验证真实账号权限、音质或云端首包时延。
 

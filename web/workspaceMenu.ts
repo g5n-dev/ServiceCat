@@ -63,15 +63,11 @@ export function workspaceMenu(data: Data, access: Access) {
               ]
             : [],
         ),
-        section(
-          'voice',
-          tabs('voice', {
-            voice: '实时语音',
-            phone: '电话仿真',
-            devices: 'SIM 终端',
-            avatar: '虚拟形象体验',
-          }),
-        ),
+        section('voice', [
+          ...tabs('voice', { voice: '实时语音', phone: '电话仿真' }),
+          { page: 'voice', sub: 'devices', label: '语音终端', keywords: 'SIM 终端 SIM devices Linux 网关' },
+          { page: 'voice', sub: 'avatar', label: '虚拟形象体验' },
+        ]),
         section(
           'executions',
           [

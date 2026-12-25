@@ -81,7 +81,7 @@ console.log(stream.stats())
 
 `stats().targetBytes` 表示当前发送目标，`adjustments` 表示目标实际变化的次数。`ackMs` 是最近一次完整测量的毫秒数，按整数显示，尚无样本时省略。阈值判断使用取整前的值。高往返延迟、持续高码率的线路需要额外检查播放是否断续，必要时对照固定窗口。
 
-ServiceCat 的 SIM 服务对 `flow-v1` 默认每个片段从 2 KiB 起步，协商上限仍为 8 KiB。`sim.delivery` 和 `sim.interrupted` 事件提供 `initialBytes`、`targetBytes` 和 `adjustments`。设置服务端 `SERVICECAT_SIM_PROGRESSIVE=0` 可恢复从 8 KiB 起步，仍允许慢确认触发缩窗。这个开关也会关闭渐进式文本分批。独立 SDK 不读取此环境变量。
+在 ServiceCat 中，外接语音终端协商 `flow-v1` 后，每个下行片段默认从 2 KiB 起步，协商上限仍为 8 KiB。`sim.delivery` 和 `sim.interrupted` 事件提供 `initialBytes`、`targetBytes` 和 `adjustments`。设置服务端 `SERVICECAT_SIM_PROGRESSIVE=0` 可恢复从 8 KiB 起步，仍允许慢确认触发缩窗。这个开关也会关闭渐进式文本分批。独立 SDK 不读取此环境变量。
 
 ## 验证
 

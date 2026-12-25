@@ -131,7 +131,7 @@ test('人工接管后需区分等待、已答与结束前未记录人工应答',
   assert.deepEqual(kinds(), ['yield', 'no_response'])
 })
 
-test('迟到 SIM 中断只影响原轮，竞速落选与已播片段不能单独判定结果', () => {
+test('迟到的 sim.interrupted 只影响原轮，竞速落选与已播片段不能单独判定结果', () => {
   const s: Session = {
     id: 's',
     channel: 'sim',
@@ -177,7 +177,7 @@ test('迟到 SIM 中断只影响原轮，竞速落选与已播片段不能单独
     ['interrupt', 'yield', 'unknown'],
   )
   assert.equal(orchestration(turns[0]).at, 18)
-  assert.equal(orchestration(turns[0]).source, 'SIM 下行')
+  assert.equal(orchestration(turns[0]).source, '终端下行')
   const live = {
     ...turns[2],
     input: {

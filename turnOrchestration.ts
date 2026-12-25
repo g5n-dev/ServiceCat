@@ -56,7 +56,7 @@ export function orchestration(turn: Turn): Decision {
     if (type === 'message.user' && data.messageId === input.id) human = true
     if (type === 'response.generated') completedAt = time
     if (type === 'sim.interrupted' && data.turnId === input.id)
-      interrupted = { kind: 'interrupt', source: 'SIM 下行', reason: '终端播报链路被中断', at: time }
+      interrupted = { kind: 'interrupt', source: '终端下行', reason: '终端播报链路被中断', at: time }
     if (type === 'runtime.interrupted' && data.generation === true)
       interrupted ??= { kind: 'interrupt', source: '对话引擎', reason: '回复生成被中断', at: time }
     if (type === 'runtime.recovered' && data.generation === true)
