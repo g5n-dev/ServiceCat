@@ -16,7 +16,9 @@ function start(device: SimDevice, state: State, session: Session) {
   if (session.status === 'human') return Frame.Human
   const plan = voicePlan(device)
   if (plan.primary === 'cascade')
-    return plan.greetingCandidate && eligible(device, state, session) ? Frame.Parallel : Frame.Cascade
+    return plan.greetingCandidate && eligible(device, state, session)
+      ? Frame.CascadeWithGreeting
+      : Frame.Cascade
   if (device.realtimeRouting === 'guided') return Frame.Guided
   if (device.realtimeRouting === 'intent') return Frame.Intent
   return Frame.Direct

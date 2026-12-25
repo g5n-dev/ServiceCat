@@ -231,3 +231,30 @@ test('并行轮次只统计实际采用的对话模型，排除全失败时的�
   input.caseInfo.model = { id: 'big', name: 'larger', failed: true }
   assert.deepEqual(keys(), [])
 })
+
+test('采用的转写计入模型统计，跳过和取消的候选不计入', () => {
+  const input = message('handed-off')
+  input.caseInfo = {
+    voiceRouting: {
+      mode: 'realtime',
+      primary: 'realtime',
+      output: 'workspace',
+      engine: 'cascade',
+      provider: 'workspace',
+      reason: 'intent',
+      historyMessages: 0,
+      durationMs: 15,
+      candidates: [
+        { engine: 'cascade', provider: 'workspace', status: 'skipped', requested: false },
+        { engine: 'realtime', provider: 'dashscope', model: 'rt', status: 'transcribed', requested: true },
+      ],
+    },
+  }
+  const data = corpus(session('handoff', [input]))
+  assert.deepEqual(
+    report(data, { dimension: 'model' }).rows.map((r) => r.key),
+    ['dashscope/rt'],
+  )
+  input.caseInfo.voiceRouting!.candidates[1].status = 'cancelled'
+  assert.equal(report(data, { dimension: 'model' }).rows.length, 0)
+})

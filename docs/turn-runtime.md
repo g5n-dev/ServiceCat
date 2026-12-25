@@ -1,6 +1,6 @@
 # 逐轮预取与函数调用
 
-[并行模型与计算窗口](compute-windows.md) · [会话背景与候选策略](session-brief.md) · [自适应推拉流与 OpenTelemetry](streaming-performance.md) · [弱网对照](media-benchmark.md)
+[文本模型选择与计算窗口](compute-windows.md) · [会话背景与候选策略](session-brief.md) · [自适应推拉流与 OpenTelemetry](streaming-performance.md) · [弱网对照](media-benchmark.md)
 
 要减少查单、查物流时的重复处理，在工作台打开「策略配置 → 允许预测」，再到意图编辑器确认「允许预取」。已有规则默认跟随策略。关闭单条规则的预取后，确认输入仍按原来的授权、审批和重试策略执行。
 

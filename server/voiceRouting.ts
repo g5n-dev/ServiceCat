@@ -1,5 +1,5 @@
-import { voiceHistoryLimit } from '../sim.ts'
-import type { SimDevice, VoiceCandidate, VoiceRouting, VoicePath } from '../sim.ts'
+import { nativeVoice, voiceHistoryLimit, voicePlan } from '../sim.ts'
+import type { SimDevice, VoiceCandidate, VoiceRouting, VoicePath, VoiceOutput } from '../sim.ts'
 import type { Message, Session } from '../shared.ts'
 
 export type HistoryFilter = (session: Session) => (message: Message) => string
@@ -29,8 +29,7 @@ export function voiceHistory(session: Session, device: SimDevice, historyFilter?
     if (
       m.guided ||
       (m.caseInfo?.interrupted &&
-        (m.caseInfo.voiceRouting?.engine !== 'realtime' ||
-          m.caseInfo.voiceRouting.provider !== device.provider)) ||
+        (!nativeVoice(m.caseInfo.voiceRouting) || m.caseInfo.voiceRouting?.provider !== device.provider)) ||
       decision === 'conflict' ||
       decision === 'low' ||
       safety?.injection ||
@@ -56,6 +55,7 @@ export function voiceHistory(session: Session, device: SimDevice, historyFilter?
 // Timings end at route selection. Neither the generated candidate nor its
 // transcript is retained by this recorder. Late tasks cannot mutate a snapshot.
 export function voiceRouting(device: SimDevice) {
+  const plan = voicePlan(device)
   const start = performance.now()
   const elapsed = (since: number) => Math.round(performance.now() - since)
   let historyMessages = 0
@@ -78,7 +78,7 @@ export function voiceRouting(device: SimDevice) {
       },
       snapshot(selected: boolean, timeout = false): VoiceCandidate {
         const status = selected ? 'selected' : timeout ? 'timeout' : record.status
-        const result = { ...record, status }
+        const result = { ...record, status, requested: since !== undefined }
         if (since !== undefined) result.durationMs ??= elapsed(since)
         return result
       },
@@ -87,24 +87,32 @@ export function voiceRouting(device: SimDevice) {
   const cascade = candidate('cascade', 'workspace')
   const realtime = candidate('realtime', device.provider)
   return {
+    plan,
     cascade,
     realtime,
-    snapshot(engine: VoiceCandidate['engine'], reason: string): VoiceRouting {
+    snapshot(output: VoiceOutput, input: VoicePath['input'], reason: string): VoiceRouting {
       const path: VoicePath =
-        engine === 'realtime'
-          ? { trigger: 'realtime', input: 'realtime', playback: 'audio' }
-          : reason === 'intent'
-            ? { trigger: 'transcript', input: 'realtime', playback: 'tts' }
-            : reason === 'human'
-              ? { trigger: 'operator', input: 'asr', playback: 'operator' }
-              : { trigger: 'workspace', input: 'asr', playback: 'tts' }
-      const remote = realtime.snapshot(engine === 'realtime', reason === 'timeout')
-      if (reason === 'intent') remote.status = 'transcribed'
+        output === 'operator'
+          ? { trigger: 'operator', input, playback: 'operator' }
+          : output === 'native'
+            ? input === 'asr'
+              ? { trigger: 'greeting', input, playback: 'audio' }
+              : { trigger: 'realtime', input, playback: 'audio' }
+            : input === 'realtime'
+              ? { trigger: 'transcript', input, playback: 'tts' }
+              : { trigger: 'workspace', input, playback: 'tts' }
+      const asr = cascade.snapshot(input === 'asr' && output === 'workspace')
+      const remote = realtime.snapshot(output === 'native', reason === 'timeout')
+      // The chosen text and the chosen audio do not have to come from the same adapter.
+      if (input === 'asr' && output !== 'workspace') asr.status = 'transcribed'
+      if (input === 'realtime' && output !== 'native') remote.status = 'transcribed'
       return {
+        primary: plan.primary,
+        output,
         ...path,
         durationMs: elapsed(start),
         historyMessages,
-        candidates: [cascade.snapshot(engine === 'cascade'), remote],
+        candidates: [asr, remote],
       }
     },
   }

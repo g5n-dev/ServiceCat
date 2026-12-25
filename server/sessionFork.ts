@@ -1,3 +1,4 @@
+import { nativeVoice } from '../sim.ts'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { Intent, Session, State, Task } from '../shared.ts'
@@ -199,7 +200,7 @@ export function forkSession(state: State, source: Branch, body: unknown, tasks: 
     // Legacy data predates closure records. Never reclassify a recorded
     // turn, even when the original policy produced no transition.
     const route = m.caseInfo?.voiceRouting
-    if (change && !m.intentChange && route?.engine !== 'realtime' && route?.reason !== 'human') {
+    if (change && !m.intentChange && !nativeVoice(route) && route?.reason !== 'human') {
       const act = dialogueAct(m.text, state.interruption)
       const switching = agent.topic?.enabled && switchesTopic(m.text)
       const scope = withdrawalScope(branch, m.text, act, !!switching)

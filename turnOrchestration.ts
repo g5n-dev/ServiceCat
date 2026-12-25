@@ -114,11 +114,13 @@ export function orchestration(turn: Turn): Decision {
       ? { kind: 'no_response', source: '人工坐席', reason: '会话结束前未记录坐席回复' }
       : { kind: 'pending', source: '人工坐席', reason: '尚未记录坐席回复' }
   const latency = info?.latency
+  const voice = info?.voiceRouting
+  const native = voice?.playback ? voice.playback === 'audio' : voice?.engine === 'realtime'
   // Realtime latency starts at the end of speech before input acceptance.
   // Its committed reply has a genuine publication time, unlike text drafts.
   const at =
     completedAt ??
-    (info?.voiceRouting?.engine === 'realtime' ? response?.createdAt : undefined) ??
+    (native ? response?.createdAt : undefined) ??
     (latency !== undefined && Number.isFinite(latency) && latency >= 0
       ? input.createdAt + latency
       : undefined)
@@ -127,7 +129,7 @@ export function orchestration(turn: Turn): Decision {
       return { kind: 'no_response', source: '对话引擎', reason: '生成结束但回复为空', at }
     return {
       kind: 'yield',
-      source: info?.voiceRouting?.engine === 'realtime' ? '端到端语音' : '对话引擎',
+      source: native ? (info?.voiceRouting?.mode === 'parallel' ? '实时问候音频' : '端到端语音') : '对话引擎',
       reason: '已提交回复，等待下一轮输入',
       at,
     }

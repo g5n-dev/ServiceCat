@@ -14,27 +14,13 @@ import {
 } from 'lucide-react'
 import type { SessionBrief } from '../sessionBrief'
 import { BriefFields, briefIssue, cleanBrief } from './BriefFields'
-import { voiceHistoryLimit, type SimDevice } from '../sim'
+import type { SimDevice } from '../sim'
+import { EndpointRouting } from './EndpointRouting'
 import { api, format, Modal, tenantPrefix, type PageProps } from './ui'
 import { useT } from './i18n'
 import './sim-devices.css'
 
 type Fleet = { devices: SimDevice[]; ready: boolean }
-const engines = { cascade: '级联', realtime: '端到端', parallel: '级联 + 问候候选仲裁' }
-function routeHint(d: SimDevice, engine = d.engine) {
-  if (engine === 'cascade') return '使用工作区语音识别、对话和语音合成。'
-  if (engine === 'parallel')
-    return d.greetings?.length === 0
-      ? '未授权并行问候，回复由工作区处理。'
-      : '符合条件时，工作区 ASR 与实时模型并行。仅当两者识别出相同的授权问候语时，才采用实时回复。'
-  if (d.realtimeRouting === 'guided')
-    return '工作区可按策略向模型发送本地知识或订单状态。单号明确时可提前拟答，终稿核实后才播报。敏感请求由工作区处理并使用 TTS 回复。'
-  if (d.realtimeRouting !== 'intent') return '实时模型直接回复，不触发工作区预取或工具。'
-  return d.greetings?.length === 0
-    ? '问候清单为空。实时模型只提供转写终稿，工作区按策略处理并使用 TTS 回复。'
-    : '等待转写终稿。只有规则允许的清单内问候使用原生语音，其他输入交给工作区按策略处理并使用 TTS 回复。'
-}
-
 const disconnects: Record<string, string> = {
   timeout: '连接超时',
   protocol: '协议错误',
@@ -229,54 +215,15 @@ export default function SimDevices({ state, go }: PageProps) {
                     {tr(active.autoAnswer ? '自动接听' : '手动接听')}
                   </small>
                 </div>
-                <div className="sd-pipeline">
-                  <strong>{tr(engines[active.engine])}</strong>
-                  {active.engine !== 'realtime' && <span>ASR → {tr('对话引擎')} → TTS</span>}
-                  {routed && (
-                    <span>{tr(active.realtimeRouting === 'guided' ? '只读结果注入' : '实时转写分流')}</span>
-                  )}
-                  {(active.engine !== 'realtime' || routed) && agent?.modelRoute && (
-                    <span>
-                      {tr('对话模型上限')} × {1 + agent.modelRoute.alternatives.length}
-                    </span>
-                  )}
-                  {(active.engine !== 'realtime' || routed) && active.computeWindows && (
-                    <span>
-                      {tr('合成目标字数')} {active.computeWindows.join(' → ')}
-                    </span>
-                  )}
-                  {active.initialBytes !== undefined && (
-                    <span>
-                      {tr('流控起始窗口')} {size(active.initialBytes)}
-                    </span>
-                  )}
-                  {active.engine !== 'cascade' && (
-                    <>
-                      <span>
-                        {active.provider === 'dashscope' ? 'Qwen Omni Realtime' : 'OpenAI Realtime'}
-                      </span>
-                      <span>
-                        {tr('实时模型历史消息上限')} {voiceHistoryLimit(active)}
-                      </span>
-                    </>
-                  )}
-                  {active.engine === 'parallel' && (
-                    <span>
-                      {tr('仲裁等待')} {active.arbitrationMs ?? 350} ms
-                    </span>
-                  )}
-                </div>
-                {active.engine !== 'cascade' && <small>{tr(routeHint(active))}</small>}
-                {active.observerProvider && (
-                  <small>
-                    <b>{tr('转写复核')}</b> ·{' '}
-                    {active.observerProvider === 'dashscope' ? 'DashScope' : 'OpenAI'} ·{' '}
-                    {tr('部署配置。额外发送音频，仅比对转写，不生成回复。')}
-                  </small>
-                )}
+                <EndpointRouting
+                  device={active}
+                  modelCount={agent?.modelRoute && 1 + agent.modelRoute.alternatives.length}
+                  disabled={busy || !!error}
+                  apply={command}
+                />
                 {!active.ready && active.engine !== 'cascade' && (
                   <small>
-                    {tr('请核对端到端引擎的服务地址和密钥。')}
+                    {tr('请核对实时模型的服务地址和密钥。')}
                     {routed && (
                       <>
                         {' '}
@@ -288,15 +235,6 @@ export default function SimDevices({ state, go }: PageProps) {
                     )}
                   </small>
                 )}
-                {['idle', 'offline'].includes(active.status) &&
-                  (active.engine === 'parallel' || (active.allowedEngines?.length ?? 0) > 1) && (
-                    <Engine
-                      key={active.id + ':' + active.engine + ':' + active.arbitrationMs}
-                      d={active}
-                      disabled={busy || !!error}
-                      apply={command}
-                    />
-                  )}
                 <div className="sd-traffic">
                   <div>
                     <ArrowUp size={16} />
@@ -576,62 +514,5 @@ function Controls({
         )}
       </div>
     </>
-  )
-}
-
-function Engine({ d, disabled, apply }: { d: SimDevice; disabled: boolean; apply: (v: object) => void }) {
-  const tr = useT()
-  const [engine, choose] = useState(d.engine)
-  const [ms, wait] = useState(String(d.arbitrationMs ?? 350))
-  return (
-    <details className="sd-engine">
-      <summary>{tr('调整语音路径')}</summary>
-      <div>
-        <label>
-          {tr('对话引擎')}
-          <select
-            value={engine}
-            disabled={disabled}
-            onChange={(e) => choose(e.target.value as SimDevice['engine'])}
-          >
-            {(d.allowedEngines ?? [d.engine]).map((v) => (
-              <option key={v} value={v}>
-                {tr(engines[v])}
-              </option>
-            ))}
-          </select>
-        </label>
-        {engine === 'parallel' && (
-          <label>
-            {tr('仲裁等待')} · ms
-            <input
-              type="number"
-              min={0}
-              max={2000}
-              step={1}
-              value={ms}
-              disabled={disabled}
-              onChange={(e) => wait(e.target.value)}
-            />
-          </label>
-        )}
-        <button
-          className="btn sm"
-          disabled={disabled || !ms || !Number.isInteger(+ms) || +ms < 0 || +ms > 2000}
-          onClick={() => apply({ action: 'configure', engine, arbitrationMs: +ms })}
-        >
-          {tr('应用到此终端')}
-        </button>
-      </div>
-      <small>
-        {engine !== d.engine && engine !== 'cascade' && (
-          <>
-            {tr('实时模型历史消息上限')} {voiceHistoryLimit(d, engine)} ·{' '}
-          </>
-        )}
-        {(engine !== d.engine || engine === 'cascade') && tr(routeHint(d, engine))}{' '}
-        {tr('重启后恢复部署配置。')}
-      </small>
-    </details>
   )
 }

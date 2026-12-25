@@ -44,3 +44,35 @@ test('文档插图能独立解码，标注留在画布内且不相互遮挡', as
     expect(errors, file).toEqual([])
   }
 })
+
+test('三语运行时与两种语音主路在手机上等比显示，运行时提供三倍 PNG', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const locale of ['zh', 'en', 'ja']) {
+    for (const name of ['runtime', 'voice-cascade', 'voice-realtime']) {
+      const stem = 'docs/design/' + name + '-' + locale
+      const svg = readFileSync(stem + '.svg', 'utf8')
+      const size = await page.evaluate((source) => {
+        const root = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement
+        document.body.replaceChildren(document.importNode(root, true))
+        document.body.style.margin = '0'
+        const graphic = document.querySelector('svg')!
+        graphic.style.cssText = 'width:100%;height:auto;display:block'
+        const rect = graphic.getBoundingClientRect()
+        const scale = rect.width / graphic.viewBox.baseVal.width
+        const sizes = Array.from(
+          graphic.querySelectorAll('text'),
+          (el) => parseFloat(getComputedStyle(el).fontSize) * scale,
+        )
+        return { width: rect.width, height: rect.height, min: Math.min(...sizes) }
+      }, svg)
+      expect(size.width, stem).toBe(390)
+      expect(size.height, stem).toBeLessThanOrEqual(844)
+      expect(size.min, stem).toBeGreaterThanOrEqual(12)
+      if (name === 'runtime') {
+        const png = readFileSync(stem + '.png')
+        expect(png.readUInt32BE(16)).toBe(1800)
+        expect(png.readUInt32BE(20) / 1800).toBeCloseTo(size.height / size.width, 3)
+      }
+    }
+  }
+})

@@ -9,8 +9,8 @@ export default {
   请选择主模型: 'Choose a primary model',
   并行调用对话模型: 'Run chat models in parallel',
   '并行调用需要至少两个对话模型。': 'Parallel routing requires at least two chat models.',
-  '仅限无工具、无附件的简单对话轮次。每个模型会收到相同上下文，可能分别计费。端到端语音设备不参与。':
-    'Only simple turns without tools or attachments qualify. Each model receives the same context and may incur charges. End-to-end voice devices are excluded.',
+  '仅限工作区处理的简单文本轮次，包括受控端到端转交的有效终稿。带工具或附件的请求和实时模型直接回复的轮次不参与。每个文本模型会收到相同上下文，可能分别计费。':
+    'Only simple workspace text turns qualify, including valid final transcripts handed off by a controlled end-to-end model. Turns with tools, attachments or a direct real-time reply are excluded. Each text model receives the same context and may incur charges.',
   仅管理员可以更改多模型路由: 'Only admins can change model routing.',
   候选模型: 'Alternative models',
   '主模型优先窗口（毫秒）': 'Primary preference window (ms)',

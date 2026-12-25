@@ -225,6 +225,13 @@ async function call(t: TestContext, routing: 'guided' | 'intent', buffered = fal
     )
     const input = session.messages[0]
     const routing = input.caseInfo!.voiceRouting!
+    assert.equal(routing.primary, 'realtime')
+    assert.equal(routing.output, native ? 'native' : 'workspace')
+    assert.deepEqual(
+      routing.candidates.map((c) => c.requested),
+      [false, true],
+    )
+    assert.equal(routing.candidates[0].status, 'skipped')
     assert.equal(routing.input, 'realtime')
     assert.equal(routing.trigger, native ? 'realtime' : 'transcript')
     assert.equal(routing.playback, native ? 'audio' : 'tts')

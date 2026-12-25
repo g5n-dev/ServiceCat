@@ -111,7 +111,11 @@ async function batch(run: typeof arbitrate, scenario: Scenario) {
     return name === 'parallelBusiness' ? pending(signal, () => counts.cancelled++) : Promise.resolve(reply)
   }
   const samples: number[] = []
-  const expected: VoiceCandidate['status'][] = [asrStatus, rtStatus]
+  // The historical recorder mislabeled the primary transcript as discarded.
+  const expected: VoiceCandidate['status'][] = [
+    run === arbitrate && name === 'parallelGreeting' ? 'transcribed' : asrStatus,
+    rtStatus,
+  ]
   for (let i = 0; i < turns; ++i) {
     const request = { device, state, session, signal: new AbortController().signal, recognize, realtime }
     const start = performance.now()

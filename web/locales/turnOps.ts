@@ -135,12 +135,21 @@ export default {
 
   // Voice routing
   级联: 'Cascade',
-  '级联 + 问候候选仲裁': 'Cascade + greeting arbitration',
-  转写复核: 'Transcript cross-check',
+  语音路径: 'Voice routing',
+  主引擎: 'Primary engine',
+  实时问候候选: 'Real-time greeting candidate',
+  实时问候音频: 'Real-time greeting audio',
+  实时模型: 'Real-time model',
+  回复方: 'Reply by',
+  已发起请求: 'Request started',
+  '请求记录不代表服务商已计费。': 'Request logs do not confirm billing.',
+  未发起请求: 'No request',
+  本地语义判定: 'Local semantic check',
+  独立转写复核: 'Independent transcript cross-check',
   语音控制决策: 'Voice control decision',
   已补录打断轮次的转写: 'Transcript restored for interrupted turn',
-  '部署配置。额外发送音频，仅比对转写，不生成回复。':
-    'Set at deployment. An extra model request sends audio for a transcript comparison only. It cannot reply.',
+  '由部署配置。额外发送音频，仅比对转写，不参与回复或打断，可能单独计费。':
+    'Set at deployment. An extra audio request compares transcripts only and may incur separate charges. It cannot reply or interrupt.',
   转写一致: 'Transcripts match',
   复核超时: 'Cross-check timed out',
   复核不可用: 'Cross-check unavailable',
@@ -157,21 +166,21 @@ export default {
   '打断时的生成片段（实际播出内容未知）': 'Generated fragment at interruption (playback unconfirmed)',
   对话引擎: 'Conversation engine',
   仲裁等待: 'Decision timeout',
-  对话模型上限: 'Max chat models',
+  工作区文本模型上限: 'Max workspace text models',
   合成目标字数: 'TTS target characters',
   流控起始窗口: 'Initial flow window',
-  '请核对端到端引擎的服务地址和密钥。': 'Check the end-to-end service URL and API key.',
+  '请核对实时模型的服务地址和密钥。': 'Check the real-time model URL and API key.',
   调整语音路径: 'Change voice routing',
   应用到此终端: 'Apply to device',
   '实时模型直接回复，不触发工作区预取或工具。':
     'The real-time model replies directly. Workspace prefetch and tools stay off.',
-  '等待转写终稿。只有规则允许的清单内问候使用原生语音，其他输入交给工作区按策略处理并使用 TTS 回复。':
-    'After the final transcript, only approved greetings on the device list use native audio. The workspace handles other inputs under its policies and replies via TTS.',
+  '等待转写终稿。只有规则允许的清单内问候使用原生语音，其他有效终稿交给工作区按策略处理并使用 TTS 回复。':
+    'After the final transcript, only approved greetings on the device list use native audio. The workspace handles other valid final transcripts under its policies and replies via TTS.',
   '问候清单为空。实时模型只提供转写终稿，工作区按策略处理并使用 TTS 回复。':
     'The greeting list is empty. The real-time model only transcribes. The workspace applies its policies and replies via TTS.',
   '转写分流还需启用工作区语音合成。': 'Transcript routing also requires workspace TTS.',
-  '工作区可按策略向模型发送本地知识或订单状态。单号明确时可提前拟答，终稿核实后才播报。敏感请求由工作区处理并使用 TTS 回复。':
-    'The workspace can share local knowledge or order status with the model when policy allows. A clear order ID allows early drafting. Playback waits for final verification. The workspace handles sensitive requests and replies via TTS.',
+  '工作区可按策略向模型发送本地知识或订单状态。单号明确时可提前拟答，终稿核实后才播报。转交工作区时沿用有效终稿，使用 TTS 回复。':
+    'The workspace can share local knowledge or order status with the model when policy allows. A clear order ID allows early drafting. Playback waits for final verification. On handoff, the workspace reuses the valid final transcript and replies via TTS.',
   实时模型历史消息上限: 'Real-time model history limit',
   只读结果注入: 'Read-only context',
   只读子流程: 'Read-only steps',
@@ -204,9 +213,17 @@ export default {
   此路径不触发: 'Off for this path',
   转写终稿交给工作区: 'Final transcript sent to the workspace',
   仅使用转写: 'Transcript only',
-  '未授权并行问候，回复由工作区处理。': 'Parallel greetings are disabled. The workspace handles replies.',
-  '符合条件时，工作区 ASR 与实时模型并行。仅当两者识别出相同的授权问候语时，才采用实时回复。':
-    'When eligible, workspace ASR runs alongside the real-time model. A real-time reply requires both to identify the same approved greeting.',
+  '问候清单为空。不会请求问候候选，回复由工作区处理。':
+    'The greeting list is empty. No greeting candidate will be requested. The workspace handles replies.',
+  '普通自动接待中，问候清单非空且无待办、通话背景、话题限制、指定流程或严格事实校验时，分段结束即可向实时模型发送整段音频。此时尚未判明意图，非问候或未采用也可能计费。仅当工作区 ASR 和候选转写命中同一授权问候且策略允许时，才播放候选。':
+    'In a regular automated call with a nonempty greeting list and no pending work, call context, topic limits, assigned flow or strict fact checks, each full speech segment may be sent to the real-time model before intent is known. Even non-greetings and discarded candidates may incur charges. Playback requires policy approval and both transcripts to match the same approved greeting.',
+  '此终端未授权问候候选。': 'Greeting candidates are not authorized for this endpoint.',
+  '部署仅允许开启问候候选的级联。': 'This deployment only allows cascade with greeting candidates enabled.',
+  '工作区识别出合规问候后才开始计时。设置通话背景需先关闭候选。':
+    'The timer starts when workspace ASR recognizes an eligible greeting. Turn off greeting candidates to set call context.',
+  '仲裁等待须为 0 至 2000 毫秒的整数。': 'Enter a whole number from 0 to 2000 ms for the decision timeout.',
+  请使用级联并关闭实时问候候选后再设置通话背景:
+    'To set call context, choose cascade and turn off real-time greeting candidates.',
   '使用工作区语音识别、对话和语音合成。':
     'Use the workspace settings for speech recognition, conversation and speech synthesis.',
   '重启后恢复部署配置。': 'Restarting restores the deployment settings.',
@@ -230,7 +247,7 @@ export default {
   业务规则优先: 'Business rules take priority',
   问候语一致: 'Greeting matched',
   识别不一致: 'Transcripts differ',
-  端到端不可用: 'End-to-end service unavailable',
+  实时模型不可用: 'Real-time model unavailable',
   仲裁超时: 'Decision timed out',
   仲裁耗时: 'Decision time',
   等待期间会话或策略发生变化: 'Conversation or policy changed while waiting',
@@ -240,7 +257,7 @@ export default {
   已跳过: 'Skipped',
 
   // Parallel model decisions
-  模型仲裁: 'Model routing decision',
+  文本模型仲裁: 'Text model routing decision',
   主模型: 'Primary',
   备选模型: 'Alternative',
   候选未选中: 'Not selected',

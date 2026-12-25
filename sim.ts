@@ -1,10 +1,15 @@
+export type VoicePrimary = 'cascade' | 'realtime'
+// The third wire value encodes a cascade option for existing deployments.
+export type SimEngine = VoicePrimary | 'parallel'
+export type VoiceOutput = 'workspace' | 'native' | 'operator'
+
 // Public view only. The outbound allow list and the device bearer stay on the server.
 export type SimDevice = {
   id: string
   agentId: string
   status: 'offline' | 'idle' | 'ringing' | 'dialing' | 'answering' | 'connected' | 'ending'
   canDial: boolean
-  engine: 'cascade' | 'realtime' | 'parallel'
+  engine: SimEngine
   // Set by the server binding, never by an in-call device message.
   realtimeRouting?: 'direct' | 'intent' | 'guided'
   provider: 'openai' | 'dashscope'
@@ -45,7 +50,7 @@ export type SimDevice = {
 
 // "parallel" is a legacy wire preset. There are only two primary
 // architectures. Neither the observer nor a detector is a third engine.
-export function voicePlan(device: SimDevice) {
+export function voicePlan(device: Pick<SimDevice, 'engine' | 'observerProvider'>) {
   return {
     primary: device.engine === 'realtime' ? 'realtime' : 'cascade',
     greetingCandidate: device.engine === 'parallel',
@@ -53,9 +58,19 @@ export function voicePlan(device: SimDevice) {
   } as const
 }
 
+export function primaryEngines(device: SimDevice): VoicePrimary[] {
+  const presets = device.allowedEngines ?? [device.engine]
+  return [...new Set(presets.map((engine) => voicePlan({ engine }).primary))]
+}
+
+export function enginePreset(primary: VoicePrimary, greetingCandidate: boolean): SimEngine {
+  return primary === 'cascade' && greetingCandidate ? 'parallel' : primary
+}
+
 export function voiceHistoryLimit(device: SimDevice, engine = device.engine) {
-  if (engine === 'cascade' || device.provider !== 'openai') return 0
-  const direct = engine === 'realtime' && (device.realtimeRouting ?? 'direct') === 'direct'
+  const plan = voicePlan({ engine })
+  if ((plan.primary === 'cascade' && !plan.greetingCandidate) || device.provider !== 'openai') return 0
+  const direct = plan.primary === 'realtime' && (device.realtimeRouting ?? 'direct') === 'direct'
   return device.historyLimit ?? (direct ? 6 : 0)
 }
 
@@ -82,7 +97,10 @@ export const simGreetings = [
 // Staff-only decision metadata. Excludes transcript, speculative response, device token and endpoint.
 export type VoiceCandidate = {
   voice?: string
-  engine: 'cascade' | 'realtime'
+  // Legacy candidate keys identify the workspace recognizer and realtime adapter.
+  engine: VoicePrimary
+  // An adapter invocation, not a provider receipt or billable usage.
+  requested?: boolean
   provider: string
   model?: string
   status: 'selected' | 'transcribed' | 'discarded' | 'skipped' | 'failed' | 'timeout' | 'cancelled'
@@ -91,6 +109,7 @@ export type VoiceCandidate = {
 // The input source and the owner of the response may differ. Older turn
 // records lack this evidence, so readers must not infer it from the device.
 export type VoicePath =
+  | { trigger: 'greeting'; input: 'asr'; playback: 'audio' }
   | { trigger: 'workspace'; input: 'asr'; playback: 'tts' }
   | { trigger: 'transcript'; input: 'realtime'; playback: 'tts' }
   | { trigger: 'realtime'; input: 'realtime'; playback: 'audio' }
@@ -104,6 +123,9 @@ export type VoiceGuidance = {
 }
 
 export type VoiceRouting = {
+  // Older persisted records may omit both. A workspace handoff never changes primary.
+  primary?: VoicePrimary
+  output?: VoiceOutput
   guidance?: VoiceGuidance
   trigger?: VoicePath['trigger']
   input?: VoicePath['input']
@@ -113,8 +135,16 @@ export type VoiceRouting = {
   candidates: VoiceCandidate[]
 }
 export type VoiceDecision = VoiceRouting & {
-  mode: SimDevice['engine']
+  // Compatibility fields. mode is the configured preset, engine is the old
+  // rendering label. Neither describes the set of adapters invoked.
+  mode: SimEngine
   engine: VoiceCandidate['engine']
   provider: string
   reason: string
+}
+
+// Old trace records only carried the rendering label. Do not infer this
+// from the selected primary, since either primary may yield either output.
+export function nativeVoice(route?: VoiceDecision) {
+  return route?.output === undefined ? route?.engine === 'realtime' : route.output === 'native'
 }

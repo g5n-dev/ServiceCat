@@ -25,6 +25,7 @@
     "bench:browser": "tsc --noEmit && vite build --logLevel error && tsx scripts/bench-browser.ts",
     "bench:performance": "tsc --noEmit && vite build --logLevel error && tsx scripts/bench-suite.ts",
     "docs:diagrams": "node docs/design/diagrams.mjs",
+    "docs:png": "npm run docs:diagrams && node scripts/render-runtime-figures.mjs",
     "docs:check": "node docs/design/diagrams.mjs --check && node scripts/check-doc-diagrams.mjs",
     "verify:architecture": "tsx scripts/verify-architecture.ts",
     "verify:iteration": "bash scripts/verify-iteration.sh",

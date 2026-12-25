@@ -19,7 +19,7 @@ async function listen(server: Server) {
   return '127.0.0.1:' + address.port
 }
 
-test('SIM · 端到端回传原始模型数据，并行模式只让一条路径回复或创建任务', { timeout: 30000 }, async (t) => {
+test('语音终端 · 级联问候候选不重复回复或执行任务', { timeout: 30000 }, async (t) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'sc-sim-realtime-'))
   const token = randomUUID(),
     skillToken = randomUUID(),
@@ -264,7 +264,17 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
   const b = await connect('b', skillToken, 'parallel')
   const greeting = await b.turn('您好', 'audio/wav')
   assert.equal(greeting.provider, 'dashscope')
-  assert.ok(greeting.candidates.some((c) => c.engine === 'cascade' && c.status === 'discarded'))
+  assert.equal(greeting.primary, 'cascade')
+  assert.equal(greeting.output, 'native')
+  assert.equal(greeting.trigger, 'greeting')
+  assert.equal(greeting.input, 'asr')
+  assert.deepEqual(
+    greeting.candidates.map((c) => [c.status, c.requested]),
+    [
+      ['transcribed', true],
+      ['selected', true],
+    ],
+  )
   assert.equal(state.tasks.length, 0)
   const timeout = await b.turn('喂', 'audio/mpeg')
   assert.equal(timeout.historyMessages, 0) // DashScope receives only the current utterance.

@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { WebSocketServer } from 'ws'
 import type { Session } from '../shared.ts'
-import type { SimDevice } from '../sim.ts'
+import { voicePlan, type SimDevice } from '../sim.ts'
 import { seed } from '../server/seed.ts'
 import type { VoiceObserverSummary } from '../server/voiceObserver.ts'
 import type { simMedia } from '../server/simMedia.ts'
@@ -207,6 +207,7 @@ export async function raceOnset(create: typeof simMedia, paced: boolean, observe
     type Options = Parameters<typeof create>[0]
     media = create({
       d,
+      plan: voicePlan(d),
       session,
       store: store as unknown as Options['store'],
       socket,

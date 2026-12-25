@@ -27,9 +27,9 @@ export function TurnDecisions({ turn }: { turn: Turn }) {
   // Only inspect receipts tied to this input. Historical settings must never
   // be filled from today's active model, even after event rotation.
   const synthesis = new Set<string>()
-  let asr = !!turn.input.caseInfo?.voiceRouting
+  let asr = turn.input.caseInfo?.voiceRouting?.input === 'asr'
   for (const { type, data } of turn.events) {
-    if (type === 'asr.completed') asr = true
+    if (type === 'asr.completed' && data.realtime !== true) asr = true
     if (type === 'tts.completed' && data.turnId === turn.input.id && typeof data.model === 'string') {
       synthesis.add(
         [data.provider, data.model, data.voice, data.modelId]

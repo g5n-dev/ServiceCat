@@ -1,3 +1,4 @@
+import { nativeVoice } from '../sim.ts'
 import { voiceGuidance } from './voiceGuidance.ts'
 import { responseText, digest, content } from './phrases.ts'
 import { uncertainRecognition, type RecognitionEvidence } from '../recognition.ts'
@@ -581,8 +582,7 @@ export function createRuntime(
         })
         const guard = protectGeneration(ctx, agent, decision.input || node.inputText || text, safety)
         let selected = model
-        const plain =
-          voiceRouting?.engine !== 'realtime' && !controlled && !card && !source && !responses.length
+        const plain = !nativeVoice(voiceRouting) && !controlled && !card && !source && !responses.length
         const eligible = () => {
           const live = state.agents.find((a) => a.id === session.agentId)
           return (

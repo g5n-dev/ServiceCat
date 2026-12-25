@@ -1,7 +1,13 @@
 import { AudioLines, Split } from 'lucide-react'
 import type { ModelDecision, VoiceWindow } from '../conversation'
 import type { Turn } from '../turns'
-import type { VoiceCandidate, VoiceGuidance, VoicePath as TriggerPath, VoiceRouting } from '../sim'
+import {
+  voicePlan,
+  type VoiceCandidate,
+  type VoiceGuidance,
+  type VoicePath as TriggerPath,
+  type VoiceRouting,
+} from '../sim'
 import { useT } from './i18n'
 
 const reasons: Record<string, string> = {
@@ -12,7 +18,7 @@ const reasons: Record<string, string> = {
   guided: '实时模型收到工作区引导',
   greeting: '问候语一致',
   disagreement: '识别不一致',
-  unavailable: '端到端不可用',
+  unavailable: '实时模型不可用',
   timeout: '仲裁超时',
   changed: '等待期间会话或策略发生变化',
 }
@@ -90,11 +96,11 @@ export function ModelPath({ turn }: { turn: Turn }) {
   if (!modelDetails(route)) return null
   const selected = route.candidates.find((c) => c.status === 'selected')
   return (
-    <section className="tt-route tt-models" aria-label={tr('模型仲裁')}>
+    <section className="tt-route tt-models" aria-label={tr('文本模型仲裁')}>
       <div className="td-heading">
         <h3>
           <Split size={16} />
-          {tr('模型仲裁')}
+          {tr('文本模型仲裁')}
         </h3>
         <small>
           {tr('仲裁耗时')} · {route.durationMs} ms
@@ -196,6 +202,7 @@ function VoiceDelivery({ turn }: { turn: Turn }) {
 
 const triggers = {
   workspace: '工作区对话',
+  greeting: '实时问候候选',
   transcript: '实时转写分流',
   realtime: '实时模型回复',
   operator: '人工接管',
@@ -276,7 +283,7 @@ const signalKinds = {
   backchannel: '短暂附和',
   normal: '正常语句',
 }
-const signalSources = { asr: 'ASR', realtime: '实时模型转写', vad: 'VAD' }
+const signalSources = { asr: '工作区 ASR', realtime: '实时模型转写', vad: 'VAD' }
 const observed = {
   agreed: '转写一致',
   disagreed: '识别不一致',
@@ -303,6 +310,7 @@ function VoiceEvidence({ turn }: { turn: Turn }) {
       rows.push(
         <li key={id}>
           <div>
+            {type === 'voice.signal' && <>{tr('本地语义判定')} · </>}
             <b>{tr(source)}</b>
             {kind && <> · {tr(kind)}</>}
           </div>
@@ -316,7 +324,7 @@ function VoiceEvidence({ turn }: { turn: Turn }) {
       rows.push(
         <li key={id}>
           <div>
-            <b>{tr('转写复核')}</b> · {provider === 'openai' ? 'OpenAI' : 'DashScope'}
+            <b>{tr('独立转写复核')}</b> · {provider === 'openai' ? 'OpenAI' : 'DashScope'}
           </div>
           <span>{tr(status)}</span>
           <small>
@@ -353,6 +361,8 @@ function VoiceEvidence({ turn }: { turn: Turn }) {
   )
 }
 
+const owners = { workspace: '工作区对话', native: '实时模型', operator: '人工坐席' }
+
 export function VoicePath({ turn }: { turn: Turn }) {
   const tr = useT()
   // The compact decision survives event rotation. Older traces may only
@@ -368,13 +378,29 @@ export function VoicePath({ turn }: { turn: Turn }) {
       {!!windows?.length && <SpeechWindows windows={windows} />}
     </>
   )
-  if (!decision || (decision.engine !== 'realtime' && decision.engine !== 'cascade')) return delivery
+  if (!decision) return delivery
   const detail = saved ?? event?.routing
   const routing = routingDetails(detail) ? detail : undefined
-  const engine = (value: VoiceCandidate['engine']) => tr(value === 'realtime' ? '端到端' : '级联')
+  // The legacy engine describes the reply, not the configured primary.
+  const mode = decision.mode
+  const plan =
+    mode === 'cascade' || mode === 'parallel' || mode === 'realtime' ? voicePlan({ engine: mode }) : undefined
+  const primary =
+    routing?.primary === 'cascade' || routing?.primary === 'realtime' ? routing.primary : plan?.primary
+  const owner = label(owners, routing?.output)
+  const summary = [
+    primary && tr('主引擎'),
+    primary && tr(primary === 'realtime' ? '端到端' : '级联'),
+    owner && tr('回复方'),
+    owner && tr(owner),
+    typeof decision.provider === 'string' && decision.provider !== 'workspace' && decision.provider,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  if (!routing && !primary && decision.engine !== 'cascade' && decision.engine !== 'realtime') return delivery
   const reason = typeof decision.reason === 'string' ? decision.reason : ''
   const reasonLabel =
-    reason === 'greeting' && decision.mode === 'realtime'
+    reason === 'greeting' && primary === 'realtime'
       ? tr('允许原生语音回复问候')
       : Object.hasOwn(reasons, reason)
         ? tr(reasons[reason])
@@ -393,37 +419,58 @@ export function VoicePath({ turn }: { turn: Turn }) {
         )}
       </div>
       <p>
-        <strong>
-          {engine(decision.engine)}
-          {typeof decision.provider === 'string' && ' · ' + decision.provider}
-        </strong>
-        {decision.mode === 'parallel' && <> · {tr('级联 + 问候候选仲裁')}</>}
-        {reasonLabel && <> · {reasonLabel}</>}
+        <strong>{summary}</strong>
+        {summary && reasonLabel && ' · '}
+        {reasonLabel}
       </p>
       {routing && <VoiceTrigger routing={routing} />}
       {delivery}
       {routing && (
         <>
           <ul>
-            {routing.candidates.map((c) => (
-              <li key={c.engine} data-status={c.status}>
-                <div>
-                  <b>{engine(c.engine)}</b> · {c.provider}
-                  {c.model && (
-                    <code>
-                      {c.engine === 'cascade' && 'ASR · '}
-                      {c.model}
-                      {c.status !== 'transcribed' && typeof c.voice === 'string' && ' · ' + c.voice}
-                    </code>
-                  )}
-                </div>
-                <span>{tr(routeStatus[c.status])}</span>
-                <small>{c.durationMs === undefined ? '—' : c.durationMs + ' ms'}</small>
-              </li>
-            ))}
+            {routing.candidates.map((c) => {
+              // Prior snapshots marked the workspace selected even when a valid
+              // real-time transcript went straight to the dialogue runtime.
+              const asr = c.engine === 'cascade'
+              if (
+                asr &&
+                routing.input === 'realtime' &&
+                c.requested === undefined &&
+                !c.model &&
+                c.durationMs === undefined
+              )
+                return null
+              const role = asr
+                ? '工作区 ASR'
+                : plan?.greetingCandidate || routing.trigger === 'greeting'
+                  ? '实时问候候选'
+                  : '实时模型'
+              return (
+                <li key={c.engine} data-status={c.status}>
+                  <div>
+                    <b>{tr(role)}</b>
+                    {c.provider !== 'workspace' && ' · ' + c.provider}
+                    {typeof c.requested === 'boolean' && (
+                      <> · {tr(c.requested ? '已发起请求' : '未发起请求')}</>
+                    )}
+                    {c.model && (
+                      <code>
+                        {c.model}
+                        {c.status !== 'transcribed' && typeof c.voice === 'string' && ' · ' + c.voice}
+                      </code>
+                    )}
+                  </div>
+                  <span>{tr(routeStatus[c.status])}</span>
+                  <small>{c.durationMs === undefined ? '—' : c.durationMs + ' ms'}</small>
+                </li>
+              )
+            })}
           </ul>
           <small>
             {tr('提供给实时模型的历史消息')} · {routing.historyMessages}
+            {routing.candidates.some((c) => c.requested === true) && (
+              <> · {tr('请求记录不代表服务商已计费。')}</>
+            )}
           </small>
         </>
       )}

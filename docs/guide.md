@@ -28,7 +28,7 @@ npm run local
 - 打开 [客户入口](http://127.0.0.1:4318/chat) 选择「以访客身份咨询」。同一个浏览器可以同时打开员工工作台和客户页面。
 - 输入「查询订单 SC20260519 的物流」查看进度卡。输入「取消订单 SC20260518」观察审批，在「业务操作」查看是否完成。内置订单和物流为本机示例，审批会改变本机订单状态。
 - 在「语音交互」点击「测试语音链路」验证合成、转写和查询。使用「开始对话」前请允许浏览器访问麦克风。仿真默认会调用已授权的工具。需要模拟业务结果时，在「仿真调试 → 交互设置」勾选「使用沙盒」，点击「完成」，发送前核对「下一次会话 · 沙盒」。语音识别和合成仍使用配置的服务。
-- 开发时可单独运行 `npm run dev`。生产构建用 `npm run build`，随后用 `npm start` 单独启动控制台。两种方式都需要另外启动 Rust 语音服务，具体步骤见 [模型与语音](models.md)。
+- 开发时可单独运行 `npm run dev`。生产构建用 `npm run build`，随后用 `npm start` 单独启动控制台。工作台进程已经加载 Rust/WASM 话轮引擎。使用本机音频分段、Whisper 或系统合成时，另行启动 Rust 语音服务，具体步骤见 [模型与语音](models.md)。
 
 ## 运营助手与策略上线
 
@@ -233,7 +233,7 @@ npm run local
 
 [架构复查与故障回归](architecture-audit-2026-12-16.md)记录了模块依赖、事务恢复、沙盒与连接器隔离和剩余风险。`npm run verify:architecture` 会检测反向依赖、无法解析的本地代码引用和依赖环。`npm run verify` 已将此检查放在构建与测试之前。
 
-语音后端按职责分工。浏览器采集音频和控制播放。[Node 语音网关](../server/voice.ts)校验身份、租户与会话，按配置选择识别服务，并判断语义打断、附和词和策略。它将 PCM 交给 [Rust 服务](../voice/src/main.rs)重采样、检测语音和切分轮次。本机还提供 [Whisper 转写、系统语音合成](../voice/src/providers.rs)与[录音声学分析](../voice/src/analyze.rs)。意图、任务审批、[知识鲜度与复核](knowledge.md#按鲜度召回与复核)、模型调度和数据持久化由 TypeScript 服务负责。
+[租户运行时](design.md)内的 Rust/WASM 话轮引擎接收终端控制帧，负责阶段迁移、准入和打断动作。另有独立的本机 Rust 音频服务。浏览器采集音频和控制播放。[Node 语音网关](../server/voice.ts)校验身份、租户与会话，按配置选择识别服务，并判断语义打断、附和词和策略。它将 PCM 交给 [Rust 服务](../voice/src/main.rs)重采样、检测语音和切分轮次。本机还提供 [Whisper 转写、系统语音合成](../voice/src/providers.rs)与[录音声学分析](../voice/src/analyze.rs)。意图、任务审批、[知识鲜度与复核](knowledge.md#按鲜度召回与复核)、模型调度和数据持久化由 TypeScript 服务负责。
 
 Rust 的语音活动检测使用起话确认、稳定讲话、结束确认与静音四种状态，参考 [Pipecat 的 VAD 状态设计](https://github.com/pipecat-ai/pipecat/blob/main/src/pipecat/audio/vad/vad_analyzer.py)。当前实现为独立 Rust 能量检测，支持自适应底噪和续话阈值比例。比例范围 0.5 至 1，默认 1，调低可保留较轻的尾音，也可能在噪声中推迟断句。运行 `npm run rust:verify` 会检查格式、严格 Clippy、单元测试和独立进程的 HTTP 与 WebSocket 行为，Apple Silicon 另验 Metal。本机完整验收需要 FFmpeg、Whisper base 权重和 macOS 中文音色。安装 Python 3 和 `rustup component add llvm-tools-preview` 后，运行 `npm run rust:coverage -- --include-ignored` 可生成 CPU 行覆盖率明细。[逐项报告](rust-results.json)
 

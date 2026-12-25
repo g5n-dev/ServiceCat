@@ -13,6 +13,7 @@ import { transcribe, transcribeWithEvidence } from '../server/model-transport.ts
 import { mountVoice } from '../server/voice.ts'
 import { voiceQueue } from '../server/voiceQueue.ts'
 import { arbitrate } from '../server/simArbitration.ts'
+import { voicePlan } from '../sim.ts'
 import { simDialogue, type CallContext } from '../server/simDialogue.ts'
 import { credential } from './httpFixture.ts'
 
@@ -182,6 +183,7 @@ test('HTTP、WS 预览与终稿、SIM 级联透传原生证据，路由和事件
   const sent: unknown[][] = []
   const recognize = simDialogue({
     d: device,
+    plan: voicePlan(device),
     session,
     store,
     gateway,
@@ -237,8 +239,8 @@ test('HTTP、WS 预览与终稿、SIM 级联透传原生证据，路由和事件
       recognize: async () => ({ text, recognition: evidence }),
       realtime: async () => ({ audio: Buffer.alloc(2), mime: 'audio/wav', transcript: text, text: '回复' }),
     })
-    assert.equal(decision.engine, uncertainRecognition(evidence) ? 'cascade' : 'realtime')
-    if (decision.engine === 'cascade') assert.deepEqual(decision.recognition, evidence)
+    assert.equal(decision.output, uncertainRecognition(evidence) ? 'workspace' : 'native')
+    if (decision.output === 'workspace') assert.deepEqual(decision.recognition, evidence)
     assert.ok(!JSON.stringify(decision.routing).includes('另一个候选'))
   }
 })

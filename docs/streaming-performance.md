@@ -92,9 +92,10 @@ npm start
 | 组件 | 职责和依赖边界 |
 | --- | --- |
 | [simProtocol](../server/simProtocol.ts) 和 [sim](../server/sim.ts) | 协议校验按消息类型分派。设备鉴权、管理员命令、号码授权、呼叫生命周期各有明确入口。终端不接收工作区凭据和内部备注 |
-| [simCapture](../server/simCapture.ts) 和 [simMedia](../server/simMedia.ts) | 采集只做帧检查、断流恢复、音量门控与分段。通话协调层管理订阅、热更新、识别顺序和关闭清理 |
+| [simCapture](../server/simCapture.ts) 和 [simMedia](../server/simMedia.ts) | TypeScript 对终端上行执行帧检查、断流恢复、音量门控与分段。通话协调层管理订阅、热更新、识别顺序和关闭清理 |
+| [Rust 话轮控制](../voice/src/pipeline.rs) 与 [WASM 加载器](../server/voiceControl.ts) | Node.js 在进程内调用 `step`、`admit`、`resolve_speech`，分别推进状态、判断容量和选择播放动作。接口只传整数。独立的本机 Rust 音频服务按需处理浏览器音频与本机模型 |
 | [simDialogue](../server/simDialogue.ts) 与 [simArbitration](../server/simArbitration.ts) | 接入识别与模型候选，只让选中的路径写入正式轮次。业务函数继续经共用运行时执行 |
-| [simPlayback](../server/simPlayback.ts) 与 [media-flow](../sdk/media-flow/index.ts) | 每段单写者负责播放、暂停、终止、首帧与回执。独立 TypeScript 包只管理字节窗口、超时、背压与取消，不依赖 WebSocket、数据库或模型 |
+| [simPlayback](../server/simPlayback.ts) 与 [media-flow](../sdk/media-flow/index.ts) | 回复文本出队时调用 TTS，获准的模型原声直接下发。每段由同一发送方处理播放、暂停、终止、首帧与回执。独立 TypeScript 包只管理字节窗口、超时、背压与取消，不依赖 WebSocket、数据库或模型 |
 | [Linux 网关](../sdk/sim/servicecat_sim) | 单独的 Python 包。AT 串口、ALSA 管道、上行调节、会话桥接与命令行分离。只依赖约定的设备协议 |
 | [会话范围](../server/brief.ts) 与 [候选试算](../server/candidates.ts) | 会话策略只能收紧工作区边界。试算复用正式规划器，无任务派发句柄。真正执行仍需能力授权与审批复检 |
 | [采样](../server/performance.ts) 与 [OTLP](../server/otel.ts) | 有界的本地汇总订阅成功提交。外部导出器独立加载，异常不能打断请求、计时器或事件提交 |

@@ -21,8 +21,8 @@ export default {
     'A turn can have multiple intents. Provisional and cancelled intents are excluded.',
   '统计留存的临时与正式预取记录，包括沿用和未命中。参数预绑定与正式派发另计。':
     'Retained partial and final prefetch records include carried entries and misses. Bindings and dispatches are excluded.',
-  '统计对话模型记录和已采用的语音模型。未采用候选、合成及计费请求不在此列。':
-    'Chat model records and selected voice models. Excludes discarded candidates, synthesis and billing requests.',
+  '统计对话模型记录及提供已采用转写或原生语音的模型，不含落选候选、独立转写复核和 TTS。计费以服务商账单为准。':
+    'Counts chat model records and models whose transcripts or native audio were used. Excludes discarded candidates, independent transcript cross-checks and TTS. See provider invoices for charges.',
   '按回复和任务回执中注明的知识来源统计，同一范围内的同名资料合并。':
     'Citations in replies and task receipts. Titles are grouped within each knowledge scope.',
   '按智能体接收的用户轮次统计。': 'User turns received by each agent.',

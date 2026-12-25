@@ -25,13 +25,13 @@ macro_rules! wire {
 }
 
 wire!(Frame {
-    Cascade = 1, Direct = 2, Parallel = 3, Intent = 4, Guided = 5, Human = 6,
+    Cascade = 1, Direct = 2, CascadeWithGreeting = 3, Intent = 4, Guided = 5, Human = 6,
     Preview = 7, Eligible = 8, Workspace = 9, Context = 10, Confirm = 11,
     Native = 12, Fallback = 13, Take = 14, Interrupt = 15, Final = 16,
 });
 wire!(Stage {
-    Idle = 0, Recognize = 1, Direct = 2, Race = 3, Inspect = 4, Consult = 5, Transcribe = 6,
-    Wait = 7, Inject = 8, Generate = 9, Workspace = 10, Playback = 11, Operator = 12,
+    Idle = 0, Recognize = 1, Direct = 2, CheckGreeting = 3, Inspect = 4, Consult = 5, Transcribe = 6,
+    AwaitGreeting = 7, Inject = 8, Generate = 9, Workspace = 10, Playback = 11, Operator = 12,
     Taken = 13, Stopped = 14, Prepare = 15, Speculate = 16,
 });
 
@@ -80,28 +80,30 @@ pub fn advance(stage: Stage, frame: Frame) -> Stage {
         (S::Idle, F::Cascade) => S::Recognize,
         (S::Idle, F::Human) => S::Transcribe,
         (S::Idle, F::Direct) => S::Direct,
-        (S::Idle, F::Parallel) => S::Race,
+        (S::Idle, F::CascadeWithGreeting) => S::CheckGreeting,
         (S::Idle, F::Intent) => S::Inspect,
         (S::Idle, F::Guided) => S::Consult,
         (S::Recognize, F::Preview) => S::Recognize,
         (S::Recognize, F::Final) => S::Workspace,
         (S::Transcribe, F::Final) => S::Operator,
-        (S::Race, F::Eligible) => S::Wait,
-        (S::Race | S::Wait | S::Inspect | S::Consult, F::Workspace) => S::Workspace,
+        (S::CheckGreeting, F::Eligible) => S::AwaitGreeting,
+        (S::CheckGreeting | S::AwaitGreeting | S::Inspect | S::Consult, F::Workspace) => {
+            S::Workspace
+        }
         (S::Inspect | S::Consult, F::Eligible) => S::Generate,
         (S::Consult, F::Preview) => S::Prepare,
         (S::Prepare, F::Confirm) => S::Speculate,
         (S::Consult | S::Prepare, F::Context) => S::Inject,
         (S::Speculate, F::Context) | (S::Inject, F::Confirm) => S::Generate,
         (S::Prepare | S::Speculate | S::Inject | S::Generate, F::Fallback) => S::Workspace,
-        (S::Wait | S::Direct | S::Generate, F::Native) => S::Playback,
+        (S::AwaitGreeting | S::Direct | S::Generate, F::Native) => S::Playback,
         (S::Workspace | S::Playback | S::Operator, F::Take) => S::Taken,
         _ => S::Stopped,
     }
 }
 
 /// The same processor controls speculative ASR and realtime cut-through.
-/// Parallel audio never bypasses the selection barrier.
+/// Only the opt-in greeting candidate can run beside workspace ASR.
 pub fn accepts_preview(stage: Stage) -> bool {
     matches!(stage, Stage::Recognize | Stage::Consult)
 }
@@ -153,8 +155,8 @@ mod tests {
             &[F::Direct, F::Native],
             &[F::Intent, F::Workspace],
             &[F::Human, F::Final],
-            &[F::Parallel, F::Eligible, F::Native],
-            &[F::Parallel, F::Eligible, F::Workspace],
+            &[F::CascadeWithGreeting, F::Eligible, F::Native],
+            &[F::CascadeWithGreeting, F::Eligible, F::Workspace],
             &[F::Guided, F::Context, F::Confirm, F::Native],
             &[F::Guided, F::Preview, F::Confirm, F::Context, F::Native],
             &[F::Guided, F::Preview, F::Context, F::Confirm, F::Native],
@@ -175,7 +177,7 @@ mod tests {
     fn no_implicit_tool_or_audio_route() {
         for path in [
             &[F::Direct, F::Workspace][..],
-            &[F::Parallel, F::Native],
+            &[F::CascadeWithGreeting, F::Native],
             &[F::Guided, F::Preview, F::Confirm, F::Native],
             &[F::Guided, F::Context, F::Native],
             &[F::Human, F::Workspace],

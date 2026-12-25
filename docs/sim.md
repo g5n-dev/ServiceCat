@@ -31,28 +31,65 @@ SERVICECAT_SIM_DEVICES='[{"tenant":"default","id":"front-01","agentId":"mia","to
 
 ### 为每台设备选择语音路径
 
-每条绑定可以设置 `engine`、`realtimeRouting`、`provider`、`arbitrationMs`、`historyLimit` 和 `greetings`。这些选项由云端配置，客户端使用相同的双向音频和控制协议。先阅读[实时语音模型配置和数据边界](realtime.md)，确认音频和对话上下文允许发送给对应服务商。
+在 `SERVICECAT_SIM_DEVICES` 的设备绑定中用 `primary` 选择一个主引擎。未指定路径时默认使用级联，关闭实时问候候选。云端配置决定音频发往哪里，设备始终使用相同的网关协议。切换前确认[第三方接收的音频、文本与计费范围](realtime.md)。
 
-| engine | 调用与执行 | 所需服务 |
+| 主引擎 | 输入与回复 | 自动接待所需服务 |
 | --- | --- | --- |
-| `cascade`（默认） | 工作区 ASR → 统一会话运行时 → 流式 TTS。业务操作遵循原有的校验与审批 | ASR、TTS |
-| `realtime` + `intent` 或 `guided` | 采用实时转写，按规则分流到工作区，或将核实的只读结果注入实时模型。见[控制与时序](voice-pipeline.md) | 实时模型、工作区 TTS。人工接管另需 ASR |
-| `realtime` + `direct`（默认） | 单路起话时可上传，话段结束后请求回复。支持增量 PCM24 的终端可以先播后补转写，旧终端接收完整 WAV。模型不触发业务工具 | 实时模型 |
-| `parallel`（兼容选项） | 级联主链路可并行请求实时问候候选。只播放胜出的一路，只有工作区流程能派发业务操作 | ASR、TTS 和实时模型 |
+| 级联 `cascade`（默认） | 工作区 ASR 转写。工作区判断意图、处理工具与审批，再由 TTS 播报 | 工作区 ASR 和 TTS，按需配置对话模型 |
+| 端到端 `realtime` | 实时模型直接处理音频。`realtimeRouting` 决定是否向工作区交接转写终稿 | 实时模型。`intent` 和 `guided` 还需工作区 TTS |
 
-需要比较两份转写时，可在设备绑定中显式设置 `observerProvider`。复核默认关闭，启用前应单独确认向该服务商发送通话音频的授权和费用。复核结果只进入轮次观测。
+端到端的 `provider` 取 `openai`（默认）或 `dashscope`。`direct` 为默认路由，使用模型原声，不授予工具权限。`intent` 仅放行符合条件的问候。`guided` 可注入经核实的只读信息。后两种路由需要工作区处理时，只交接输入终稿，省去再次识别。详见[控制与时序](voice-pipeline.md)。
 
-按终端设置 `computeWindows` 和 `initialBytes` 请看[计算与发送窗口](compute-windows.md)。详见[增量下发与打断](streaming-runtime.md)。级联低风险对话可按需启用 `SERVICECAT_SIM_PHRASES=1`。
+人工接管要求工作区 ASR 和 TTS。接管后的新话段只转写给坐席，坐席录入文字后由工作区 TTS 向原终端播报。浏览器无法向终端通话注入模拟客户文本、临时转写或麦克风流。
 
-实时模型的 `provider` 取 `openai`（默认）或 `dashscope`。任意模式下人工接管均需配置工作区 ASR 和 TTS。接管后，不再为新输入启动实时模型，坐席录入文字后由工作区 TTS 向原终端播报。浏览器无法向外接终端的通话注入模拟客户文本、临时转写或麦克风流。
+### 按需启用附加处理
 
-并行模式通过工作区 ASR 判断业务意图。仅当双方转写归一化后相同、用语属于允许的问候语且没有匹配的业务规则、待补参数或已启用的主题限制时，才可能使用实时回复。其他情况会取消或丢弃实时结果。选用 `"arbitrationMs":350` 表示识别出合格问候语后最多再等 350 毫秒，允许 0–2000 毫秒。完整业务请求无需等待这段时间。`"greetings":["你好","您好","喂"]` 可以把候选范围收窄为这三句，只接受 [simGreetings](../sim.ts) 中的值。配置空数组后跳过实时连接。实际开启两路时，两路均可能产生服务商费用。
+- **服务端打断判断**　两种主引擎都由 [TypeScript](../server/simCapture.ts) 对终端音频分段。Node.js 内嵌的 [Rust/WASM 话轮引擎](voice-pipeline.md)根据起话和主转写的分类决定播放动作，无需额外调用语音服务。
+- **转写复核**　`observerProvider` 默认不配置。显式配置后，获准的话段可额外发往该服务商转写并产生费用。复核结果只进入轮次观测，不参与播放、业务或主转写选择。
+- **文本模型选择**　在「智能体」配置对话模型。工作区只在符合条件的文本生成阶段选用候选。详见[模型与窗口设置](compute-windows.md)，其中 `computeWindows` 调整合成分段，`initialBytes` 调整下行起始额度。低风险对话可按需启用 `SERVICECAT_SIM_PHRASES=1`。
+- **实时问候候选**　仅在显式指定 `"primary":"cascade"` 时可以设置 `"greetingCandidate":true`，另外需要实时服务。工作区 ASR 仍负责正式输入。`realtimeRouting` 仅对端到端生效。
 
-`historyLimit` 在设备绑定中配置，可取 0 至 6 的整数。OpenAI 的 `direct` 模式默认最多提供六条历史文字。`intent`、`guided` 及 `parallel` 默认不提供，确需共享历史时，在已授权的设备上显式设置正值。同一绑定切换模式后仍使用指定值。千问当前不接收历史消息。这里只控制文本历史，允许发起实时请求仍代表允许发送本次上行语音。
+**非空问候清单无法限制音频外发。** 开启问候候选且通过前置检查后，工作区 ASR 判明意图前，实时服务就可能收到整段音频，包括查单、投诉等非问候内容。即使随后取消或丢弃候选，工作区 ASR 与实时服务仍有可能分别计费。若无额外音频发送授权，使用 `"primary":"cascade"`，关闭问候候选，并保持 `observerProvider` 未设置。
 
-管理员可在终端空闲或离线时切换已授权的语音路径并调整等待时间。例如，给初始路径为 `cascade` 的设备增加 `"allowedEngines":["cascade","parallel"]` 后，管理员可切换这两种模式。列表必须包含初始路径，默认只允许初始路径。切换前确认第三方音频和上下文发送范围。也可以用本机管理员会话向 `POST /api/sim/front-01` 发送 `{"action":"configure","engine":"parallel","arbitrationMs":350}`。每次调整记录 `sim.configure` 审计事件，配置只在本次工作区运行期间有效，服务重启或停用后重新启用租户时恢复环境变量中的配置。
+`"greetings":["你好","您好","喂"]` 可以将可采用的问候收窄为这三句，只接受 [simGreetings](../sim.ts) 中的值。空数组会跳过问候候选请求。仅当工作区确认问候合格后才按 `arbitrationMs` 追加等待，默认 350 ms，范围 0–2000 ms。双方转写归一化后一致、没有业务冲突且会话状态仍允许时，才采用候选语音。业务请求无需等待这个窗口。候选失败或迟到时继续级联。
 
-在事件里查找 `voice.arbitrated` 对照本轮的配置、实际回复路径和原因。常见原因包括 `greeting`（问候语）、`policy`（保留业务流程）、`disagreement`（转写不一致）、`timeout`（等待超时）和 `unavailable`（实时服务不可用）。`voice.failed` 记录失败阶段。实时候选超时或失败时继续走工作区流程，单路模式发生不可恢复错误时释放通话。
+### 授权与切换
+
+`historyLimit` 可取 0 至 6 的整数。OpenAI 的 `direct` 模式默认最多提供六条历史文字。`intent`、`guided` 及问候候选默认不提供。显式设置的值在同一绑定内切换模式后仍生效。千问当前不接收历史消息。设为 0 只关闭历史文本，不影响本次音频发送。
+
+管理员可在终端空闲或离线时打开「调整语音路径」。设备绑定和管理接口 `POST /api/sim/:id` 的 `configure` 操作都支持 `primary` 与布尔值 `greetingCandidate`。选择 `"primary":"realtime"` 时，候选开关只能省略或设为 `false`。旧版 `engine` 写法仍兼容，同一对象中不能混用新旧字段。配置 `greetingCandidate` 时须指定 `primary`。管理请求还须传入 `arbitrationMs`。
+
+`allowedEngines` 继续按原有协议值授权，必须包含初始配置对应的值，省略时只允许初始组合。`cascade` 仅授权普通级联，`parallel` 仅授权开启问候候选的级联，`realtime` 授权端到端。
+
+| 允许的操作 | `allowedEngines` 示例 |
+| --- | --- |
+| 只用级联，关闭实时问候候选 | `["cascade"]` |
+| 在级联和端到端之间切换，关闭实时问候候选 | `["cascade","realtime"]` |
+| 固定级联，允许管理员开关实时问候候选 | `["cascade","parallel"]` |
+
+例如，下面的设备以普通级联启动，允许管理员按需开启实时问候候选。使用设备专属令牌替换占位符。
+
+```json
+{
+  "tenant": "default",
+  "id": "front-01",
+  "agentId": "mia",
+  "token": "<独立令牌>",
+  "primary": "cascade",
+  "greetingCandidate": false,
+  "allowedEngines": ["cascade", "parallel"]
+}
+```
+
+确认音频授权与费用后，管理员可向 `POST /api/sim/front-01` 发送以下请求。
+
+```json
+{"action":"configure","primary":"cascade","greetingCandidate":true,"arbitrationMs":350}
+```
+
+旧客户端的 `"engine":"parallel"` 与上面的级联加候选组合等价。每次调整记录 `sim.configure`。服务重启或停用后重新启用租户时恢复部署配置。
+
+在「轮次观测 → 语音仲裁」或 `voice.arbitrated` 事件核对[主引擎、实际回复来源和请求记录](realtime.md#轮次如何共享状态)。`intent` 表示实时终稿交给工作区，`greeting` 表示采用实时问候。`policy`、`disagreement`、`timeout` 和 `unavailable` 分别表示策略保留工作区路径、转写不一致、候选等待超时和候选不可用。`voice.failed` 记录失败阶段。
 
 ServiceCat 默认只监听回环地址。远程网关使用受信任证书和 WSS，建议通过专用域名只反代设备升级路径。下面的 Nginx 配置放在已启用 TLS 的独立 server 块中，替换本机端口与路径。保留 Authorization，不记录请求头。保持管理界面与普通 API 在本机或受控通道内。
 
@@ -115,7 +152,7 @@ export SIM_ALLOW_DIAL=''
 | 打断 | 语义模式在起话时对支持暂停的网关发 `hold`，确认是附和或空转写后发 `resume`，确认打断后发 `stop` | 按 clipId 暂停或恢复播放，保持采集和呼叫控制。立即打断模式会取消仍在识别或生成的上一轮 |
 | 结束 | `hangup` | 挂断后发 `ended`，已结束会话的音频不得转入下一通 |
 
-云端使用工作区语音门限在内存中切段，最长连续语音约 20 秒，最多保留 3 段待识别内容。TTS 响应边到边发，等待每次写入完成后再读下一块，实际首帧时间受模型服务和反代缓冲影响，每段不超过 8 MiB。同一时刻只播放一段，最多缓存 8 段文字。10 秒没有采集帧、15 秒无心跳回应、60 秒未接通、120 秒没有播放完成或单通话达 30 分钟时，服务将结束对应通话或断开连接。默认网关在网络中断时主动释放话路。
+云端使用工作区语音门限在内存中切段，最长连续语音约 20 秒，最多保留 3 段待识别内容。回复文本从播放队列出队时才调用 TTS。音频边到边发，等待每次写入完成后再读下一块，实际首帧时间受模型服务和反代缓冲影响，每段不超过 8 MiB。同一时刻只播放一段，最多缓存 8 段文字。10 秒没有采集帧、15 秒无心跳回应、60 秒未接通、120 秒没有播放完成或单通话达 30 分钟时，服务将结束对应通话或断开连接。默认网关在网络中断时主动释放话路。
 
 本机管理员可从 `GET /api/sim` 查看每台设备最近收到数据或心跳的时间 `lastSeenAt`、上次断开时间 `disconnectedAt`、原因 `disconnectReason` 和上次会话 `lastSessionId`。时间使用 Unix 毫秒，记录保存在当前进程中。默认重新连接不会恢复上一通电话，旧通话编号不能控制新通话。
 

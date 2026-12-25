@@ -2,6 +2,14 @@
 
 对照基线为 [ServiceCat da74ea9](https://github.com/g5n-dev/ServiceCat/tree/da74ea9331c49aa187b13937f4a9f24964d5ffac) 和 [Pipecat v1.19.0](https://github.com/pipecat-ai/pipecat/tree/a354ccace26507d6b9d7f6602e6c38562ae79703)。部署时的引擎选项和授权规则见[通话时序](voice-pipeline.md)。
 
+## 哪些是框架提供的能力
+
+- [Pipecat 管线模板](https://github.com/pipecat-ai/pipecat/blob/a354ccace26507d6b9d7f6602e6c38562ae79703/src/pipecat/cli/templates/server/_macros/pipeline_components.jinja2#L55-L81)分别构建级联和实时语音管线。级联显式组合 STT、对话和 TTS。实时语音模型可自行收发音频。共用传输与上下文处理不要求把同一段音频同时送入两套生成服务。
+- [LiveKit AgentSession](https://github.com/livekit/agents/blob/a1e3c415fa81fb5f2dee61e68ea5eca2fa58fe61/livekit-agents/livekit/agents/voice/agent_session.py#L480-L499)分别配置语音识别、模型、语音合成与话轮处理。[话轮检测优先级](https://github.com/livekit/agents/blob/a1e3c415fa81fb5f2dee61e68ea5eca2fa58fe61/livekit-agents/livekit/agents/voice/agent_activity.py#L590-L664)还处理服务端判轮和本地检测冲突。实时模型可搭配额外转写，额外转写本身不代表启动第二条回复管线。
+- [OpenAI Agents 实时语音指南](https://github.com/openai/openai-agents-python/blob/fa042d96fbb2aac9211b34fe4e1d1c3f4d92ad2f/docs/realtime/guide.md#L174-L195)说明如何由应用提交音频与控制回复生成。应用可以在回复前执行自己的判断，仍需按服务商协议处理确认、转写和音频的时序。
+
+ServiceCat 采用按终端配置主路、按话轮决定是否交接的策略。默认的语义打断使用本地规则与 Rust 控制，不会自动启动一个远程判别模型。级联可选的实时问候候选、只读引导的确认窗口和只记录差异的转写复核均为本项目的策略，不能据此推断其他框架的默认行为。保留问候候选是为了兼容已授权部署，尚无证据表明其时延收益覆盖额外请求成本。
+
 ## 可以共用什么
 
 级联可以在临时文本上做只读预取。受控端到端还能在提交音频、确认引导后提前生成。两者能共用候选的撤销、播放权和业务提交约束。端到端额外需要处理服务商确认、最终转写和音频三者乱序。直通模式允许音频先行，不能把受控模式的终稿门槛强加给它。

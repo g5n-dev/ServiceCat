@@ -1,4 +1,3 @@
-import { voicePlan } from '../sim.ts'
 import { signalAction } from './voiceSignals.ts'
 import { voiceObserver } from './voiceObserver.ts'
 import { voiceScheduler } from './voiceScheduler.ts'
@@ -10,7 +9,7 @@ import type { VoiceEvent } from './voiceContext.ts'
 import type { Observation } from './store.ts'
 import type { Interruption } from '../speech.ts'
 
-type Input = Pick<CallContext, 'd' | 'session'> & {
+type Input = Pick<CallContext, 'plan' | 'session'> & {
   signal: AbortSignal
   settings(): Interruption
   mode(): Interruption['mode']
@@ -26,7 +25,7 @@ type Input = Pick<CallContext, 'd' | 'session'> & {
 // Per-call ownership of capture and admission. Playback, provider sockets,
 // history, ACKs and durable writes each have a separate owner.
 export function simInput({
-  d,
+  plan,
   session,
   signal,
   settings,
@@ -39,7 +38,7 @@ export function simInput({
   captured,
   canPause,
 }: Input) {
-  const { observer: observe } = voicePlan(d)
+  const { primary, observer: observe } = plan
   let observer: ReturnType<typeof voiceObserver> | undefined
   const capture = simCapture(settings())
   let recognition = new AbortController()
@@ -63,6 +62,7 @@ export function simInput({
   type Job = {
     id: string
     endpoint: number
+    source: 'realtime' | 'asr'
     controller: AbortController
     input: Parameters<typeof recognize>[0]
     pipeline: Parameters<typeof recognize>[4]
@@ -70,15 +70,18 @@ export function simInput({
     receipt: ReturnType<typeof recognize.receipt>
   }
   const turns = voiceScheduler<Job>({
-    run: ({ input, id, endpoint, controller, pipeline, receipt }) =>
-      recognize(input, id, endpoint, controller.signal, pipeline, receipt),
-    interrupted: ({ id, receipt }, running) => {
+    run(job) {
+      const { input, id, endpoint, controller, pipeline, receipt } = job
+      // A buffered utterance may have moved to a human seat while queued.
+      if (Buffer.isBuffer(input) && session.status === 'human') job.source = 'asr'
+      return recognize(input, id, endpoint, controller.signal, pipeline, receipt)
+    },
+    interrupted: ({ id, receipt, source }, running) => {
       if (!running) receipt.finish('')
-      recognize.interrupted(id, receipt, d.engine === 'realtime')
+      recognize.interrupted(id, receipt, source === 'realtime')
     },
     release: ({ candidate }) => candidate?.close(),
-    failed: ({ id }) =>
-      failure(d.engine === 'realtime' && session.status !== 'human' ? 'realtime' : 'asr', id),
+    failed: ({ id, source }) => failure(source, id),
   })
   function frame(data: Buffer) {
     const now = performance.now()
@@ -144,10 +147,11 @@ export function simInput({
     }
     const controller = recognition
     recognition = new AbortController()
-    if (!turns.submit({ input, id, endpoint: now, controller, pipeline, candidate, receipt })) {
+    const source = primary === 'realtime' && !pipeline ? 'realtime' : 'asr'
+    if (!turns.submit({ input, id, source, endpoint: now, controller, pipeline, candidate, receipt })) {
       controller.abort()
       candidate?.close()
-      return failure('asr', id)
+      return failure(source, id)
     }
   }
   function reset(gap = false) {

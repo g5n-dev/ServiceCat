@@ -4,7 +4,7 @@ import { simCommands, type ControlPeer } from './simCommands.ts'
 import { simControl } from './simControl.ts'
 import { WebSocket } from 'ws'
 import { report, loadBindings, type Binding } from './simProtocol.ts'
-import type { SimDevice } from '../sim.ts'
+import { voicePlan, type SimDevice } from '../sim.ts'
 import type { Session } from '../shared.ts'
 import type { openStore } from './store.ts'
 import type { createRuntime } from './runtime.ts'
@@ -97,12 +97,16 @@ export function createSim(
     })
   }
   const ready = () => canSimTakeover(store.state)
-  const available = (d: SimDevice) =>
-    (d.engine === 'realtime'
-      ? (d.realtimeRouting ?? 'direct') === 'direct' || activeVoiceModel(store.state, 'tts')
-      : ready()) &&
-    (d.engine === 'cascade' || realtimeConfigured(d.provider)) &&
-    store.state.agents.some((a) => a.id === d.agentId && a.enabled)
+  function available(d: SimDevice) {
+    const { primary, greetingCandidate } = voicePlan(d)
+    if (!store.state.agents.some((a) => a.id === d.agentId && a.enabled)) return false
+    if (primary === 'cascade')
+      return ready() && (!greetingCandidate || d.greetings?.length === 0 || realtimeConfigured(d.provider))
+    return (
+      realtimeConfigured(d.provider) &&
+      ((d.realtimeRouting ?? 'direct') === 'direct' || activeVoiceModel(store.state, 'tts'))
+    )
+  }
   const execute = simCommands<Peer>(
     available,
     (type, data) => store.commitConfig(() => store.emit(type, '', data)),
@@ -356,6 +360,7 @@ export function createSim(
           store.emit('sim.recovered', session.id, { deviceId: d.id, callId: d.callId, epoch: lease!.epoch })
         }
         peer!.media = simMedia({
+          plan: voicePlan(d),
           d,
           session,
           store,

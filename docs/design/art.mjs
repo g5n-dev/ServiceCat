@@ -105,14 +105,14 @@ function vignette(kind) {
 function gradient(name, colors) {
   return `<linearGradient id="${name}" x2="1" y2=".35">${colors.map((c, i) => `<stop offset="${i / (colors.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`
 }
-export function svg({ title, desc, section, height, body, art = 'runtime', lang = 'zh' }) {
+export function svg({ title, desc, section, height, body, width = 1100, art = 'runtime', lang = 'zh' }) {
   const markers = [teal, blue, muted, gold]
     .map(
       (c) =>
         `<marker id="tip${c.slice(1)}" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0 11 6 0 12 2 6Z" fill="${c}"/></marker>`,
     )
     .join('')
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="${height}" viewBox="0 0 1100 ${height}" xml:lang="${lang}" role="img" aria-labelledby="title description">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xml:lang="${lang}" role="img" aria-labelledby="title description">
 <title id="title">${xml(title)}</title>
 <desc id="description">${xml(desc)}</desc>
 <defs>
@@ -124,14 +124,14 @@ ${gradient('steel', ['#1e3957', '#285479', '#6596ad', '#325476'])}
 ${markers}
 <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.1" fill="#bfd6e4"/></pattern>
 </defs>
-${box(0, 0, 1100, height, 'url(#sky)', 'none', 22)}
-${box(691, 10, 390, 137, 'url(#grid)', 'none', 22)}
+${box(0, 0, width, height, 'url(#sky)', 'none', 22)}
+${box(width === 600 ? 392 : 691, 10, width === 600 ? 195 : 390, width === 600 ? 100 : 137, 'url(#grid)', 'none', 22)}
 <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', 'Noto Sans CJK ${lang === 'ja' ? 'JP' : 'SC'}', sans-serif">
 ${icon(49, 43, 'sound', teal, 31)}
 ${txt(74, 49, 'ServiceCat', 21, 700, teal)}
-${txt(201, 49, '/   ' + section, 17, 600, muted)}
-${txt(34, 106, title, 36, 700)}
-${vignette(art)}
+${txt(201, 49, '/   ' + section, width === 600 ? 19 : 17, 600, muted)}
+${txt(32, width === 600 ? 95 : 106, title, width === 600 ? 32 : 36, 700)}
+${width === 600 ? group(-40, 8, vignette(art), 0.59) : vignette(art)}
 ${body}
 </g>
 </svg>

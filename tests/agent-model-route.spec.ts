@@ -26,6 +26,8 @@ test('工作台限制模型路数，保存优先窗口，运营只读，管理�
   const save = dialog.getByRole('button', { name: '保存智能体' })
   await toggle.click()
   await expect(dialog).toContainText('相同上下文')
+  await expect(dialog).toContainText('包括受控端到端转交的有效终稿')
+  await expect(dialog).toContainText('实时模型直接回复的轮次不参与')
   await expect(save).toBeDisabled()
   await dialog.getByRole('combobox', { name: '对话模型' }).selectOption(large)
   const option = (name: string) => dialog.getByRole('checkbox', { name: new RegExp(name) })

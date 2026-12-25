@@ -15,6 +15,7 @@ type Media = CallContext & {
   fail: () => void
 }
 export function simMedia({
+  plan,
   d,
   session,
   store,
@@ -81,6 +82,7 @@ export function simMedia({
         speechId: turnId,
         stage,
         engine: d.engine,
+        primary: plan.primary,
         provider: stage === 'realtime' ? d.provider : 'workspace',
       })
     } catch {
@@ -213,6 +215,7 @@ export function simMedia({
   store.listeners.add(watch)
   store.speechListeners.add(refresh)
   const recognize = simDialogue({
+    plan,
     connection: signal,
     voicePhrase: flow && process.env.SERVICECAT_SIM_PHRASES === '1' ? voicePhrase : undefined,
     pcm24,
@@ -241,7 +244,7 @@ export function simMedia({
     },
   })
   const input = simInput({
-    d,
+    plan,
     session,
     signal,
     settings: () => store.state.interruption,
