@@ -450,7 +450,11 @@ export function checkDirectAnswer(
   plan.model = undefined
   plan.reply = unconfirmedAnswer
   plan.waitMs = 0
-  intent.reason = answer.semanticReview ? '语义知识候选存在歧义，需人工核实' : '相关知识均已暂停，需人工核实'
+  intent.reason = answer.evidenceReview
+    ? '知识证据有冲突或未覆盖全部问题，需人工核实'
+    : answer.semanticReview
+      ? '语义知识候选存在歧义，需人工核实'
+      : '相关知识均已暂停，需人工核实'
   plan.steps.push(intent.reason)
 }
 
@@ -705,7 +709,7 @@ function planUnscoped(
       return arrange(state, [{ intent, steps: [intent.reason], calls: [], waitMs: 0 }], open, text)
     }
     if (rule && !informational) lookup = resolveAnswer(search, text)
-    if (rule && (informational || lookup?.hit)) {
+    if (rule && (informational || lookup?.hit || lookup?.evidenceReview)) {
       intents.length = 1
       delete intents[0].disambiguation
       delete intents[0].competing

@@ -78,6 +78,38 @@
   overflow: auto;
   max-width: 100%;
 }
+.tt-sources {
+  font-size: 13px;
+  border-left: 2px solid var(--accent);
+  padding-left: 10px;
+}
+.tt-sources small {
+  color: var(--secondary);
+  margin-left: 8px;
+}
+.tt-sources button {
+  display: block;
+  max-width: 100%;
+  color: var(--accent);
+  text-align: left;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+.tt-sources button:enabled:hover {
+  text-decoration: underline;
+}
+.tt-sources .ke-location {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.tt-sources q {
+  display: block;
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+.tt-sources .kr-rank {
+  margin: 4px 0;
+}
 .tt-route {
   font-size: 12px;
   font-variant-numeric: tabular-nums;

@@ -53,8 +53,19 @@ test('人工实体按完整名称召回，支持一次同义词及反向适用�
   const clock = index.version()
   await admin.call(tenant + 'a', document('老客续期规则'), 200, 'PUT')
   assert.equal(index.version(), clock, '单独发布文档无须重建关系图')
-  const expected = [{ entityId: article, anchor: 'A-13会员续约', relations: ['synonym', 'appliesTo'] }]
+  const expected = [
+    {
+      entityId: article,
+      anchor: 'A-13会员续约',
+      via: '会员续约',
+      reverse: [true, true],
+      relations: ['synonym', 'appliesTo'],
+    },
+  ]
   assert.deepEqual(lookup(), expected)
+  assert.deepEqual(lookup('会员续约'), [
+    { entityId: article, anchor: '会员续约', relations: ['appliesTo'], reverse: [true] },
+  ])
   assert.deepEqual(lookup('我不想问退款，而是Ａ-１３会员续约'), expected)
   for (const q of [
     '年卡续约',
@@ -110,7 +121,7 @@ test('文档邻域只沿明确关系扩展，禁止文档和自动节点作桥�
   const linked: Ontology = await connect(d, 'related', e)
   const results = [
     { entityId: b, seed: a, relations: ['references'] },
-    { entityId: d, seed: a, relations: ['references', 'references'] },
+    { entityId: d, seed: a, via: '权益卡', reverse: [false, false], relations: ['references', 'references'] },
   ]
   assert.deepEqual(index.search('没有命中实体', [a, a]), results)
   assert.deepEqual(index.search('', [c]), [], '文档之间的依赖不可逆向推断')
@@ -220,4 +231,43 @@ test('跨库合并先保留完整的种子数量，只有超出八个时路径�
   assert.deepEqual(lookup(), [9, true])
   shared.index('entry8')
   assert.deepEqual(lookup(), [8, false], '缓存的关系不应保存上次查询的截断标记')
+})
+
+test('两跳路径保留桥接实体及逐边方向，改名、反向和权限变化不会沿用旧路径', async (t) => {
+  const { index, admin, add, connect } = await fixture(t)
+  for (const key of ['a', 'b']) await admin.call(tenant + key, document('资料' + key), 200, 'PUT')
+  const graph: Ontology = await admin.call(base)
+  const a = id(graph, 'document', '资料a'),
+    b = id(graph, 'document', '资料b')
+  const topic = await add('手续说明')
+  await connect(a, 'references', topic)
+  const linked: Ontology = await connect(b, 'references', topic)
+  const expected = {
+    seed: a,
+    entityId: b,
+    via: '手续说明',
+    relations: ['references', 'references'],
+    reverse: [false, true],
+  }
+  assert.deepEqual(index.search('', [a]), [expected])
+  assert.deepEqual(
+    index.search('', [a], (key) => key === a),
+    [],
+  )
+  const revision = linked.nodes.find((n) => n.id === topic)!.revision
+  const updated: Ontology = await admin.call(
+    base + '/nodes/' + topic,
+    { name: '办理手续', type: 'concept', revision },
+    200,
+    'PUT',
+  )
+  assert.deepEqual(index.search('', [a]), [{ ...expected, via: '办理手续' }])
+  const relation = updated.edges.find((e) => e.from === b && e.to === topic)!
+  await admin.call(
+    base + '/edges/' + relation.id,
+    { from: topic, to: b, type: 'references', revision: relation.revision },
+    200,
+    'PUT',
+  )
+  assert.deepEqual(index.search('', [a]), [{ ...expected, via: '办理手续', reverse: [false, false] }])
 })

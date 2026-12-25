@@ -1,13 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { GraphCandidate } from '../knowledge.ts'
 import type { manualEdgeTypes } from '../ontology.ts'
+import { entityResolver, defaultMeaning, hasCodes } from './knowledgeEntities.ts'
 import { knowledgeTopic } from './knowledgeQuery.ts'
 
 const seedLimit = 8
 const edgeBudget = 128
 
 type Relation = (typeof manualEdgeTypes)[number]
-type Arc = { to: string; type: Relation }
+type Arc = { to: string; type: Relation; reverse: boolean }
 const priority: Record<Relation, number> = {
   synonym: 0,
   references: 1,
@@ -32,7 +33,7 @@ function anchorId(names: Map<string, string | null>, query: string) {
 }
 
 function build(
-  nodes: { id: string; name: string; nameKey: string }[],
+  nodes: { id: string; name: string; nameKey: string; identifier?: string | null }[],
   edges: { origin: string; target: string; type: Relation }[],
 ) {
   const manual = new Map<string, string>()
@@ -43,10 +44,10 @@ function build(
     if (nameKey.length >= 2) names.set(nameKey, names.has(nameKey) ? null : id)
   }
   const links = new Map<string, Arc[]>()
-  function link(from: string, to: string, type: Relation) {
+  function link(from: string, to: string, type: Relation, reverse = false) {
     let list = links.get(from)
     if (!list) links.set(from, (list = []))
-    list.push({ to, type })
+    list.push({ to, type, reverse })
   }
   for (const { origin, target, type } of edges) {
     link(origin, target, type)
@@ -57,15 +58,20 @@ function build(
       type === 'synonym' ||
       (manual.has(target) && !manual.has(origin) && (type === 'references' || type === 'appliesTo'))
     )
-      link(target, origin, type)
+      link(target, origin, type, true)
   }
   for (const list of links.values()) {
-    list.sort((a, b) => priority[a.type] - priority[b.type] || a.to.localeCompare(b.to))
+    list.sort(
+      (a, b) =>
+        priority[a.type] - priority[b.type] ||
+        a.to.localeCompare(b.to) ||
+        Number(a.reverse) - Number(b.reverse),
+    )
     // Keep one extra edge as proof of truncation. No lookup can ever
     // traverse the remaining tail, even if it starts at this vertex.
     if (list.length > edgeBudget + 1) list.length = edgeBudget + 1
   }
-  return { names, manual, links }
+  return { names, manual, links, identify: entityResolver(nodes) }
 }
 
 // Only ontology changes invalidate the bounded adjacency index. Changes made
@@ -82,7 +88,7 @@ export function knowledgeGraph(db: DatabaseSync) {
         AFTER ${action} ON ${table}
         BEGIN UPDATE knowledge_graph_clock SET seq=seq+1 WHERE id=1; END;`)
   const clock = db.prepare('SELECT seq FROM knowledge_graph_clock WHERE id=1')
-  const nodes = db.prepare('SELECT id,name,nameKey FROM ontology_nodes')
+  const nodes = db.prepare('SELECT id,name,nameKey,identifier FROM ontology_nodes')
   const edges = db.prepare('SELECT origin,target,type FROM ontology_edges')
   const live = db.prepare('SELECT 1 FROM articles WHERE entityId=? AND live IS NOT NULL')
   const localDocument = (id: string) => !!live.get(id)
@@ -113,20 +119,21 @@ export function knowledgeGraph(db: DatabaseSync) {
     let truncated = false
     // Only a known manual entity can bridge two edges. A document (even a
     // published one), auto-keyword, tag, or rule cannot contribute a third hop.
-    function expand(start: string, via: string, first?: Relation) {
+    function expand(start: string, via: string, first?: Arc) {
       const anchor = manual.get(start)
-      let bridges: Map<string, Relation> | undefined
-      for (const { to, type } of links.get(via) ?? []) {
+      let bridges: Map<string, Arc> | undefined
+      for (const arc of links.get(via) ?? []) {
+        const { to, type, reverse } = arc
         if (!remaining) {
           truncated = true
           return
         }
         remaining--
-        if (to === start || found.has(to) || (first === 'synonym' && type === 'synonym')) continue
+        if (to === start || found.has(to) || (first?.type === 'synonym' && type === 'synonym')) continue
         if (manual.has(to)) {
           if (!first && (!anchor || type === 'synonym')) {
             bridges ??= new Map()
-            if (!bridges.has(to)) bridges.set(to, type)
+            if (!bridges.has(to)) bridges.set(to, arc)
           }
           continue
         }
@@ -138,13 +145,16 @@ export function knowledgeGraph(db: DatabaseSync) {
         found.set(to, {
           entityId: to,
           ...(anchor ? { anchor } : { seed: start }),
-          relations: first ? [first, type] : [type],
+          relations: first ? [first.type, type] : [type],
+          ...(first
+            ? { via: manual.get(via), reverse: [first.reverse, reverse] }
+            : reverse && { reverse: [true] }),
         })
       }
       if (!bridges) return
-      for (const [id, type] of bridges) {
+      for (const [id, edge] of bridges) {
         if (truncated) return
-        expand(start, id, type)
+        expand(start, id, edge)
       }
     }
     const anchor = anchorId(names, query)
@@ -158,5 +168,9 @@ export function knowledgeGraph(db: DatabaseSync) {
     if (truncated || seeds.length > seedLimit) for (const item of found.values()) item.truncated = true
     return [...found.values()]
   }
-  return { version, search }
+  return {
+    version,
+    search,
+    identify: (raw: string) => (hasCodes(raw) ? current().identify(raw) : defaultMeaning(raw)),
+  }
 }

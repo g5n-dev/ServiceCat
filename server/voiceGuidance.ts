@@ -1,3 +1,4 @@
+import { compoundPolicy } from './customerContext.ts'
 import type { Agent, Session, State } from '../shared.ts'
 import { simGreetings, type VoiceGuidance } from '../sim.ts'
 import { speechKey } from '../speech.ts'
@@ -66,6 +67,8 @@ function publication(rows: ReturnType<KnowledgeSearch>, knowledge: KnowledgeCont
   if (
     !hit?.entityId ||
     !hit.liveRevision ||
+    hit.location?.partial ||
+    hit.retrieval?.exactOverflow ||
     hit.retrieval?.vectorConflict ||
     hit.retrieval?.graph?.ambiguous ||
     hit.retrieval?.graph?.truncated ||
@@ -112,10 +115,17 @@ function prepare(
   const rule = search && readableRule(state, agent, 'knowledge.query', policy)
   const paused = { found: false }
   let hits: ReturnType<KnowledgeSearch> | undefined
+  let verified: ReturnType<NonNullable<KnowledgeSearch['resolve']>> | undefined
   const lookup: KnowledgeSearch | undefined =
     search && rule && rule.prefetch !== false
       ? (query, now, check) => {
           if (query !== text) return []
+          if (!hits && search.resolve && !compoundPolicy(text)) {
+            verified = search.resolve(text, (rows, restricted) => {
+              hits = rows
+              paused.found = restricted
+            })
+          }
           hits ??= search(text, now, paused)
           if (check && 'found' in check) check.found = paused.found
           return hits
@@ -154,8 +164,19 @@ function prepare(
   )
     return
   if (type === 'knowledge.query') {
+    if (compoundPolicy(text)) return
     const rows = lookup?.(text)
     if (!rows || paused.found || intent.ruleId !== rule?.id) return
+    if (
+      verified &&
+      (verified.needsReview ||
+        !verified.hit ||
+        verified.hit.scope !== rows[0]?.scope ||
+        verified.hit.passage !== rows[0]?.passage ||
+        verified.hit.liveRevision !== rows[0]?.liveRevision ||
+        verified.hit.entityId !== rows[0]?.entityId)
+    )
+      return
     return publication(rows, knowledge, intent.ruleId)
   }
   if (type !== 'order.query' && type !== 'logistics.query') return

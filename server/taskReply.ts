@@ -1,3 +1,6 @@
+import { isDeepStrictEqual } from 'node:util'
+import { checkEvidence } from './knowledgeEvidence.ts'
+import { references } from './customerContext.ts'
 import type { Message, Session, Task } from '../shared.ts'
 import { interpolate } from './tools.ts'
 import {
@@ -48,19 +51,40 @@ export function deliveryJob(job: Job, { search, promptFilter, externalAnswer }: 
     message?: string
     documentEntityId?: string
     documentRevision?: string
+    references?: ReturnType<typeof references>
     knowledgeNeedsReview?: boolean
     external?: { at?: number }
   }
   if (result?.knowledgeNeedsReview) return job
   if (result?.external && (!search || !externalAnswer?.isCurrent(result.external))) return withhold(job)
-  if (!search) return job
-  const { hit, needsReview } = resolveAnswer(search, String(job.input.text))
+  if (!search) return result?.references ? withhold(job) : job
+  const { hit, needsReview, localOnly, sources } = resolveAnswer(search, String(job.input.text))
   if (
     needsReview ||
+    (!hit && localOnly) ||
     result?.documentEntityId !== hit?.entityId ||
-    result?.documentRevision !== hit?.liveRevision
+    result?.documentRevision !== hit?.liveRevision ||
+    (hit && result?.message !== hit.passage) ||
+    ((sources || result?.references) &&
+      !isDeepStrictEqual(result?.references, sources && references(sources)))
   )
     return withhold(job)
+  // A valid document ID cannot vouch for invented text added by a
+  // flow template. Preserve the verified source when dropping a bad wrapper.
+  if (hit && job.template) {
+    const rendered = toolAnswer(job)
+    if (rendered !== hit.passage) {
+      // Keep independently authored, non-conflicting single-answer copy.
+      // Never let interpolation add claims or drop part of a multi-answer.
+      const invalid =
+        sources ||
+        job.template.includes('{{') ||
+        checkEvidence(rendered, [hit]).claims.some(
+          (c) => c.status === 'conflict' || c.status === 'action' || c.status === 'sensitive',
+        )
+      if (invalid) return { ...job, template: undefined }
+    }
+  }
   // A fixed reply copied from a suspended article could otherwise be
   // attributed to a different, eligible article selected by the lookup.
   const note = !hit && typeof result?.message === 'string' && result.message
@@ -139,27 +163,31 @@ export function citedHistoryText(
       : message.text
   if (!source) return prompt.filterCopies(text)
   if (!turnId) return ''
-  const intent = session.intents.findLast((item) => {
-    if (item.messageId !== turnId) return false
-    const last = lastJob(item.id)
-    return last && knowledgeSource(last)?.scope === source.scope
-  })
-  const job = intent && lastJob(intent.id)
-  if (!job || job.sessionId !== session.id) return ''
-  const { documentEntityId, documentRevision } = job.result as {
-    documentEntityId?: string
-    documentRevision?: string
+  // A mixed turn may have more than one independently executed lookup.
+  // Verify each receipt and remove only the invalid quote, leaving e.g.
+  // a valid parcel status intact. Never mutate the customer's transcript.
+  let traced = false,
+    retained = text
+  for (const intent of session.intents) {
+    if (intent.messageId !== turnId) continue
+    const job = lastJob(intent.id)
+    const citation = job && knowledgeSource(job)
+    if (!job || !citation || job.sessionId !== session.id) continue
+    if (citation.scope === source.scope && citation.title === source.title) traced = true
+    const { documentEntityId, documentRevision } = job.result as {
+      documentEntityId?: string
+      documentRevision?: string
+    }
+    if (
+      documentEntityId &&
+      documentRevision &&
+      prompt.isCurrent(citation.scope, documentEntityId, documentRevision) &&
+      current(job)
+    )
+      continue
+    const quote = toolAnswer(job)
+    if (!quote || !text.includes(quote)) return ''
+    retained = retained.replaceAll(quote, '').trim()
   }
-  if (
-    documentEntityId &&
-    documentRevision &&
-    prompt.isCurrent(source.scope, documentEntityId, documentRevision) &&
-    // An operator can remove a reference or introduce ambiguity without
-    // republishing the cited article.
-    (!job.knowledgeRank?.graph || current(job))
-  )
-    return text
-  // Keep independently verified results, such as the order in a mixed turn.
-  const quoted = toolAnswer(job)
-  return text.includes(quoted) ? prompt.filterCopies(text.replace(quoted, '').trim()) : ''
+  return traced ? prompt.filterCopies(retained) : ''
 }

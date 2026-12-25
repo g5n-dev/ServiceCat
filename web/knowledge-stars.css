@@ -403,3 +403,23 @@
   border-top: 1px solid var(--line);
   border-bottom: 0;
 }
+
+.ks-identifier {
+  display: grid;
+  gap: 8px 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr));
+  min-width: 0;
+}
+.ks-identifier small {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+  color: var(--secondary);
+}
+.ks-identifier input[aria-invalid='true'] {
+  border-color: var(--red);
+}
+.ks-pattern code,
+.ks-identifier code {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}

@@ -1,10 +1,17 @@
 import { timingSafeEqual } from 'node:crypto'
 import { Router, type RequestHandler } from 'express'
 import { z } from 'zod'
-import type { KnowledgeScope, PausedMatch, SearchExplanation } from '../knowledge.ts'
+import type { KnowledgeScope, Match, PausedMatch, SearchExplanation } from '../knowledge.ts'
 import type { openStore } from './store.ts'
 import { check } from './check.ts'
-import { requiresSemanticReview, type PauseCheck } from './knowledgeQuery.ts'
+import { customerContext, compoundPolicy } from './customerContext.ts'
+import {
+  rejectedTopic,
+  knowledgeTopic,
+  requiresSemanticReview,
+  type ResolvedKnowledge,
+  type PauseCheck,
+} from './knowledgeQuery.ts'
 import { knowledgeGraph } from './knowledgeGraph.ts'
 import { externalKnowledge } from './knowledgeExternal.ts'
 import { recallKnowledge } from './knowledgeRecall.ts'
@@ -103,19 +110,91 @@ export function knowledgeService(
         relations.version(),
       ]),
     ).toString('hex')
-  function lookup(text: string, now: number, paused?: PauseCheck, explain = false) {
-    return recallKnowledge(
-      text,
-      now,
-      paused ?? { found: false },
-      local.snapshot(),
-      shared.snapshot(),
-      relations,
-      explain,
-    )
+  // Do not refresh SQLite or recreate a vector index for every sub-question.
+  // Nothing here can await or retain the publication snapshot between turns.
+  function snapshot(now: number) {
+    const tenant = local.snapshot(),
+      platform = shared.snapshot()
+    return (text: string, flags: PauseCheck = { found: false }, explain = false) =>
+      recallKnowledge(text, now, flags, tenant, platform, relations, explain)
   }
   function search(text: string, now = Date.now(), paused?: PauseCheck) {
-    return lookup(text, now, paused).hits
+    const { query } = relations.identify(text)
+    return snapshot(now)(query, paused).hits
+  }
+  function evaluate(text: string, answer?: string, report?: Map<string, PausedMatch>, now = Date.now()) {
+    const all = relations.identify(text)
+    const query = all.query
+    const meaning = rejectedTopic.test(text) ? relations.identify(knowledgeTopic(text)) : all
+    if (all.privateOrder || all.ambiguous) meaning.privateOrder = true
+    const lookup = snapshot(now)
+    const paused = report ?? { found: false }
+    const initial = lookup(query, paused, !!report)
+    const restricted = paused instanceof Map ? paused.size > 0 : paused.found
+    const inspect = (part: string) => {
+      const check = report ? new Map<string, PausedMatch>() : { found: false }
+      const { hits } = lookup(part, check)
+      if (check instanceof Map) {
+        for (const [key, value] of check) report!.set(key, value)
+        return { hits, paused: check.size > 0 }
+      }
+      return { hits, paused: check.found }
+    }
+    const draft = answer && relations.identify(answer)
+    const hidden = draft && (draft.privateOrder || draft.ambiguous)
+    const result = customerContext(
+      query,
+      initial.hits,
+      inspect,
+      hidden ? undefined : answer,
+      restricted,
+      meaning,
+    )
+    if (hidden)
+      result.evidence = {
+        verdict: 'review',
+        supported: 0,
+        total: 1,
+        truncated: false,
+        claims: [{ text: '', status: 'sensitive', evidence: [] }],
+      }
+    return { initial, result, meaning, restricted }
+  }
+  function resolve(text: string, observe?: (hits: Match[], paused: boolean) => void): ResolvedKnowledge {
+    const { initial, result, meaning, restricted } = evaluate(text)
+    observe?.(initial.hits, restricted)
+    const { selected, proposal, evidence, multiple } = result
+    const semanticReview = requiresSemanticReview(initial.hits)
+    if (!multiple && !meaning.ambiguous && (!initial.hits.length || semanticReview))
+      return { semanticReview, needsReview: semanticReview || restricted, localOnly: meaning.privateOrder }
+    // Preserve verbatim single-source FAQs. Composing several passages
+    // additionally requires every claim and every question to pass.
+    const unsafe = multiple
+      ? evidence.verdict !== 'supported'
+      : meaning.ambiguous ||
+        evidence.verdict === 'conflict' ||
+        evidence.truncated ||
+        result.context.truncated ||
+        (!!selected[0]?.location?.headings.length && evidence.verdict !== 'supported') ||
+        evidence.reason === 'scope' ||
+        selected[0]?.location?.partial ||
+        evidence.claims.some(
+          (c) => c.status === 'sensitive' || c.status === 'action' || c.status === 'conflict',
+        )
+    if (unsafe || !selected.length) return { semanticReview: false, needsReview: true, evidenceReview: true }
+    const first = selected[0]
+    if (!multiple) return { hit: first, semanticReview: false, needsReview: false }
+    return {
+      hit: {
+        ...first,
+        location: undefined,
+        passage: proposal,
+        title: [...new Set(selected.map((h) => h.title))].join(' · '),
+      },
+      semanticReview: false,
+      needsReview: false,
+      sources: selected,
+    }
   }
   function audit(action: string, scope: KnowledgeScope, operator: string, count = 1, ids?: string[]) {
     store.emit('knowledge.' + action, '', { scope, operator, count, ids })
@@ -179,8 +258,13 @@ export function knowledgeService(
       res.json(search(query))
       return
     }
+    const answer = z.string().trim().max(2000).optional().parse(req.body.answer)
     let external
-    if (z.boolean().optional().parse(req.body.external)) {
+    const externalAllowed = () => {
+      const id = relations.identify(query)
+      return !id.privateOrder && !id.ambiguous && !compoundPolicy(query)
+    }
+    if (z.boolean().optional().parse(req.body.external) && externalAllowed()) {
       // Never let an old result bypass a concurrent suspension. The local
       // snapshot is evaluated at delivery, not before the network round trip.
       const prior = { found: false }
@@ -198,7 +282,7 @@ export function knowledgeService(
               if (closed || controller.signal.aborted) return false
               const updated = { found: false }
               search(query, Date.now(), updated)
-              return !updated.found
+              return !updated.found && externalAllowed()
             },
           )
         } catch {
@@ -211,14 +295,19 @@ export function knowledgeService(
     }
     const evaluatedAt = Date.now()
     const paused = new Map<string, PausedMatch>()
-    const { hits, matchedAlias, recall } = lookup(query, evaluatedAt, paused, true)
+    const {
+      initial: { hits: primary, matchedAlias, recall },
+      result: { hits, context, evidence },
+    } = evaluate(query, answer, paused, evaluatedAt)
     const dueAt = (item: PausedMatch) => item.freshnessAt + item.reviewAfterDays * 86400000
     res.json({
       hits,
+      ...((context.total || context.entities) && { context }),
+      ...((answer || hits.length || evidence.reason === 'ambiguous') && { evidence }),
       matchedAlias,
       recall,
       ...(!paused.size && external && { external }),
-      ...(requiresSemanticReview(hits) && { semanticReview: true }),
+      ...(requiresSemanticReview(primary) && { semanticReview: true }),
       semanticStatus: { tenant: local.semanticStatus(), platform: shared.semanticStatus() },
       indexVersion: indexVersion(local.indexVersion, shared.indexVersion),
       evaluatedAt,
@@ -341,7 +430,7 @@ export function knowledgeService(
     directory: graph.directory,
     externalAnswer: remote.answer,
     sync,
-    search,
+    search: Object.assign(search, { resolve }),
     promptFilter() {
       const tenant = local.promptFilter()
       const platform = shared.promptFilter()

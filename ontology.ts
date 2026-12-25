@@ -25,12 +25,20 @@ export type EdgeType =
   'belongsTo' | 'hasKeyword' | 'triggeredBy' | 'invokes' | 'hasChild' | (typeof manualEdgeTypes)[number]
 export type OntologySource = 'tenant' | 'platform' | 'rule' | 'shared' | 'manual'
 
+export const identifierPrefix = /^[A-Za-z][A-Za-z0-9_-]{0,15}$/
+export type OntologyIdentifier = {
+  kind: 'order' | 'product'
+  prefix: string
+  digits: number
+}
+
 export type OntologyNode = {
   id: string
   name: string
   type: NodeType
   source: OntologySource
   description?: string
+  identifier?: OntologyIdentifier
   ref?: string
   status?: 'draft' | 'modified' | 'published' | 'enabled' | 'disabled'
   revision?: string

@@ -29,7 +29,8 @@ export function protectGeneration(
         mustWithhold = true
         return []
       }
-      return hit ? [hit.passage, note] : [note]
+      if (hit) mustWithhold = true
+      return hit ? [hit.passage] : [note]
     },
   })
   return {

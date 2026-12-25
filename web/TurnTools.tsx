@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronRight, ShieldCheck, Wrench } from 'lucide-react'
 import type { TurnSafety } from '../agentPolicy'
+import { citedSources, excerpt } from '../ruleCases'
+import type { KnowledgeReference } from '../knowledge'
 import type { Turn } from '../turns'
 import { VoicePath, ModelPath } from './TurnRouting'
 import type { TurnCall } from '../routing'
 import { type PageProps, Json, Status } from './ui'
-import { RecallRankDetails } from './RecallRankDetails'
+import { openKnowledgeHit } from './KnowledgeHit'
+import { GraphPath, PassageLocation, RecallRankDetails } from './RecallRankDetails'
 import { ToolResult } from './ToolResult'
 import { useT } from './i18n'
 import './turn-tools.css'
@@ -135,6 +138,55 @@ export function TurnTools(props: Props) {
   )
 }
 
+// Historical tool results can lack immutable version stamps. Show their
+// origin, but never navigate by title or by a reusable business ID alone.
+function TurnSources({ result }: { result: unknown }) {
+  const tr = useT()
+  const message = (result as { message?: unknown } | undefined)?.message
+  const refs = citedSources(result).filter(
+    (r): r is KnowledgeReference =>
+      r &&
+      (r.scope === 'tenant' || r.scope === 'platform') &&
+      typeof r.id === 'string' &&
+      typeof r.title === 'string',
+  )
+  if (!refs.length) return null
+  return (
+    <section className="tt-sources" aria-label={tr('检索时来源')}>
+      <b>
+        {tr('检索时来源')} · {refs.length}
+      </b>
+      <small>{tr('打开原文时核对线上版本。')}</small>
+      {refs.map((ref, i) => {
+        const versioned =
+          !!ref.id &&
+          [ref.entityId, ref.liveRevision].every((v) => typeof v === 'string' && /^[a-f0-9]{32}$/.test(v))
+        const quote = excerpt(message, ref)
+        return (
+          <div key={i}>
+            <button
+              type="button"
+              disabled={!versioned}
+              title={tr(versioned ? '追溯线上原文' : '版本未知')}
+              onClick={() => openKnowledgeHit(ref)}
+            >
+              #{i + 1} · {tr(ref.scope === 'platform' ? '平台知识' : '租户知识')} · {ref.title}{' '}
+              {versioned ? '↗' : tr('版本未知')}
+            </button>
+            <PassageLocation location={ref} />
+            {quote && <q>{quote}</q>}
+            {ref.graph && Array.isArray(ref.graph.relations) && (
+              <div className="kr-rank">
+                <GraphPath path={ref.graph} hits={refs} />
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
 function ToolCalls({ turn, state, go }: Props) {
   const tr = useT()
   const [expanded, set] = useState('')
@@ -201,6 +253,9 @@ function ToolCalls({ turn, state, go }: Props) {
                   </p>
                 )}
                 {job.knowledgeRank && <RecallRankDetails rank={job.knowledgeRank} />}
+                {job.capabilityId === 'knowledge.query' &&
+                  job.status === 'completed' &&
+                  job.sessionId === turn.session.id && <TurnSources result={job.result} />}
                 <small>{tr('输入参数')}</small>
                 <Json value={job.input} />
                 {(job.resultDeferred === true || job.result !== undefined) && (

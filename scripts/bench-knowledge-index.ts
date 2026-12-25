@@ -15,12 +15,13 @@ const dir = mkdtempSync(join(tmpdir(), 'servicecat-compare-'))
 const size = 3000
 const now = Date.now()
 const writer = library(dir, 'tenant')
+const sources = new Map<string, string>()
 try {
   for (let offset = 0; offset < size; offset += 100) {
     writer.save(
       Array.from({ length: 100 }, (_, j) => {
         const i = ((offset + j) * 67) % size
-        return {
+        const doc = {
           id: 'guide-' + i,
           title: '耳机保修 ' + i,
           keywords: ['维修', i % 3 ? '退换' : '售后流程'],
@@ -35,6 +36,8 @@ try {
           reviewAfterDays: 7,
           pauseWhenDue: i % 5 === 0,
         }
+        sources.set(doc.id, doc.content)
+        return doc
       }),
       true,
     )
@@ -63,7 +66,18 @@ try {
       for (const time of [at - 86400000 * 100, at, at + 86400000 * 100]) {
         const a = new Map(),
           b = new Map()
-        assert.deepEqual(before.search(text, time, a, exact), after.search(text, time, b, exact))
+        const original = before.search(text, time, a, exact)
+        const current = after.search(text, time, b, exact)
+        const comparable = current.map(({ location, ...match }, i) => {
+          assert.ok(location)
+          assert.equal(sources.get(match.id)!.slice(location.start, location.end), match.passage)
+          if (original[i]?.location) assert.deepEqual(location, original[i].location)
+          return match
+        })
+        assert.deepEqual(
+          original.map(({ location: _location, ...match }) => match),
+          comparable,
+        )
         assert.deepEqual(a, b)
         checked++
       }

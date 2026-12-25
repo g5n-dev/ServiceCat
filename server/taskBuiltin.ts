@@ -1,5 +1,6 @@
 import { isWrite } from '../capabilityRules.ts'
 import type { Session, State } from '../shared.ts'
+import { references } from './customerContext.ts'
 import { agentAnswer, resolveAnswer, unconfirmedAnswer } from './knowledgeQuery.ts'
 import { orderAction } from './taskPlan.ts'
 import { ToolError } from './connections.ts'
@@ -30,12 +31,16 @@ export function builtin(
     return { message: session.status === 'human' ? '已转交人工客服。' : '会话已关闭或暂停，未能转接。' }
   }
   if (id === 'knowledge.query') {
-    const { hit, needsReview, semanticReview } = resolveAnswer(search, String(job.input.text))
-    if (needsReview)
+    const { hit, needsReview, semanticReview, evidenceReview, sources, localOnly } = resolveAnswer(
+      search,
+      String(job.input.text),
+    )
+    if (needsReview || (!hit && localOnly))
       return {
         message: unconfirmedAnswer,
         knowledgeNeedsReview: true,
         ...(semanticReview && { semanticReview }),
+        ...(evidenceReview && { evidenceReview }),
       }
     if (hit) {
       if (hit.retrieval) job.knowledgeRank = hit.retrieval
@@ -43,6 +48,7 @@ export function builtin(
         message: hit.passage,
         source: { title: hit.title, scope: hit.scope },
         documentId: hit.id,
+        ...(sources && { references: references(sources) }),
         ...(hit.semantic && { semantic: hit.semantic }),
         ...(hit.entityId && { documentEntityId: hit.entityId }),
         ...(hit.liveRevision && { documentRevision: hit.liveRevision }),
@@ -107,6 +113,6 @@ export function remoteRead(ctx: KnowledgeContext & { state: State }, session: Se
     return
   const text = String(job.input.text)
   if (!text || text.length > 250 || agentAnswer(text, agent.knowledge)) return
-  const { hit, needsReview } = resolveAnswer(ctx.search, text)
-  if (!hit && !needsReview) return ctx.externalAnswer
+  const { hit, needsReview, localOnly } = resolveAnswer(ctx.search, text)
+  if (!hit && !needsReview && !localOnly) return ctx.externalAnswer
 }

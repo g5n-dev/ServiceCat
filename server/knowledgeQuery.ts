@@ -3,7 +3,17 @@ import type { KnowledgeScope, Match, PausedMatch } from '../knowledge.ts'
 // Only the operator's explanation needs individual document metadata.
 // Runtime fallback checks retain one bit, even for a very broad query.
 export type PauseCheck = { found: boolean } | Map<string, PausedMatch>
-export type KnowledgeSearch = (text: string, now?: number, paused?: PauseCheck) => Match[]
+export type ResolvedKnowledge = {
+  hit?: Match
+  semanticReview: boolean
+  needsReview: boolean
+  evidenceReview?: boolean
+  localOnly?: boolean
+  sources?: Match[]
+}
+export type KnowledgeSearch = ((text: string, now?: number, paused?: PauseCheck) => Match[]) & {
+  resolve?: (text: string, observe?: (hits: Match[], paused: boolean) => void) => ResolvedKnowledge
+}
 // Keep provider details and credentials outside the task scheduler.
 export type ExternalResult = {
   message: string
@@ -30,7 +40,8 @@ export type KnowledgePrompt = {
 }
 export const unconfirmedAnswer = '暂时无法确认这项信息，请联系人工客服核实。'
 
-export function resolveAnswer(search: KnowledgeSearch | undefined, text: string) {
+export function resolveAnswer(search: KnowledgeSearch | undefined, text: string): ResolvedKnowledge {
+  if (search?.resolve) return search.resolve(text)
   const check = { found: false }
   const hits = search?.(text, Date.now(), check) ?? []
   const semanticReview = requiresSemanticReview(hits)

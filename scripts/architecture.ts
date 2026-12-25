@@ -123,7 +123,13 @@ const runtimeImports = new Map([
       'server/turnSafety.ts',
     ],
   ],
-  ['server/knowledgeGraph.ts', ['server/knowledgeQuery.ts']],
+  ['server/knowledgeEvidence.ts', ['server/turnSafety.ts']],
+  [
+    'server/customerContext.ts',
+    ['server/knowledgeQuery.ts', 'server/knowledgeEvidence.ts', 'server/knowledgeEntities.ts'],
+  ],
+  ['server/knowledgeEntities.ts', []],
+  ['server/knowledgeGraph.ts', ['server/knowledgeQuery.ts', 'server/knowledgeEntities.ts']],
   ['server/knowledgeRecall.ts', ['server/knowledgeQuery.ts', 'server/knowledgeIndex.ts']],
   ['sessionComparison.ts', ['turns.ts']],
   ['trainingTask.ts', ['turnSignals.ts']],
@@ -238,6 +244,7 @@ const runtimeImports = new Map([
     'server/voiceGuidance.ts',
     [
       'server/voicePolicy.ts',
+      'server/customerContext.ts',
       'sim.ts',
       'speech.ts',
       'server/intent.ts',

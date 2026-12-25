@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { references } from '../server/customerContext.ts'
+import type { Match } from '../knowledge.ts'
 import { countCitations, scanDifferences } from '../knowledgeDifferences.ts'
 import { test } from 'node:test'
 import { indexCases, citedTurns, liveCitation, citationVersion, type CaseScope } from '../ruleCases.ts'
@@ -152,6 +154,90 @@ test('任务必须实际成功、同一会话、版本格式正确，排除伪�
   )
 })
 
+const shipping: Match = {
+  id: 'shipping',
+  entityId: '4'.repeat(32),
+  scope: 'tenant',
+  liveRevision: live,
+  title: '运费',
+  passage: '📦 运费由商家承担。',
+  score: 100,
+  location: { headings: ['配送'], paragraph: 2, start: 140, end: 151, partial: false },
+}
+const warranty: Match = {
+  id: 'faq',
+  entityId: id,
+  scope: 'tenant',
+  liveRevision: live,
+  title: '耳机保修',
+  passage: '保修一年。',
+  score: 95,
+  location: { headings: ['售后'], paragraph: 4, start: 202, end: 207, partial: false },
+}
+function merged(sid: string, ...sources: Match[]) {
+  const item = turn(sid, live)
+  const first = sources[0]
+  item.jobs[0].result = {
+    message: sources.map((s) => s.passage).join('\n'),
+    documentEntityId: first.entityId,
+    documentId: first.id,
+    documentRevision: first.liveRevision,
+    source: { scope: first.scope },
+    references: references(sources),
+  }
+  return item
+}
+
+test('组合答复按文档与发布版本分别回查原句，首篇兼容字段和重复引用不重复计数', () => {
+  const previous = { ...warranty, liveRevision: old, passage: '保修六个月。' }
+  const item = merged('many', shipping, warranty, previous, warranty)
+  const model = graph()
+  const shipDoc = { ...doc, id: shipping.entityId!, ref: shipping.id, name: shipping.title }
+  model.nodes.push(shipDoc)
+  const indexed = indexCases([item], model)
+  const first = citedTurns(indexed, { kind: 'ontology', key: shipDoc.id, citation: liveCitation(shipDoc) })!
+  const second = citedTurns(indexed, scope)!
+  assert.equal(first.size, 1)
+  assert.equal(second.size, 1)
+  assert.deepEqual([...first.get(item)!.get(live)!], [shipping.passage])
+  assert.deepEqual([...second.get(item)!.get(live)!], [warranty.passage])
+  assert.deepEqual([...second.get(item)!.get(old)!], [previous.passage])
+  assert.deepEqual(indexed.buckets.ontology.get(id), [item])
+  assert.deepEqual(indexed.buckets.ontology.get(shipDoc.id), [item])
+})
+
+test('显式来源不可降级到首篇或猜测整段，拒绝伪造来源和越界片段', () => {
+  const lookup = (rows: unknown) => {
+    const item = merged('mixed', warranty, shipping)
+    Object.assign(item.jobs[0].result as object, { references: rows })
+    return citedTurns(indexCases([item], graph()), scope)!.get(item)
+  }
+  const [ref] = references([warranty, shipping])
+  for (const rows of [
+    null,
+    {},
+    [],
+    [null],
+    [{ ...ref, id: 'other' }],
+    [{ ...ref, scope: 'platform' }],
+    [{ ...ref, entityId: old }],
+    [{ ...ref, liveRevision: 'not-a-revision' }],
+  ]) {
+    assert.equal(lookup(rows), undefined)
+  }
+  for (const patch of [
+    { answerStart: -1 },
+    { answerStart: 1.5 },
+    { answerEnd: 500 },
+    { answerEnd: undefined },
+    { answerEnd: 0 },
+    { answerEnd: warranty.passage.length + 2 },
+  ]) {
+    assert.equal(lookup([{ ...ref, ...patch }])?.get(live)?.size, 0)
+  }
+  assert.deepEqual([...lookup([null, { ...ref, scope: 'platform' }, ref])!.get(live)!], [warranty.passage])
+})
+
 test('数值核查按真实引用轮次统计，保留同轮新旧两次命中，排除演练、跨源和无关消息的 Badcase', () => {
   const tenant = [
     {
@@ -183,7 +269,9 @@ test('数值核查按真实引用轮次统计，保留同轮新旧两次命中�
   dry.session.demo = true
   const other = turn('other', live)
   other.jobs[0].result = { ...(other.jobs[0].result as object), source: { scope: 'platform' } }
-  const list = [one, two, dry, other]
+  // Only the second citation belongs to the numeric comparison.
+  const secondary = merged('secondary', shipping, warranty, warranty)
+  const list = [one, two, dry, other, secondary]
   for (const t of list) {
     t.session.messages.push(t.input)
     for (const task of t.jobs) {
@@ -205,7 +293,7 @@ test('数值核查按真实引用轮次统计，保留同轮新旧两次命中�
   const counts = countCitations(result.value, {
     sessions: list.map((t) => t.session),
     tasks: list.flatMap((t) => t.jobs),
-    badCases: ['b', 'dry', 'other'].map((sessionId) => ({
+    badCases: ['b', 'dry', 'other', 'secondary'].map((sessionId) => ({
       sessionId,
       messageId: 'q',
       id: 'case-' + sessionId,
@@ -224,5 +312,5 @@ test('数值核查按真实引用轮次统计，保留同轮新旧两次命中�
       updatedBy: 'admin',
     })),
   })
-  assert.deepEqual([...counts], [[id, { total: 2, current: 1, issues: 1 }]])
+  assert.deepEqual([...counts], [[id, { total: 3, current: 2, issues: 2 }]])
 })
