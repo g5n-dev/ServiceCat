@@ -149,6 +149,7 @@ export function knowledgeService(
       hidden ? undefined : answer,
       restricted,
       meaning,
+      relations.subject,
     )
     if (hidden)
       result.evidence = {
@@ -262,7 +263,7 @@ export function knowledgeService(
     let external
     const externalAllowed = () => {
       const id = relations.identify(query)
-      return !id.privateOrder && !id.ambiguous && !compoundPolicy(query)
+      return !id.privateOrder && !id.ambiguous && !compoundPolicy(query, relations.subject)
     }
     if (z.boolean().optional().parse(req.body.external) && externalAllowed()) {
       // Never let an old result bypass a concurrent suspension. The local

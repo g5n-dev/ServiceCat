@@ -32,6 +32,7 @@ export function entityResolver(nodes: readonly { name: string; identifier?: stri
       privateOrder = false
     const query = raw
       .normalize('NFKC')
+      .replace(/[\p{Cf}\u034f]/gu, '')
       .replace(codePattern, (value: string, index: number, source: string) => {
         if (!/\d/.test(value)) return value
         const code = value.toUpperCase()

@@ -22,19 +22,34 @@ const facets: [string, RegExp][] = [
 const maxTopics = 4
 const maxHits = 8
 const boundary = /[，,。；;！？!?、]|另外|同时|顺便|以及|还有|并且|和|与/
-const tier = /非会员|普通会员|黄金会员|白金会员|钻石会员|会员|非vip|vip/gi
+const tier =
+  /非会员|普通会员|黄金会员|白金会员|钻石会员|会员(?!续签|续约|升级|注册|续费|申请|开通|资格|中心)|非vip|vip/gi
 const time = /多久|几天|多长时间|多少天|时限|几个月|几年|几小时/
 const duration =
   /[\d一二三四五六七八九十两]+\s*(?:个?工作日|个?自然日|日|天|个?月|年|小时|分钟|周)|当天|实时|即时|永久|终身/
-type Topic = { text: string; label: string; pattern: RegExp }
-function questions(query: string) {
+type Topic = { text: string; label: string; pattern: Pick<RegExp, 'test'> }
+type Subject = (clause: string) => string | undefined
+function questions(query: string, subject?: Subject) {
   const parts = query.normalize('NFKC').slice(0, 500).split(boundary)
   const topics: Topic[] = []
+  const compound = parts.some((p, i) => i > 0 && p.trim())
+  let subjectBudget = 16
   for (const part of parts) {
     const text = part.trim()
     if (!text || rejectedTopic.test(text)) continue
     const facet = facets.find(([, re]) => re.test(text))
     if (topics.some((t) => t.text === text)) continue
+    const name = !facet && compound && text.length >= 2 && subjectBudget-- > 0 && subject?.(text)
+    if (name) {
+      const key = name.normalize('NFKC').toLowerCase()
+      topics.push({
+        text,
+        label: name,
+        pattern: { test: (part) => part.normalize('NFKC').toLowerCase().includes(key) },
+      })
+      if (topics.length > maxTopics) break
+      continue
+    }
     if (!facet && !/怎么|何时|如何|谁来|哪里|几时|为什么|多少|多久|哪些|什么|是否|能否|可以.+吗/.test(text))
       continue
     const [label, pattern] = facet ?? ['其他问题', /(?!)/]
@@ -43,15 +58,14 @@ function questions(query: string) {
   }
   return topics.some((t) => t.label !== '其他问题') ? topics : []
 }
-export function compoundPolicy(query: string) {
-  return boundary.test(query) && questions(query).length > 1
+export function compoundPolicy(query: string, subject?: Subject) {
+  return boundary.test(query) && questions(query, subject).length > 1
 }
 function inScope(meaning: Meaning, hit: Match) {
   if (!meaning.products.length && !/会员|vip/i.test(meaning.query)) return true
-  const source = [hit.title, ...(hit.location?.headings ?? []), hit.passage]
-    .join(' ')
-    .normalize('NFKC')
-    .toLowerCase()
+  const source = hit.passage.normalize('NFKC').toLowerCase()
+  // A product in the title cannot make a different product in the
+  // quoted text applicable. A reply must carry its own product qualifier.
   if (!productApplies(meaning.products, source)) return false
   const requested = meaning.query.toLowerCase().match(tier)
   if (!requested) return true
@@ -64,6 +78,17 @@ function addresses(topic: Topic, passage: string) {
   for (const part of passage.split(/[。！？；;\n]/)) {
     if (!topic.pattern.test(part)) continue
     if (time.test(topic.text) && !duration.test(part)) continue
+    if (
+      /原路|退到哪|退回哪|退款方式/.test(topic.text) &&
+      !/原路|账户|账号|银行卡|钱包|余额|支付渠道/.test(part)
+    )
+      continue
+    if (
+      /哪些材料|什么材料/.test(topic.text) &&
+      !/提交|携带|提供|出示|上传|凭证|申请书|证明|资料|无需/.test(part)
+    )
+      continue
+    if (/哪里办理|在哪办/.test(topic.text) && !/办理|网点|柜台|营业厅|门店|线上|线下/.test(part)) continue
     if (
       topic.label === '运费' &&
       /承担|谁付|谁出/.test(topic.text) &&
@@ -99,8 +124,9 @@ export function customerContext(
   answer?: string,
   paused = false,
   meaning = defaultMeaning(knowledgeTopic(query)),
+  subject?: Subject,
 ) {
-  const topics = questions(query)
+  const topics = questions(query, subject)
   const multiple = topics.length > 1
   let truncated = topics.length > maxTopics || (!multiple && !!primary[0]?.retrieval?.exactOverflow)
   const hits: Match[] = []

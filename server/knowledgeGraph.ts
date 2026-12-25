@@ -171,6 +171,19 @@ export function knowledgeGraph(db: DatabaseSync) {
   return {
     version,
     search,
+    // Only an unambiguous, complete manual name can define an additional
+    // question. A name never supplies evidence or authorizes a tool.
+    subject: (text: string) => {
+      const key = text.normalize('NFKC').toLowerCase()
+      const { names, manual } = current()
+      let best: string | undefined
+      for (const [name, id] of names) {
+        if (!id || !key.includes(name)) continue
+        if (best && !name.includes(best) && !best.includes(name)) return
+        if (!best || best.length < name.length) best = name
+      }
+      if (best) return manual.get(names.get(best)!)
+    },
     identify: (raw: string) => (hasCodes(raw) ? current().identify(raw) : defaultMeaning(raw)),
   }
 }

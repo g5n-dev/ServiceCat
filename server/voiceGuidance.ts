@@ -170,6 +170,7 @@ function prepare(
     if (
       verified &&
       (verified.needsReview ||
+        verified.sources ||
         !verified.hit ||
         verified.hit.scope !== rows[0]?.scope ||
         verified.hit.passage !== rows[0]?.passage ||

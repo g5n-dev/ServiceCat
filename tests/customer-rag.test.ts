@@ -172,3 +172,39 @@ test('同轮两次独立查询，复用历史只剔除已撤回的那段，不�
   hits.delete(last)
   assert.equal(read(), '')
 })
+
+test('租户自有业务名称可拆分两问，逐项核验不能把标题、其他业务或退款时限当作依据', async (t) => {
+  const { admin, explain, ask, publish } = await setup(t)
+  await publish('phone', 'SX300 手机保修', 'SX301 手机保修一年。', ['手机保修'])
+  const mismatched = 'SX300 手机保修多久'
+  assert.equal((await explain(mismatched)).evidence?.reason, 'scope')
+  assert.equal((await ask(mismatched)).text, unconfirmedAnswer)
+  await publish('vip', '会员手表保修', '非会员手表保修一年。', ['会员手表保修'])
+  assert.equal((await explain('会员手表保修多久')).evidence?.reason, 'scope')
+  assert.equal((await ask('会员手表保修多久')).text, unconfirmedAnswer)
+  const renew = '会员续签需提交申请书。',
+    replace = '异地补卡请到营业厅办理。'
+  await publish('renew', '会员续签', renew, ['会员续签需要什么材料'])
+  await publish('card', '异地补卡', replace, ['异地补卡在哪里办理'])
+  for (const name of ['会员续签', '异地补卡']) await admin.call(graph + '/nodes', { type: 'process', name })
+  const q = '会员续签需要什么材料？异地补卡在哪里办理？'
+  const result = await explain(q)
+  assert.deepEqual(
+    result.context?.topics.map((x) => [x.label, x.status]),
+    [
+      ['会员续签', 'covered'],
+      ['异地补卡', 'covered'],
+    ],
+  )
+  assert.equal((await ask(q)).text, renew + '\n' + replace)
+  await admin.call(path + 'card/withdraw', {})
+  assert.equal((await ask(q)).text, unconfirmedAnswer)
+  const method = '退款多久到账，退款原路退回吗'
+  assert.equal((await explain(method)).context?.covered, 1)
+  assert.equal((await ask(method)).text, unconfirmedAnswer)
+  assert.ok(
+    (await admin.call('/state')).tasks.every(
+      (task: { capabilityId: string }) => task.capabilityId === 'knowledge.query',
+    ),
+  )
+})
