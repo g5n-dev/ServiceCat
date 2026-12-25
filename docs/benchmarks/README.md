@@ -2,6 +2,10 @@
 
 [简体中文](../../README.md#性能实测) · [English](../../README.en.md) · [日本語](../../README.ja.md) · [原始结果](local.json) · [重新计算汇总](summarize.mjs)
 
+本次[工作台、意图和实时语音复测](../interaction-performance.md)使用 Linux、Node 24 和 Chromium。原始读数见[性能记录](iteration/)、[浏览器交互](interactions.json)和[实时更新](live-ui.json)。从项目根目录执行 `npm run verify:iteration`，每次都会新建结果目录。
+
+## 历史基线
+
 这 18 组性能数据随[首版公开代码](https://github.com/g5n-dev/ServiceCat/commit/8b74b5f7f44b7fabcdbe7055d855351f6509d8dc)发布。加入训练标注后，另用 [`7d25ecb`](https://github.com/g5n-dev/ServiceCat/commit/7d25ecbc1e7258d657b2385cfd257becaede1e39) 的干净副本做了构建、架构、Node 和浏览器测试。[验证记录](verification.json)包含环境、命令、通过和跳过项、构建警告及训练模块覆盖率。性能图表由原始结果复算，本次验证没有重新压测。
 
 2026-12-16 在同一台 Apple M2 Pro 上依次测量 HTTP、语音识别和浏览器交互。机器有 10 核 CPU、32 GiB 内存，运行 macOS 26.3 arm64、Node.js 25.8.0、Chrome 159.0.8154.59、Rust 1.98.0。每个条件独立运行三轮。首页中每列都取三个单轮统计值的中位数。每轮的分位数采用[最近秩](../../scripts/bench-stats.ts)。未混合不同层级的延迟。

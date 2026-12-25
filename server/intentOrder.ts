@@ -2,6 +2,13 @@ import type { Intent, Session, State } from '../shared.ts'
 import type { Plan } from './intentPlan.ts'
 import { keywordScore } from '../intentTerms.ts'
 
+// Withdrawn ASR hypotheses remain in the journal as cancelled without a
+// message. Keep cancelled requests from real turns and older accepted intents
+// that predate message IDs.
+export function committedIntent(intent: Intent) {
+  return intent.status !== 'provisional' && !(intent.status === 'cancelled' && !intent.messageId)
+}
+
 // The session journal is authoritative after a restart. Keep every unanswered
 // request, newest turn first and highest-ranked item first within each turn.
 export function openRequests(session?: Session) {
@@ -13,6 +20,18 @@ export function openRequests(session?: Session) {
     if (i.status === 'missing') rows.push(i)
   }
   return rows.sort((a, b) => (a.messageId === b.messageId ? (a.rank ?? 0) - (b.rank ?? 0) : 0))
+}
+
+// Resolving a competing change closes the other alternatives from that
+// same turn. Replay must close exactly the requests the live turn closed.
+export function superseded(session: Session, previous: Intent, next: Intent) {
+  if (previous.status !== 'missing') return []
+  if (!previous.competing || next.competing) return [previous]
+  const siblings = session.intents.filter(
+    (i) =>
+      i.id !== previous.id && i.competing && i.status === 'missing' && i.messageId === previous.messageId,
+  )
+  return [...siblings, previous]
 }
 
 // A dependency exists only between two explicit matches in this turn. A

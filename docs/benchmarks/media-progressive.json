@@ -1,0 +1,1465 @@
+{
+  "node": "v24.22.3",
+  "runs": 3,
+  "interruptMs": 320,
+  "baseline": "same-server-adaptive-8192-start",
+  "result": [
+    {
+      "setup": {
+        "name": "paced",
+        "bytes": 32768,
+        "rate": 65536,
+        "consumer": 16384,
+        "source": 32768
+      },
+      "summary": {
+        "firstMs": {
+          "before": 48.553,
+          "after": 48.735,
+          "ratio": 0.996
+        },
+        "stopMs": {
+          "before": 8.633,
+          "after": 5.374,
+          "ratio": 1.606
+        },
+        "interruptMs": {
+          "before": 320.178,
+          "after": 319.706,
+          "ratio": 1.001
+        },
+        "peakBytes": {
+          "before": 6144,
+          "after": 3072,
+          "ratio": 2
+        },
+        "queuedAtInterrupt": {
+          "before": 5120,
+          "after": 3072,
+          "ratio": 1.667
+        },
+        "lateBytes": {
+          "before": 1024,
+          "after": 0,
+          "ratio": null
+        },
+        "discardBytes": {
+          "before": 6144,
+          "after": 3072,
+          "ratio": 2
+        },
+        "consumed": {
+          "before": 4096,
+          "after": 4096,
+          "ratio": 1
+        },
+        "window": {
+          "before": 8192,
+          "after": 8192,
+          "ratio": 1
+        }
+      },
+      "baseline": [
+        {
+          "firstMs": 51.572,
+          "stopMs": 12.183,
+          "interruptMs": 320.144,
+          "peakBytes": 6144,
+          "queuedAtInterrupt": 5120,
+          "lateBytes": 1024,
+          "discardBytes": 6144,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 48.553,
+          "stopMs": 8.633,
+          "interruptMs": 320.197,
+          "peakBytes": 6144,
+          "queuedAtInterrupt": 5120,
+          "lateBytes": 1024,
+          "discardBytes": 6144,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 48.5,
+          "stopMs": 8.026,
+          "interruptMs": 320.178,
+          "peakBytes": 6144,
+          "queuedAtInterrupt": 5120,
+          "lateBytes": 1024,
+          "discardBytes": 6144,
+          "consumed": 4096,
+          "window": 8192
+        }
+      ],
+      "candidate": [
+        {
+          "firstMs": 49.225,
+          "stopMs": 7.041,
+          "interruptMs": 319.706,
+          "peakBytes": 3072,
+          "queuedAtInterrupt": 3072,
+          "lateBytes": 0,
+          "discardBytes": 3072,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 48.735,
+          "stopMs": 5.374,
+          "interruptMs": 320.844,
+          "peakBytes": 3072,
+          "queuedAtInterrupt": 3072,
+          "lateBytes": 0,
+          "discardBytes": 3072,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 47.962,
+          "stopMs": 4.162,
+          "interruptMs": 319.636,
+          "peakBytes": 3072,
+          "queuedAtInterrupt": 3072,
+          "lateBytes": 0,
+          "discardBytes": 3072,
+          "consumed": 4096,
+          "window": 8192
+        }
+      ],
+      "feedback": [
+        {
+          "initialBytes": 2048,
+          "targetBytes": 3072,
+          "adjustments": 1,
+          "ackMs": 63
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 3072,
+          "adjustments": 1,
+          "ackMs": 63
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 3072,
+          "adjustments": 1,
+          "ackMs": 58
+        }
+      ],
+      "baselineFeedback": [
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        }
+      ]
+    },
+    {
+      "setup": {
+        "name": "small",
+        "bytes": 32768,
+        "rate": 0,
+        "consumer": 0
+      },
+      "summary": {
+        "firstMs": {
+          "before": 1.524,
+          "after": 1.863,
+          "ratio": 0.818
+        },
+        "stopMs": {
+          "before": 2.293,
+          "after": 2.578,
+          "ratio": 0.889
+        },
+        "interruptMs": {
+          "before": 320.256,
+          "after": 320.38,
+          "ratio": 1
+        },
+        "peakBytes": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "queuedAtInterrupt": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "lateBytes": {
+          "before": 0,
+          "after": 0,
+          "ratio": null
+        },
+        "discardBytes": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "consumed": {
+          "before": 0,
+          "after": 0,
+          "ratio": null
+        },
+        "window": {
+          "before": 8192,
+          "after": 8192,
+          "ratio": 1
+        }
+      },
+      "baseline": [
+        {
+          "firstMs": 1.831,
+          "stopMs": 2.293,
+          "interruptMs": 319.588,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 0,
+          "window": 8192
+        },
+        {
+          "firstMs": 1.524,
+          "stopMs": 2.705,
+          "interruptMs": 321.137,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 0,
+          "window": 8192
+        },
+        {
+          "firstMs": 1.478,
+          "stopMs": 2.133,
+          "interruptMs": 320.256,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 0,
+          "window": 8192
+        }
+      ],
+      "candidate": [
+        {
+          "firstMs": 1.863,
+          "stopMs": 2.624,
+          "interruptMs": 320.467,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 0,
+          "window": 8192
+        },
+        {
+          "firstMs": 1.476,
+          "stopMs": 2.578,
+          "interruptMs": 320.38,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 0,
+          "window": 8192
+        },
+        {
+          "firstMs": 2.09,
+          "stopMs": 2.282,
+          "interruptMs": 319.788,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 0,
+          "window": 8192
+        }
+      ],
+      "feedback": [
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0
+        }
+      ],
+      "baselineFeedback": [
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        }
+      ]
+    },
+    {
+      "setup": {
+        "name": "medium",
+        "bytes": 262144,
+        "rate": 0,
+        "consumer": 0
+      },
+      "summary": {
+        "firstMs": {
+          "before": 1.928,
+          "after": 1.69,
+          "ratio": 1.141
+        },
+        "stopMs": {
+          "before": 3.334,
+          "after": 3.47,
+          "ratio": 0.961
+        },
+        "interruptMs": {
+          "before": 320.763,
+          "after": 320.514,
+          "ratio": 1.001
+        },
+        "peakBytes": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "queuedAtInterrupt": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "lateBytes": {
+          "before": 0,
+          "after": 0,
+          "ratio": null
+        },
+        "discardBytes": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "consumed": {
+          "before": 0,
+          "after": 0,
+          "ratio": null
+        },
+        "window": {
+          "before": 8192,
+          "after": 8192,
+          "ratio": 1
+        }
+      },
+      "baseline": [
+        {
+          "firstMs": 2.185,
+          "stopMs": 4.201,
+          "interruptMs": 321.231,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 0,
+          "window": 8192
+        },
+        {
+          "firstMs": 1.542,
+          "stopMs": 3.02,
+          "interruptMs": 320.37,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 0,
+          "window": 8192
+        },
+        {
+          "firstMs": 1.928,
+          "stopMs": 3.334,
+          "interruptMs": 320.763,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 0,
+          "window": 8192
+        }
+      ],
+      "candidate": [
+        {
+          "firstMs": 1.473,
+          "stopMs": 3.682,
+          "interruptMs": 320.171,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 0,
+          "window": 8192
+        },
+        {
+          "firstMs": 1.69,
+          "stopMs": 3.342,
+          "interruptMs": 320.514,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 0,
+          "window": 8192
+        },
+        {
+          "firstMs": 1.908,
+          "stopMs": 3.47,
+          "interruptMs": 320.912,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 0,
+          "window": 8192
+        }
+      ],
+      "feedback": [
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0
+        }
+      ],
+      "baselineFeedback": [
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        }
+      ]
+    },
+    {
+      "setup": {
+        "name": "large",
+        "bytes": 2097152,
+        "rate": 0,
+        "consumer": 0
+      },
+      "summary": {
+        "firstMs": {
+          "before": 6.952,
+          "after": 2.077,
+          "ratio": 3.347
+        },
+        "stopMs": {
+          "before": 3.383,
+          "after": 3.559,
+          "ratio": 0.951
+        },
+        "interruptMs": {
+          "before": 320.223,
+          "after": 320.397,
+          "ratio": 0.999
+        },
+        "peakBytes": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "queuedAtInterrupt": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "lateBytes": {
+          "before": 0,
+          "after": 0,
+          "ratio": null
+        },
+        "discardBytes": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "consumed": {
+          "before": 0,
+          "after": 0,
+          "ratio": null
+        },
+        "window": {
+          "before": 8192,
+          "after": 8192,
+          "ratio": 1
+        }
+      },
+      "baseline": [
+        {
+          "firstMs": 7.481,
+          "stopMs": 3.383,
+          "interruptMs": 320.223,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 0,
+          "window": 8192
+        },
+        {
+          "firstMs": 6.952,
+          "stopMs": 3.858,
+          "interruptMs": 320.818,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 0,
+          "window": 8192
+        },
+        {
+          "firstMs": 2.281,
+          "stopMs": 3.142,
+          "interruptMs": 320.159,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 0,
+          "window": 8192
+        }
+      ],
+      "candidate": [
+        {
+          "firstMs": 3.319,
+          "stopMs": 4.687,
+          "interruptMs": 320.397,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 0,
+          "window": 8192
+        },
+        {
+          "firstMs": 2.077,
+          "stopMs": 3.3,
+          "interruptMs": 319.644,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 0,
+          "window": 8192
+        },
+        {
+          "firstMs": 1.709,
+          "stopMs": 3.559,
+          "interruptMs": 321.6,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 0,
+          "window": 8192
+        }
+      ],
+      "feedback": [
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0
+        }
+      ],
+      "baselineFeedback": [
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        }
+      ]
+    },
+    {
+      "setup": {
+        "name": "slow-consumer",
+        "bytes": 2097152,
+        "rate": 0,
+        "consumer": 16384
+      },
+      "summary": {
+        "firstMs": {
+          "before": 2.052,
+          "after": 2.129,
+          "ratio": 0.964
+        },
+        "stopMs": {
+          "before": 2.945,
+          "after": 3.003,
+          "ratio": 0.981
+        },
+        "interruptMs": {
+          "before": 320.009,
+          "after": 320.099,
+          "ratio": 1
+        },
+        "peakBytes": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "queuedAtInterrupt": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "lateBytes": {
+          "before": 0,
+          "after": 0,
+          "ratio": null
+        },
+        "discardBytes": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "consumed": {
+          "before": 4096,
+          "after": 4096,
+          "ratio": 1
+        },
+        "window": {
+          "before": 8192,
+          "after": 8192,
+          "ratio": 1
+        }
+      },
+      "baseline": [
+        {
+          "firstMs": 3.18,
+          "stopMs": 2.838,
+          "interruptMs": 320.199,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 2.052,
+          "stopMs": 3.716,
+          "interruptMs": 320.009,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 2.028,
+          "stopMs": 2.945,
+          "interruptMs": 319.983,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 4096,
+          "window": 8192
+        }
+      ],
+      "candidate": [
+        {
+          "firstMs": 2.219,
+          "stopMs": 3.442,
+          "interruptMs": 320.099,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 1.962,
+          "stopMs": 2.783,
+          "interruptMs": 320.25,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 2.129,
+          "stopMs": 3.003,
+          "interruptMs": 319.931,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 4096,
+          "window": 8192
+        }
+      ],
+      "feedback": [
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0,
+          "ackMs": 125
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0,
+          "ackMs": 125
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0,
+          "ackMs": 126
+        }
+      ],
+      "baselineFeedback": [
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        }
+      ]
+    },
+    {
+      "setup": {
+        "name": "slow-link",
+        "bytes": 2097152,
+        "rate": 524288,
+        "consumer": 16384
+      },
+      "summary": {
+        "firstMs": {
+          "before": 7.264,
+          "after": 4.048,
+          "ratio": 1.795
+        },
+        "stopMs": {
+          "before": 3.688,
+          "after": 4.139,
+          "ratio": 0.891
+        },
+        "interruptMs": {
+          "before": 320.523,
+          "after": 320.05,
+          "ratio": 1.001
+        },
+        "peakBytes": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "queuedAtInterrupt": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "lateBytes": {
+          "before": 0,
+          "after": 0,
+          "ratio": null
+        },
+        "discardBytes": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "consumed": {
+          "before": 4096,
+          "after": 4096,
+          "ratio": 1
+        },
+        "window": {
+          "before": 8192,
+          "after": 8192,
+          "ratio": 1
+        }
+      },
+      "baseline": [
+        {
+          "firstMs": 7.264,
+          "stopMs": 5.661,
+          "interruptMs": 320.7,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 7.004,
+          "stopMs": 3.012,
+          "interruptMs": 320.523,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 7.97,
+          "stopMs": 3.688,
+          "interruptMs": 320.392,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 4096,
+          "window": 8192
+        }
+      ],
+      "candidate": [
+        {
+          "firstMs": 3.902,
+          "stopMs": 3.275,
+          "interruptMs": 320.112,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 4.33,
+          "stopMs": 4.139,
+          "interruptMs": 319.98,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 4.048,
+          "stopMs": 5.228,
+          "interruptMs": 320.05,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 4096,
+          "window": 8192
+        }
+      ],
+      "feedback": [
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0,
+          "ackMs": 125
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0,
+          "ackMs": 124
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0,
+          "ackMs": 126
+        }
+      ],
+      "baselineFeedback": [
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        }
+      ]
+    },
+    {
+      "setup": {
+        "name": "sustained",
+        "bytes": 2097152,
+        "rate": 524288,
+        "consumer": 16384,
+        "interruptMs": 1450
+      },
+      "summary": {
+        "firstMs": {
+          "before": 9.204,
+          "after": 7.684,
+          "ratio": 1.198
+        },
+        "stopMs": {
+          "before": 6.406,
+          "after": 10.824,
+          "ratio": 0.592
+        },
+        "interruptMs": {
+          "before": 1449.948,
+          "after": 1450.303,
+          "ratio": 1
+        },
+        "peakBytes": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "queuedAtInterrupt": {
+          "before": 2048,
+          "after": 2048,
+          "ratio": 1
+        },
+        "lateBytes": {
+          "before": 0,
+          "after": 0,
+          "ratio": null
+        },
+        "discardBytes": {
+          "before": 2048,
+          "after": 2048,
+          "ratio": 1
+        },
+        "consumed": {
+          "before": 22528,
+          "after": 22528,
+          "ratio": 1
+        },
+        "window": {
+          "before": 8192,
+          "after": 8192,
+          "ratio": 1
+        }
+      },
+      "baseline": [
+        {
+          "firstMs": 7.182,
+          "stopMs": 6.406,
+          "interruptMs": 1449.948,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 22528,
+          "window": 8192
+        },
+        {
+          "firstMs": 14.503,
+          "stopMs": 9.096,
+          "interruptMs": 1449.42,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 22528,
+          "window": 8192
+        },
+        {
+          "firstMs": 9.204,
+          "stopMs": 5.383,
+          "interruptMs": 1450.869,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 22528,
+          "window": 8192
+        }
+      ],
+      "candidate": [
+        {
+          "firstMs": 5.395,
+          "stopMs": 19.301,
+          "interruptMs": 1451.019,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 22528,
+          "window": 8192
+        },
+        {
+          "firstMs": 10.976,
+          "stopMs": 8.138,
+          "interruptMs": 1450.102,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 22528,
+          "window": 8192
+        },
+        {
+          "firstMs": 7.684,
+          "stopMs": 10.824,
+          "interruptMs": 1450.303,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 22528,
+          "window": 8192
+        }
+      ],
+      "feedback": [
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0,
+          "ackMs": 125
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0,
+          "ackMs": 127
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0,
+          "ackMs": 131
+        }
+      ],
+      "baselineFeedback": [
+        {
+          "initialBytes": 8192,
+          "targetBytes": 2048,
+          "adjustments": 2,
+          "ackMs": 125
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 2048,
+          "adjustments": 2,
+          "ackMs": 123
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 2048,
+          "adjustments": 2,
+          "ackMs": 125
+        }
+      ]
+    },
+    {
+      "setup": {
+        "name": "short-weak-link",
+        "bytes": 32768,
+        "rate": 65536,
+        "consumer": 16384
+      },
+      "summary": {
+        "firstMs": {
+          "before": 67.249,
+          "after": 52.826,
+          "ratio": 1.273
+        },
+        "stopMs": {
+          "before": 10.006,
+          "after": 4.495,
+          "ratio": 2.226
+        },
+        "interruptMs": {
+          "before": 320.093,
+          "after": 320.424,
+          "ratio": 0.999
+        },
+        "peakBytes": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "queuedAtInterrupt": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "lateBytes": {
+          "before": 0,
+          "after": 0,
+          "ratio": null
+        },
+        "discardBytes": {
+          "before": 8192,
+          "after": 2048,
+          "ratio": 4
+        },
+        "consumed": {
+          "before": 4096,
+          "after": 4096,
+          "ratio": 1
+        },
+        "window": {
+          "before": 8192,
+          "after": 8192,
+          "ratio": 1
+        }
+      },
+      "baseline": [
+        {
+          "firstMs": 75.58,
+          "stopMs": 22.175,
+          "interruptMs": 320.086,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 61.489,
+          "stopMs": 10.006,
+          "interruptMs": 320.093,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 67.249,
+          "stopMs": 4.597,
+          "interruptMs": 320.472,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 4096,
+          "window": 8192
+        }
+      ],
+      "candidate": [
+        {
+          "firstMs": 34.962,
+          "stopMs": 4.406,
+          "interruptMs": 320.424,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 52.826,
+          "stopMs": 7.385,
+          "interruptMs": 320.015,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 4096,
+          "window": 8192
+        },
+        {
+          "firstMs": 55.475,
+          "stopMs": 4.495,
+          "interruptMs": 320.786,
+          "peakBytes": 2048,
+          "queuedAtInterrupt": 2048,
+          "lateBytes": 0,
+          "discardBytes": 2048,
+          "consumed": 4096,
+          "window": 8192
+        }
+      ],
+      "feedback": [
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0,
+          "ackMs": 124
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0,
+          "ackMs": 125
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 2048,
+          "adjustments": 0,
+          "ackMs": 125
+        }
+      ],
+      "baselineFeedback": [
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0
+        }
+      ]
+    },
+    {
+      "setup": {
+        "name": "fast-consumer",
+        "bytes": 262144,
+        "rate": 0,
+        "consumer": 262144
+      },
+      "summary": {
+        "firstMs": {
+          "before": 1.923,
+          "after": 1.534,
+          "ratio": 1.254
+        },
+        "stopMs": {
+          "before": 11.161,
+          "after": 3.333,
+          "ratio": 3.348
+        },
+        "interruptMs": {
+          "before": 321.246,
+          "after": 320.237,
+          "ratio": 1.003
+        },
+        "peakBytes": {
+          "before": 8192,
+          "after": 8192,
+          "ratio": 1
+        },
+        "queuedAtInterrupt": {
+          "before": 8192,
+          "after": 8192,
+          "ratio": 1
+        },
+        "lateBytes": {
+          "before": 0,
+          "after": 0,
+          "ratio": null
+        },
+        "discardBytes": {
+          "before": 8192,
+          "after": 8192,
+          "ratio": 1
+        },
+        "consumed": {
+          "before": 73728,
+          "after": 60416,
+          "ratio": 1.22
+        },
+        "window": {
+          "before": 8192,
+          "after": 8192,
+          "ratio": 1
+        }
+      },
+      "baseline": [
+        {
+          "firstMs": 3.19,
+          "stopMs": 11.161,
+          "interruptMs": 324.342,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 73728,
+          "window": 8192
+        },
+        {
+          "firstMs": 1.876,
+          "stopMs": 33.309,
+          "interruptMs": 321.246,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 73728,
+          "window": 8192
+        },
+        {
+          "firstMs": 1.923,
+          "stopMs": 3.35,
+          "interruptMs": 319.553,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 81920,
+          "window": 8192
+        }
+      ],
+      "candidate": [
+        {
+          "firstMs": 1.534,
+          "stopMs": 2.917,
+          "interruptMs": 320.807,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 60416,
+          "window": 8192
+        },
+        {
+          "firstMs": 1.433,
+          "stopMs": 3.333,
+          "interruptMs": 319.897,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 60416,
+          "window": 8192
+        },
+        {
+          "firstMs": 1.778,
+          "stopMs": 37.57,
+          "interruptMs": 320.237,
+          "peakBytes": 8192,
+          "queuedAtInterrupt": 8192,
+          "lateBytes": 0,
+          "discardBytes": 8192,
+          "consumed": 60416,
+          "window": 8192
+        }
+      ],
+      "feedback": [
+        {
+          "initialBytes": 2048,
+          "targetBytes": 8192,
+          "adjustments": 6,
+          "ackMs": 31
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 8192,
+          "adjustments": 6,
+          "ackMs": 30
+        },
+        {
+          "initialBytes": 2048,
+          "targetBytes": 8192,
+          "adjustments": 6,
+          "ackMs": 32
+        }
+      ],
+      "baselineFeedback": [
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0,
+          "ackMs": 32
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0,
+          "ackMs": 14
+        },
+        {
+          "initialBytes": 8192,
+          "targetBytes": 8192,
+          "adjustments": 0,
+          "ackMs": 31
+        }
+      ]
+    }
+  ]
+}

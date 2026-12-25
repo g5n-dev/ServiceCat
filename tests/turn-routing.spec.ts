@@ -1,0 +1,286 @@
+import { expect, test } from '@playwright/test'
+import { newWorkspace } from './commitFixture'
+import type { ModelDecision } from '../conversation'
+import type { VoiceDecision } from '../sim'
+import type { State } from '../shared'
+
+test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', async ({ page }) => {
+  const { prefix } = await newWorkspace(page)
+  const longModel = 'gpt-realtime-' + 'a'.repeat(80)
+  const model: ModelDecision = {
+    preferMs: 24,
+    durationMs: 55,
+    reason: 'timeout',
+    candidates: [
+      { id: 'main', name: 'deepseek-chat', provider: 'deepseek', status: 'cancelled', durationMs: 55 },
+      {
+        id: 'fast',
+        name: 'qwen-flash-' + 'b'.repeat(80),
+        provider: 'dashscope',
+        status: 'selected',
+        durationMs: 45,
+        readyMs: 31,
+      },
+      { id: 'third', name: 'gpt-mini', provider: 'openai', status: 'failed', durationMs: 10 },
+    ],
+  }
+  const choice: VoiceDecision = {
+    mode: 'parallel',
+    engine: 'cascade',
+    provider: 'workspace',
+    reason: 'changed',
+    durationMs: 94,
+    historyMessages: 6,
+    candidates: [
+      {
+        engine: 'cascade',
+        provider: 'workspace',
+        model: 'whisper-fixture',
+        status: 'selected',
+        durationMs: 20,
+      },
+      { engine: 'realtime', provider: 'openai', model: longModel, status: 'discarded', durationMs: 91 },
+    ],
+  }
+  // Enrich the real workspace snapshot without dialing or invoking providers.
+  const snapshot = { choice, model }
+  await page.addInitScript(({ choice, model }) => {
+    const Source = window.EventSource
+    window.EventSource = class extends Source {
+      constructor(url: string | URL, init?: EventSourceInit) {
+        super(url, init)
+        this.addEventListener('snapshot', (e) => {
+          const state: State = JSON.parse(e.data)
+          const time = Date.now()
+          const sessionId = 'route-test'
+          state.sessions.push({
+            id: sessionId,
+            name: '路由验收',
+            channel: 'sim',
+            status: 'ended',
+            agentId: 'mia',
+            createdAt: time,
+            updatedAt: time,
+            intents: [],
+            messages: [
+              {
+                role: 'user',
+                id: 'saved',
+                text: '状态变化',
+                createdAt: time,
+                caseInfo: {
+                  voiceRouting: choice,
+                  modelDecision: model,
+                  simDownlinkMs: 186,
+                  voicePhrase: {
+                    durationMs: 72,
+                    count: 3,
+                    characters: 19,
+                    windows: [
+                      { target: 4, characters: 5, reason: 'target' },
+                      { target: 8, characters: 4, reason: 'drain' },
+                      { target: 16, characters: 10, reason: 'limit' },
+                    ],
+                  },
+                },
+              },
+              { role: 'user', id: 'event', text: '超时回退', createdAt: time - 1 },
+              {
+                role: 'user',
+                id: 'legacy',
+                text: '历史记录',
+                createdAt: time - 2,
+                caseInfo: { modelQueuePeakBytes: 3072, simDownlinkMs: 0 },
+              },
+              {
+                role: 'user',
+                id: 'retained',
+                text: '事件已轮转',
+                createdAt: time - 3,
+                caseInfo: {
+                  voiceRouting: {
+                    ...choice,
+                    reason: 'policy',
+                    historyMessages: 0,
+                    candidates: [
+                      choice.candidates[0],
+                      { engine: 'realtime', provider: 'dashscope', status: 'skipped' },
+                    ],
+                  },
+                },
+              },
+            ],
+          })
+          state.sessions.push({
+            id: 'text-route',
+            name: '文本仲裁',
+            channel: 'chat',
+            status: 'ended',
+            agentId: 'mia',
+            createdAt: time,
+            updatedAt: time,
+            intents: [],
+            messages: [{ role: 'user', id: 'text', text: '文字模型回退', createdAt: time - 4 }],
+          })
+          state.events.push(
+            {
+              id: 'text-event',
+              type: 'message.received',
+              version: 1,
+              sessionId: 'text-route',
+              tenantId: 'fixture',
+              traceId: 'text',
+              time,
+              data: { messageId: 'text' },
+            },
+            {
+              id: 'model-event',
+              type: 'model.arbitrated',
+              version: 1,
+              sessionId: 'text-route',
+              tenantId: 'fixture',
+              traceId: 'text',
+              time,
+              data: {
+                turnId: 'text',
+                preferMs: 0,
+                durationMs: 0,
+                reason: 'fallback',
+                candidates: [
+                  { ...model.candidates[0], status: 'failed', durationMs: 0 },
+                  { ...model.candidates[1], readyMs: 0, durationMs: 0 },
+                ],
+              },
+            },
+          )
+          for (const turnId of ['saved', 'event', 'legacy'])
+            state.events.push({
+              id: 'route-' + turnId,
+              type: 'voice.arbitrated',
+              version: 1,
+              sessionId,
+              tenantId: 'fixture',
+              traceId: turnId,
+              time,
+              data:
+                turnId === 'event'
+                  ? {
+                      turnId,
+                      mode: 'parallel',
+                      engine: 'cascade',
+                      provider: 'workspace',
+                      reason: 'timeout',
+                      routing: {
+                        durationMs: 350,
+                        historyMessages: 0,
+                        candidates: [
+                          choice.candidates[0],
+                          {
+                            ...choice.candidates[1],
+                            provider: 'dashscope',
+                            model: 'qwen-omni-realtime',
+                            status: 'timeout',
+                            durationMs: 350,
+                          },
+                        ],
+                      },
+                    }
+                  : {
+                      turnId,
+                      mode: 'realtime',
+                      engine: 'realtime',
+                      provider: 'openai',
+                      reason: 'configured',
+                    },
+            })
+          Object.defineProperty(e, 'data', { value: JSON.stringify(state) })
+        })
+      }
+    }
+  }, snapshot)
+  await page.goto(prefix + '/studio#quality?tab=metrics')
+  const open = (text: string) => page.locator('.tm-item').filter({ hasText: text }).click()
+  const dialog = page.getByRole('dialog')
+  const route = dialog.getByRole('region', { name: /语音仲裁|Voice routing decision/ })
+  const models = dialog.getByRole('region', { name: /模型仲裁|Model routing decision/ })
+  const windows = route.locator('.tt-windows')
+  const noOverflow = async () => {
+    expect(
+      await dialog
+        .locator('.tt-route, .tt-route li, .tt-windows, .tt-windows dl > div')
+        .evaluateAll(
+          (nodes) => nodes.length > 0 && nodes.every((node) => node.scrollWidth <= node.clientWidth + 1),
+        ),
+    ).toBeTruthy()
+  }
+  await open('状态变化')
+  await expect(route).toContainText('双路并行')
+  await expect(route.locator('.tt-delivery')).toContainText('首段入队72 ms')
+  await expect(route.locator('.tt-delivery')).toContainText('增量入队段数3')
+  await expect(windows).toContainText('目标 / 实际字符数')
+  await expect(windows.locator('dt')).toHaveText(['4 / 5', '8 / 4', '16 / 10'])
+  await expect(windows.locator('dd')).toHaveText(['达到目标', '播放队列已空', '扫描达到上限'])
+  await expect(models).toContainText('仲裁耗时 · 55 ms')
+  await expect(models).toContainText('优先窗口结束，采用最早可用的备选回复')
+  await expect(models).toContainText('主模型优先窗口 24 ms')
+  await expect(models.locator('strong')).toHaveText(model.candidates[1].name)
+  await expect(models.locator('[data-status=cancelled]')).toContainText(
+    /主模型.*deepseek-chat.*已取消.*55 ms/,
+  )
+  await expect(models.locator('[data-status=selected]')).toContainText(
+    /备选模型 1.*qwen-flash.*已采用.*耗时 45 ms.*回复可用 31 ms/s,
+  )
+  await expect(models.locator('[data-status=failed]')).toContainText(/备选模型 2.*gpt-mini.*失败.*10 ms/)
+  await expect(route.locator('.tt-delivery')).toContainText('Tvoice186 ms')
+  await expect(route).toContainText('仲裁耗时 · 94 ms')
+  await expect(route).toContainText('等待期间会话或策略发生变化')
+  await expect(route).toContainText('提供给实时模型的历史消息 · 6')
+  await expect(route.locator('[data-status=selected]')).toContainText(/whisper-fixture.*已采用.*20 ms/)
+  await expect(route.locator('[data-status=discarded]')).toContainText(/openai.*gpt-realtime.*未采用.*91 ms/)
+  await expect(route).not.toContainText('按设备配置')
+  await page.setViewportSize({ width: 320, height: 720 })
+  await noOverflow()
+  await page.keyboard.press('Escape')
+  await open('超时回退')
+  await expect(route).toContainText('仲裁超时')
+  await expect(route.locator('[data-status=timeout]')).toContainText(/dashscope.*qwen-omni.*350 ms/)
+  await expect(route).toContainText('提供给实时模型的历史消息 · 0')
+  await page.keyboard.press('Escape')
+  await open('历史记录')
+  await expect(models).toHaveCount(0)
+  await expect(windows).toHaveCount(0)
+  await expect(route).toContainText('端到端 · openai · 按设备配置')
+  await expect(route.getByRole('listitem')).toHaveCount(0)
+  await expect(route).not.toContainText('历史消息')
+  await expect(route.locator('.tt-delivery')).toContainText('模型音频队列峰值3.0 KiB')
+  await expect(route.locator('.tt-delivery')).toContainText('Tvoice0 ms')
+  await noOverflow()
+  await page.keyboard.press('Escape')
+  await open('事件已轮转')
+  await expect(route.locator('[data-status=skipped]')).toContainText('已跳过')
+  await expect(route.locator('[data-status=skipped] small')).toHaveText('—')
+  await page.keyboard.press('Escape')
+  await open('文字模型回退')
+  await expect(route).toHaveCount(0)
+  await expect(models).toContainText('主模型失败，采用备选回复')
+  await expect(models).toContainText('主模型优先窗口 0 ms')
+  await expect(models.locator('[data-status=selected]')).toContainText('回复可用 0 ms')
+  await expect(dialog.locator('.tm-step').filter({ hasText: '模型仲裁' })).toHaveCount(1)
+  await noOverflow()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '外观与语言' }).click()
+  await page.getByRole('radio', { name: 'English', exact: true }).check()
+  await page.keyboard.press('Escape')
+  await open('状态变化')
+  await expect(route).toContainText('Conversation or policy changed while waiting')
+  await expect(route).toContainText('Prior messages sent to the real-time model · 6')
+  await expect(route.locator('.tt-delivery')).toContainText('First phrase queued72 ms')
+  await expect(route.locator('code').last()).toHaveText(longModel)
+  await expect(windows.locator('dd')).toHaveText(['Target reached', 'Queue empty', 'Scan limit'])
+  await expect(models).toContainText('Window expired. First available alternative selected')
+  await expect(models).toContainText('Primary preference window 24 ms')
+  await expect(models.locator('[data-status=selected]')).toContainText(
+    /Alternative 1.*Selected.*Ready at 31 ms/s,
+  )
+  await noOverflow()
+})

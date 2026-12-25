@@ -98,7 +98,7 @@
 - 人工接待的事务保护在本次复查开始时已存在。本轮针对索引、失败重试、附件、并发和重启补充了验证，并将保护范围扩展到智能接待和任务链。
 - 本机订单使用示例数据，部分供应商由本机测试服务模拟。飞书和企业微信仅使用进程内模拟回执，未向真实群聊发送消息。语音使用合成音频输入 Chrome，经过本机 WebSocket、Rust 和 Whisper。未验证物理麦克风、真实支付、外部生产系统或所有设备组合。
 - SQLite 的事务不能覆盖独立密文文件。当前补偿处理可捕获的写入失败，两个存储操作之间硬断电或恢复操作本身失败仍有风险。新增持久化步骤对峰值吞吐的影响未量化。
-- 8 个前端文件超过 1,000 行，最大的三个是 [Operations.tsx](../web/Operations.tsx)、[EvidenceImport.tsx](../web/EvidenceImport.tsx) 和 [Studio.tsx](../web/Studio.tsx)。继续拆分时优先分离草稿、请求状态和展示组件，并保留跨窗口的回归用例。
+- 8 个前端文件超过 1,000 行，最大的三个是 [Operations.tsx](https://github.com/g5n-dev/ServiceCat/blob/8b74b5f7f44b7fabcdbe7055d855351f6509d8dc/web/Operations.tsx)、[EvidenceImport.tsx](../web/EvidenceImport.tsx) 和 [Studio.tsx](https://github.com/g5n-dev/ServiceCat/blob/8b74b5f7f44b7fabcdbe7055d855351f6509d8dc/web/Studio.tsx)。继续拆分时优先分离草稿、请求状态和展示组件，并保留跨窗口的回归用例。
 
 ## 复测
 

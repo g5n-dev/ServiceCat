@@ -4,6 +4,8 @@ import { Trophy } from 'lucide-react'
 import { useChallengeHub } from './challengeHub'
 import { navigateHash } from './navigation'
 import { postWithDeadline } from './delivery'
+import { streamingText } from './streamingDrafts'
+import { StreamingText } from './streamingTokens'
 import { useT } from './i18n'
 import { PreferenceButton } from './Preferences'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -282,7 +284,7 @@ const filters = [
 ]
 function summary(session: Session, tr: ReturnType<typeof useT>) {
   const m = session.messages.at(-1)
-  return m?.text || (m?.attachments?.length ? tr('[附件]') : tr('暂时没有消息'))
+  return streamingText(m) || (m?.attachments?.length ? tr('[附件]') : tr('暂时没有消息'))
 }
 function SandboxTag() {
   const tr = useT()
@@ -380,10 +382,11 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
   useLayoutEffect(() => {
     if (echoed) positions.delete(s.id)
   }, [s.id, echoed, positions])
-  useLayoutEffect(() => {
+  function follow() {
     const el = area.current
     if (el && !positions.has(s.id)) el.scrollTop = el.scrollHeight
-  }, [s.id, s.messages.length, last?.text, s.status, positions])
+  }
+  useLayoutEffect(follow, [s.id, s.messages.length, last?.text, s.status, positions])
   useEffect(() => {
     // Selecting a conversation must not steal focus mid-search.
     if (human && !document.activeElement?.matches('input[type=search]')) input.current?.focus()
@@ -505,7 +508,15 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
                           : tr('智能客服')}
                     <time>{stamp(m.createdAt)}</time>
                   </p>
-                  {(m.text || m.streaming) && <div className="sc-bubble">{m.text || tr('正在回复…')}</div>}
+                  {(m.text || m.streaming) && (
+                    <div className="sc-bubble">
+                      {m.streaming ? (
+                        <StreamingText message={m} follow={follow} fallback={tr('正在回复…')} />
+                      ) : (
+                        m.text
+                      )}
+                    </div>
+                  )}
                   <MessageAttachments files={m.attachments} />
                   {m.card && <ResultCard card={m.card} />}
                 </div>
@@ -916,7 +927,11 @@ export function Desk({ state, user, logout, online }: Identity) {
                       ) : tickets[s.id]?.text || tickets[s.id]?.files.length ? (
                         <em className="sc-draft-label">{tr('草稿')}</em>
                       ) : null}
-                      {summary(s, tr)}
+                      {s.messages.at(-1)?.streaming ? (
+                        <StreamingText message={s.messages.at(-1)!} fallback={tr('暂时没有消息')} />
+                      ) : (
+                        summary(s, tr)
+                      )}
                     </span>
                     <span>
                       <ChannelIcon channel={s.channel} />

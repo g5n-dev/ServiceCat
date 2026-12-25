@@ -27,11 +27,13 @@ import {
   failureEvent,
   ms,
   nodeState,
+  modelDetails,
   modelStats,
   type ApmNode,
   type ApmTurn,
 } from '../sessionApm'
 import type { Session, State } from '../shared'
+import { discardedModel } from '../modelEvents'
 import { percentile, turnStatus } from '../turns'
 import { tokenCounts, type TokenCounts } from '../usage'
 import { eventLabels } from './eventLabels'
@@ -69,7 +71,10 @@ const rate = (counts: TokenCounts | undefined, duration: number | undefined) =>
       ' tok/s'
     : '—'
 const firstToken = (n: ApmNode) => ms(n.events.find((e) => e.type === 'model.first_token')?.data.durationMs)
-const modelName = (n: ApmNode) => String(n.events.find((e) => e.data.model)?.data.model ?? '—')
+function modelName(n: ApmNode) {
+  const { model, modelId } = modelDetails(n)
+  return model || modelId || '—'
+}
 
 function subtitle(n: ApmNode, state: State, tr: (s: string) => string) {
   const e = n.events[0],
@@ -245,9 +250,8 @@ function NodeDetail({ node, group, go }: { node: ApmNode; group: ApmTurn; go: Pa
   const [title, Icon] = kinds[node.kind]
   const status = nodeState(node)
   const model = node.kind === 'model'
-  const done = node.events.find((e) => e.type === 'model.completed')
+  const { done, provider } = modelDetails(node)
   const tokens = done && tokenCounts(done)
-  const provider = node.events.find((e) => e.data.provider)?.data.provider
   const duration = durationOf(node)
   const failure = node.events.findLast(failureEvent)
   const fact = (key: string, value: string) => (
@@ -269,7 +273,7 @@ function NodeDetail({ node, group, go }: { node: ApmNode; group: ApmTurn; go: Pa
       </div>
       <dl>
         {model && fact('模型', modelName(node))}
-        {model && fact('服务商', String(provider ?? '—'))}
+        {model && fact('服务商', provider || '—')}
         {node.kind === 'intent' && fact('意图', String(last.data.type ?? '—'))}
         {node.kind === 'intent' &&
           typeof last.data.confidence === 'number' &&
@@ -330,7 +334,11 @@ function NodeDetail({ node, group, go }: { node: ApmNode; group: ApmTurn; go: Pa
       <div className="apm-events">
         {node.events.map((e) => (
           <button key={e.id} onClick={() => go('trace', e.id)}>
-            <span className="ellipsis">{tr(eventLabels[e.type] ?? e.type)}</span>
+            <span className="ellipsis">
+              {discardedModel(e)
+                ? tr('候选未选中') + ' · ' + String(e.data.model || e.data.modelId || '—')
+                : tr(eventLabels[e.type] ?? e.type)}
+            </span>
             <time title={format(e.time)}>
               {e.time >= at ? '+' : ''}
               {e.time - at} ms
@@ -373,6 +381,7 @@ export function SessionApm({
   const turns = groups.flatMap((g) => (g.turn ? [g.turn] : []))
   const events = groups.flatMap((g) => g.events)
   const summary = modelStats(events)
+  const receipts = summary.completed + (summary.discarded ?? 0)
   const label = (g: ApmTurn) =>
     g.turn ? tr('轮次') + ' ' + g.turn.ordinal : tr('独立链路') + ' · ' + stamp(g.at, true)
   const calls = useMemo(
@@ -413,8 +422,9 @@ export function SessionApm({
           <p>
             {tr('按轮次查看调用关系、响应耗时与模型用量。仅统计当前保留的事件。')}
             {summary.estimated?.length ? ' ' + tr('≈ 表示本地估算。') : ''}
-            {(summary.total !== null && summary.totals < summary.completed) ||
-            [summary.inputs, summary.outputs].some((n) => n > 0 && n < summary.completed)
+            {summary.discarded ? ' ' + tr('未选中的并行结果仅计入 Token 用量，不计入响应耗时和成功率。') : ''}
+            {(summary.total !== null && summary.totals < receipts) ||
+            [summary.inputs, summary.outputs].some((n) => n > 0 && n < receipts)
               ? ' ' + tr('≥ 表示仅汇总有数据的调用。')
               : ''}
           </p>
@@ -455,14 +465,14 @@ export function SessionApm({
         {metric('首个 Token', timing(summary.first), 'TTFT · P50')}
         {metric(
           '总 Token',
-          formatCount(summary, 'total', summary.totals < summary.completed),
+          formatCount(summary, 'total', summary.totals < receipts),
           tr('输入') +
             ' ' +
-            formatCount(summary, 'input', summary.inputs < summary.completed) +
+            formatCount(summary, 'input', summary.inputs < receipts) +
             ' · ' +
             tr('输出') +
             ' ' +
-            formatCount(summary, 'output', summary.outputs < summary.completed),
+            formatCount(summary, 'output', summary.outputs < receipts),
         )}
       </section>
       <div className="apm-work">
@@ -583,7 +593,7 @@ export function SessionApm({
               </thead>
               <tbody>
                 {calls.slice(0, showAll ? undefined : 12).map(({ node, group }) => {
-                  const done = node.events.find((e) => e.type === 'model.completed'),
+                  const { done } = modelDetails(node),
                     t = done ? tokenCounts(done) : undefined
                   return (
                     <tr key={node.id} className={node.id === selected?.id ? 'chosen' : ''}>

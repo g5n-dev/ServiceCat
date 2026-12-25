@@ -1,6 +1,8 @@
 import { useEffect, useState, useMemo } from 'react'
 import {
   Activity,
+  AudioLines,
+  Layers,
   ArrowUpRight,
   BadgeCheck,
   ClipboardList,
@@ -31,12 +33,13 @@ import {
   type DashboardLayout,
   type DashboardSettings,
 } from '../dashboard'
+import { dashboardTurnMetrics, type DashboardTurnCard } from '../dashboardTurns'
 import { callSummary, recentCalls } from '../systemApm'
 import { estimate } from '../usage'
 import type { Session } from '../shared'
 import { intentRows } from './adminData'
 import { api, ApiError, Modal, toast, type PageProps } from './ui'
-import { useVisitState } from './navigation'
+import { seedVisitState, useVisitState } from './navigation'
 import { useT } from './i18n'
 import './dashboard.css'
 
@@ -54,6 +57,8 @@ const info: Record<MetricId, [string, LucideIcon, string]> = {
   failures: ['执行失败', TriangleAlert, '所选任务中执行失败的数量'],
   latency: ['模型耗时 P95', Timer, '有耗时记录的模型调用第 95 百分位'],
   success: ['模型成功率', Activity, '成功 / 成功与失败的调用数'],
+  tvoice: ['Tvoice P95', AudioLines, '首帧从语音分段结束算起，不含终端播放'],
+  reuse: ['预取复用率', Layers, '有效预取轮次中实际复用的比例'],
   tokens: ['模型 Token 用量', Coins, '成功调用的 Token 合计，估算带 ≈'],
   budget: ['预算使用率', ChartNoAxesCombined, '工作区累计估算费用 / 当前预算'],
   releases: ['待审发布', ShieldCheck, '工作区当前等待审批的上线申请'],
@@ -67,7 +72,12 @@ type Props = Pick<PageProps, 'state' | 'go' | 'user'> & {
   all: boolean
   tokenLabel: (events: PageProps['state']['events']) => string
 }
-function values({ state, matching, go, now, all, tokenLabel }: Props, range: Range) {
+function values(
+  { state, matching, go, now, all, tokenLabel }: Props,
+  range: Range,
+  voice: boolean,
+  reuse: boolean,
+) {
   const cutoff = now - ranges[range]
   const sessions = matching.filter((s) => s.updatedAt >= cutoff)
   const bySession = new Set(sessions.map((s) => s.id))
@@ -94,6 +104,15 @@ function values({ state, matching, go, now, all, tokenLabel }: Props, range: Ran
   const billing = () => go('billing')
   const row = (value: number | string, note: string, open: () => void) => ({ value, note, open })
   const sample = (n: number) => 'n = ' + n
+  const turns = dashboardTurnMetrics({ sessions, tasks: state.tasks, events: state.events }, cutoff, now, {
+    voice,
+    reuse,
+  })
+  const turnRow = ({ value, note, scope }: DashboardTurnCard) =>
+    row(value, note, () => {
+      go('quality', undefined, 'metrics')
+      seedVisitState('turn.dashboard', scope)
+    })
   return {
     active: row(active.length, '未结束', () => go('sessions', active[0]?.id)),
     coverage: row(
@@ -115,6 +134,8 @@ function values({ state, matching, go, now, all, tokenLabel }: Props, range: Ran
       apm,
     ),
     latency: row(duration.n ? duration.p95 + ' ms' : '—', sample(duration.n), apm),
+    tvoice: turnRow(turns.tvoice),
+    reuse: turnRow(turns.reuse),
     tokens: row(successes.length ? tokenLabel(successes) : '—', sample(successes.length), billing),
     budget: row(percent(cost, budget), budget ? '工作区累计估算' : '未设置预算限制', billing),
     releases: row(pending.length, '工作区当前', () => go('policies', pending[0]?.id, 'release')),
@@ -163,11 +184,14 @@ export function Dashboard(props: Props) {
       })
     return () => abort.abort()
   }, [attempt, role])
-  const data = useMemo(
-    () => values(props, draft?.range ?? range),
-    [props.state, props.matching, props.now, props.all, draft?.range, range],
-  )
   const shown = base.metrics.filter((k) => allowed.includes(k))
+  const metrics = draft?.metrics ?? shown
+  const voice = metrics.includes('tvoice')
+  const reuse = metrics.includes('reuse')
+  const data = useMemo(
+    () => values(props, draft?.range ?? range, voice, reuse),
+    [props.state, props.matching, props.now, props.all, draft?.range, range, voice, reuse],
+  )
   function move(index: number, offset: number) {
     if (!draft) return
     const metrics = [...draft.metrics]

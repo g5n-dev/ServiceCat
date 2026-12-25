@@ -30,6 +30,7 @@ test('从原话连续标注，回看来源后恢复编辑，整段会话可评�
   await expect(answer).not.toHaveValue('')
   await click('保存并下一轮')
   await expect(prompt).toHaveValue(questions[1])
+  await expect(answer).toBeFocused()
   await answer.fill('正在查询，请稍候。')
   await desk.locator('.tm-related').filter({ hasText: customer }).click()
   await expect(page.locator('.tm-copy')).toHaveText(questions[1])
@@ -37,6 +38,7 @@ test('从原话连续标注，回看来源后恢复编辑，整段会话可评�
   await expect(answer).toHaveValue('正在查询，请稍候。')
   await answer.press('Control+Enter')
   await expect(prompt).toHaveValue(questions[2])
+  await expect(answer).toBeFocused()
   await desk
     .locator('.ta-modes')
     .getByRole('button', { name: /Trajectory/ })

@@ -1,126 +1,38 @@
-import trajectoryReview from './locales/trajectoryReview'
-import training from './locales/training'
-import trainingFields from './locales/trainingFields'
-import receiptReview from './locales/receiptReview'
-import approvalDag from './locales/approvalDag'
-import deskMonitor from './locales/deskMonitor'
-import dashboard from './locales/dashboard'
-import directory from './locales/directory'
-import workspaceHistory from './locales/workspaceHistory'
-import systemApm from './locales/systemApm'
-import observability from './locales/observability'
-import abResults from './locales/abResults'
-import strategyGuide from './locales/strategyGuide'
-import evidenceOntology from './locales/evidenceOntology'
-import knowledgeDifferences from './locales/knowledgeDifferences'
-import apm from './locales/apm'
-import copilot from './locales/copilot'
-import release from './locales/release'
-import delivery from './locales/delivery'
-import alignment from './locales/alignment'
-import topic from './locales/topic'
-import stars from './locales/stars'
-import replyLabels from './locales/replyLabels'
-import replyChecks from './locales/replyChecks'
-import evidenceRules from './locales/evidenceRules'
-import evidence from './locales/evidence'
-import evidenceImport from './locales/evidenceImport'
-import exploration from './locales/exploration'
-import sandbox from './locales/sandbox'
-import connections from './locales/connections'
-import binding from './locales/binding'
-import connectors from './locales/connectors'
-import quickModel from './locales/quickModel'
-import annotations from './locales/annotations'
-import { playEnglish } from './locales/challenge-play'
-import { compareAssignEnglish } from './locales/compare-assign'
-import challenges from './locales/challenges'
-import sessionPicker from './locales/sessionPicker'
-import sessionCompare from './locales/sessionCompare'
-import automation from './locales/automation'
-import experiments from './locales/experiments'
-import badcases from './locales/badcases'
-import prompts from './locales/prompts'
-import comparison from './locales/comparison'
-import quality from './locales/quality'
-import admin from './locales/admin'
-import discovery from './locales/discovery'
-import studio from './locales/studio'
-import support from './locales/support'
-import { createContext, useContext } from 'react'
-import common from './locales/common'
+import { createContext, useContext, useEffect, useState } from 'react'
 
-// Localize only interface copy. Customer text, prompts, uploaded files and
-// knowledge content are never submitted to a translator or rewritten.
-const english: Record<string, string> = {
-  ...admin,
-  ...studio,
-  ...support,
-  ...common,
-  ...badcases,
-  ...prompts,
-  ...comparison,
-  ...quality,
-  ...automation,
-  ...experiments,
-  ...sessionPicker,
-  ...sessionCompare,
-  ...challenges,
-  ...playEnglish,
-  ...compareAssignEnglish,
-  ...annotations,
-  ...quickModel,
-  ...connectors,
-  ...sandbox,
-  ...exploration,
-  ...receiptReview,
-  ...approvalDag,
-  ...connections,
-  ...binding,
-  ...evidenceImport,
-  ...evidence,
-  ...evidenceRules,
-  ...evidenceOntology,
-  ...replyChecks,
-  ...replyLabels,
-  ...stars,
-  ...topic,
-  ...alignment,
-  ...delivery,
-  ...release,
-  ...copilot,
-  ...apm,
-  ...discovery,
-  ...knowledgeDifferences,
-  ...strategyGuide,
-  ...systemApm,
-  ...workspaceHistory,
-  ...directory,
-  ...deskMonitor,
-  ...dashboard,
-  工作区基线: 'Workspace baseline',
-  策略修订: 'Policy revision',
-  '目标智能体没有标注样本，请补充后重新评测。': 'Add labeled samples for the target agent before retesting.',
-  目标智能体样本: 'Target agent samples',
-  ...observability,
-  ...abResults,
-  ...training,
-  ...trainingFields,
-  ...trajectoryReview,
-}
+type Locale = 'zh-CN' | 'en'
+export const Language = createContext<Locale>('zh-CN')
 const identity = (message: string) => message
-const translate = (message: string) => {
-  if (!message) return message
-  const key = message.trim()
-  if (!Object.hasOwn(english, key)) {
-    const prefix = key.split(' · ', 1)[0]
-    if (prefix !== key && Object.hasOwn(sandbox, prefix))
-      return message.replace(prefix, () => english[prefix])
-    return message
-  }
-  return message.replace(key, () => english[key])
-}
-export const Language = createContext<'zh-CN' | 'en'>('zh-CN')
+export const Translation = createContext(identity)
 export function useT() {
-  return useContext(Language) === 'en' ? translate : identity
+  return useContext(Translation)
+}
+
+// Mount the workspace once, even on slow connections. Publish the locale and
+// translator together so dates, labels and shortcuts agree during a switch.
+export function useLocale(requested: Locale) {
+  const [english, load] = useState<typeof identity>()
+  const [unavailable, fail] = useState(false)
+  useEffect(() => {
+    if (requested !== 'en' || english) return
+    let active = true
+    fail(false)
+    import('./english').then(
+      ({ translate }) => {
+        if (active) load(() => translate)
+      },
+      () => {
+        if (active) fail(true)
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [requested, english])
+  const ready = requested === 'en' && english
+  return {
+    language: ready ? requested : ('zh-CN' as const),
+    translate: ready || identity,
+    unavailable: requested === 'en' && unavailable,
+  }
 }

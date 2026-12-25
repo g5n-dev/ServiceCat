@@ -1,0 +1,152 @@
+.tts-review {
+  /* Keep a single container around the form as validation toggles the adjacent details element. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: clamp(12px, 2cqi, 20px);
+  border-radius: 13px;
+  border: 1px solid var(--edge);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 42%, transparent), transparent 86px);
+}
+.tts-review header strong {
+  gap: 8px;
+}
+.tts-review header strong > svg {
+  color: var(--accent);
+}
+.tts-review header strong small {
+  padding: 2px 7px;
+  background: var(--tint);
+  color: var(--accent);
+  font: 500 11px/1.6 var(--mono);
+  border-radius: 6px;
+}
+.tts-review .danger,
+.tts-review header .icon-btn:hover {
+  color: var(--red);
+}
+.tts-review .tts-hash {
+  font: 12px/1.6 var(--mono);
+  color: var(--secondary);
+}
+.tts-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+}
+.tts-scale {
+  display: grid;
+  gap: 6px;
+  margin-top: -4px;
+}
+.tts-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(5, minmax(40px, 10%));
+  align-items: center;
+  gap: 5px;
+}
+.tts-row > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+.tts-row b {
+  min-width: 3em;
+}
+.tts-row label {
+  position: relative;
+}
+.tts-row input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom;
+  opacity: 0;
+}
+.tts-row span {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  font: 600 13px/1 var(--mono);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--secondary);
+  background: var(--soft);
+  pointer-events: none;
+}
+.tts-row input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.tts-row input:not(:checked):enabled:hover + span {
+  border-color: var(--accent);
+}
+.tts-row input[data-preview] + span {
+  background: var(--active);
+  border-color: var(--accent);
+}
+.tts-row input:checked + span {
+  color: var(--panel);
+  background: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tts-tags {
+  gap: 6px;
+}
+.tts-tags button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 3px 9px;
+  color: var(--secondary);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.tts-tags button[aria-pressed='false'] {
+  padding-inline: 17px;
+}
+.tts-tags button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  background: var(--tint);
+}
+.tts-tags button:hover {
+  border-color: var(--accent);
+}
+@container training (max-width: 540px) {
+  .tts-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tts-row {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .tts-row > div {
+    grid-column: 1 / -1;
+  }
+  .tts-row span {
+    min-height: 40px;
+  }
+}
+@media (pointer: coarse) {
+  .tts-row span,
+  .tts-tags button {
+    min-height: 42px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tts-review {
+    animation: ta-reveal var(--motion-enter) var(--ease-out);
+  }
+  .tts-row input:checked:focus + span,
+  .tts-tags button[aria-pressed='true'] svg {
+    animation: tf-rate var(--motion-enter) var(--ease-spring);
+  }
+}

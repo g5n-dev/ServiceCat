@@ -1,0 +1,35 @@
+.incoming .msg-content > .branch-button {
+  position: relative;
+  margin-inline-start: 18px;
+  min-height: 27px;
+  height: auto;
+  padding: 3px 9px;
+  border-radius: 9px;
+  gap: 5px;
+  background: var(--tint);
+  color: var(--accent);
+  border-color: transparent;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: none;
+}
+.incoming .msg-content > .branch-button::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -12px;
+  bottom: 50%;
+  width: 9px;
+  height: calc(50% + 4px);
+  border-inline-start: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-end-start-radius: 6px;
+  pointer-events: none;
+}
+.incoming .msg-content > .branch-button:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .incoming .msg-content > .branch-button {
+    min-height: 34px;
+  }
+}

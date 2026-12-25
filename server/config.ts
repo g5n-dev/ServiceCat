@@ -1,6 +1,9 @@
+import { check } from './check.ts'
+export { check } from './check.ts'
 import { routeResult, validSequence } from '../routing.ts'
 import { guardDiscovery, retainedDiscoveryAssets } from './intentDiscovery.ts'
 import { additionalBadCases, type BadCase } from '../badcases.ts'
+import { topicVariantLimit, topicVariantError } from '../topic.ts'
 import { checkTopic } from './topic.ts'
 import { gated, rollbackRelease } from './release.ts'
 import { content, updateProfile } from './phrases.ts'
@@ -9,15 +12,18 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { validateWords, type Interruption } from '../speech.ts'
 import { compareInterruptions, restoreInterruption } from '../interruptionReplay.ts'
 import { flowError } from '../flowRules.ts'
-import { Router } from 'express'
+import { maxAlternatives, modelRouteIssue } from '../modelRouteRules.ts'
+import { Router, type Response } from 'express'
 import { z } from 'zod'
 import { version } from './seed.ts'
 import { isDeepStrictEqual } from 'node:util'
-import { isWrite, planPreview, planTurn } from './intent.ts'
+import { needsApproval } from '../capabilityRules.ts'
+import { validateSql, sqlSources } from './sql.ts'
+import { planPreview, planTurn } from './intent.ts'
 import { evaluateSandbox, mockResult, sandboxSchema } from './sandbox.ts'
 import { resolveCapability } from './connections.ts'
 import { saveConnection, deleteConnection, discoveryConnection } from './connectionConfig.ts'
-import { callTool, discoverA2A, discoverMCP, prepare } from './tools.ts'
+import { callTool, discoverA2A, discoverMCP, discoverMCPPage, prepare } from './tools.ts'
 import type { State, Capability } from '../shared.ts'
 import type { openStore } from './store.ts'
 import type { createGateway } from './gateway.ts'
@@ -65,6 +71,31 @@ const avatarUpdate = z.strictObject({
   id,
   avatarChange: z.strictObject({ previous: avatar, value: avatar }),
 })
+const modelRoute = z.strictObject({
+  alternatives: z.array(z.string().min(1).max(128)).max(maxAlternatives),
+  preferMs: z.number(),
+})
+const promptLine = z.string().trim().min(1).max(240)
+const clarification = z.strictObject({
+  minConfidence: z.number().min(0).max(1),
+  mergeReads: z.boolean(),
+  low: promptLine,
+  conflict: promptLine,
+  choice: promptLine,
+  collision: promptLine,
+  slots: promptLine,
+  competing: promptLine,
+})
+const additionalReplies = z.array(z.string().trim().min(1).max(500)).max(topicVariantLimit - 1)
+const topicSettings = z.strictObject({
+  enabled: z.boolean(),
+  roots: z.array(id).max(100),
+  redirectAfter: z.int().min(1).max(10),
+  redirect: z.string().trim().max(500),
+  boundary: z.string().trim().max(500),
+  redirectVariants: additionalReplies.optional(),
+  boundaryVariants: additionalReplies.optional(),
+})
 const schemas = {
   agents: z.object({
     id,
@@ -74,18 +105,14 @@ const schemas = {
     prompt: text,
     knowledge: text,
     modelId: text,
+    modelRoute: modelRoute
+      .nullable()
+      .transform((value) => value ?? undefined)
+      .optional(),
     flowId: text.optional(),
     capabilityIds: z.array(id),
-    topic: z
-      .object({
-        enabled: z.boolean(),
-        roots: z.array(id).max(100),
-        redirectAfter: z.int().min(1).max(10),
-        redirect: z.string().trim().max(500),
-        boundary: z.string().trim().max(500),
-      })
-      .strict()
-      .optional(),
+    clarification: clarification.optional(),
+    topic: topicSettings.optional(),
     avatar: z.string().max(250).optional(),
   }),
   flows: flow,
@@ -96,7 +123,15 @@ const schemas = {
     description: text,
     risk,
     connectionId: id.optional(),
-    kind: z.enum(['builtin', 'http', 'mcp', 'a2a']),
+    kind: z.enum(['builtin', 'http', 'mcp', 'a2a', 'sql']),
+    source: z.string().trim().max(64).optional(),
+    query: z.string().trim().max(4096).optional(),
+    replyPath: z
+      .string()
+      .trim()
+      .max(256)
+      .regex(/^[\w-]+(?:\.[\w-]+)*$/)
+      .optional(),
     a2aVersion: z.enum(['1.0', '0.3']).optional(),
     url: z.string().max(4096).optional(),
     method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).optional(),
@@ -108,6 +143,7 @@ const schemas = {
     idempotent: z.boolean().optional(),
   }),
   rules: z.object({
+    prefetch: z.boolean().optional(),
     id,
     name,
     enabled: z.boolean(),
@@ -128,19 +164,28 @@ const schemas = {
 // Avatars have their own update path. Phrases are managed by the prompt
 // editor. Compare only the fields the ordinary agent form replaces.
 const agentForm = schemas.agents.omit({ avatar: true })
-export function check(valid: unknown, message: string): asserts valid {
-  if (!valid) throw new Error(message)
-}
 function known(state: State, key: 'agents' | 'models' | 'flows' | 'capabilities', id: string) {
   return state[key].some((it) => it.id === id)
 }
 function references(state: State) {
+  const chats = new Set(state.models.filter((model) => model.kind === 'chat').map((model) => model.id))
   for (const a of state.agents) {
+    // Restored versions bypass form parsing. Validate the merged group so
+    // an edit by a legacy client cannot duplicate an existing alternative.
+    if (a.topic && (a.topic.redirectVariants !== undefined || a.topic.boundaryVariants !== undefined)) {
+      const config = topicSettings.parse(a.topic)
+      const issue = topicVariantError(config)
+      if (issue) throw new Error(issue)
+    }
     checkTopic(a.topic, state.rules)
-    check(
-      !a.modelId || state.models.some((m) => m.id === a.modelId && m.kind === 'chat'),
-      '请检查智能体绑定的模型',
-    )
+    if (a.clarification !== undefined) clarification.parse(a.clarification)
+    check(!a.modelId || chats.has(a.modelId), '请检查智能体绑定的模型')
+    if (a.modelRoute !== undefined) {
+      // A restored version doesn't pass through the agent form schema.
+      modelRoute.parse(a.modelRoute)
+      const issue = modelRouteIssue(a, chats)
+      if (issue) throw new Error(issue)
+    }
     check(!a.flowId || known(state, 'flows', a.flowId), '请先解除智能体与流程的绑定')
     check(
       a.capabilityIds.every((c) => known(state, 'capabilities', c)),
@@ -182,6 +227,18 @@ function secretFor(saved: Capability | undefined, url: string, secret?: string) 
   if (saved?.secret) check(saved.url === url, '变更接口地址需要重新输入凭证')
 }
 function external(item: Capability) {
+  if (item.schema?.trim()) JSON.parse(item.schema)
+  if (item.body?.trim()) {
+    const body = JSON.parse(item.body)
+    if (item.kind === 'sql')
+      check(body && typeof body === 'object' && !Array.isArray(body), '请求参数必须为 JSON 对象')
+    if (item.kind === 'a2a')
+      check(typeof body?.text === 'string' && body.text.trim(), 'A2A 消息必须包含非空 text 字段')
+  }
+  if (item.kind === 'sql') {
+    validateSql(item)
+    return ''
+  }
   check(item.url, '请填写服务地址')
   const u = new URL(item.url)
   check(
@@ -195,12 +252,6 @@ function external(item: Capability) {
   if (item.kind === 'http') check(item.method, '请选择请求方法')
   if (item.kind === 'mcp') check(item.tool?.trim(), '请填写工具名')
 
-  if (item.schema?.trim()) JSON.parse(item.schema)
-  if (item.body?.trim()) {
-    const body = JSON.parse(item.body)
-    if (item.kind === 'a2a')
-      check(typeof body?.text === 'string' && body.text.trim(), 'A2A 消息必须包含非空 text 字段')
-  }
   return item.url
 }
 const trial = z
@@ -211,15 +262,42 @@ const trial = z
     sandbox: sandboxSchema.optional(),
   })
   .strict()
+function routedAgents(agents: State['agents']) {
+  return new Map(
+    agents
+      .filter((a) => a.modelRoute)
+      .map(({ id, enabled, modelId, modelRoute }) => [id, { enabled, modelId, modelRoute }] as const),
+  )
+}
 export function configuration(
   store: ReturnType<typeof openStore>,
   gateway: ReturnType<typeof createGateway>,
   search?: (text: string) => import('../knowledge.ts').Match[],
   entryAgent?: () => string | undefined,
 ) {
-  function checkBinding(agents: State['agents']) {
+  function checkAgentBindings(agents: State['agents'], res: Response, routeConfirmed = true) {
+    if (res.locals.user.role !== 'admin') {
+      const settings = (items: State['agents']) =>
+        new Map(items.filter((a) => a.clarification).map((a) => [a.id, a.clarification]))
+      if (!isDeepStrictEqual(settings(agents), settings(state.agents))) {
+        res.status(403).json({ error: '仅管理员可更改消歧话术与识别阈值。' })
+        return false
+      }
+    }
+    // Protect all paths that can add destinations, including restoring a snapshot.
+    if (!isDeepStrictEqual(routedAgents(state.agents), routedAgents(agents))) {
+      if (res.locals.user.role !== 'admin') {
+        res.status(403).json({ error: '仅管理员可以更改多模型路由' })
+        return false
+      }
+      if (!routeConfirmed) {
+        res.status(409).json({ error: '请先核对多模型路由，再更改主模型或启停状态。' })
+        return false
+      }
+    }
     const bound = entryAgent?.()
     check(!bound || agents.some((a) => a.id === bound && a.enabled), '请先关闭对外服务或更换绑定的智能体')
+    return true
   }
   const { state, emit } = store
   function interruptionRegression(next: Interruption) {
@@ -236,6 +314,9 @@ export function configuration(
       emit('config.' + type, '', { operator: actor.getStore(), key })
     })
   }
+  router.get('/sql/sources', (_req, res) => {
+    res.json({ sources: sqlSources(store.sqlDir) })
+  })
   router.post('/connections', (req, res) => {
     const { connections, id } = saveConnection(state, req.body, gateway.encrypt)
     commit('connections.saved', { connections }, id)
@@ -288,10 +369,23 @@ export function configuration(
         if (!isDeepStrictEqual(base, saved))
           return res.status(409).json({ error: '智能体配置已更新，请重新打开后核对修改。' })
       }
+      // Explicit null disables routing. Older clients omit the field on unrelated edits.
+      if ('prompt' in item) {
+        if (req.body.modelRoute === null) delete item.modelRoute
+        else if (!item.modelRoute && current && 'prompt' in current && current.modelRoute)
+          item.modelRoute = current.modelRoute
+      }
       // Older clients can still edit the agent without silently removing
       // configured boundaries. Disabling a topic requires an explicit flag.
       if ('prompt' in item && current && 'prompt' in current) {
+        if (current.clarification && !item.clarification) item.clarification = current.clarification
         if (current.topic && !item.topic) item.topic = current.topic
+        else if (current.topic && item.topic) {
+          // Omission preserves stored choices. Send [] to return to one reply.
+          for (const key of ['boundaryVariants', 'redirectVariants'] as const) {
+            if (!item.topic[key] && current.topic[key]) item.topic[key] = current.topic[key]
+          }
+        }
         // A stale full form cannot undo a separate avatar edit, including a reset.
         // Keep explicit legacy avatar updates available to existing API clients.
         if (
@@ -312,6 +406,9 @@ export function configuration(
           )
           check(!item.connectionId, '内置能力不能绑定连接器')
           item.secret = undefined
+        } else if (item.kind === 'sql') {
+          external(item)
+          item.secret = undefined
         } else if (item.connectionId) {
           check(!item.secret, '请使用连接器设置的地址与凭据')
           external(resolveCapability(state, item))
@@ -329,12 +426,25 @@ export function configuration(
         const issue = flowError(item)
         if (issue) throw new Error(issue)
       }
+      // Older editors omit prefetch. Keep an explicit opt-out until an editor enables it.
+      if (
+        'keywords' in item &&
+        item.prefetch === undefined &&
+        current &&
+        'keywords' in current &&
+        current.prefetch === false
+      )
+        item.prefetch = false
       if ('keywords' in item)
         check(!state.rules.some((r) => r.id !== item.id && r.type === item.type), '意图标识重复')
       const list = [...state[key]]
       if (current) list[list.indexOf(current)] = item
       else list.push(item)
-      if (key === 'agents') checkBinding(list as State['agents'])
+      if (
+        key === 'agents' &&
+        !checkAgentBindings(list as State['agents'], res, req.body.modelRoute !== undefined)
+      )
+        return
       const next = { ...state, [key]: list }
       references(next)
       if ('prompt' in item && current && 'prompt' in current) {
@@ -359,7 +469,7 @@ export function configuration(
       if ('kind' in current) check(current.kind !== 'builtin', '内置能力可停用')
       const list = state[key].filter((i) => i !== current)
       if (key === 'agents') check(list.length, '至少保留一个智能体')
-      if (key === 'agents') checkBinding(list as State['agents'])
+      if (key === 'agents' && !checkAgentBindings(list as State['agents'], res)) return
       references({ ...state, [key]: list })
       const changes: Partial<State> = { [key]: list }
       if (key === 'agents')
@@ -478,9 +588,47 @@ export function configuration(
     }
     return { url, token, connection: undefined }
   }
+  // Store no pages or sessions in the workspace. Resume an authenticated
+  // upstream session only under the original tenant, operator and credentials.
+  const directoryScope = randomUUID()
+  const pagedDiscovery = discovery.extend({
+    paged: z.literal(true),
+    pageToken: z.string().min(1).max(24000).optional(),
+  })
   router.post('/mcp/discover', async (req, res) => {
-    const { url, token, connection } = discoveryAuth('mcp', req.body)
-    res.json({ tools: await discoverMCP(url, token, connection) })
+    if (req.body?.paged !== true) {
+      const { url, token, connection } = discoveryAuth('mcp', req.body)
+      res.json({ tools: await discoverMCP(url, token, connection) })
+      return
+    }
+    const { paged: _, pageToken, ...body } = pagedDiscovery.parse(req.body)
+    const { url, token, connection } = discoveryAuth('mcp', body)
+    const scope = JSON.stringify([
+      'mcp-directory',
+      directoryScope,
+      res.locals.user.id,
+      url,
+      token,
+      connection,
+    ])
+    let resume
+    if (pageToken) {
+      try {
+        const page = JSON.parse(gateway.decrypt(pageToken, scope))
+        if (page.expires <= Date.now()) throw Error()
+        resume = page.next
+      } catch {
+        throw Error('分页已失效，请重新发现工具')
+      }
+    }
+    const { tools, continuation } = await discoverMCPPage(url, token, connection, resume)
+    let nextPageToken
+    if (continuation) {
+      const payload = JSON.stringify({ expires: Date.now() + 180000, next: continuation })
+      check(Buffer.byteLength(payload) <= 16384, 'MCP 分页标识无效')
+      nextPageToken = gateway.encrypt(payload, scope)
+    }
+    res.json({ tools, nextPageToken })
   })
   router.post('/a2a/discover', async (req, res) => {
     const { url, token, connection } = discoveryAuth('a2a', req.body)
@@ -502,31 +650,28 @@ export function configuration(
       res.json({ result, sandbox: true, elapsedMs: Math.round(performance.now() - start) })
       return
     }
-    check(
-      confirm ||
-        (cap.kind === 'http' &&
-          cap.method === 'GET' &&
-          cap.risk === 'low' &&
-          !isWrite(cap.id) &&
-          state.policy.approval !== 'all'),
-      '请先确认本次真实调用',
-    )
+    check(confirm || (!needsApproval(cap) && state.policy.approval !== 'all'), '请先确认本次真实调用')
     const url = external(cap)
-    if (!connection && !draft.clearSecret) secretFor(saved, url, draft.secret)
-    const token = connection
-      ? connection.secret
-        ? gateway.decrypt(connection.secret)
-        : ''
-      : draft.clearSecret
+    if (cap.kind !== 'sql' && !connection && !draft.clearSecret) secretFor(saved, url, draft.secret)
+    const token =
+      cap.kind === 'sql'
         ? ''
-        : draft.secret?.trim() || (saved?.secret ? gateway.decrypt(saved.secret) : '')
+        : connection
+          ? connection.secret
+            ? gateway.decrypt(connection.secret)
+            : ''
+          : draft.clearSecret
+            ? ''
+            : draft.secret?.trim() || (saved?.secret ? gateway.decrypt(saved.secret) : '')
     const controller = new AbortController()
     const abort = () => controller.abort()
     res.on('close', abort)
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(cap.timeoutMs)])
     const start = performance.now()
     try {
-      const result = await callTool(cap, input, randomUUID(), token, signal, connection)
+      const result = await callTool(cap, input, randomUUID(), token, signal, connection, {
+        sqlDir: store.sqlDir,
+      })
       check(result !== undefined, '外部接口没有返回结果')
       res.json({ result, elapsedMs: Math.round(performance.now() - start) })
     } catch (error) {
@@ -641,7 +786,7 @@ export function configuration(
     const blocked = interruptionRegression(interruption)
     if (blocked) return res.status(409).json(blocked)
     const next = { ...state, policy, flows, rules, agents, interruption }
-    checkBinding(agents)
+    if (!checkAgentBindings(agents, res)) return
     references(next)
     // Evaluate both configurations now, on the same ordered set of formal cases.
     // A stale result or an existing failure must not prevent recovery.

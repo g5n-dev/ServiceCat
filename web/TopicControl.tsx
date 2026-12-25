@@ -1,7 +1,19 @@
-import { useId, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { CornerDownRight, Target, X } from 'lucide-react'
 import type { Intent, IntentRule } from '../shared'
-import { defaultTopic, type TopicConfig } from '../topic'
+import {
+  defaultTopic,
+  topicPresets,
+  topicReply,
+  topicVariantError,
+  topicVariantKey,
+  topicVariantLimit,
+  topicVariants,
+  type TopicConfig,
+  type TopicNext,
+  type TopicAction,
+} from '../topic'
+import { TopicReplies, replyPatch } from './TopicReplies'
 import { SearchField, Toggle } from './StudioControls'
 import { useT } from './i18n'
 import './topic.css'
@@ -36,62 +48,34 @@ export function topicError(topic: TopicConfig | undefined, rules: IntentRule[]) 
   }
   const n = topic.redirectAfter
   if (!Number.isInteger(n) || n < 1 || n > 10) return '引导轮次须为 1 至 10 的整数'
-  if (!topic.boundary.trim() || !topic.redirect.trim()) return '请填写主题边界和引导话术'
-  return ''
+  return topicVariantError(topic)
 }
 
 // An empty field in a disabled draft must never prevent turning the limit off.
 export function savedTopic(topic: TopicConfig | undefined): TopicConfig | undefined {
   if (!topic || topic.enabled) return topic
+  const clean = (kind: TopicAction) => {
+    const seen = new Set<string>()
+    const valid = topicVariants(topic, kind)
+      .map((line) => line.trim())
+      .filter((line) => {
+        const key = topicVariantKey(line)
+        if (!line || line.length > 500 || seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      .slice(0, topicVariantLimit)
+    return replyPatch(topic, kind, valid.length ? valid : [defaultTopic[kind]])
+  }
   return {
     ...topic,
     redirectAfter:
       Number.isInteger(topic.redirectAfter) && topic.redirectAfter >= 1 && topic.redirectAfter <= 10
         ? topic.redirectAfter
         : defaultTopic.redirectAfter,
-    boundary: topic.boundary.trim() ? topic.boundary : defaultTopic.boundary,
-    redirect: topic.redirect.trim() ? topic.redirect : defaultTopic.redirect,
+    ...clean('boundary'),
+    ...clean('redirect'),
   }
-}
-
-function ReplyText({ label, text, change }: { label: string; text: string; change: (next: string) => void }) {
-  const tr = useT()
-  const id = useId()
-  const box = useRef<HTMLTextAreaElement>(null)
-  function insert() {
-    const input = box.current!
-    const next =
-      input.value.slice(0, input.selectionStart) + '{topic}' + input.value.slice(input.selectionEnd)
-    const nextPos = input.selectionStart + 7
-    input.focus()
-    if (next.length > 500) return
-    change(next)
-    requestAnimationFrame(() => input.setSelectionRange(nextPos, nextPos))
-  }
-  return (
-    <div className="field">
-      <div className="topic-line">
-        <label htmlFor={id}>{tr(label)}</label>
-        <button
-          className="st-link"
-          type="button"
-          onClick={insert}
-          aria-label={tr(label) + ' · ' + tr('插入 {topic}')}
-        >
-          {tr('插入 {topic}')}
-        </button>
-      </div>
-      <textarea
-        id={id}
-        ref={box}
-        rows={2}
-        maxLength={500}
-        required
-        value={text}
-        onChange={(e) => change(e.target.value)}
-      />
-    </div>
-  )
 }
 
 export function TopicControl({
@@ -105,7 +89,12 @@ export function TopicControl({
 }) {
   const tr = useT()
   const [query, search] = useState('')
+  const [next, setNext] = useState<TopicNext>('general')
   const [example, choose] = useState('')
+  const [cursor, move] = useState({ boundary: 0, redirect: 0 })
+  const variants = { boundary: topicVariants(topic, 'boundary'), redirect: topicVariants(topic, 'redirect') }
+  const current = (kind: TopicAction) => Math.min(cursor[kind], variants[kind].length - 1)
+  const line = (kind: TopicAction) => variants[kind][current(kind)]
   const { byId, parents, counts } = useMemo(() => hierarchy(rules), [rules])
   const { roots, redirectAfter } = topic
   const selected = new Set(roots)
@@ -116,7 +105,14 @@ export function TopicControl({
   const remove = (id: string) => change({ roots: roots.filter((root) => root !== id) })
   const name = (id: string) => byId.get(id)?.name || id
   const active = selected.has(example) ? example : roots[0]
-  const format = (line: string) => line.replaceAll('{topic}', () => name(active))
+  const preview = (kind: TopicAction) => (
+    <div key={kind + current(kind)}>
+      <strong>
+        {tr(kind === 'boundary' ? '边界话术' : '引导话术')} · {current(kind) + 1}/{variants[kind].length}
+      </strong>
+      <p>{topicReply(line(kind), name(active), next) || tr('话术不能为空')}</p>
+    </div>
+  )
   return (
     <div className="topic-control">
       <div className="topic-help">
@@ -224,8 +220,36 @@ export function TopicControl({
             </div>
             <p className="st-muted">{tr('连续偏离达到指定轮次前，发送边界话术。回到主题后重新计数。')}</p>
           </div>
-          <ReplyText label="边界话术" text={topic.boundary} change={(boundary) => change({ boundary })} />
-          <ReplyText label="引导话术" text={topic.redirect} change={(redirect) => change({ redirect })} />
+          <div className="topic-group">
+            <div className="topic-chips" role="group" aria-label={tr('引导模板')}>
+              {topicPresets.map(({ label, boundary, redirect }) => (
+                <button
+                  type="button"
+                  key={label}
+                  aria-pressed={line('boundary') === boundary && line('redirect') === redirect}
+                  onClick={() =>
+                    change({
+                      ...replyPatch(topic, 'boundary', variants.boundary.with(current('boundary'), boundary)),
+                      ...replyPatch(topic, 'redirect', variants.redirect.with(current('redirect'), redirect)),
+                    })
+                  }
+                >
+                  {tr(label)}
+                </button>
+              ))}
+            </div>
+            <p className="st-muted">{tr('选择模板会替换两组当前选中的话术。每组按触发顺序轮换。')}</p>
+          </div>
+          {(['boundary', 'redirect'] as const).map((kind) => (
+            <TopicReplies
+              key={kind}
+              kind={kind}
+              lines={variants[kind]}
+              index={current(kind)}
+              select={(index) => move((old) => ({ ...old, [kind]: index }))}
+              change={(lines) => change(replyPatch(topic, kind, lines))}
+            />
+          ))}
           {active && (
             <div className="topic-preview">
               <div className="topic-line">
@@ -238,16 +262,19 @@ export function TopicControl({
                   ))}
                 </select>
               </div>
-              {redirectAfter > 1 && (
-                <div>
-                  <strong>{tr('首次偏离')}</strong>
-                  <p>{format(topic.boundary)}</p>
-                </div>
-              )}
-              <div>
-                <strong>{tr('达到引导轮次')}</strong>
-                <p>{format(topic.redirect)}</p>
-              </div>
+              <label className="topic-line">
+                <span>{tr('模拟待补信息')}</span>
+                <select value={next} onChange={(e) => setNext(e.target.value as TopicNext)}>
+                  <option value="general">{tr('暂无待补信息')}</option>
+                  <option value="orderId">{tr('待补订单号')}</option>
+                  <option value="address">{tr('待补收货地址')}</option>
+                  <option value="choice">{tr('待选择业务')}</option>
+                </select>
+              </label>
+              <p className="st-muted">{tr('{next} 会追问待补信息，不会复述订单号或地址。')}</p>
+              {redirectAfter === 1 && <small>{tr('第 1 轮起直接引导，边界话术不会发送。')}</small>}
+              {preview('boundary')}
+              {preview('redirect')}
             </div>
           )}
         </>
@@ -298,6 +325,15 @@ export function TopicDiagnosis({
         {tr(actions[topic.action])}
         {topic.drift > 0 && <> · {tr('连续偏离 {count} 轮').replace('{count}', String(topic.drift))}</>}
       </div>
+      {topic.variant && (
+        <div>
+          {tr(topic.action === 'boundary' ? '边界话术' : '引导话术')} · {topic.variant.index}/
+          {topic.variant.total}
+        </div>
+      )}
+      {topic.next && topic.next !== 'general' && (
+        <div>{tr({ orderId: '待补订单号', address: '待补收货地址', choice: '待选择业务' }[topic.next])}</div>
+      )}
       {!!excluded.length && (
         <div className="muted">
           {tr('未办理的意图')} · {excluded.join(' / ')}

@@ -1,14 +1,16 @@
+import { downlink } from '../turnSignals.ts'
+import { discardedModel } from '../modelEvents.ts'
 import type { Turn } from '../turns'
 import type { Intent, State } from '../shared'
-import { navigateHash } from './navigation'
-export const unreviewed = (t: Turn) => !t.issue && !t.review
+import { navigateHash } from './navigation.ts'
+export const unreviewed = (t: Turn) => !t.input.inherited && !t.issue && !t.review
 export const duration = (n?: number) => (n === undefined ? '—' : n + ' ms')
 export const messageText = (m: Turn['input']) => m.text || m.attachments?.map((a) => a.name).join('、') || '—'
 export const phases = ['识别', '意图', '策略', '工具', '模型', '回复', '合成']
 export const stage = (type: string): number =>
   type.startsWith('asr.') || type.startsWith('audio.')
     ? 0
-    : type.startsWith('intent.')
+    : type.startsWith('intent.') || type.startsWith('planning.')
       ? 1
       : type.startsWith('policy.')
         ? 2
@@ -16,7 +18,7 @@ export const stage = (type: string): number =>
           ? 3
           : type.startsWith('model.')
             ? 4
-            : type.startsWith('tts.')
+            : type.startsWith('tts.') || type.startsWith('sim.')
               ? 6
               : 5
 
@@ -40,15 +42,35 @@ export function jump(target: Turn) {
 export function turnTimings(t: Turn) {
   const asr = t.events.find((e) => e.type === 'asr.completed')
   const total = (type: string, field: string) => {
-    const events = t.events.filter((e) => e.type === type && typeof e.data[field] === 'number')
+    const events = t.events.filter(
+      (e) => e.type === type && !discardedModel(e) && typeof e.data[field] === 'number',
+    )
     return events.length ? events.reduce((n, e) => n + Number(e.data[field]), 0) : undefined
   }
   return [
     ['回复耗时', t.latency],
+    ['Tvoice', downlink(t)],
+    ['规划耗时', t.input.caseInfo?.dispatch?.planMs],
     ['识别耗时', asr?.data.latencyMs],
     ['识别排队', asr?.data.queueMs],
     ['模型首片', t.firstToken],
     ['模型耗时', total('model.completed', 'durationMs')],
     ['合成耗时', total('tts.completed', 'latencyMs')],
+    [
+      '下行窗口等待',
+      t.events.some(
+        (e) =>
+          typeof e.data.waitMs === 'number' && (e.type === 'sim.delivery' || e.type === 'sim.interrupted'),
+      )
+        ? (total('sim.delivery', 'waitMs') ?? 0) + (total('sim.interrupted', 'waitMs') ?? 0)
+        : undefined,
+    ],
+    [
+      '终端停播',
+      t.events.find(
+        (e) =>
+          (e.type === 'sim.interrupted' || e.type === 'sim.local_stop') && typeof e.data.stopMs === 'number',
+      )?.data.stopMs,
+    ],
   ] as const
 }

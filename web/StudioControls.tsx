@@ -1,11 +1,26 @@
 import { useT } from './i18n'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { visit } from './navigation'
+import { navigateHash, visit } from './navigation'
 import { CircleAlert, FlaskConical, Play, AudioLines, Square, Search, Trash2 } from 'lucide-react'
 import type { Flow, Intent, State } from '../shared.ts'
 import { api, toast, type PageProps } from './ui'
 
 export type StudioProps = PageProps & { id?: string }
+export function dismissStudioDetail(props: Pick<StudioProps, 'page' | 'id' | 'sub'>) {
+  if (!props.id) return
+  const list = props.page + (props.sub ? '?tab=' + encodeURIComponent(props.sub) : '')
+  const previous = visit()?.previous
+  // Reuse an existing list visit where possible, preserving its searches and scroll.
+  if (
+    (props.page === 'intents' && previous?.startsWith('#quality/') && previous.endsWith('?tab=metrics')) ||
+    (props.page === 'intents' && previous === '#insights?tab=discovery') ||
+    previous === '#' + list ||
+    (!props.sub && previous?.startsWith('#' + props.page + '?tab='))
+  )
+    history.back()
+  else navigateHash(list, true)
+}
+
 export const uid = (prefix: string) => prefix + '_' + crypto.randomUUID().slice(0, 12)
 export const riskLabels = { low: '低风险', medium: '中风险', high: '高风险' }
 export function Risk({ value }: { value: keyof typeof riskLabels }) {
@@ -15,10 +30,12 @@ export function Risk({ value }: { value: keyof typeof riskLabels }) {
 
 export function Toggle({
   checked,
+  disabled,
   onChange,
   children,
 }: {
   checked: boolean
+  disabled?: boolean
   onChange: (v: boolean) => void
   children: ReactNode
 }) {
@@ -28,6 +45,7 @@ export function Toggle({
       className="st-toggle"
       role="switch"
       aria-checked={checked}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
     >
       <i />

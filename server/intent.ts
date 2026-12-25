@@ -1,7 +1,10 @@
-import { isWrite } from '../capabilityRules.ts'
-import { arrange, openRequests } from './intentOrder.ts'
+import { inScope, openingRead, tighten } from './brief.ts'
+import { isWrite, needsApproval } from '../capabilityRules.ts'
+import { alternatives, ambiguousAddress, clarify, distinguish } from './intentAmbiguity.ts'
+import { missingSlot } from './intentSlots.ts'
+import { arrange, committedIntent, openRequests } from './intentOrder.ts'
 import { englishDenial, keywordScore, matchesTerm } from '../intentTerms.ts'
-import { scopedTurn } from './topic.ts'
+import { scopedTurn, switchesTopic } from './topic.ts'
 import { randomUUID } from 'node:crypto'
 import { resolveCapability, ToolError } from './connections.ts'
 import {
@@ -60,7 +63,7 @@ export function refusedIntents(text: string, session: Session) {
   // A bare "no" can decline a current clarification, not an approval from
   // a different turn. Ignore an ASR draft when identifying that question.
   if (/^no(?:[, ]+thank(?:s| you))?[.!?]?$/i.test(text.trim())) {
-    const current = session.intents.findLast((i) => i.status !== 'provisional')
+    const current = session.intents.findLast(committedIntent)
     if (
       current?.status === 'missing' &&
       !current.entities.orderId &&
@@ -124,6 +127,15 @@ export function orderNumbers(text: string): string[] {
     const id = (m[1] || m[2]).toUpperCase()
     if (/\d/.test(id)) result.add(id)
   }
+  // In “订单 12345 或 67890” the second number has no repeated prefix.
+  // Carry the marker only over an explicit list, never over an address.
+  if (result.size) {
+    for (const item of normalized.matchAll(
+      /([a-z0-9_-]{3,37})\s*(?:还是|或者|或是|或|和|、|\bor\b)\s*(\d{3,24})(?![a-z0-9_号栋室])/gi,
+    )) {
+      if (result.has(item[1].toUpperCase())) result.add(item[2])
+    }
+  }
   // A direct answer to a clarification can consist of the number alone.
   if (/^\s*\d{3,24}\s*[。.！!]?\s*$/.test(normalized)) result.add(normalized.match(/\d+/)![0])
   return [...result]
@@ -140,7 +152,10 @@ export function isConditionalCancel(text: string) {
   return /未发货|没(?:有)?(?:寄出|发货|发出)|还(?:未|没)发|没出库|not shipped|unshipped/i.test(text)
 }
 
-export function effectivePolicy(state: State, agentId: string): Policy {
+export function effectivePolicy(state: State, agentId: string, brief?: Session['brief']): Policy {
+  return tighten(agentPolicy(state, agentId), brief)
+}
+function agentPolicy(state: State, agentId: string): Policy {
   const policy = state.policy
   if (!policy.agentId || policy.agentId === agentId) return policy
   return {
@@ -171,8 +186,8 @@ function hypotheses(state: State, raw: string, previous?: Intent) {
   const yesterday = /昨天|昨日|yesterday/i.test(text)
   const prior = previous && !['cancelled', 'provisional'].includes(previous.status) ? previous : undefined
   const isAddressReply =
-    prior?.type === 'order.address' &&
-    prior.status === 'missing' &&
+    prior?.status === 'missing' &&
+    (prior.type === 'order.address' || prior.missingSlot === 'address') &&
     !orders.length &&
     text.length >= 4 &&
     /省|区|市|路|街|道|县|巷|栋|号楼/.test(text)
@@ -185,19 +200,21 @@ function hypotheses(state: State, raw: string, previous?: Intent) {
     !correcting &&
     !orders.length &&
     prior?.entities.orderId &&
+    !prior.briefOrder &&
     !/另外|其他|另.*单|今天|前天|上周|换一/.test(text)
   ) {
     entities.orderId = prior.entities.orderId
   }
   if (address) entities.address = address
   if (isConditionalCancel(text)) entities.shipping_status = 'not_shipped'
-  const matches = state.rules
+  const hits = state.rules
     .filter((rule) => rule.enabled)
     .flatMap((rule) => {
       const score = keywordScore(lower, rule.keywords)
       return score ? [{ rule, score }] : []
     })
     .sort((a, b) => b.rule.priority - a.rule.priority || b.score - a.score)
+  const { hits: matches, collision } = distinguish(hits, lower)
   const previousRule = prior && state.rules.find((r) => r.enabled && r.type === prior.type)
   if (
     previousRule &&
@@ -225,8 +242,11 @@ function hypotheses(state: State, raw: string, previous?: Intent) {
   const seen = new Set<string>()
   const results: Intent[] = []
   for (const { rule, score } of matches) {
-    if (seen.has(rule.type) || (rule.type === 'order.query' && hasSpecific && !explicitQuery)) continue
+    const ambiguous = collision?.has(rule.type)
+    if (seen.has(rule.type) || (!ambiguous && rule.type === 'order.query' && hasSpecific && !explicitQuery))
+      continue
     if (
+      !ambiguous &&
       rule.type === 'order.query' &&
       matches.some((m) => m.rule.type === 'logistics.query') &&
       !/(?:查|看)(?:询|一下|看)?(?:我的|昨天的?)?订单.*(?:再|和|还|以及|顺便|同时|[,，；;]).*(?:物流|快递|包裹)/.test(
@@ -256,6 +276,7 @@ function hypotheses(state: State, raw: string, previous?: Intent) {
     }
     results.push(current)
   }
+  if (collision?.size) clarify(results, 'collision', '同一说法对应多项业务，请具体说明想办理哪一项。')
   if (!results.length)
     results.push({
       id: randomUUID(),
@@ -282,7 +303,13 @@ function condition(node: FlowNode, intent: Intent, text: string) {
   return value === intent.type || (!!value && text.includes(value))
 }
 
-function compile(state: State, agent: Agent | undefined, intent: Intent, text: string): Plan {
+function compile(
+  state: State,
+  agent: Agent | undefined,
+  intent: Intent,
+  text: string,
+  brief?: Session['brief'],
+): Plan {
   const plan: Plan = { intent, steps: ['识别 · ' + intent.type], calls: [], waitMs: 0 }
   function blocked(reason: string, status = 'blocked') {
     plan.calls = []
@@ -294,8 +321,10 @@ function compile(state: State, agent: Agent | undefined, intent: Intent, text: s
     return plan
   }
   if (!agent?.enabled) return blocked('智能体未启用')
+  const limited = !inScope(brief, intent)
+  if (limited && intent.type !== 'human.transfer') return blocked('该意图不在本次会话的受理范围内')
   if (intent.status === 'missing') return blocked(intent.reason!, 'missing')
-  const policy = effectivePolicy(state, agent.id)
+  const policy = effectivePolicy(state, agent.id, brief)
   if (intent.status !== 'unknown' && intent.confidence < policy.minConfidence)
     return blocked('意图得分未达到策略阈值')
   const flow = agent.flowId && state.flows.find((x) => x.id === agent.flowId && x.enabled)
@@ -355,6 +384,13 @@ function compile(state: State, agent: Agent | undefined, intent: Intent, text: s
     plan.calls.push({ id: intent.capabilityId, approval, waitMs: 0 })
   } else if (intent.status === 'unknown') return blocked('没有匹配的意图规则', 'unknown')
   else return blocked('意图未映射能力')
+  if (
+    limited &&
+    (plan.model !== undefined ||
+      (!plan.calls.length && plan.handoff === undefined) ||
+      plan.calls.some((step) => !inScope(brief, intent, step.id)))
+  )
+    return blocked('该意图不在本次会话的受理范围内')
   for (const step of plan.calls) {
     if (!step.id) return blocked('意图未映射能力')
     if (intent.confidence < policy.minConfidence) return blocked('意图得分未达到策略阈值')
@@ -372,16 +408,15 @@ function compile(state: State, agent: Agent | undefined, intent: Intent, text: s
       }
     }
     if (weights[cap.risk] > weights[intent.risk]) intent.risk = cap.risk
-    if (cap.kind === 'builtin' && /^(order|logistics)\./.test(cap.id) && !intent.entities.orderId)
-      return blocked('请提供订单号，例如 SC20260518。', 'missing')
-    if (cap.kind === 'builtin' && cap.id === 'order.address' && !intent.entities.address)
-      return blocked('请提供新的收货地址。', 'missing')
-    step.approval ||=
-      cap.risk !== 'low' ||
-      isWrite(cap.id) ||
-      cap.kind === 'mcp' ||
-      cap.kind === 'a2a' ||
-      (cap.kind === 'http' && cap.method !== 'GET')
+    const missing = missingSlot(cap, intent)
+    if (missing) {
+      intent.missingSlot = missing
+      return blocked(
+        missing === 'orderId' ? '请提供订单号，例如 SC20260518。' : '请提供新的收货地址。',
+        'missing',
+      )
+    }
+    step.approval ||= needsApproval(cap)
     plan.steps.push(cap.name + (step.approval ? ' · 需审批' : ' · 允许执行'))
   }
   if (plan.calls.length) intent.capabilityId = plan.calls[0].id
@@ -425,9 +460,15 @@ export function planTurn(
   search?: KnowledgeSearch,
 ): Plan[] {
   const agent = state.agents.find((a) => a.id === agentId)
+  // The topic planner can rewrite the input. Opening context is never
+  // eligible across an explicit change, even on a session's first utterance.
+  const opening =
+    agent?.topic?.enabled && session?.brief?.orderId && switchesTopic(text)
+      ? { ...session, brief: { ...session.brief, orderId: undefined } }
+      : session
   const plans = agent?.topic?.enabled
     ? scopedTurn(agent.topic, state, text, session, (input, context, transferOnly) =>
-        planUnscoped(state, agent, input, context, undefined, transferOnly),
+        planUnscoped(state, agent, input, context, undefined, transferOnly, opening),
       )
     : planUnscoped(state, agent, text, session, search)
   if (agent?.topic?.enabled) for (const plan of plans) checkDirectAnswer(plan, text, search)
@@ -462,7 +503,9 @@ function planUnscoped(
   session?: Session,
   search?: KnowledgeSearch,
   transferOnly = false,
+  origin = session,
 ): Plan[] {
+  const brief = origin?.brief
   const correcting = dialogueAct(text, state.interruption) === 'correct'
   const open = correcting ? [] : openRequests(session)
   const ids = orderNumbers(
@@ -479,30 +522,89 @@ function planUnscoped(
     !/查|看|物流|快递|退款|取消|运费|营业|保修/.test(text)
   const target = open.find(
     (i) =>
-      (slotOnly && !i.entities.orderId) || (addressOnly && i.type === 'order.address' && !i.entities.address),
+      (slotOnly && !i.entities.orderId) ||
+      (addressOnly && (i.type === 'order.address' || i.missingSlot === 'address') && !i.entities.address),
   )
   const recent = session?.intents.findLast(
     (i) => !i.contextClosed && !['provisional', 'cancelled', 'unknown', 'blocked'].includes(i.status),
   )
   // Explicit new requests don't answer a pending clarification merely by
   // mentioning another order. Only slot replies inherit a suspended write.
-  const previous =
-    target ??
-    (recent?.status === 'missing' &&
-    !correcting &&
-    !slotOnly &&
-    !addressOnly &&
-    /查|看|物流|快递|进度|状态/.test(text)
-      ? undefined
-      : recent)
+  const unresolved = open[0]
+  const competing =
+    unresolved?.competing && unresolved.disambiguation
+      ? open.filter((i) => i.competing && i.messageId === unresolved.messageId)
+      : []
+  // Do not allow the last alternative to become the default context. Only
+  // the explicitly repeated action can recover a shared customer-supplied ID.
+  const alternate =
+    competing.length && !ids.length && !correcting
+      ? competing.find((i) =>
+          state.rules.some(
+            (r) => r.enabled && r.id === i.ruleId && keywordScore(text.toLowerCase(), r.keywords),
+          ),
+        )
+      : undefined
+  const shared =
+    alternate?.entities.orderId && competing.every((i) => i.entities.orderId === alternate.entities.orderId)
+      ? { ...alternate, status: 'completed' }
+      : undefined
+  const previous = competing.length
+    ? shared
+    : (target ??
+      (recent?.status === 'missing' &&
+      !correcting &&
+      !slotOnly &&
+      !addressOnly &&
+      /查|看|物流|快递|进度|状态/.test(text)
+        ? undefined
+        : recent))
   const topic = knowledgeTopic(text)
   const intents = hypotheses(state, rejectedTopic.test(text) ? topic : text, previous)
   if (transferOnly && agent) {
     const human = intents.find((i) => i.type === 'human.transfer' && i.capabilityId === 'human.transfer')
     if (!human) return []
     human.entities = {}
+    delete human.disambiguation
+    delete human.competing
     human.status = 'recognized'
-    return arrange(state, [compile(state, { ...agent, flowId: undefined }, human, '转接人工客服')], [], text)
+    return arrange(
+      state,
+      [compile(state, { ...agent, flowId: undefined }, human, '转接人工客服', brief)],
+      [],
+      text,
+    )
+  }
+  // Replying with a slot or a bare confirmation does not select one of
+  // several alternatives. Re-issue the same group, retaining a supplied ID
+  // for a later explicit restatement, without compiling any candidate.
+  if (
+    competing.length &&
+    unresolved.disambiguation &&
+    (slotOnly ||
+      (addressOnly && !alternate) ||
+      /^(?:是|是的|好|好的|对|确认|同意|可以|yes|ok)[。！？.!?]?$/i.test(text.trim()))
+  ) {
+    const repeated = competing.map((i) => ({
+      id: randomUUID(),
+      type: i.type,
+      ruleId: i.ruleId,
+      capabilityId: i.capabilityId,
+      risk: i.risk,
+      confidence: i.confidence,
+      createdAt: Date.now(),
+      revision: 1,
+      status: 'missing',
+      orderIdConfirmed: slotOnly ? true : i.orderIdConfirmed,
+      entities: { ...i.entities, ...(slotOnly && { orderId: ids[0] }) },
+    }))
+    clarify(repeated, unresolved.disambiguation.reason, '请明确需要办理哪项业务。')
+    return arrange(
+      state,
+      repeated.map((intent) => ({ intent, calls: [], steps: ['请明确需要办理哪项业务。'], waitMs: 0 })),
+      open,
+      text,
+    )
   }
   if (target && slotOnly) {
     // One number can complete several linked reads for the same turn. Never
@@ -544,6 +646,8 @@ function planUnscoped(
     if (rule && !informational) lookup = resolveAnswer(search, text)
     if (rule && (informational || lookup?.hit)) {
       intents.length = 1
+      delete intents[0].disambiguation
+      delete intents[0].competing
       Object.assign(intents[0], {
         type: rule.type,
         entities: {},
@@ -558,7 +662,8 @@ function planUnscoped(
   }
   // Keep the knowledge input local to its own clause. A question about a
   // refund policy must not become a refund request when paired with a query.
-  const clauses = revisedText(text, state.interruption)
+  let actionText = revisedText(text, state.interruption)
+  const clauses = actionText
     .split(/[,，。;；!?！？]|(?:另外|同时|顺便|以及|还有)/)
     .map((s) => s.trim())
     .filter(Boolean)
@@ -577,6 +682,7 @@ function planUnscoped(
         (i) => !['unknown', 'knowledge.query'].includes(i.type),
       )
       if (others.length && !isPolicyQuestion(work)) {
+        actionText = work
         knowledgeText = info.join('，')
         intents.splice(0, intents.length, ...others, {
           type: 'knowledge.query',
@@ -593,19 +699,46 @@ function planUnscoped(
       }
     }
   }
+  // Match both sides independently so generic-order suppression in a
+  // logistics request cannot hide a genuine order-vs-delivery choice.
+  let choice = false
+  let alternativeReads = false
+  if ((!informational || knowledgeText) && alternatives.test(actionText)) {
+    const sides = actionText
+      .split(alternatives, 9)
+      .map((part) =>
+        hypotheses(state, part).filter(
+          (i) =>
+            i.type !== 'unknown' &&
+            !(i.type === 'order.query' && !/查|看|进度|状态|发货|order status/i.test(part)),
+        ),
+      )
+      .filter((part) => part.length)
+    alternativeReads = sides.length > 1
+    const choices = new Map(sides.flat().map((i) => [i.type, i]))
+    if (sides.length > 1 && choices.size > 1) {
+      choice = true
+      for (const [type, i] of choices) if (!intents.some((item) => item.type === type)) intents.push(i)
+    }
+  }
   // A scoped read can carry its own order ID. Keep ambiguous or compound
   // writes in clarification, including multiple changes on separate orders.
   if (
     ids.length > 1 &&
     ids.length <= 8 &&
+    !alternativeReads &&
     clauses.length <= 16 &&
     !correcting &&
     !informational &&
     !knowledgeText &&
     intents.every((i) => ['order.query', 'logistics.query'].includes(i.type))
   ) {
-    const reads = clauses.map((c) => hypotheses(state, c)[0])
+    const reads = clauses.flatMap((c) => {
+      const matches = hypotheses(state, c)
+      return matches.length === 1 ? matches : []
+    })
     if (
+      reads.length === clauses.length &&
       reads.length === ids.length &&
       new Set(reads.map((i) => i.entities.orderId)).size === ids.length &&
       reads.every(
@@ -620,6 +753,10 @@ function planUnscoped(
       ...intents[0],
       type: 'unknown',
       status: 'missing',
+      disambiguation: {
+        reason: 'competing' as const,
+        candidates: [...new Set(intents.map((i) => i.type))].slice(0, 8),
+      },
       reason: '本次请求超过八项，请分开描述。',
       ruleId: undefined,
       capabilityId: undefined,
@@ -628,36 +765,41 @@ function planUnscoped(
     return arrange(state, [{ intent, steps: [intent.reason], calls: [], waitMs: 0 }], open, text)
   }
   // An ambiguous request must not create competing write proposals.
-  const writes = intents.filter((i) => isWrite(i.type))
-  if (writes.length > 1)
-    for (const intent of writes) {
-      intent.competing = true
-      intent.status = 'missing'
-      intent.reason = '检测到多个变更请求，请先确认需要办理哪一项。'
-    }
-  if (
-    writes.length === 1 &&
-    open.some((i) => i.competing && i.type === writes[0].type) &&
-    (slotOnly || addressOnly)
-  ) {
-    writes[0].status = 'missing'
-    writes[0].competing = true
-    writes[0].reason = '请明确需要办理的变更业务。'
-  }
+  const writes = intents.filter((i) => isWrite(i.type) || isWrite(i.capabilityId ?? ''))
+  const address = intents.some((i) => i.type === 'order.address' || i.capabilityId === 'order.address')
+  if (choice) clarify(intents, 'choice', '请明确选择一项业务，或说明是否需要分别办理。')
+  else if (intents.some((i) => i.disambiguation?.reason === 'collision'))
+    clarify(intents, 'collision', '同一说法对应多项业务，请具体说明想办理哪一项。')
+  else if (writes.length > 1) clarify(intents, 'competing', '检测到多个变更请求，请先确认需要办理哪一项。')
+  else if (address && ambiguousAddress(actionText, addressOnly)) {
+    for (const i of intents) delete i.entities.address
+    clarify(intents, 'slots', '请明确提供一个新的收货地址。')
+  } else if (ids.length > 1 && intents.some((i) => i.status === 'missing'))
+    clarify(intents, 'slots', '检测到多个订单号，请每次指定一个订单号。')
+  else if (
+    (slotOnly || (addressOnly && !alternate)) &&
+    open.some((i) => i.competing && intents.some((intent) => intent.type === i.type))
+  )
+    clarify(intents, 'competing', '请明确需要办理的变更业务。')
   const plans = intents.map((intent) => {
     const inputText = intent.type === 'knowledge.query' ? knowledgeText : undefined
     if (intent.status === 'blocked') {
       intent.reason = '未启用知识咨询'
       return { intent, steps: [intent.reason], calls: [], waitMs: 0 }
     }
-    const plan = compile(state, agent, intent, inputText || text)
+    const plan = compile(state, agent, intent, inputText || text, brief)
+    if (brief?.orderId && !correcting && !ids.length && intent.missingSlot === 'orderId') {
+      const read = openingRead(state, origin, intent, text, (next) =>
+        compile(state, agent, next, text, brief),
+      )
+      if (read) return read
+    }
     if (
       ids.length > 1 &&
       plan.calls.some((c) => !['order.query', 'logistics.query', 'knowledge.query'].includes(c.id))
     ) {
-      intent.status = 'missing'
-      intent.reason = '检测到多个订单号，请每次指定一个订单号。'
-      return { intent, steps: [...plan.steps, intent.reason], calls: [], waitMs: 0 }
+      clarify([intent], 'slots', '检测到多个订单号，请每次指定一个订单号。')
+      return { intent, steps: [...plan.steps, intent.reason!], calls: [], waitMs: 0 }
     }
     if (inputText) plan.inputText = inputText
     if (
@@ -671,7 +813,51 @@ function planUnscoped(
     checkDirectAnswer(plan, text, search, inputText ? undefined : lookup)
     return plan
   })
+  // Changing an order number while explicitly choosing a business action
+  // still settles the old alternatives. Do not revive an older ambiguous
+  // change when a bare order number arrives in a later turn.
+  for (const { intent } of plans) {
+    if (intent.disambiguation || intent.status === 'blocked') continue
+    const previous = open.find((i) => i.competing && i.disambiguation && i.type === intent.type)
+    if (previous && !intent.resumesId) intent.resumesId = previous.id
+  }
   return arrange(state, plans, open, text)
+}
+
+// A bare "no" has a scope only while the preceding write is missing
+// information. History replay needs the same scope without re-planning.
+export function withdrawalScope(
+  session: Session,
+  text: string,
+  act: ReturnType<typeof dialogueAct>,
+  switching: boolean,
+) {
+  const scoped =
+    !switching && (act === 'correct' || act === 'normal') ? refusedIntents(text, session) : undefined
+  if (act === 'stop' || act === 'correct' || switching || scoped) return { scoped }
+}
+
+// Runtime and a side-effect-free preview must agree on whether this turn
+// only retracts a request. A correction may also contain a replacement.
+export function planWithdrawal(
+  state: State,
+  session: Session,
+  text: string,
+  act: ReturnType<typeof dialogueAct>,
+  switching: boolean,
+  search?: KnowledgeSearch,
+) {
+  const scope = withdrawalScope(session, text, act, switching)
+  if (!scope) return
+  const plans =
+    !switching && act === 'correct' && revisedText(text, state.interruption)
+      ? planTurn(state, session.agentId, text, session, search)
+      : []
+  return {
+    ...scope,
+    plans,
+    confirmationOnly: !switching && plans.every((p) => p.intent.type === 'unknown' && !p.intent.topic),
+  }
 }
 
 export function planPreview(

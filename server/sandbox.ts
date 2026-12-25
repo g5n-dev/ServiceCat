@@ -5,7 +5,7 @@ import type { Capability, State } from '../shared.ts'
 import { resolveCapability } from './connections.ts'
 import { planTurn } from './intent.ts'
 import { turnModelPlan } from './intentPlan.ts'
-import { prepare, ToolError, httpResult } from './tools.ts'
+import { prepare, ToolError, httpResult, mapReply } from './tools.ts'
 
 const tool = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('success'), result: z.json().nonoptional() }),
@@ -47,7 +47,7 @@ export function mockResult(sandbox: Sandbox, capability: Capability): unknown {
   if (mock.kind === 'timeout') throw new ToolError('沙盒模拟超时 · ' + id)
   if (mock.kind === 'failure') throw new ToolError('沙盒模拟失败 · ' + mock.error)
   // Tool mocks describe the decoded business result, not an MCP or A2A envelope.
-  return capability.kind === 'http' ? httpResult(mock.result) : mock.result
+  return mapReply(capability, capability.kind === 'http' ? httpResult(mock.result) : mock.result)
 }
 
 // Never hand a batch evaluation to the live scheduler. Reuse exactly its

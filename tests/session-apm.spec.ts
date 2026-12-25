@@ -191,3 +191,82 @@ test('会话 APM 顺着多意图依赖定位到模型调用、原始事件和失
     server.close()
   }
 })
+
+test('并行路由的会话 APM 只算一次生成，系统 APM 单列落选模型的用量', async ({ page }) => {
+  const { prefix } = await newWorkspace(page)
+  const api = prefix + '/api'
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const provider = express().use(express.json())
+  let ready!: () => void
+  const alternative = new Promise<void>((resolve) => {
+    ready = resolve
+  })
+  const timeout = setTimeout(ready, 3000)
+  provider.post('/v1/chat/completions', async (req, res) => {
+    const primary = req.body.model === 'primary'
+    if (primary) {
+      await alternative
+      await new Promise((resolve) => setTimeout(resolve, 175))
+    }
+    res.json({
+      choices: [{ message: { content: primary ? '主路回复。' : '落选内容。' } }],
+      usage: { prompt_tokens: 4, completion_tokens: primary ? 3 : 7, total_tokens: primary ? 7 : 11 },
+    })
+    if (!primary) ready()
+  })
+  const server = provider.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  try {
+    const address = server.address()
+    if (!address || typeof address === 'string') throw Error('本机测试服务不可用')
+    const post = async (path: string, data: object) => {
+      const response = await page.request.post(api + path, { data })
+      expect(response.ok()).toBeTruthy()
+      return response.json()
+    }
+    const model = (name: string) =>
+      post('/models', {
+        name,
+        model: name,
+        provider: 'openai',
+        stream: false,
+        baseUrl: 'http://127.0.0.1:' + address.port + '/v1',
+      })
+    const primary = await model('primary')
+    const secondary = await model('secondary')
+    const { agents } = await (await page.request.get(api + '/state')).json()
+    await post('/agents', {
+      ...agents[0],
+      modelId: primary.id,
+      modelRoute: { alternatives: [secondary.id], preferMs: 1800 },
+    })
+    const { id } = await post('/sessions', { agentId: agents[0].id })
+    await post('/sessions/' + id + '/messages', { text: '您好' })
+    await page.goto(prefix + '/studio#trace/' + id + '?view=apm')
+    const row = page.locator('.apm-models tbody tr')
+    await expect(row).toHaveCount(1)
+    await expect(row.locator('td').nth(1)).toHaveText('primary')
+    await expect(row.locator('td').nth(7)).toHaveText('7')
+    await expect(page.locator('.apm-summary > div').last().locator('b')).toHaveText('18')
+    await expect(page.locator('.apm-detail')).toContainText('候选未选中 · secondary')
+    await expect(page.locator('.apm-detail')).toContainText('模型仲裁')
+    await expect(page.locator('.apm')).not.toContainText('落选内容')
+    await page.goto(prefix + '/studio#trace?tab=system')
+    await expect(page.locator('.sap-call')).toHaveCount(2)
+    const discard = page.locator('.sap-call[data-status="discarded"]')
+    await expect(discard).toContainText('secondary')
+    await expect(discard.locator('.sap-volume b')).toHaveText('11 Token')
+    await expect(discard.locator('.sap-time b')).toHaveText('—')
+    await expect(page.locator('.sap-times tbody tr').last().locator('td').first()).toHaveText('1')
+    await page.getByRole('combobox', { name: '筛选调用结果' }).selectOption('discarded')
+    await expect(page.locator('.sap-call')).toHaveCount(1)
+    await expect(page.locator('.sap-stats > div').nth(1).locator('b')).toHaveText('—')
+    expect(errors).toEqual([])
+  } finally {
+    clearTimeout(timeout)
+    ready()
+    server.closeAllConnections()
+    server.close()
+  }
+})

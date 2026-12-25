@@ -27,7 +27,14 @@ import {
   Unplug,
   Volume2,
 } from 'lucide-react'
-import { DASHSCOPE_ASR_MODEL, type ModelConfig, type ModelDraft } from '../models.ts'
+import {
+  DASHSCOPE_ASR_MODEL,
+  MINIMAX_TTS_MODELS,
+  MINIMAX_ENDPOINTS,
+  MINIMAX_VOICE,
+  type ModelConfig,
+  type ModelDraft,
+} from '../models.ts'
 import { api, Modal, toast, type PageProps } from './ui'
 import { useVisitState } from './navigation'
 import './models.css'
@@ -43,6 +50,7 @@ const protocols = {
   anthropic: 'Anthropic',
   ollama: 'Ollama',
   dashscope: 'DashScope ASR',
+  minimax: 'MiniMax TTS',
 }
 const presets = [
   {
@@ -95,10 +103,16 @@ const qwenVoice = {
   baseUrl: '',
   model: DASHSCOPE_ASR_MODEL,
 } as const
-type Service = Preset | typeof localVoice | typeof qwenVoice
+const miniMaxVoice = {
+  title: 'MiniMax 语音合成',
+  provider: 'minimax',
+  baseUrl: MINIMAX_ENDPOINTS[0],
+  model: MINIMAX_TTS_MODELS[0],
+} as const
+type Service = Preset | typeof localVoice | typeof qwenVoice | typeof miniMaxVoice
 const voiceProviders = (kind: Kind): Service[] => [
   localVoice,
-  ...(kind === 'asr' ? [qwenVoice] : []),
+  ...(kind === 'asr' ? [qwenVoice] : [miniMaxVoice]),
   presets[2],
   presets[5],
 ]
@@ -132,7 +146,7 @@ function template(preset: Service, kind: Kind, tr: ReturnType<typeof useT>): Mod
   const local = preset === localVoice
   return {
     name:
-      preset === qwenVoice
+      preset === qwenVoice || preset === miniMaxVoice
         ? title
         : preset.baseUrl
           ? voiceService
@@ -146,12 +160,14 @@ function template(preset: Service, kind: Kind, tr: ReturnType<typeof useT>): Mod
           : 'whisper-1'
         : local
           ? 'macos-say'
-          : 'tts-1'
+          : preset === miniMaxVoice
+            ? model
+            : 'tts-1'
       : model,
     baseUrl,
     provider,
     kind,
-    voice: local ? 'Tingting' : 'alloy',
+    voice: local ? 'Tingting' : preset === miniMaxVoice ? MINIMAX_VOICE : 'alloy',
     stream: preset !== qwenVoice,
     timeoutMs: 45000,
     maxTokens: 1024,
@@ -211,6 +227,7 @@ function Editor({
   const [probe, setProbe] = useState<Probe>()
   const [error, setError] = useState('')
   const dash = draft.provider === 'dashscope'
+  const mini = draft.provider === 'minimax'
   const address = dash ? readWorkspace(draft.baseUrl) : undefined
   const [region, setRegion] = useState(address?.region ?? 'cn-beijing')
   const [workspace, setWorkspace] = useState(address?.workspace ?? '')
@@ -220,7 +237,11 @@ function Editor({
     hasKey && saved.provider === draft.provider && saved.baseUrl === draft.baseUrl.trim().replace(/\/+$/, '')
   const blocked = draft.apiKey?.trim().startsWith('sk-sp-')
   const choices = draft.kind === 'chat' ? presets : voiceProviders(draft.kind)
-  const preset = dash ? qwenVoice : choices.find((p) => p !== qwenVoice && p.baseUrl === draft.baseUrl)
+  const preset = dash
+    ? qwenVoice
+    : mini
+      ? miniMaxVoice
+      : choices.find((p) => p.provider === draft.provider && p.baseUrl === draft.baseUrl)
   const payload = {
     ...draft,
     temperature: draft.temperature ?? null,
@@ -269,7 +290,9 @@ function Editor({
     !!draft.baseUrl.trim() &&
     !!draft.model.trim() &&
     !blocked &&
-    (!dash || (!!address && (keyMatches || !!draft.apiKey?.trim())))
+    (!dash || !!address) &&
+    (!(dash || mini) || keyMatches || !!draft.apiKey?.trim()) &&
+    (!mini || (!!draft.voice?.trim() && MINIMAX_TTS_MODELS.includes(draft.model)))
   async function run(action: 'save' | 'test' | 'discover') {
     if (inFlight.current || blocked || (action !== 'discover' && !canTest)) return
     if (quick && action === 'save' && !probe) return
@@ -324,6 +347,7 @@ function Editor({
       <input
         type="url"
         className="mono"
+        list={mini ? 'minimax-urls' : undefined}
         value={draft.baseUrl}
         autoComplete="off"
         spellCheck={false}
@@ -332,6 +356,13 @@ function Editor({
         placeholder={dash ? endpoint('workspace-id', region) : 'https://example.com/v1'}
         onChange={(e) => editUrl(e.target.value)}
       />
+      {mini && (
+        <datalist id="minimax-urls">
+          {MINIMAX_ENDPOINTS.map((url) => (
+            <option key={url} value={url} />
+          ))}
+        </datalist>
+      )}
     </label>
   )
   const keyField = (
@@ -357,25 +388,27 @@ function Editor({
               ? tr('留空保留已保存的密钥')
               : quick
                 ? tr('无需鉴权时可留空')
-                : dash
-                  ? address?.local
-                    ? tr('仅填写本机测试密钥')
-                    : tr('填写同一地域的百炼标准 API Key')
-                  : tr('仅发送至本机服务端与指定模型服务，无需鉴权可留空')
+                : mini
+                  ? tr('请填写 MiniMax API Key')
+                  : dash
+                    ? address?.local
+                      ? tr('仅填写本机测试密钥')
+                      : tr('填写同一地域的百炼标准 API Key')
+                    : tr('仅发送至本机服务端与指定模型服务，无需鉴权可留空')
           }
           onChange={(e) => change({ apiKey: e.target.value })}
         />
       </label>
       {hasKey && !keyMatches && !draft.apiKey && !draft.clearKey ? (
         <div className="mg-help mg-warning">
-          {dash
+          {dash || mini
             ? tr('地址或协议已更改，请重新填写密钥。')
             : tr('更改服务地址或协议后，请重新输入密钥或选中移除密钥')}
         </div>
       ) : keyReset ? (
         <div className="mg-help mg-warning">{tr('地址或协议已更改，已清空本次输入的密钥。')}</div>
       ) : null}
-      {hasKey && !dash && (
+      {hasKey && !dash && !mini && (
         <label className="mg-check mg-clear">
           <input
             type="checkbox"
@@ -436,18 +469,31 @@ function Editor({
     <div className="field">
       <label htmlFor="mg-model-id">{tr('模型 ID')}</label>
       <div className="mg-discover">
-        <input
-          id="mg-model-id"
-          className="mono"
-          required
-          value={draft.model}
-          readOnly={dash}
-          maxLength={200}
-          placeholder={tr(quick ? '选择列表中的模型，或手动输入 ID' : '输入或获取模型 ID')}
-          onChange={(e) => change({ model: e.target.value })}
-        />
-        {!dash && !quick && discoverButton}
+        {mini ? (
+          <select id="mg-model-id" value={draft.model} onChange={(e) => change({ model: e.target.value })}>
+            {MINIMAX_TTS_MODELS.map((model) => (
+              <option key={model}>{model}</option>
+            ))}
+          </select>
+        ) : (
+          <input
+            id="mg-model-id"
+            className="mono"
+            required
+            value={draft.model}
+            readOnly={dash}
+            maxLength={200}
+            placeholder={tr(quick ? '选择列表中的模型，或手动输入 ID' : '输入或获取模型 ID')}
+            onChange={(e) => change({ model: e.target.value })}
+          />
+        )}
+        {!mini && !dash && !quick && discoverButton}
       </div>
+      {mini && (
+        <div className="mg-help mg-asr-note">
+          {tr('通过 MiniMax HTTP 接口流式合成 MP3。请使用与密钥匹配的地区地址和音色 ID。')}
+        </div>
+      )}
       {dash && (
         <div className="mg-help mg-asr-note">
           {tr('按段识别中文语音，单段不超过 5 分钟、10 MB。测试会发送一段静音 WAV，可能产生费用。')}
@@ -726,7 +772,9 @@ function Editor({
                 }}
               >
                 {Object.entries(protocols)
-                  .filter(([id]) => (dash ? id === 'dashscope' : id !== 'dashscope'))
+                  .filter(([id]) =>
+                    draft.kind === 'chat' ? id !== 'dashscope' && id !== 'minimax' : id === draft.provider,
+                  )
                   .map(([id, label]) => (
                     <option key={id} value={id}>
                       {tr(label)}
@@ -976,7 +1024,10 @@ export function Models({ state, go, sub, user, onSub }: PageProps) {
           {visible.map((item) => {
             const count = agents.filter(
               (agent) =>
-                item.kind === 'chat' && (agent.modelId === item.id || (!agent.modelId && item.active)),
+                item.kind === 'chat' &&
+                (agent.modelId === item.id ||
+                  agent.modelRoute?.alternatives.includes(item.id) ||
+                  (!agent.modelId && item.active)),
             ).length
             const Icon = icons[item.kind]
             const check = checks[item.id]?.signature === JSON.stringify(item) && checks[item.id]
@@ -1095,6 +1146,13 @@ export function Models({ state, go, sub, user, onSub }: PageProps) {
                     <Plus size={14} />
                   </button>
                 ))}
+            {(!sub || sub === 'all' || sub === 'audio') && (
+              <button type="button" onClick={() => open(miniMaxVoice, 'tts')}>
+                <Volume2 size={17} />
+                {tr(miniMaxVoice.title)}
+                <Plus size={14} />
+              </button>
+            )}
             {!audioTab && (!sub || sub === 'all') && (
               <button type="button" onClick={() => open(qwenVoice, 'asr')}>
                 <Mic size={17} />

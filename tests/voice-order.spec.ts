@@ -70,22 +70,32 @@ test('访客关闭打断后逐轮提交终稿，慢请求与合成播报不能�
     '第三句查询物流 SC20260519',
     '静音后不应提交',
   ].map((text) => ({ text, clientMessageId: randomUUID() }))
+  const scores = utterances.map((_, i) => ({ confidence: (92 - i) / 100 }))
   const final = (index: number) => {
     const { text, clientMessageId } = utterances[index]
     socket.send(
-      JSON.stringify({ type: 'final', mode: 'off', kind: 'normal', text, speechId: clientMessageId }),
+      JSON.stringify({
+        type: 'final',
+        mode: 'off',
+        kind: 'normal',
+        text,
+        speechId: clientMessageId,
+        recognition: scores[index],
+      }),
     )
   }
   const finish = () => page.evaluate(() => window.dispatchEvent(new Event('finish-reading')))
   const playback = async (n: number) =>
     expect(page.locator('body')).toHaveAttribute('data-reading', String(n))
   const sent: typeof utterances = []
+  const evidence: unknown[] = []
   let release!: () => void
   const slow = new Promise<void>((resolve) => {
     release = resolve
   })
   await page.route('**/api/client/sessions/' + id + '/messages', async (route) => {
-    const { text, clientMessageId } = route.request().postDataJSON()
+    const { text, clientMessageId, recognition } = route.request().postDataJSON()
+    evidence.push(recognition)
     sent.push({ text, clientMessageId })
     if (sent.length === 2) await slow
     await route.continue()
@@ -110,6 +120,7 @@ test('访客关闭打断后逐轮提交终稿，慢请求与合成播报不能�
   for (const n of [2, 3, 4]) {
     await playback(n)
     expect(sent).toEqual(utterances.slice(0, n))
+    expect(evidence).toEqual(scores.slice(0, n))
     if (n !== 4) await finish()
   }
   final(4)

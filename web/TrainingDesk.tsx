@@ -1,6 +1,15 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { lazy, Suspense, useState, useMemo, useEffect, useRef } from 'react'
 import {
   ArrowRight,
+  FileCheck2,
+  Gauge,
+  Columns2,
+  ListOrdered,
+  SlidersHorizontal,
+  Route,
+  Award,
+  Layers3,
+  LoaderCircle,
   Plus,
   Check,
   MessagesSquare,
@@ -12,6 +21,7 @@ import {
 import { buildTurns, type Turn } from '../turns'
 import {
   changeTrajectorySteps,
+  listeningCondition,
   trainingRows,
   trainingInputSchema,
   trainingSteps,
@@ -23,8 +33,12 @@ import {
   type TrainingSource,
   type TrainingRef,
 } from '../training'
+import { ttsPresets, type TtsPreset } from '../trainingTts'
+import { settled, downlink } from '../turnSignals'
+import { TurnProbe } from './TurnProbe'
+import { duration, ordered, intentName } from './turnView'
+import { TtsReview } from './TtsReview'
 import { TrainingFields } from './TrainingFields'
-import { TrainingLibrary } from './TrainingLibrary'
 import {
   answerOf,
   example,
@@ -36,12 +50,39 @@ import {
   sourceOf,
   sourceScope,
 } from './trainingDraft'
-import { api, Modal, toast, type PageProps } from './ui'
+import { api, Modal, toast, Status, type PageProps } from './ui'
 import { currentDraft, useVisitState } from './navigation'
 import { useT } from './i18n'
 import './training-desk.css'
 
-type Draft = { input: TrainingInput; previous: TrainingRef | null; dirty: boolean; sampled: boolean }
+const TaskReview = lazy(() => import('./TaskReview').then(({ TaskReview }) => ({ default: TaskReview })))
+const TrainingLibrary = lazy(() =>
+  import('./TrainingLibrary').then(({ TrainingLibrary }) => ({ default: TrainingLibrary })),
+)
+const TrainingSuggestions = lazy(() => import('./TrainingSuggestions'))
+const quickNotes = ['切题准确', '信息不全', '需要澄清', '事实错误', '语气生硬', '工具使用不当']
+
+const modeIcons = {
+  sft: FileCheck2,
+  pointwise: Gauge,
+  pairwise: Columns2,
+  listwise: ListOrdered,
+  dimensions: SlidersHorizontal,
+  trajectory: Route,
+  ppo: Award,
+  grpo: Layers3,
+} satisfies Record<TrainingKind, typeof FileCheck2>
+
+type Draft = {
+  input: TrainingInput
+  previous: TrainingRef | null
+  // Preserve the original condition when restoring drafts after navigation.
+  savedListening?: string
+  savedPreset?: TtsPreset
+  dirty: boolean
+  sampled: boolean
+}
+
 type Sample = { policy: string; rolloutId: string; responses: string[] }
 function TurnPicker({
   turns,
@@ -91,6 +132,23 @@ function TurnPicker({
     </Modal>
   )
 }
+// Manual annotation does not need a join of every session, task and event.
+// Keep one memoized index per live snapshot, only while the desk is mounted.
+function turnLookup(snapshot: Parameters<typeof buildTurns>[0]) {
+  let rows: Turn[] | undefined
+  let index: Map<string, Turn> | undefined
+  const turns = () =>
+    (rows ??= buildTurns(snapshot).filter((t) => !t.input.inherited && t.input.text.trim() && settled(t)))
+  function resolve(ref?: TrainingSource) {
+    if (!ref) return
+    index ??= new Map(turns().map((t) => [t.session.id + '/' + t.input.id, t]))
+    return index.get(ref.sessionId + '/' + ref.messageId)
+  }
+  return { turns, resolve }
+}
+
+const noTurns: Turn[] = []
+
 export default function TrainingDesk({ state, user, go }: PageProps) {
   const tr = useT()
   const [board, receive] = useState<TrainingBoard>()
@@ -100,6 +158,7 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
   const [busy, wait] = useState(false)
   const [error, warn] = useState('')
   const [picker, pick] = useState(false)
+  const [assistance, assist] = useState(false)
   const [sampling, configure] = useState(false)
   const [model, setModel] = useState('')
   const [count, setCount] = useState(4)
@@ -107,19 +166,13 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
   const pending = useRef<AbortController | null>(null)
   const form = useRef<HTMLFormElement>(null)
   const [key, reset] = useState(0)
-  const turns = useMemo(
-    () =>
-      buildTurns({ sessions: state.sessions, tasks: [], events: [] }).filter(
-        (t) =>
-          t.input.text.trim() &&
-          !t.input.streaming &&
-          t.session.pendingReply?.turnId !== t.input.id &&
-          !t.responses.some((r) => r.streaming),
-      ),
-    [state.sessions],
+  const { sessions, tasks, events, badCases } = state
+  const lookup = useMemo(
+    () => turnLookup({ sessions, tasks, events, badCases }),
+    [sessions, tasks, events, badCases],
   )
-  const resolve = (ref?: TrainingSource) =>
-    ref ? turns.find((t) => t.session.id === ref.sessionId && t.input.id === ref.messageId) : undefined
+  const { resolve } = lookup
+  const [queue] = useState(() => currentDraft<TrainingSource[]>('training.queue'))
   function empty(kind: TrainingKind, t?: Turn, text = ''): Draft {
     const prompt = t?.input.text.trim() || text
     return {
@@ -138,8 +191,11 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
     return value
   })
   const { input, previous, dirty, sampled } = draft
+  const saveAsNew =
+    previous !== null && draft.savedListening !== JSON.stringify(listeningCondition(input.tts))
   const { source, prompt, label } = input
   const kind = label.kind
+  const turns = source || picker ? lookup.turns() : noTurns
   const turn = resolve(source)
   const original = answerOf(turn)
   const [name, method, help, format] = kinds[kind]
@@ -168,6 +224,7 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
     label.kind === 'trajectory' &&
     JSON.stringify(trainingSteps(turn.session, turn.input.id, ending)) !== JSON.stringify(label.steps)
   const reward = kind === 'ppo' || kind === 'grpo'
+  const presets = useMemo(() => ttsPresets(state.models), [state.models])
   const activeModels = state.models.filter((m) => m.kind === 'chat' && m.active)
   const selected = activeModels.find((m) => m.id === model) || activeModels[0]
   const requests = kind === 'ppo' ? 1 : count
@@ -175,10 +232,33 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
     () => board?.rows.filter((row) => row.reviewer === user?.id) || [],
     [board, user?.id],
   )
+  const methodCounts = useMemo(() => {
+    const counts = new Map<TrainingKind, number>()
+    for (const row of myRows) counts.set(row.kind, (counts.get(row.kind) ?? 0) + 1)
+    return counts
+  }, [myRows])
   const saved =
     source && !reward ? myRows.find((r) => sameSource(source, r.source) && r.kind === kind) : undefined
+  // Store references only. Re-resolve against the live tenant snapshot and
+  // skip removed, incomplete or already labeled rows across sessions.
+  const batch = useMemo(() => {
+    if (!queue || kind === 'trajectory') return
+    const done = new Set(
+      myRows
+        .filter((r) => r.kind === kind && r.source)
+        .map((r) => r.source!.sessionId + '/' + r.source!.messageId),
+    )
+    const items = queue.flatMap((ref) => resolve(ref) ?? [])
+    const at = turn ? items.indexOf(turn) : -1
+    if (at < 0) return
+    const pending = (t: Turn) => !done.has(t.session.id + '/' + t.input.id)
+    const remaining = items.filter(pending)
+    const next = items.find((t, i) => i > at && pending(t)) ?? remaining.find((t) => t !== turn)
+    return { total: items.length, done: items.length - remaining.length, next }
+  }, [queue, kind, turn, myRows, resolve])
   const next = useMemo(() => {
     if (!turn || kind === 'trajectory') return
+    if (batch) return batch.next
     const done = new Set(
       myRows
         .filter((r) => r.kind === kind && r.source?.sessionId === turn.session.id)
@@ -195,7 +275,7 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
         nearest = t
     }
     return nearest
-  }, [myRows, turns, kind, turn])
+  }, [myRows, turns, kind, turn, batch])
   const invalid =
     source && label.kind === 'trajectory' && !label.steps.length
       ? '轨迹过长、存在交错回复或尚未完成，请重新选择起始轮次。'
@@ -218,6 +298,7 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
   function setDraft(value: Draft) {
     warn('')
     edit(value)
+    assist(false)
     reset((n) => n + 1)
   }
   function replace(action: () => void) {
@@ -245,10 +326,12 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
     replace(() => setDraft(empty(k, turn, source ? '' : prompt)))
   }
   function load(row: TrainingRecord) {
-    const { id, revision, source, prompt, label, note } = row
+    const { id, revision, source, prompt, label, note, task, tts } = row
     setDraft({
-      input: { ...(source && { source }), prompt, label, note },
+      input: { ...(source && { source }), prompt, label, note, ...(task && { task }), ...(tts && { tts }) },
       previous: { id, revision },
+      savedListening: JSON.stringify(listeningCondition(tts)),
+      savedPreset: tts?.preset,
       dirty: false,
       sampled: label.kind === 'ppo' || label.kind === 'grpo',
     })
@@ -272,6 +355,17 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
       }
     }
   }
+  const focusNext = useRef(false)
+  useEffect(() => {
+    if (!focusNext.current || busy) return
+    focusNext.current = false
+    const field = form.current?.querySelector<HTMLElement>(
+      '.tf-fields :is(textarea,input):not([readonly]):not(:disabled)',
+    )
+    field?.focus({ preventScroll: true })
+    field?.scrollIntoView({ block: 'nearest' })
+  }, [key, busy])
+
   function save(advance = false) {
     if (missing || busy || trajectoryStale) return
     if (invalid) {
@@ -292,16 +386,32 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
     }
     const cleaned = trainingInputSchema.parse(input)
     void request(
-      (signal) => api<TrainingRecord>('/training', { input: cleaned, previous }, 'POST', signal),
+      (signal) =>
+        api<TrainingRecord>(
+          '/training',
+          { input: cleaned, previous: saveAsNew ? null : previous },
+          'POST',
+          signal,
+        ),
       (row) => {
         toast(tr('标注已保存'))
-        const { label: _label, prompt: _prompt, note: _note, ...meta } = row
+        const {
+          label: _label,
+          prompt: _prompt,
+          note: _note,
+          task: _task,
+          taskEvidence: _evidence,
+          tts: _tts,
+          ...meta
+        } = row
         receive(
           (current) =>
             current && { ...current, rows: [meta, ...current.rows.filter((r) => r.id !== row.id)] },
         )
-        if (advance && next) setDraft(empty(kind, next))
-        else load(row)
+        if (advance && next) {
+          focusNext.current = true
+          setDraft(empty(kind, next))
+        } else load(row)
         reload()
       },
     )
@@ -375,17 +485,19 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
         </p>
       )}
       {library && board ? (
-        <TrainingLibrary
-          key={nonce}
-          board={board}
-          user={user}
-          reload={reload}
-          onEdit={(row) => replace(() => load(row))}
-          onRemoved={(id) => {
-            if (id === previous?.id) setDraft(dirty ? { ...draft, previous: null } : empty(kind))
-            receive({ ...board, rows: board.rows.filter((row) => row.id !== id) })
-          }}
-        />
+        <Suspense fallback={<span role="status">{tr('正在加载…')}</span>}>
+          <TrainingLibrary
+            key={nonce}
+            board={board}
+            user={user}
+            reload={reload}
+            onEdit={(row) => replace(() => load(row))}
+            onRemoved={(id) => {
+              if (id === previous?.id) setDraft(dirty ? { ...draft, previous: null } : empty(kind))
+              receive({ ...board, rows: board.rows.filter((row) => row.id !== id) })
+            }}
+          />
+        </Suspense>
       ) : (
         <div className="ta-layout">
           <aside className="panel ta-modes">
@@ -395,43 +507,52 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
                 {tr('我的标注')} · {myRows.length}
               </small>
             </div>
-            {kindKeys.map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={kind === k}
-                disabled={busy}
-                onClick={() => changeKind(k)}
-              >
-                <span>
-                  <b>{tr(kinds[k][0])}</b>
-                  <small>{kinds[k][1]}</small>
-                </span>
-                <small>{myRows.filter((r) => r.kind === k).length}</small>
-              </button>
-            ))}
+            {kindKeys.map((k) => {
+              const Icon = modeIcons[k]
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={kind === k}
+                  disabled={busy}
+                  onClick={() => changeKind(k)}
+                >
+                  <Icon size={17} aria-hidden />
+                  <span>
+                    <b>{tr(kinds[k][0])}</b>
+                    <small>{kinds[k][1]}</small>
+                  </span>
+                  <small>{methodCounts.get(k) ?? 0}</small>
+                </button>
+              )
+            })}
           </aside>
           <form
             ref={form}
             className="panel ta-form"
+            aria-busy={busy}
             noValidate
             onSubmit={(e) => {
               e.preventDefault()
               save()
             }}
             onKeyDown={(e) => {
-              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+              if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
                 e.preventDefault()
-                save(!!next)
+                if (!e.repeat) save(!!next)
+              } else if (e.target instanceof HTMLInputElement) {
+                // Finishing an inline score must not submit all other edits.
+                e.preventDefault()
               }
             }}
           >
             <div className="ta-row ta-between">
               <h2>
                 {tr(name)}{' '}
-                <small>
+                <small key={method} className="ta-method">
                   {method}
-                  {previous ? ' · v' + previous.revision : ''}
+                  {previous && !saveAsNew ? ' · v' + previous.revision : ''}
                 </small>
               </h2>
               <button className="btn sm" type="button" disabled={busy} onClick={() => pick(true)}>
@@ -440,6 +561,29 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
               </button>
             </div>
             <p>{tr(help)}</p>
+            {batch && (
+              <div className="ta-batch">
+                <b>{tr('连续标注')}</b>
+                <progress aria-label={tr('本批进度')} value={batch.done} max={batch.total} />
+                <span>
+                  {batch.done} / {batch.total}
+                </span>
+                {batch.done === batch.total ? (
+                  <b>{tr('本批完成')}</b>
+                ) : (
+                  batch.next && (
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={busy}
+                      onClick={() => replace(() => setDraft(empty(kind, batch.next)))}
+                    >
+                      {tr('跳至下一条')}
+                    </button>
+                  )
+                )}
+              </div>
+            )}
             <fieldset className="ta-body" disabled={busy}>
               <div className="ta-row ta-between">
                 <label htmlFor="ta-prompt">
@@ -468,6 +612,34 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
                 value={prompt}
                 onChange={(e) => changePrompt(e.target.value)}
               />
+              {turn && !missing && (
+                <>
+                  <div className="ta-trace">
+                    <strong>
+                      {ordered(turn)
+                        .map((i) => intentName(state, i))
+                        .join(' → ') || tr('未匹配')}
+                    </strong>
+                    {turn.latency !== undefined && (
+                      <span>
+                        {tr('回复耗时')} {duration(turn.latency)}
+                      </span>
+                    )}
+                    {downlink(turn) !== undefined && <span>Tvoice {duration(downlink(turn))}</span>}
+                    {turn.jobs.length > 5 && (
+                      <span>
+                        {tr('任务')} · {turn.jobs.length}
+                      </span>
+                    )}
+                    {turn.jobs.slice(0, 5).map((j) => (
+                      <span key={j.id}>
+                        {j.capabilityId} <Status value={j.status} />
+                      </span>
+                    ))}
+                  </div>
+                  <TurnProbe key={turn.input.id} turn={turn} state={state} />
+                </>
+              )}
               {missing && (
                 <div role="alert" className="ta-error">
                   {tr('来源轮次不可用，请重新选择。')}
@@ -509,6 +681,29 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
                   <div className="ta-original">{original}</div>
                 </div>
               )}
+              {!reward &&
+                kind !== 'trajectory' &&
+                !missing &&
+                (assistance ? (
+                  <Suspense fallback={<small role="status">{tr('正在加载…')}</small>}>
+                    <TrainingSuggestions
+                      key={key}
+                      input={input}
+                      dirty={dirty}
+                      models={activeModels}
+                      close={() => assist(false)}
+                      change={(next, changed) => {
+                        warn('')
+                        edit({ ...draft, input: next, dirty: changed })
+                      }}
+                    />
+                  </Suspense>
+                ) : (
+                  <button type="button" className="btn sm ta-ai-open" onClick={() => assist(true)}>
+                    <WandSparkles size={15} />
+                    {tr('AI 候选')}
+                  </button>
+                ))}
               {reward && !previous && (
                 <div className="ta-row ta-hint">
                   <button
@@ -569,6 +764,61 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
                 onChange={(v) => patch({ label: v })}
               />
               {kind === 'trajectory' && !!source && invalid && <small>{tr(invalid)}</small>}
+              {turn && !missing && (
+                <Suspense fallback={<span role="status">{tr('正在加载…')}</span>}>
+                  <TaskReview
+                    key={'task/' + key}
+                    input={input}
+                    turns={turns}
+                    onChange={(task) => patch({ task })}
+                  />
+                </Suspense>
+              )}
+              <TtsReview
+                key={'tts/' + key}
+                value={input.tts}
+                sourceTurn={missing ? undefined : turn}
+                presets={presets}
+                savedPreset={draft.savedPreset}
+                initialText={'response' in label ? label.response || original : original}
+                onChange={(tts) => patch({ tts })}
+              />
+              {saveAsNew && (
+                <small className="ta-hint" role="status">
+                  {tr('听评条件已更改，保存时将新增一条标注并保留原记录。')}
+                </small>
+              )}
+              {label.kind === 'sft' && !label.response && input.tts?.transcript.trim() && (
+                <button
+                  type="button"
+                  className="btn sm ta-ai-open"
+                  onClick={() => patch({ label: { ...label, response: input.tts!.transcript } })}
+                >
+                  {tr('用合成文本填写标准答案')}
+                </button>
+              )}
+              <div className="ta-quick-reasons" role="group" aria-label={tr('常用理由')}>
+                {quickNotes.map((item) => {
+                  const text = tr(item)
+                  const lines = input.note.split('\n')
+                  const active = lines.includes(text)
+                  const note = active
+                    ? lines.filter((l) => l !== text).join('\n')
+                    : [input.note, text].filter(Boolean).join('\n')
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      aria-pressed={active}
+                      disabled={note.length > 1000}
+                      onClick={() => patch({ note })}
+                    >
+                      {active && <Check size={12} />}
+                      {text}
+                    </button>
+                  )
+                })}
+              </div>
               <label className="ta-note">
                 {tr('标注理由（选填）')}
                 <textarea
@@ -600,7 +850,10 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
                   {tr(error)}
                 </div>
               )}
-              <small>{tr(dirty ? '未保存' : '当前标注')} · Ctrl / ⌘ + Enter</small>
+              <small className="ta-status" data-state={dirty ? 'dirty' : previous ? 'saved' : 'new'}>
+                <span aria-live="polite">{tr(dirty ? '未保存' : previous ? '标注已保存' : '当前标注')}</span>
+                <kbd>Ctrl / ⌘ + Enter</kbd>
+              </small>
               {next && (
                 <button
                   className="btn"
@@ -608,13 +861,21 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
                   disabled={busy || missing || trajectoryStale}
                   onClick={() => save(true)}
                 >
-                  {tr('保存并下一轮')}
+                  {tr(saveAsNew ? '另存并下一轮' : '保存并下一轮')}
                   <ArrowRight size={14} />
                 </button>
               )}
               <button type="submit" className="btn primary" disabled={busy || missing || trajectoryStale}>
-                <Check size={15} />
-                {tr(previous ? '保存修订' : '保存标注')}
+                {busy && !sampling ? <LoaderCircle className="spin" size={15} /> : <Check size={15} />}
+                {tr(
+                  saveAsNew
+                    ? input.tts
+                      ? '另存为新听评'
+                      : '另存为新标注'
+                    : previous
+                      ? '保存修订'
+                      : '保存标注',
+                )}
               </button>
             </div>
           </form>

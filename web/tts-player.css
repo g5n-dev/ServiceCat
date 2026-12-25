@@ -1,0 +1,127 @@
+.tts-player {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--panel), var(--tint) 64%), var(--panel));
+}
+.tts-source {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+}
+.tts-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 3px;
+  background: var(--panel);
+}
+.tts-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  border-radius: 7px;
+  color: var(--secondary);
+}
+.tts-more {
+  position: relative;
+}
+.tts-more select {
+  appearance: none;
+  text-align: center;
+  width: 100%;
+  height: 32px;
+  padding: 0 18px 0 4px;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  color: var(--secondary);
+  text-overflow: ellipsis;
+}
+.tts-more select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tts-more svg {
+  position: absolute;
+  top: calc(50% - 7px);
+  right: 5px;
+  pointer-events: none;
+  color: var(--secondary);
+}
+.tts-controls button:hover,
+.tts-more select:hover {
+  background: var(--soft);
+}
+.tts-controls button[aria-pressed='true'],
+.tts-more[data-active='true'] select {
+  color: var(--accent);
+  background: var(--tint);
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 13%, transparent);
+}
+@container training (max-width: 560px) {
+  .tts-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.tts-level,
+.tts-level label,
+.tts-problem {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.tts-level,
+.tts-problem {
+  flex-wrap: wrap;
+}
+.tts-level label {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.tts-level input[type='range'] {
+  flex: 1;
+  width: 0;
+  min-width: 38px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.tts-level span {
+  color: var(--accent);
+  min-width: 52px;
+  text-align: right;
+  font: 600 12px var(--mono);
+}
+.tts-level small {
+  width: 100%;
+}
+.tts-problem {
+  color: var(--red);
+  font-size: 12px;
+  justify-content: space-between;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tts-controls button {
+    transition:
+      color var(--motion-fast),
+      background-color var(--motion-fast);
+  }
+  .tts-level {
+    animation: tts-reveal var(--motion-enter) var(--ease-out);
+  }
+}
+@keyframes tts-reveal {
+  from {
+    opacity: 0.5;
+    translate: 0 -3px;
+  }
+}

@@ -203,3 +203,54 @@ test('大批次标签分页、检索与待处理筛选保持真实样本范围',
   await expect(page.locator('.eo-pair')).toHaveCount(1)
   await expect(page.locator('.eo-pair')).toContainText('sample-48')
 })
+
+test('导入标签直达对应样本与例外处置，实体筛选对照侧不开放编辑，减弱动态不影响状态', async ({ page }) => {
+  const { api, post, button, choose, fruit, read } = await setup(page)
+  for (const run of ['alpha', 'beta'])
+    await post(api + '/import', {
+      run,
+      rows: [
+        { sampleId: 'pair-1', userText: '售后咨询', ontologyTags: ['青柠', '退换货'] },
+        { sampleId: 'pair-2', userText: '退款进度', ontologyTags: ['青柠', '退换货'] },
+      ],
+    })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.reload()
+  await button('本体标签').click()
+  await choose('a', '青柠', fruit.id)
+  await expect(page.locator('.eo-editor')).toHaveCSS('animation-name', 'eo-show')
+  await expect(page.locator('.eo-item[aria-pressed=true] .eo-state')).toHaveAttribute(
+    'data-state',
+    'confirmed',
+  )
+  await expect(page.locator('.eo-item[aria-pressed=false] .eo-state svg').first()).toHaveCSS(
+    'animation-name',
+    'none',
+  )
+  await button('样本对照').click()
+  const sample = page.locator('.eo-pair').filter({ hasText: 'pair-1' })
+  const sides = sample.locator('.eo-sides > div')
+  const chip = sides.first().getByRole('button', { name: /导入标签 · 退换货/ })
+  await chip.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel('复核标签')).toHaveValue('退换货')
+  await dialog.getByRole('button', { name: '仅此样本忽略' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(chip).toHaveAttribute('data-state', 'ignored')
+  await expect(sides.last().locator('.eo-chip').last()).toHaveAttribute('data-state', 'unmatched')
+  const group = (await read()).groups.find((g) => g.run === 'alpha' && g.label === '退换货')
+  expect(group?.overrides).toHaveLength(1)
+  expect(group?.status).toBe('unmatched')
+  await page.getByLabel('按确认实体筛选').selectOption(fruit.id)
+  await expect(sides.last()).toContainText('仅供对照')
+  await expect(sides.last().locator('button.eo-chip')).toHaveCount(0)
+  await expect(sides.last().locator('.eo-chip')).toHaveCount(2)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await button('标签复核').click()
+  await expect(page.locator('.eo-editor')).toHaveCSS('animation-name', 'none')
+  await expect(page.locator('.eo-editor .eo-state svg')).toHaveCSS('animation-name', 'none')
+  await page.setViewportSize({ width: 320, height: 700 })
+  await expect(page.locator('.eo-chip').first()).toBeVisible()
+  expect(await page.locator('.eo').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy()
+})

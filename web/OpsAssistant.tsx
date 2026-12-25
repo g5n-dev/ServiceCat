@@ -1,6 +1,6 @@
 import { CatMark } from './CatMark'
 import { createPortal } from 'react-dom'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
   ArrowRight,
   Check,
@@ -21,7 +21,6 @@ import { Language, useT } from './i18n'
 import { navigateHash, seedVisitState } from './navigation'
 import { estimateNote, formatCount } from './tokenText'
 import { api, ApiError, tenantPrefix, type PageProps } from './ui'
-import './ops-assistant.css'
 
 function previewDashboard(changes: CopilotProposal['changes']) {
   navigateHash('overview', false, true)
@@ -271,7 +270,14 @@ function Review({
   )
 }
 
-export function OpsAssistant({ user, state, page, sub, suspended }: PageProps & { suspended: boolean }) {
+export function OpsAssistant({
+  user,
+  state,
+  page,
+  sub,
+  suspended,
+  request,
+}: PageProps & { suspended: boolean; request: { mode: 'token' | 'dashboard' } }) {
   const tr = useT()
   const lang = useContext(Language)
   const [open, show] = useState(false)
@@ -309,18 +315,19 @@ export function OpsAssistant({ user, state, page, sub, suspended }: PageProps & 
         : page === 'overview' && user?.role === 'admin'
           ? '大盘只看近24小时模型成功率、模型 P95和待审发布'
           : '大盘只看近24小时活跃会话、未承接意图和人工接待占比'
-  useEffect(() => {
-    function customize() {
-      if (!busy && !proposal && !pair) {
-        choose('dashboard')
-        fail('')
-        if (!prompt) write(tr(sample))
-      }
-      show(true)
+  // Changing pages or editing text must never reopen the assistant. Only a
+  // new launch request may change the mode of an idle editor.
+  const launch = useEffectEvent(() => {
+    if (!busy && !proposal && !pair) {
+      choose(request.mode)
+      fail('')
+      if (request.mode === 'dashboard' && !prompt) write(tr(sample))
     }
-    window.addEventListener('servicecat-dashboard-assistant', customize)
-    return () => window.removeEventListener('servicecat-dashboard-assistant', customize)
-  }, [sample, prompt, pair, proposal, busy, tr])
+    show(true)
+  })
+  useEffect(() => {
+    launch()
+  }, [request])
   function minimize() {
     show(false)
     trigger.current?.focus({ preventScroll: true })
@@ -336,18 +343,6 @@ export function OpsAssistant({ user, state, page, sub, suspended }: PageProps & 
     return () => window.removeEventListener('keydown', key)
   }, [open, suspended])
   useEffect(() => () => controller.current?.abort(), [])
-  useEffect(() => {
-    function openTokenPlan() {
-      // Preserve an in-flight request or a proposal that is still under review.
-      if (!busy && !pair && !proposal) {
-        choose('token')
-        fail('')
-      }
-      show(true)
-    }
-    window.addEventListener('servicecat-open-token-plan', openTokenPlan)
-    return () => window.removeEventListener('servicecat-open-token-plan', openTokenPlan)
-  }, [busy, pair, proposal])
   useEffect(() => {
     if (!pair) return
     const { id, expiresAt } = pair

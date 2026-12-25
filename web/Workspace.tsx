@@ -1,16 +1,20 @@
 import { useT } from './i18n'
 import { PreferencesProvider } from './Preferences'
-import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import type { State } from '../shared'
 import type { Identity } from './workspaceIdentity'
 import type { PublicVoice, User, Token } from '../workspaceContracts'
 import { api, ApiError, apiRoot, failed, Notices, tenantPrefix } from './ui'
-import { Desk, Login } from './Access'
-import { Customer } from './Customer'
 import { ChallengeProvider } from './challengeHub'
 import { endNavigation, startNavigation } from './navigation'
 import { clearSessionMemory } from './sessionMemory'
+import { streamingTokens } from './streamingDrafts'
 
+const Login = lazy(() => import('./Access').then((x) => ({ default: x.Login })))
+const Desk = lazy(() => import('./Access').then((x) => ({ default: x.Desk })))
+
+// Customer microphone and playback dependencies are unnecessary on staff routes.
+const Customer = lazy(() => import('./Customer').then((x) => ({ default: x.Customer })))
 const quietLimit = 35_000 // Allow three missed 10-second heartbeats.
 type Row = Record<string, unknown>
 const record = (value: unknown): value is Row =>
@@ -213,6 +217,7 @@ export function Workspace({ Studio, Loading }: { Studio: ComponentType<Identity>
   }
   useEffect(() => {
     if (user === null) return
+    const drafts = streamingTokens()
     let open = true
     let source: EventSource | undefined
     let timer: number | undefined
@@ -295,6 +300,8 @@ export function Workspace({ Studio, Loading }: { Studio: ComponentType<Identity>
         const snapshot = decode(event)
         if (!validFrame(snapshot, user.role, true)) return interrupted()
         ready = true
+        drafts.clear()
+        drafts.bind(snapshot.sessions)
         if (failures.current) window.dispatchEvent(new Event('studio-challenges'))
         visibilityChanged()
         failures.current = 0
@@ -306,6 +313,7 @@ export function Workspace({ Studio, Loading }: { Studio: ComponentType<Identity>
         const diff = decode(event)
         if (!ready || !validFrame(diff, user.role, false)) return interrupted()
         lastSeen = performance.now()
+        drafts.bind(diff.sessions)
         set((old) => {
           if (!old) return old
           const seen = new Set(old.events?.slice(-diff.events?.length || -1).map((e) => e.id))
@@ -326,22 +334,7 @@ export function Workspace({ Studio, Loading }: { Studio: ComponentType<Identity>
         const updates = decode(event)
         if (!ready || !validTokens(updates)) return interrupted()
         lastSeen = performance.now()
-        set(
-          (old) =>
-            old && {
-              ...old,
-              sessions: old.sessions.map((s) => {
-                const update = updates.find((t) => t.sessionId === s.id)
-                if (!update) return s
-                return {
-                  ...s,
-                  messages: s.messages.map((m) =>
-                    m.id === update.messageId && m.streaming ? { ...m, text: update.text } : m,
-                  ),
-                }
-              }),
-            },
-        )
+        drafts.publish(updates)
       })
       source.addEventListener('expired', () => {
         if (!open) return
@@ -355,6 +348,7 @@ export function Workspace({ Studio, Loading }: { Studio: ComponentType<Identity>
     if (!problem) void start()
     return () => {
       open = false
+      drafts.clear()
       controller.abort()
       source?.close()
       clearTimeout(timer)
@@ -372,26 +366,30 @@ export function Workspace({ Studio, Loading }: { Studio: ComponentType<Identity>
   if (!user || !state)
     return (
       <PreferencesProvider key={account} account={account}>
-        <Login
-          customer={customer}
-          onLogin={(identity) => {
-            connect(true)
-            identify(identity)
-          }}
-        />
+        <Suspense fallback={<Loading />}>
+          <Login
+            customer={customer}
+            onLogin={(identity) => {
+              connect(true)
+              identify(identity)
+            }}
+          />
+        </Suspense>
       </PreferencesProvider>
     )
   const props = { state, user, online, logout, leaving }
   return (
     <PreferencesProvider key={account} account={account}>
       {!online && <ConnectionNotice inline retry={reconnect} />}
-      {user.role === 'customer' ? (
-        state.voice && <Customer {...props} state={{ sessions: state.sessions, voice: state.voice }} />
-      ) : (
-        <ChallengeProvider manager={user.role !== 'agent'}>
-          {user.role === 'agent' ? <Desk {...props} /> : <Studio {...props} />}
-        </ChallengeProvider>
-      )}
+      <Suspense fallback={<Loading />}>
+        {user.role === 'customer' ? (
+          state.voice && <Customer {...props} state={{ sessions: state.sessions, voice: state.voice }} />
+        ) : (
+          <ChallengeProvider manager={user.role !== 'agent'}>
+            {user.role === 'agent' ? <Desk {...props} /> : <Studio {...props} />}
+          </ChallengeProvider>
+        )}
+      </Suspense>
       <Notices />
     </PreferencesProvider>
   )

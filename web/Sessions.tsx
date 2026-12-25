@@ -1,3 +1,12 @@
+import { streamingText } from './streamingDrafts'
+import { StreamingText } from './streamingTokens'
+import { BranchButton } from './BranchButton'
+import { branchIndex } from './branchIndex'
+import { useLiveTail, useLiveSignal } from './useLiveMotion'
+import { handlesPolicy } from './BriefFields'
+import { NewSession } from './NewSession'
+import { ToolResult } from './ToolResult'
+import { PreparationLog } from './TurnTools'
 import { SessionPicker } from './SessionPicker'
 import { TopicDiagnosis } from './TopicControl'
 import { useWaitingReply } from './delivery'
@@ -8,7 +17,17 @@ import { IntentMeteors, EffectSwitch, useIntentEffect } from './IntentMeteors'
 import { ResultCard } from './ResultCard'
 import { AttachmentDraft, AttachmentPicker, encodeFiles } from './Attachments'
 import { getSessionMemory, draftKey, threadKey, type SessionMemory } from './sessionMemory'
-import { useEffect, useLayoutEffect, useSyncExternalStore, useRef, useState, type PointerEvent } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useSyncExternalStore,
+  useRef,
+  useState,
+  type PointerEvent,
+} from 'react'
 import {
   Activity,
   ArrowLeft,
@@ -47,7 +66,6 @@ import {
 import type { EventRecord, Session, Task } from '../shared'
 import {
   action,
-  api,
   Avatar,
   ChannelIcon,
   channels,
@@ -63,7 +81,9 @@ import {
   type PageProps,
 } from './ui'
 import './sessions.css'
+import './sessionBranches.css'
 
+const PolicyCandidate = lazy(() => import('./PolicyCandidate'))
 export function EventDetails({ event, onClose }: { event: EventRecord; onClose: () => void }) {
   const tr = useT()
   return (
@@ -155,6 +175,7 @@ export function IntentInfo({ session, state, go }: Pick<PageProps, 'go' | 'state
         </h3>
         {current && <Status value={current.status} />}
       </div>
+      {session.intents.at(-1)?.preloads && <PreparationLog {...session.intents.at(-1)!.preloads!} />}
       {current ? (
         <>
           {group.length > 1 && (
@@ -228,9 +249,12 @@ function Inspector({
   state,
   go,
   memory,
-}: { session: Session; memory: SessionMemory } & PageProps) {
+  user,
+  onBranch,
+}: { session: Session; memory: SessionMemory; onBranch: (id: string) => void } & PageProps) {
   const tr = useT()
-  const [tab, select] = useState(memory.inspectorTab)
+  const policyAccess = handlesPolicy(user)
+  const [tab, select] = useState(!policyAccess && memory.inspectorTab === 2 ? 0 : memory.inspectorTab)
   const panel = useRef<HTMLDivElement>(null)
   const key = threadKey(s) + ':inspector:' + tab
   useLayoutEffect(() => {
@@ -242,9 +266,14 @@ function Inspector({
   const jobs = state.tasks.filter((t) => t.sessionId === s.id)
   return (
     <>
-      <div className="ins-tabs">
-        {[tr('运行状态'), tr('会话信息')].map((name, i) => (
-          <button key={i} onClick={() => select(i)} className={i === tab ? 'chosen' : ''}>
+      <div className={policyAccess ? 'ins-tabs sb-tabs' : 'ins-tabs'}>
+        {[tr('运行状态'), tr('会话信息'), ...(policyAccess ? [tr('候选策略')] : [])].map((name, i) => (
+          <button
+            key={i}
+            aria-pressed={i === tab}
+            onClick={() => select(i)}
+            className={i === tab ? 'chosen' : ''}
+          >
             {name}
           </button>
         ))}
@@ -254,7 +283,11 @@ function Inspector({
         ref={panel}
         onScroll={(e) => memory.positions.set(key, e.currentTarget.scrollTop)}
       >
-        {tab === 0 ? (
+        {tab === 2 && policyAccess ? (
+          <Suspense fallback={<p>{tr('正在加载')}</p>}>
+            <PolicyCandidate key={s.id} state={state} session={s} onBranch={onBranch} />
+          </Suspense>
+        ) : tab === 0 ? (
           <>
             <IntentInfo session={s} state={state} go={go} />
             <Timeline state={state} session={s} go={go} />
@@ -340,6 +373,7 @@ function Conversation({
   const effects = useIntentEffect(props.user?.id)
   const [menu, show] = useState('')
   const deliver = useDelivery(state.sessions)
+  const forks = useMemo(() => branchIndex(state.sessions), [state.sessions]).get(s.id)
   const key = draftKey(s)
   const messageId = props.messageId
   const position = threadKey(s) + (messageId ? ':' + messageId : '')
@@ -349,7 +383,15 @@ function Conversation({
   const [dialog, view] = useState<Task>()
   const [ending, askEnd] = useState(false)
   const [changing, statusPending] = useState('')
-  const [away, setAway] = useState(memory.positions.has(position))
+  // A search hit stays pinned until the user explicitly resumes, even if
+  // it was the final message and positioning caused no scroll event.
+  const [pausedAt, pauseAt] = useState(
+    messageId || memory.positions.has(position) ? s.messages.length : undefined,
+  )
+  const away = pausedAt !== undefined
+  const unread = away ? Math.max(0, s.messages.length - pausedAt) : 0
+  const body = useLiveTail(s.id, s.messages, !away && !messageId)
+  const liveStatus = useLiveSignal<HTMLSpanElement>(s.id, s.status)
   const scroll = useRef<HTMLDivElement>(null),
     input = useRef<HTMLTextAreaElement>(null)
   const edited = useRef(false)
@@ -363,7 +405,7 @@ function Conversation({
       navigateHash('sessions/' + encodeURIComponent(s.id), true)
     }
     memory.positions.delete(position)
-    setAway(false)
+    pauseAt(undefined)
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight
   }
   const list = s.messages,
@@ -401,10 +443,6 @@ function Conversation({
     observer.observe(el)
     return () => observer.disconnect()
   }, [position, memory])
-  useLayoutEffect(() => {
-    if (!memory.positions.has(position) && scroll.current)
-      scroll.current.scrollTop = scroll.current.scrollHeight
-  }, [list.length, last?.text, memory, position])
   useEffect(() => {
     if (s.unread) void action('/sessions/' + s.id + '/read')
   }, [s.id, s.unread])
@@ -457,8 +495,14 @@ function Conversation({
         <div className="visitor">
           <div>
             <h2 className="ellipsis">{s.name}</h2>
-            {s.simulation?.sandbox && <span className="tag orange">{tr('沙盒')}</span>}
-            <span className="live-status">
+            {s.fork ? (
+              <button className="tag orange" onClick={() => go('quality', s.fork!.messageId, 'metrics')}>
+                {tr('沙盒 · 原轮次')} ↗
+              </button>
+            ) : (
+              s.simulation?.sandbox && <span className="tag orange">{tr('沙盒')}</span>
+            )}
+            <span className="live-status" ref={liveStatus}>
               <i className={'dot ' + s.status} />
               {tr(statuses[s.status])}
             </span>
@@ -496,6 +540,7 @@ function Conversation({
         {menu === 'actions' && (
           <div className="popover head-menu">
             <EffectSwitch {...effects} />
+            {(s.fork || forks) && <BranchButton state={state} go={go} seed={s.id} />}
             <button
               onClick={() => {
                 show('')
@@ -505,7 +550,7 @@ function Conversation({
               <Columns2 size={15} />
               {tr('对比会话')}
             </button>
-            {s.status !== 'ended' && (
+            {s.status !== 'ended' && s.channel !== 'sim' && (
               <button onClick={() => go('voice', s.id)}>
                 <AudioLines size={15} />
                 {tr('打开语音交互')}
@@ -551,153 +596,168 @@ function Conversation({
         className="transcript"
         ref={scroll}
         onClick={() => show('')}
-        onLoadCapture={() => {
-          if (!memory.positions.has(position) && scroll.current)
-            scroll.current.scrollTop = scroll.current.scrollHeight
-        }}
         onScroll={(e) => {
           const el = e.currentTarget
           if (!el.clientHeight) return
-          const reading = el.scrollHeight - el.clientHeight - el.scrollTop > 20
+          const reading = !!messageId || el.scrollHeight - el.clientHeight - el.scrollTop > 20
           if (reading) memory.positions.set(position, el.scrollTop)
           else memory.positions.delete(position)
-          setAway(reading)
+          if (reading !== away) pauseAt(reading ? list.length : undefined)
         }}
       >
-        <div className="since">
-          <span>
-            {new Date(s.createdAt).toDateString() === new Date().toDateString()
-              ? tr('今天 ') + stamp(s.createdAt)
-              : format(s.createdAt)}
-          </span>
-        </div>
-        {!list.length && (
-          <div className="welcome">
-            <Avatar size={48} />
-            <h3>
-              {assistant?.name} {tr('已就绪')}
-            </h3>
-            <p>{tr('输入客户消息，查看识别出的意图和触发的业务操作。')}</p>
+        <div ref={body}>
+          <div className="since">
+            <span>
+              {new Date(s.createdAt).toDateString() === new Date().toDateString()
+                ? tr('今天 ') + stamp(s.createdAt)
+                : format(s.createdAt)}
+            </span>
           </div>
-        )}
-        {list.map((m, n) => {
-          if (m.role === 'system' && !m.card && !m.source)
+          {!list.length && (
+            <div className="welcome">
+              <Avatar size={48} />
+              <h3>
+                {assistant?.name} {tr('已就绪')}
+              </h3>
+              <p>{tr('输入客户消息，查看识别出的意图和触发的业务操作。')}</p>
+            </div>
+          )}
+          {list.map((m, n) => {
+            if (m.role === 'system' && !m.card && !m.source)
+              return (
+                <div
+                  className="system-line"
+                  data-live-item=""
+                  key={m.id}
+                  ref={messageId === m.id ? target : undefined}
+                  data-match={messageId === m.id || undefined}
+                >
+                  {m.text}
+                </div>
+              )
+            const user = m.role === 'user'
+            const branches = user ? forks?.get(m.id) : undefined
+            const prev = list[n - 1]
+            const related = user
+              ? []
+              : jobs
+                  .filter((t) => prev && prev.createdAt <= t.createdAt && t.createdAt <= m.createdAt)
+                  .reverse()
+            const task = related.find((t) => t.status === 'completed' && t.updatedAt <= m.createdAt)
+            const design = task && state.cards?.find((c) => c.published?.capabilityId === task.capabilityId)
             return (
               <div
-                className="system-line"
+                className="turn"
+                data-live-item=""
                 key={m.id}
                 ref={messageId === m.id ? target : undefined}
                 data-match={messageId === m.id || undefined}
               >
-                {m.text}
-              </div>
-            )
-          const user = m.role === 'user'
-          const prev = list[n - 1]
-          const related = user
-            ? []
-            : jobs
-                .filter((t) => prev && prev.createdAt <= t.createdAt && t.createdAt <= m.createdAt)
-                .reverse()
-          const task = related.find((t) => t.status === 'completed' && t.updatedAt <= m.createdAt)
-          const design = task && state.cards?.find((c) => c.published?.capabilityId === task.capabilityId)
-          return (
-            <div
-              className="turn"
-              key={m.id}
-              ref={messageId === m.id ? target : undefined}
-              data-match={messageId === m.id || undefined}
-            >
-              {related.map((job) => (
-                <div key={job.id} className="tool-call">
-                  <button onClick={() => view(job)}>
-                    <Wrench size={13} />{' '}
-                    {state.capabilities.find((c) => c.id === job.capabilityId)?.name || job.capabilityId}{' '}
-                    <span>·</span> {tr(statuses[job.status])}
-                    {job.status === 'completed' && ' ' + (job.updatedAt - job.createdAt) + ' ms'}
-                    <ChevronRight size={13} />
-                  </button>
-                </div>
-              ))}
-              <div className={'message ' + (user ? 'incoming' : 'outgoing')}>
-                {m.role === 'operator' ? (
-                  <img className="avatar" src="/avatars/26.jpg" width={32} height={32} alt="" />
-                ) : (
-                  <Avatar s={user ? s : undefined} size={32} />
-                )}
-                <div className="msg-content">
-                  <div className="who">
-                    {user ? s.name : m.role === 'operator' ? state.settings.operator : assistant?.name}
-                    {m.role === 'assistant' && <em>AI</em>}
-                    <time>{stamp(m.createdAt)}</time>
-                    {user && (
-                      <span className="turn-links">
-                        <button onClick={() => go('quality', m.id, 'metrics')}>{tr('查看轮次')}</button>
-                        <button onClick={() => go('quality', 'm:' + s.id + ':' + m.id, 'cases')}>
-                          {tr('收录 Badcase')}
+                {related.map((job) => (
+                  <div key={job.id} className="tool-call">
+                    <button onClick={() => view(job)}>
+                      <Wrench size={13} />{' '}
+                      {state.capabilities.find((c) => c.id === job.capabilityId)?.name || job.capabilityId}{' '}
+                      <span>·</span> {tr(statuses[job.status])}
+                      {job.status === 'completed' && ' ' + (job.updatedAt - job.createdAt) + ' ms'}
+                      <ChevronRight size={13} />
+                    </button>
+                  </div>
+                ))}
+                <div className={'message ' + (user ? 'incoming' : 'outgoing')}>
+                  {m.role === 'operator' ? (
+                    <img className="avatar" src="/avatars/26.jpg" width={32} height={32} alt="" />
+                  ) : (
+                    <Avatar s={user ? s : undefined} size={32} />
+                  )}
+                  <div className="msg-content">
+                    <div className="who">
+                      {user ? s.name : m.role === 'operator' ? state.settings.operator : assistant?.name}
+                      {m.role === 'assistant' && <em>AI</em>}
+                      <time>{stamp(m.createdAt)}</time>
+                      {m.inherited && <small>{tr('继承记录')}</small>}
+                      {user && !m.inherited && (
+                        <span className="turn-links">
+                          <button onClick={() => go('quality', m.id, 'metrics')}>{tr('查看轮次')}</button>
+                          <button onClick={() => go('quality', 'm:' + s.id + ':' + m.id, 'cases')}>
+                            {tr('收录 Badcase')}
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                    <div className="bubble" data-streaming={m.streaming || undefined} title={m.model}>
+                      {m.streaming ? (
+                        <StreamingText message={m} fallback={waitingText || tr('正在生成…')} />
+                      ) : (
+                        m.text
+                      )}
+                      {m.streaming && <i className="cursor" aria-hidden="true" />}
+                      {m.attachments?.map((f, i) => (
+                        <a key={i} download={f.name} href={f.url}>
+                          {f.mime.startsWith('image/') ? (
+                            <img src={f.url} alt={f.name} loading="lazy" decoding="async" />
+                          ) : (
+                            f.name
+                          )}
+                        </a>
+                      ))}
+                    </div>
+                    {branches && branches.length > 0 && (
+                      <BranchButton
+                        seed={branches[0].id}
+                        state={state}
+                        go={go}
+                        label={tr('分支') + ' · ' + branches.length}
+                      />
+                    )}
+                    {m.card && (
+                      <ResultCard
+                        card={m.card}
+                        onSend={
+                          s.status === 'active' && !generating && !files.length && !draft
+                            ? (value) => void send(value)
+                            : undefined
+                        }
+                      />
+                    )}
+                    {m.card && (
+                      <div className="session-related">
+                        {task && (
+                          <button onClick={() => go('executions', task.id)}>
+                            {tr('查看任务')} <ArrowUpRight size={12} />
+                          </button>
+                        )}
+                        {design && (
+                          <button onClick={() => go('cards', design.id)}>
+                            {tr('当前模板')} <ArrowUpRight size={12} />
+                          </button>
+                        )}
+                        <button onClick={() => go('trace', s.id)}>
+                          {tr('执行链路')} <ArrowUpRight size={12} />
                         </button>
-                      </span>
+                      </div>
+                    )}
+                    {m.source && (
+                      <small className="knowledge-source">
+                        {m.source.scope === 'tenant' ? tr('租户知识') : tr('平台知识')} · {m.source.title}
+                      </small>
                     )}
                   </div>
-                  <div className="bubble" title={m.model}>
-                    {m.text || (m.streaming ? waitingText || tr('正在生成…') : '')}
-                    {m.streaming && <i className="cursor" />}
-                    {m.attachments?.map((f, i) => (
-                      <a key={i} download={f.name} href={f.url}>
-                        {f.mime.startsWith('image/') ? (
-                          <img src={f.url} alt={f.name} loading="lazy" decoding="async" />
-                        ) : (
-                          f.name
-                        )}
-                      </a>
-                    ))}
-                  </div>
-                  {m.card && (
-                    <ResultCard
-                      card={m.card}
-                      onSend={
-                        s.status === 'active' && !generating && !files.length && !draft
-                          ? (value) => void send(value)
-                          : undefined
-                      }
-                    />
-                  )}
-                  {m.card && (
-                    <div className="session-related">
-                      {task && (
-                        <button onClick={() => go('executions', task.id)}>
-                          {tr('查看任务')} <ArrowUpRight size={12} />
-                        </button>
-                      )}
-                      {design && (
-                        <button onClick={() => go('cards', design.id)}>
-                          {tr('当前模板')} <ArrowUpRight size={12} />
-                        </button>
-                      )}
-                      <button onClick={() => go('trace', s.id)}>
-                        {tr('执行链路')} <ArrowUpRight size={12} />
-                      </button>
-                    </div>
-                  )}
-                  {m.source && (
-                    <small className="knowledge-source">
-                      {m.source.scope === 'tenant' ? tr('租户知识') : tr('平台知识')} · {m.source.title}
-                    </small>
-                  )}
                 </div>
               </div>
-            </div>
-          )
-        })}
-        {(generating || waitingText) && !last?.streaming && last?.role === 'user' && (
-          <div className="system-line">{waitingText || tr('正在处理请求…')}</div>
-        )}
+            )
+          })}
+          {(generating || waitingText) && !last?.streaming && last?.role === 'user' && (
+            <div className="system-line">{waitingText || tr('正在处理请求…')}</div>
+          )}
+        </div>
       </div>
-      {away && (
+      {away && (!messageId || unread > 0) && (
         <div className="session-bottom">
           <button className="btn sm" onClick={bottom}>
             <ArrowDown size={13} />
             {tr('回到最新')}
+            {unread > 0 && <b aria-hidden="true">{unread > 99 ? '99+' : unread}</b>}
           </button>
         </div>
       )}
@@ -712,7 +772,9 @@ function Conversation({
             </button>
           </div>
         ))}
-      {s.status === 'active' || human ? (
+      {s.channel === 'sim' && s.status === 'active' ? (
+        <div className="inactive">{tr('通话中，接管后可向此终端发送语音回复。')}</div>
+      ) : s.status === 'active' || human ? (
         <div className="composer">
           {entry.error && (
             <div role="alert" className="session-context send-error">
@@ -759,9 +821,11 @@ function Conversation({
             >
               <MessageSquareText size={17} />
             </button>
-            <button className="icon-btn" title={tr('进入语音交互')} onClick={() => go('voice', s.id)}>
-              <Mic size={17} />
-            </button>
+            {s.channel !== 'sim' && (
+              <button className="icon-btn" title={tr('进入语音交互')} onClick={() => go('voice', s.id)}>
+                <Mic size={17} />
+              </button>
+            )}
             <div className="space" />
             {pending && !last?.streaming && !list.some((m) => m.clientMessageId === entry.clientMessageId) ? (
               <span className="muted">{tr('正在发送…')}</span>
@@ -840,6 +904,7 @@ function Conversation({
         <Modal title={tr('能力调用')} onClose={() => view(undefined)}>
           <div className="form">
             <Json value={{ input: dialog.input, result: dialog.result, error: dialog.error }} />
+            {dialog.resultDeferred === true && <ToolResult id={dialog.id} />}
             <button className="btn" onClick={() => go('executions', dialog.id)}>
               {tr('查看业务操作')} <ExternalLink size={14} />
             </button>
@@ -847,110 +912,6 @@ function Conversation({
         </Modal>
       )}
     </div>
-  )
-}
-function NewSession({ state, go, onClose }: PageProps & { onClose: () => void }) {
-  const tr = useT()
-  const [name, setName] = useState(''),
-    [agentId, choose] = useState(state.agents.find((a) => a.enabled)?.id || ''),
-    [channel, setChannel] = useState('chat')
-  const [pending, wait] = useState(false)
-  const [error, warn] = useState('')
-  const active = useRef(false)
-  const attempt = useRef<{ signature: string; id: string } | undefined>(undefined)
-  const enabled = state.agents.some((a) => a.enabled && a.id === agentId)
-  const close = () => {
-    if (!pending) onClose()
-  }
-  return (
-    <Modal title={tr('新建会话')} onClose={close}>
-      <form
-        className="form"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          if (active.current || !enabled) return
-          active.current = true
-          wait(true)
-          warn('')
-          const origin = visit()?.key
-          const signature = JSON.stringify([agentId, name, channel])
-          if (attempt.current?.signature !== signature)
-            attempt.current = { signature, id: crypto.randomUUID() }
-          try {
-            const s = await api<Session>(
-              '/sessions',
-              { agentId, name, channel, clientSessionId: attempt.current.id },
-              'POST',
-              AbortSignal.timeout(12000),
-            )
-            if (visit()?.key !== origin) return
-            onClose()
-            go(channel === 'chat' ? 'sessions' : 'voice', s.id)
-          } catch (error) {
-            warn(
-              error instanceof TypeError || (error as Error).name === 'TimeoutError'
-                ? '创建失败，请重试'
-                : (error as Error).message,
-            )
-          } finally {
-            active.current = false
-            wait(false)
-          }
-        }}
-      >
-        <label className="field">
-          {tr('访客名称')}
-          <input
-            data-initial-focus
-            disabled={pending}
-            maxLength={60}
-            placeholder={tr('留空自动生成')}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          {tr('接待智能体')}
-          <select disabled={pending} value={agentId} onChange={(e) => choose(e.target.value)}>
-            {state.agents.map((a) => (
-              <option key={a.id} value={a.id} disabled={!a.enabled}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          {tr('交互方式')}
-          <select disabled={pending} value={channel} onChange={(e) => setChannel(e.target.value)}>
-            <option value="chat">{tr('网页聊天')}</option>
-            <option value="voice">{tr('实时语音')}</option>
-            <option value="phone">{tr('电话仿真')}</option>
-            <option value="avatar">{tr('数字人仿真')}</option>
-          </select>
-        </label>
-        {error && (
-          <div role="alert" className="danger">
-            {tr(error)}
-          </div>
-        )}
-        {!enabled && (
-          <div className="session-context">
-            {tr('未启用任何智能体')}
-            <button type="button" onClick={() => go('agents')}>
-              {tr('配置智能体')}
-            </button>
-          </div>
-        )}
-        <div className="foot">
-          <button type="button" className="btn" disabled={pending} onClick={close}>
-            {tr('取消')}
-          </button>
-          <button className="btn primary" disabled={pending || !enabled}>
-            {pending ? tr('正在创建…') : tr('开始会话')}
-          </button>
-        </div>
-      </form>
-    </Modal>
   )
 }
 function Divider({ side }: { side: 'left' | 'right' }) {
@@ -1006,7 +967,7 @@ export function Sessions(props: PageProps) {
         s.id.toLowerCase().includes(term) ||
         s.messages.some(
           (m) =>
-            m.text.toLowerCase().includes(term) ||
+            streamingText(m).toLowerCase().includes(term) ||
             m.attachments?.some((f) => f.name.toLowerCase().includes(term)),
         )),
   )
@@ -1162,7 +1123,13 @@ export function Sessions(props: PageProps) {
                   )}
                   <time>{stamp(item.updatedAt)}</time>
                 </span>
-                <span className="preview ellipsis">{item.messages.at(-1)?.text || tr('等待输入…')}</span>
+                <span className="preview ellipsis">
+                  {item.messages.at(-1)?.streaming ? (
+                    <StreamingText message={item.messages.at(-1)!} fallback={tr('等待输入…')} />
+                  ) : (
+                    item.messages.at(-1)?.text || tr('等待输入…')
+                  )}
+                </span>
                 <span className="source">
                   <ChannelIcon channel={item.channel} />
                   {tr(channels[item.channel])}
@@ -1207,7 +1174,15 @@ export function Sessions(props: PageProps) {
             >
               <X size={16} />
             </button>
-            <Inspector {...props} memory={memory} session={s} />
+            <Inspector
+              {...props}
+              memory={memory}
+              session={s}
+              onBranch={(id) => {
+                toggle(false)
+                go('sessions', id)
+              }}
+            />
           </aside>
         </>
       ) : (

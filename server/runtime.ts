@@ -1,31 +1,25 @@
-import { responseText, systemPrompt, digest, content } from './phrases.ts'
+import { responseText, digest, content } from './phrases.ts'
+import { uncertainRecognition, type RecognitionEvidence } from '../recognition.ts'
+import { defaultClarification } from '../clarification.ts'
+import { assessSpeech } from './recognitionDecision.ts'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Attachment, Intent, Message, Session } from '../shared.ts'
 import { generationFields, type Generate } from '../models.ts'
-import { cardForTask } from '../cards.ts'
-import {
-  checkDirectAnswer,
-  dialogueAct,
-  effectivePolicy,
-  planTurn,
-  refusedIntents,
-  revisedText,
-  type Plan,
-} from './intent.ts'
-import {
-  deliveryJob,
-  knowledgeSource,
-  createTasks,
-  sessionOrders,
-  toolAnswer,
-  type RuntimeContext,
-} from './tasks.ts'
-import { turnModelPlan } from './intentPlan.ts'
-import { interpolate } from './tools.ts'
-import { switchesTopic, topicTaskAllowed } from './topic.ts'
+import { refreshReplies, decideReply } from './turnReply.ts'
+import { raceModels, modelRoute } from './modelRace.ts'
+import { turnModelInput } from './turnModelInput.ts'
+import { plainVoiceTurn, turnVoice, type VoicePhrase } from './turnVoice.ts'
+import { dialogueAct, effectivePolicy, planTurn, planWithdrawal, type Plan } from './intent.ts'
+import { createTasks, type RuntimeContext } from './tasks.ts'
+import { deliveryJob, toolAnswer } from './taskReply.ts'
+import { closeHistory, elapsed } from './turnTrace.ts'
+import { allowsPrefetch } from './turnPrefetch.ts'
+import { turnHarness } from './turnHarness.ts'
+import { registerIntent, withdrawContext } from './turnContext.ts'
+import type { IntentChange } from '../conversation.ts'
+import { switchesTopic } from './topic.ts'
 import type { openStore } from './store.ts'
-import { unconfirmedAnswer } from './knowledgeQuery.ts'
 
 export { planPreview } from './intent.ts'
 
@@ -43,25 +37,6 @@ function markInterrupted(session: Session, turnId: string) {
   if (input) (input.caseInfo ??= {}).interrupted = true
 }
 
-function history(session: Session, filter: (message: Message) => string) {
-  const history: Parameters<Generate>[0]['messages'] = []
-  let considered = 0
-  for (let n = session.messages.length - 1; n >= 0 && considered < 16; n--) {
-    const m = session.messages[n]
-    if (m.role === 'system' || !(m.text || m.attachments?.length)) continue
-    considered++
-    // Keep the original transcript intact. Never remove customer input or
-    // refill filtered slots with older conversation outside this window.
-    const text = m.role === 'assistant' ? filter(m) : m.text
-    if (!text.trim() && !m.attachments?.length) continue
-    history.push({
-      role: m.role === 'user' ? 'user' : 'assistant',
-      content: text.slice(0, 12000) || '请分析附件。',
-    })
-  }
-  return history.reverse()
-}
-
 export function createRuntime(
   ctx: RuntimeContext & {
     generate: Generate
@@ -72,9 +47,11 @@ export function createRuntime(
 ) {
   const { state, emit, save } = ctx
   const turns = new Map<string, AbortController>()
+  const pendingModels = new WeakMap<AbortController, () => void>()
   const sessions = new Map(state.sessions.map((s) => [s.id, s]))
   const streaming = new Map<string, Message>()
   const tasks = createTasks(ctx, sessions)
+  const harness = turnHarness(state, tasks)
   let closed = false
   function getSession(id: string) {
     const cached = sessions.get(id)
@@ -97,8 +74,30 @@ export function createRuntime(
     const i = lastDraft(session)
     if (i) {
       i.status = 'cancelled'
+      if (i.preloads) i.preloads = closeHistory(i.preloads)
       emit('intent.withdrawn', session.id, { revision: i.revision }, undefined, i.id)
     }
+  }
+
+  // stopDraft is transactional. Keep the cached read until the store has
+  // committed the withdrawal or restored the previous provisional intent.
+  function releaseWithdrawn(draft?: Intent) {
+    if (draft?.status === 'cancelled') harness.discard(draft)
+  }
+
+  function commitSession(
+    session: Session,
+    stage: () => void,
+    turnId?: string,
+    provisional?: Intent,
+    related?: object[],
+  ) {
+    if (ctx.commitSession) ctx.commitSession(session, stage, turnId, provisional, related)
+    else {
+      stage()
+      save()
+    }
+    releaseWithdrawn(provisional)
   }
 
   function interrupt(id: string, transition?: () => void) {
@@ -112,7 +111,12 @@ export function createRuntime(
       ? session.intents.filter((i) => i.messageId === turnId && i.status === 'matched')
       : []
     const stage = () => {
-      if (current && turnId) markInterrupted(session, turnId)
+      if (current && turnId) {
+        pendingModels.get(current)?.()
+        markInterrupted(session, turnId)
+        const snapshot = harness.snapshot(session, turnId)
+        if (snapshot && input?.caseInfo) input.caseInfo.dispatch = snapshot
+      }
       for (const intent of matched) intent.status = 'cancelled'
       if (draft) {
         draft.streaming = false
@@ -128,32 +132,29 @@ export function createRuntime(
       })
       transition?.()
     }
-    if (ctx.commitSession) {
-      const related: object[] = [...matched]
-      if (input) related.push(input)
-      if (input?.caseInfo) related.push(input.caseInfo)
-      if (draft) related.push(draft)
-      ctx.commitSession(session, stage, turnId, lastDraft(session), related)
-    } else {
-      stage()
-      save()
-    }
+    const related: object[] = [...matched]
+    if (input) related.push(input)
+    if (input?.caseInfo) related.push(input.caseInfo)
+    if (draft) related.push(draft)
+    commitSession(session, stage, turnId, lastDraft(session), related)
     // Abort is irreversible. A rejected takeover must leave the old turn live.
     turns.delete(id)
     streaming.delete(id)
     current?.abort()
   }
 
-  function partial(id: string, text: string): Intent | null {
+  function partial(id: string, text: string, recognition?: RecognitionEvidence): Intent | null {
     const session = active(id)
-    const commit = (stage: () => void, provisional?: Intent) => {
-      if (ctx.commitSession) ctx.commitSession(session, stage, undefined, provisional)
-      else {
-        stage()
-        save()
-      }
-    }
-    if (!text.trim()) {
+    const commit = (stage: () => void, provisional?: Intent) =>
+      commitSession(session, stage, undefined, provisional)
+    if (
+      !text.trim() ||
+      (recognition &&
+        uncertainRecognition(
+          recognition,
+          state.agents.find((a) => a.id === session.agentId)?.clarification?.minConfidence,
+        ))
+    ) {
       const previous = lastDraft(session)
       if (previous) commit(() => stopDraft(session), previous)
       return null
@@ -165,16 +166,19 @@ export function createRuntime(
       })
       return null
     }
-    const policy = effectivePolicy(state, session.agentId)
+    const policy = effectivePolicy(state, session.agentId, session.brief)
     const allowBargeIn =
-      state.interruption.mode !== 'off' || !['voice', 'phone', 'avatar'].includes(session.channel)
+      state.interruption.mode !== 'off' || !['voice', 'phone', 'sim', 'avatar'].includes(session.channel)
     if (turns.has(id) && policy.allowInterrupt && allowBargeIn) interrupt(id)
     const draft = lastDraft(session)
-    const [{ intent, calls }] = planTurn(state, session.agentId, text, session)
+    const plans = planTurn(state, session.agentId, text, session)
+    const [{ intent, calls }] = plans
     if (draft) {
       intent.id = draft.id
       intent.revision = draft.revision + 1
     }
+    const { trace, order, committed } = harness.preview(session, policy, plans, text.trim(), draft)
+    if (trace.calls.length) intent.preloads = trace
     intent.status = 'provisional'
     commit(() => {
       emit('asr.partial.received', id, { text })
@@ -192,20 +196,15 @@ export function createRuntime(
         undefined,
         intent.id,
       )
-      if (policy.allowPredict && calls.length) {
-        const read = calls.find(
-          (step) => ['order.query', 'logistics.query'].includes(step.id) && !step.approval,
-        )
-        if (read && state.capabilities.some((c) => c.id === read.id && c.kind === 'builtin')) {
-          const order = sessionOrders(state, session)?.find((o) => o.id === intent.entities.orderId)
-          if (order) {
-            intent.preview = { orderId: order.id, status: order.status }
-            emit('intent.preloaded', id, { ...(intent.preview as object) }, undefined, intent.id)
-          }
+      if (calls.length && allowsPrefetch(state, policy, plans[0])) {
+        if (order) {
+          intent.preview = order
+          emit('intent.preloaded', id, { ...order }, undefined, intent.id)
         }
         emit('planning.prepared', id, { capabilities: calls.map((step) => step.id) }, undefined, intent.id)
       }
     }, draft ?? intent)
+    committed()
     return intent
   }
 
@@ -214,6 +213,9 @@ export function createRuntime(
     raw: string,
     attachments: Attachment[] = [],
     receipt?: Pick<Message, 'id' | 'clientMessageId'>,
+    voiceRouting?: import('../sim.ts').VoiceDecision,
+    voicePhrase?: VoicePhrase,
+    recognition?: RecognitionEvidence,
   ) {
     const session = active(id)
     const sandbox = session.simulation?.sandbox
@@ -222,11 +224,23 @@ export function createRuntime(
     if (!agent?.enabled) throw new Error('会话智能体未启用')
     const text = raw.trim()
     if (!text && !attachments.length) throw new Error('消息不能为空')
-    const act = dialogueAct(text, state.interruption)
-    const switching = agent.topic?.enabled && switchesTopic(text)
     const started = Date.now()
+    const clarification = agent.clarification ?? defaultClarification
+    const assessment =
+      recognition &&
+      assessSpeech(text, recognition, clarification, (candidate) =>
+        dialogueAct(candidate, state.interruption) === 'normal' &&
+        !agent.flowId &&
+        !agent.topic?.enabled &&
+        !switchesTopic(candidate)
+          ? planTurn(state, agent.id, candidate, session)
+          : [],
+      )
+    const uncertain = assessment?.decision === 'low' || assessment?.decision === 'conflict'
+    const act = uncertain ? 'normal' : dialogueAct(text, state.interruption)
+    const switching = !uncertain && agent.topic?.enabled && switchesTopic(text)
     const acknowledgement = act === 'backchannel' && !attachments.length
-    const policy = effectivePolicy(state, agent.id)
+    const policy = effectivePolicy(state, agent.id, session.brief)
     if (!acknowledgement && turns.has(id)) {
       if (policy.allowInterrupt || act === 'stop' || act === 'correct' || switching) interrupt(id)
       else throw new Error('当前策略不允许打断，请等上一轮完成')
@@ -236,16 +250,22 @@ export function createRuntime(
     // Accept the input before creating tasks, withdrawing earlier requests or
     // contacting a model. A failed receipt must leave no runnable work behind.
     const messageId = receipt?.id ?? randomUUID()
-    const caseInfo: NonNullable<Message['caseInfo']> = acknowledgement
+    const intentChange: IntentChange = {
+      policyVersion: digest([policy, state.interruption, agent.topic, agent.clarification]).slice(0, 12),
+    }
+    let caseInfo: NonNullable<Message['caseInfo']> = acknowledgement
       ? { backchannel: true }
       : {
           promptVersion: digest(content(agent)).slice(0, 12),
-          policyVersion: digest(policy).slice(0, 12),
+          policyVersion: intentChange.policyVersion,
         }
+    if (voiceRouting) caseInfo.voiceRouting = voiceRouting
+    if (assessment) caseInfo.recognition = assessment
     const accept = () => {
       if (acknowledgement) stopDraft(session)
       append(session, 'user', text, {
         ...receipt,
+        intentChange,
         caseInfo,
         id: messageId,
         turnId: messageId,
@@ -262,70 +282,104 @@ export function createRuntime(
         ...caseInfo,
       })
     }
-    if (ctx.commitSession)
-      ctx.commitSession(session, accept, messageId, acknowledgement ? lastDraft(session) : undefined)
-    else {
-      // In-memory runtimes have no receipt store. Normal inputs are flushed
-      // with the plan, but an acknowledgement has no further processing.
-      accept()
-      if (acknowledgement) save()
-    }
+    // In-memory runtimes flush ordinary inputs with the plan. An
+    // acknowledgement has no further processing and must commit here.
+    if (ctx.commitSession || acknowledgement)
+      commitSession(session, accept, messageId, acknowledgement ? lastDraft(session) : undefined)
+    else accept()
     if (acknowledgement) return
     const controller = new AbortController()
     const { signal } = controller
     turns.set(id, controller)
     let draft: Message | undefined
+    let voice: ReturnType<typeof turnVoice> | undefined
+    function interruptedVoice() {
+      const saved = voice?.interrupt(session)
+      if (saved) {
+        emit('runtime.interrupted', id, { turnId: messageId, generation: true, incremental: true })
+        return saved
+      }
+    }
     let plans: Plan[] = []
     let rejected = false
     const provisional = lastDraft(session)
     const saveReply = () => {
-      if (!ctx.saveReply) return save()
       try {
+        if (!ctx.saveReply) return save()
         ctx.saveReply(session, messageId, () => {
           // The final input consumed this hypothesis. Leave a newer partial
           // from the next utterance intact if it arrived while we streamed.
           if (provisional && lastDraft(session)?.id === provisional.id) stopDraft(session)
+          const interrupted = interruptedVoice()
           session.messages = session.messages.filter((m) => m.turnId !== messageId || !m.streaming)
           for (const intent of session.intents)
             if (intent.messageId === messageId && intent.status === 'matched') intent.status = 'cancelled'
           delete session.pendingReply
-          const message = append(session, 'system', '回复保存失败，请联系人工客服核实处理结果。', {
-            turnId: messageId,
-          })
+          const message =
+            interrupted ??
+            append(session, 'system', '回复保存失败，请联系人工客服核实处理结果。', {
+              turnId: messageId,
+            })
           emit('response.failed', id, { messageId: message.id, turnId: messageId })
         })
       } catch (error) {
         rejected = true
         throw error
+      } finally {
+        // A failed reply can commit an independent withdrawal in recovery.
+        releaseWithdrawn(provisional)
       }
     }
     try {
-      const scoped =
-        !switching && (act === 'correct' || act === 'normal') ? refusedIntents(text, session) : undefined
-      if (act === 'stop' || act === 'correct' || switching || scoped) {
-        if (!switching && act === 'correct' && revisedText(text, state.interruption))
-          plans = planTurn(state, agent.id, text, session, ctx.search)
-        const reported = tasks.revoke(session, act === 'stop' || !!switching, scoped)
-        let unconfirmed = false
-        for (const i of session.intents) {
-          if (scoped && !scoped.has(i.id)) continue
-          if (i.status === 'missing') i.status = 'cancelled'
-          // A context boundary would also hide earlier, unrelated requests.
-          if (scoped) {
-            if (i.status !== 'cancelled') unconfirmed = true
-            continue
-          }
-          i.contextClosed = true
-          if (i.topic && (switching || act === 'stop')) i.topicClosed = true
+      const planTime = Date.now()
+      const planningStarted = performance.now()
+      // Clarify before withdrawal, semantic routing, knowledge lookup or task
+      // creation. An uncertain "cancel" must not revoke a prior approval.
+      if (uncertain) {
+        stopDraft(session)
+        caseInfo.dispatch = {
+          ...closeHistory(provisional?.preloads),
+          planMs: elapsed(planningStarted),
+          prepared: 0,
+          reused: 0,
+          partial: 0,
+          direct: 0,
+          bound: 0,
         }
+        const prompt = assessment.decision === 'low' ? clarification.low : clarification.conflict
+        const reply = append(session, 'assistant', prompt, { turnId: messageId })
+        session.latencyMs = caseInfo.latency = Date.now() - started
+        session.updatedAt = Date.now()
+        emit('asr.clarification', id, { turnId: messageId, ...assessment })
+        emit('response.generated', id, {
+          messageId: reply.id,
+          turnId: messageId,
+          durationMs: caseInfo.latency,
+          scene: 'missing',
+        })
+        return
+      }
+      const withdrawal = planWithdrawal(state, session, text, act, !!switching, ctx.search)
+      if (withdrawal) {
+        const { scoped } = withdrawal
+        plans = withdrawal.plans
+        const reported = tasks.revoke(session, act === 'stop' || !!switching, scoped)
+        const unconfirmed = withdrawContext(session, intentChange, scoped, !!switching || act === 'stop')
         emit('intent.' + (switching ? 'topic_changed' : act === 'stop' ? 'stopped' : 'corrected'), id, {
           text,
         })
-        if (
-          !switching &&
-          (!plans.length || plans.every((p) => p.intent.type === 'unknown' && !p.intent.topic))
-        ) {
+        if (withdrawal.confirmationOnly) {
           stopDraft(session)
+          if (provisional?.preloads)
+            caseInfo.dispatch = {
+              ...provisional.preloads,
+              planMs: elapsed(planningStarted),
+              prepared: 0,
+              reused: 0,
+              partial: 0,
+              direct: 0,
+              bound: 0,
+            }
           const confirmation = reported
             ? '已收到端侧执行回执，无法确认是否撤回，请联系人工核实。'
             : scoped?.size === 0
@@ -354,183 +408,53 @@ export function createRuntime(
         first.id = provisional.id
         first.revision = provisional.revision + 1
       }
-      const groups = plans.map((plan) => {
-        const { intent, steps } = plan
-        intent.messageId = messageId
-        if (intent.resumesId) {
-          const previous = session.intents.findLast(
-            (p) => p.id === intent.resumesId && p.status === 'missing',
-          )
-          if (previous) {
-            if (previous.competing && !intent.competing) {
-              for (const other of session.intents) {
-                if (
-                  other.id === previous.id ||
-                  !other.competing ||
-                  other.status !== 'missing' ||
-                  other.messageId !== previous.messageId
-                )
-                  continue
-                other.status = 'cancelled'
-                emit(
-                  'intent.superseded',
-                  id,
-                  { revision: other.revision, replacement: intent.id },
-                  undefined,
-                  other.id,
-                )
-              }
-            }
-            previous.status = 'cancelled'
-            emit(
-              'intent.superseded',
-              id,
-              { revision: previous.revision, replacement: intent.id },
-              undefined,
-              previous.id,
-            )
-          }
-        }
-        session.intents.push(intent)
-        emit(
-          'intent.recognized',
-          id,
-          {
-            type: intent.type,
-            topic: intent.topic,
-            rank: intent.rank,
-            priority: intent.priority,
-            parentIntentId: intent.parentIntentId,
-            resumesId: intent.resumesId,
-            interruptedId: intent.interruptedId,
-            confidence: intent.confidence,
-            entities: intent.entities,
-            revision: intent.revision,
-          },
-          undefined,
-          intent.id,
-        )
-        emit(
-          'policy.evaluated',
-          id,
-          { status: intent.status, reason: intent.reason, risk: intent.risk, steps },
-          undefined,
-          intent.id,
-        )
-        for (const step of plan.calls)
-          emit(
-            'capability.matched',
-            id,
-            { capabilityId: step.id, approval: step.approval },
-            undefined,
-            intent.id,
-          )
-        return { plan, jobs: tasks.create(session, plan, plan.inputText || text) }
+      const step = harness.begin(session, policy, plans, text, provisional, planningStarted, planTime)
+      caseInfo.dispatch = step.initial
+      emit('planning.ready', id, {
+        turnId: messageId,
+        planMs: step.initial.planMs,
+        prepared: step.initial.prepared,
+        candidates: step.candidates,
       })
-      const scheduled = groups.flatMap((g) => g.jobs)
-      if (scheduled.length) await tasks.wait(scheduled, signal)
-      signal.throwIfAborted()
+      const groups = plans.map((plan) => {
+        registerIntent(session, messageId, intentChange, plan, emit)
+        return step.create(plan)
+      })
+      const dispatch = step.track(groups, messageId)
+      try {
+        const pending = dispatch.wait(signal)
+        if (pending) await pending
+        signal.throwIfAborted()
+        caseInfo.dispatch = dispatch.snapshot()
+      } finally {
+        dispatch.close()
+      }
       const wait = Math.max(...plans.map((p) => p.waitMs))
       if (wait) {
         saveReply()
         await delay(wait, null, { signal })
       }
-      const responses: string[] = []
-      let card: Message['card'], source: Message['source']
-      let controlled = false
-      for (const { plan, jobs } of groups) {
-        const { intent } = plan
-        if (!jobs.length && intent.status === 'failed' && intent.reason) {
-          controlled = true
-          responses.push(intent.reason)
-          continue
-        }
-        if (!jobs.length && wait && intent.status === 'matched') {
-          const live = state.agents.find((a) => a.id === session.agentId)
-          if (!live?.enabled || !topicTaskAllowed(state, live, intent, '')) {
-            intent.status = 'blocked'
-            intent.reason = '主题配置已变更，请重新发起请求。'
-          }
-          checkDirectAnswer(plan, text, ctx.search)
-        }
-        if (intent.topic?.action === 'boundary' || intent.topic?.action === 'redirect') {
-          controlled = true
-          responses.push(plan.reply!)
-          continue
-        }
-        if (intent.status === 'blocked' || intent.status === 'missing') {
-          controlled = true
-          responses.push(intent.status === 'missing' ? phrase('missing', intent.reason!) : phrase('blocked'))
-          continue
-        }
-        const pending = jobs.find((j) => j.status !== 'completed')
-        if (pending) {
-          controlled = true
-          const name = state.capabilities.find((c) => c.id === pending.capabilityId)?.name
-          responses.push(
-            pending.receipt
-              ? toolAnswer(pending)
-              : pending.status === 'failed' && agent.phrases
-                ? [toolAnswer(pending), phrase('failure')].join(' ')
-                : pending.status === 'waiting_approval'
-                  ? phrase('approval', toolAnswer(pending), name || pending.capabilityId)
-                  : (name ? name + ' · ' : '') + toolAnswer(pending),
-          )
-          continue
-        }
-        if (
-          plan.handoff !== undefined ||
-          jobs.some((j) => j.capabilityId === 'human.transfer' && session.status === 'human')
-        ) {
-          session.status = 'human'
-          controlled = true
-          responses.push(plan.handoff || phrase('handoff'))
-          emit('session.handoff', id, {}, undefined, intent.id)
-        } else if (jobs.length) {
-          // Verified business outcomes are authoritative even when an LLM is
-          // available. Never stream a model's guess about an executed action.
-          const job = deliveryJob(jobs.at(-1)!, ctx)
-          responses.push(toolAnswer(job))
-          card = cardForTask(state, job) ?? card
-          source = knowledgeSource(job) ?? source
-          controlled = true
-        } else if (plan.reply) {
-          if (
-            (intent.type === 'knowledge.query' || intent.type === 'unknown') &&
-            ctx.promptFilter &&
-            ctx.promptFilter().filterCopies(plan.reply) !== plan.reply
-          ) {
-            // This flow has no lookup permission from a knowledge step.
-            // A competing publication cannot authorize one implicitly.
-            plan.reply = unconfirmedAnswer
-            plan.model = undefined
-          }
-          controlled = plan.model === undefined || controlled
-          try {
-            responses.push(
-              interpolate(plan.reply, {
-                ...intent.entities,
-                text: plan.inputText || text,
-                intent: intent.type,
-                result: '',
-              }),
-            )
-          } catch {
-            responses.push('回复模板参数不完整，请转接人工客服。')
-          }
-        }
-        if (!jobs.length && intent.status === 'matched' && plan.model === undefined)
-          intent.status = 'completed'
-      }
-      const local =
-        [...new Set(responses)].join('\n') ||
-        phrase(/^(?:你好|您好|嗨|hi|hello|在吗)/i.test(text) ? 'greeting' : 'fallback')
       const model = state.models.find(
         (m) => m.kind === 'chat' && (agent.modelId ? m.id === agent.modelId : m.active),
       )
-      const decision = turnModelPlan(plans, text, !!(model || sandbox?.model), controlled)
-      const modelNodes = decision?.input ? [decision.node] : plans.filter((p) => p.model !== undefined)
-      const compose = (reply: string) => (controlled ? [...new Set([...responses, reply])].join('\n') : reply)
+      const ready = refreshReplies(groups, session, text, !!wait, ctx)
+      const {
+        responses,
+        card,
+        source,
+        controlled,
+        local,
+        decision,
+        modelNodes,
+        compose,
+        handoffs,
+        completed,
+      } = decideReply(ready, state, agent, session, text, !!(model || sandbox?.model))
+      for (const id of handoffs) {
+        session.status = 'human'
+        emit('session.handoff', session.id, {}, undefined, id)
+      }
+      for (const intent of completed) intent.status = 'completed'
       if (sandbox && decision && !decision.error) {
         // A sandbox never reaches the provider or emits a billable model.completed event.
         const text = sandbox.model?.trim()
@@ -555,31 +479,48 @@ export function createRuntime(
         })
       } else if (!sandbox && decision && !decision.error && model) {
         const prompt = ctx.promptFilter?.()
-        const system = systemPrompt(
-          prompt ? { ...agent, knowledge: prompt.filterCopies(agent.knowledge) } : agent,
-          modelNodes.map((p) => p.model || ''),
-        )
-        const { node, input } = decision
-        const scoped = node.intent.topic
-        const prior =
-          input || scoped
-            ? [{ role: 'user' as const, content: input || node.inputText || text }]
-            : history(session, (message) =>
-                prompt ? tasks.historyText(session, message, prompt) : message.text,
-              )
-        const messages = [{ role: 'system' as const, content: system }, ...prior]
-        const files = input || scoped?.action === 'filter' ? [] : attachments
-        for (const file of files) {
-          if (/^text\//.test(file.mime) && file.url.startsWith('data:') && file.url.includes(';base64,')) {
-            messages.at(-1)!.content +=
-              '\n' +
-              file.name +
-              '\n' +
-              Buffer.from(file.url.split(',')[1], 'base64').toString('utf8').slice(0, 12000)
-          }
+        const { node } = decision
+        const { messages, images } = turnModelInput({
+          decision,
+          agent,
+          session,
+          modelNodes,
+          text,
+          attachments,
+          prompt,
+          historyText: tasks.historyText,
+        })
+        let selected = model
+        const plain =
+          voiceRouting?.engine !== 'realtime' && !controlled && !card && !source && !responses.length
+        const eligible = () => {
+          const live = state.agents.find((a) => a.id === session.agentId)
+          return (
+            plain &&
+            !attachments.length &&
+            !agent.topic?.enabled &&
+            !!live?.enabled &&
+            !live.topic?.enabled &&
+            policy.approval !== 'all' &&
+            effectivePolicy(state, agent.id, session.brief).approval !== 'all' &&
+            plainVoiceTurn(session, plans)
+          )
         }
-        const images = files.filter((a) => a.mime.startsWith('image/')).map((a) => a.url)
-        emit('model.started', id, { modelId: model.id, model: model.model }, undefined, node.intent.id)
+        const route =
+          agent.modelRoute && eligible()
+            ? modelRoute(
+                agent,
+                state.agents.find((a) => a.id === session.agentId),
+                state.models,
+              )
+            : undefined
+        emit(
+          'model.started',
+          id,
+          { modelId: model.id, model: model.model, ...(route && { candidateCount: route.models.length }) },
+          undefined,
+          node.intent.id,
+        )
         const prefix = controlled ? compose('') : ''
         draft = append(session, 'assistant', prefix, {
           streaming: true,
@@ -590,38 +531,110 @@ export function createRuntime(
         })
         streaming.set(id, draft)
         saveReply()
-        // Persistence belongs to the turn, not the model's response time.
+        // Keep the initial draft commit outside first-token latency.
         const startedAt = performance.now()
+        const background = new AbortController()
         const elapsed = () => Math.round(performance.now() - startedAt)
+        // SIM downlink telemetry can replace caseInfo while generation is live.
+        const refreshCase = () => {
+          if (voice) caseInfo = session.messages.findLast((m) => m.id === messageId)?.caseInfo ?? caseInfo
+        }
+        if (voicePhrase && session.channel === 'sim' && plain) {
+          const answer = draft
+          voice = turnVoice({
+            answer,
+            turnId: messageId,
+            eligible: () => selected.stream && eligible(),
+            promptFilter: ctx.promptFilter,
+            signal,
+            elapsed,
+            deliver: voicePhrase,
+            failed: (error) => background.abort(error),
+            checkpoint(characters, declined) {
+              emit(declined ? 'voice.phrase_declined' : 'voice.phrase_ready', id, {
+                messageId: answer.id,
+                turnId: messageId,
+                characters,
+              })
+              saveReply()
+            },
+            accepted(stats) {
+              refreshCase()
+              caseInfo.voicePhrase = stats
+              emit('voice.phrase_accepted', id, { messageId: answer.id, turnId: messageId, ...stats })
+            },
+          })
+        }
         try {
-          const output = await ctx.generate({
+          const generate = route
+            ? raceModels(route, ctx.generate, {
+                voice: voice ? (voicePhrase?.progressive?.windows ?? 'fixed') : undefined,
+                onPending: (capture) => pendingModels.set(controller, capture),
+                report(decision, winner) {
+                  refreshCase()
+                  caseInfo.modelDecision = decision
+                  if (winner && draft) {
+                    selected = winner
+                    draft.model = winner.model
+                  }
+                  emit('model.arbitrated', id, { ...decision, turnId: messageId }, undefined, node.intent.id)
+                },
+                discarded(candidate, result, durationMs) {
+                  emit(
+                    'model.completed',
+                    id,
+                    {
+                      modelId: candidate.id,
+                      model: candidate.model,
+                      routeDisposition: 'discarded',
+                      ...generationFields(candidate.provider, result),
+                      durationMs: result.modelDurationMs ?? durationMs,
+                    },
+                    undefined,
+                    node.intent.id,
+                  )
+                },
+              })
+            : ctx.generate
+          const output = await generate({
             modelId: model.id,
             startedAt,
             messages,
-            signal,
+            signal: voice ? AbortSignal.any([signal, background.signal]) : signal,
             images,
+            onGenerationEnd: voice?.dispose,
             onToken(token, mode) {
-              if (signal.aborted || !draft) return
-              if (mode === 'stream' && draft.text.length === prefix.length && token) {
+              if (signal.aborted || !draft?.streaming || rejected) return
+              if (
+                mode === 'stream' &&
+                draft.text.length === prefix.length &&
+                token &&
+                caseInfo.firstToken === undefined
+              ) {
                 caseInfo.firstToken = elapsed()
                 emit('model.first_token', id, { durationMs: caseInfo.firstToken }, undefined, node.intent.id)
               }
+              if (voice) return voice.token(token, mode)
               draft.text += token
               if (ctx.stream) ctx.stream(id, draft.id, draft.text)
               else save()
             },
           })
           signal.throwIfAborted()
-          caseInfo.model = { id: model.id, name: model.model, failed: false }
+          background.signal.throwIfAborted()
+          if (rejected) throw Error('回复保存失败')
+          refreshCase()
+          voice?.verify(output.text)
+          caseInfo.model = { id: selected.id, name: selected.model, failed: false }
           draft.text = compose(output.text)
           draft.streaming = false
           emit(
             'model.completed',
             id,
             {
-              modelId: model.id,
-              model: model.model,
-              ...generationFields(model.provider, output),
+              modelId: selected.id,
+              model: selected.model,
+              ...generationFields(selected.provider, output),
               durationMs: output.modelDurationMs ?? elapsed(),
             },
             undefined,
@@ -630,30 +643,33 @@ export function createRuntime(
           for (const p of modelNodes) if (p.intent.status === 'matched') p.intent.status = 'completed'
         } catch (error) {
           signal.throwIfAborted()
-          caseInfo.model = { id: model.id, name: model.model, failed: true }
+          if (rejected) throw error
+          refreshCase()
+          caseInfo.model = { id: selected.id, name: selected.model, failed: true }
           const message = error instanceof Error ? error.message : '模型服务不可用'
           emit(
             'model.failed',
             id,
             {
-              modelId: model.id,
-              model: model.model,
-              provider: model.provider,
+              modelId: selected.id,
+              model: selected.model,
+              provider: selected.provider,
               durationMs: elapsed(),
               error: message,
             },
             undefined,
             node.intent.id,
           )
-          draft.streaming = false
-          draft.text = local
-          draft.model = '本地规则'
-          append(session, 'system', '模型调用失败，已使用本地规则回复。' + message, { turnId: messageId })
           for (const p of modelNodes)
             if (p.intent.status === 'matched') {
               p.intent.status = 'failed'
               p.intent.reason = message
             }
+          if (interruptedVoice()) return
+          draft.streaming = false
+          draft.text = local
+          draft.model = '本地规则'
+          append(session, 'system', '模型调用失败，已使用本地规则回复。' + message, { turnId: messageId })
         }
       } else {
         for (const p of modelNodes)
@@ -685,6 +701,8 @@ export function createRuntime(
     } catch (err) {
       if (!signal.aborted) throw err
     } finally {
+      voice?.dispose()
+      pendingModels.delete(controller)
       if (turns.get(id) === controller) {
         turns.delete(id)
         streaming.delete(id)
@@ -701,6 +719,9 @@ export function createRuntime(
     if (interrupted) {
       delete session.pendingReply
       markInterrupted(session, interrupted.turnId)
+      const stats = session.messages.findLast((m) => m.id === interrupted.turnId)?.caseInfo?.dispatch
+      if (stats?.calls)
+        Object.assign(stats, closeHistory({ calls: stats.calls, dropped: stats.dropped ?? 0 }, 'stale'))
       // The input was durably accepted before a restart. Never rerun a
       // customer turn here: task recovery owns any outstanding side effects.
       const plans = session.intents.filter((i) => i.messageId === interrupted.turnId)
@@ -746,10 +767,12 @@ export function createRuntime(
     partial,
     interrupt,
     task: tasks.task,
+    sessionTasks: tasks.sessionTasks,
     reportReceipt: tasks.reportReceipt,
     close() {
       closed = true
       for (const turn of turns.values()) turn.abort()
+      harness.close()
       tasks.close()
     },
   }

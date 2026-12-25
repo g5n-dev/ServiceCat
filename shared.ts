@@ -32,11 +32,14 @@ export type Agent = {
   id: string
   name: string
   topic?: import('./topic.ts').TopicConfig
+  clarification?: import('./clarification.ts').Clarification
   description: string
   phrases?: import('./quality.ts').Phrases
   prompt: string
   knowledge: string
   modelId: string
+  /** Opt-in chat candidates alongside modelId. The grace period starts at first usable output. */
+  modelRoute?: { alternatives: string[]; preferMs: number }
   capabilityIds: string[]
   enabled: boolean
   flowId?: string
@@ -59,7 +62,10 @@ export type Capability = {
   id: string
   name: string
   description: string
-  kind: 'builtin' | 'http' | 'mcp' | 'a2a'
+  kind: 'builtin' | 'http' | 'mcp' | 'a2a' | 'sql'
+  source?: string
+  query?: string
+  replyPath?: string
   a2aVersion?: '1.0' | '0.3'
   url?: string
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'

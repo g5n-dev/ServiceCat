@@ -7,6 +7,15 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpLeft,
+  Building2,
+  CircleDot,
+  FolderOpen,
+  GitBranch,
+  Layers,
+  Package,
+  ShieldCheck,
+  Tag,
+  Zap,
   BookOpen,
   Crosshair,
   Edit3,
@@ -57,6 +66,18 @@ const statuses = {
   enabled: '已启用',
   disabled: '已停用',
 }
+const symbol = {
+  document: FileText,
+  category: FolderOpen,
+  keyword: Tag,
+  intent: Crosshair,
+  capability: Zap,
+  concept: CircleDot,
+  product: Package,
+  process: GitBranch,
+  policy: ShieldCheck,
+  organization: Building2,
+}
 const tone = (n: Node) =>
   (
     ({
@@ -85,45 +106,63 @@ function graph(data: Ontology) {
 }
 // Lay out a bounded neighbourhood. Overflow remains discoverable in the relationship list and index.
 function sky(network: Network, focus: Node, w: number, h: number) {
-  const neighbors = (n: Node) => network.adjacent.get(n.id)!.map((e) => network.byId.get(other(e, n.id))!)
   const points = new Map<string, { node: Node; x: number; y: number; level: number }>()
   const place = (node: Node, x: number, y: number, level: number) =>
     points.set(node.id, { node, x, y, level })
   place(focus, w / 2, h / 2, 0)
-  const direct = neighbors(focus)
-  const nearby = new Set(direct)
-  const queue = [...new Set([...direct, ...direct.flatMap(neighbors), ...network.sorted])].filter(
-    (n) => n !== focus,
-  )
+  const direct = network.adjacent.get(focus.id)!
+  const nearby = new Set(direct.map((e) => network.byId.get(other(e, focus.id))!))
   const compact = w < 470
   const inset = compact ? 38 : 65
   const rx = (w - 2 * inset) / 2,
     ry = h / 2 - 76
   const slots = compact ? [4, 6] : w < 650 ? [5, 10] : [7, 14]
   const first = Math.min(slots[0], Math.max(3, direct.length))
+  // Only the visible rings need candidates. Stop before expanding the rest
+  // of a dense second hop or cloning the full index on every selection.
+  const queue: Node[] = []
+  const seen = new Set([focus])
+  const full = () => queue.length === first + slots[1]
+  function enqueue(node: Node) {
+    if (!seen.has(node)) {
+      queue.push(node)
+      seen.add(node)
+    }
+  }
+  for (const n of nearby) {
+    if (full()) break
+    enqueue(n)
+  }
+  outer: for (const n of nearby) {
+    if (full()) break
+    for (const edge of network.adjacent.get(n.id)!) {
+      enqueue(network.byId.get(other(edge, n.id))!)
+      if (full()) break outer
+    }
+  }
+  for (const n of network.sorted) {
+    if (full()) break
+    enqueue(n)
+  }
   for (const [ring, cap] of [first, slots[1]].entries()) {
     const count = Math.min(cap, queue.length)
     const radius = ring ? 1 : compact ? 0.59 : 0.52
     const phase = compact ? Math.PI / 2 : ring ? 0.65 : 0.34
     const candidates = queue.splice(0, count)
-    const slots = Array.from({ length: count }, (_, i) => i)
+    const slots = Array.from({ length: count }, (_, i) => (2 * Math.PI * i) / count - phase)
     for (const node of candidates) {
-      const anchor =
-        ring &&
-        neighbors(node)
-          .map((n) => points.get(n.id))
-          .find((p) => p && p.level === 1)
-      if (anchor) {
-        const theta = Math.atan2((anchor.y - h / 2) / ry, (anchor.x - w / 2) / rx)
-        slots.sort(
-          (a, b) =>
-            Math.cos((2 * Math.PI * b) / count - phase - theta) -
-            Math.cos((2 * Math.PI * a) / count - phase - theta),
-        )
+      if (ring && slots.length > 1) {
+        // Only the first visible neighbour anchors a node. Stop here instead
+        // of mapping all neighbours to points for each candidate.
+        for (const edge of network.adjacent.get(node.id)!) {
+          const anchor = points.get(other(edge, node.id))
+          if (anchor?.level !== 1) continue
+          const theta = Math.atan2((anchor.y - h / 2) / ry, (anchor.x - w / 2) / rx)
+          slots.sort((a, b) => Math.cos(b - theta) - Math.cos(a - theta))
+          break
+        }
       }
-      const i = slots.shift()!
-      const angle = (2 * Math.PI * i) / count - phase
-
+      const angle = slots.shift()!
       place(
         node,
         w / 2 + rx * radius * Math.cos(angle),
@@ -132,7 +171,7 @@ function sky(network: Network, focus: Node, w: number, h: number) {
       )
     }
   }
-  const lines: { id: string; d: string; active: boolean }[] = []
+  const lines: { id: string; d: string; target?: string }[] = []
   for (const a of points.values())
     for (const e of network.adjacent.get(a.node.id)!) {
       const b = points.get(e.to)
@@ -159,10 +198,27 @@ function sky(network: Network, focus: Node, w: number, h: number) {
           ex +
           ' ' +
           ey,
-        active: !a.level || !b.level,
+        target: !a.level ? b.node.id : !b.level ? a.node.id : undefined,
       })
     }
   return { points: [...points.values()], lines, rx, ry }
+}
+// Preview only points and paths that are already drawn. Pointer movement
+// must not cause React to traverse the full entity index or rebuild the chart.
+function preview(body: Element, source?: EventTarget | null) {
+  const id =
+    source instanceof Element
+      ? (source.closest('[data-ks-node]')?.getAttribute('data-ks-node') ?? null)
+      : null
+  if (id === body.getAttribute('data-preview')) return
+  for (const item of body.querySelectorAll('[data-highlight]')) item.removeAttribute('data-highlight')
+  if (!id) {
+    body.removeAttribute('data-preview')
+    return
+  }
+  body.setAttribute('data-preview', id)
+  for (const item of body.querySelectorAll(`[data-ks-node="${CSS.escape(id)}"]`))
+    item.setAttribute('data-highlight', '')
 }
 function Constellation({
   network,
@@ -184,11 +240,12 @@ function Constellation({
     watcher.observe(box.current!)
     return () => watcher.disconnect()
   }, [])
+  const FocusIcon = symbol[focus.type]
   const chart = useMemo(() => sky(network, focus, w, h), [network, focus, w, h])
   return (
     <div className="ks-space graph-grid" ref={box}>
       <div className="ks-scope">
-        <i />
+        <Layers size={14} aria-hidden="true" />
         {tr('局部星图')} · {chart.points.length} / {network.sorted.length}
       </div>
       <GraphZoom
@@ -200,11 +257,6 @@ function Constellation({
       />
       <svg width="100%" height="100%" aria-label={tr('知识本体关系图')} role="group">
         <defs>
-          <radialGradient id="ks-light">
-            <stop stopColor="var(--panel)" />
-            <stop offset=".24" stopColor="var(--panel)" stopOpacity=".4" />
-            <stop offset="1" stopColor="var(--panel)" stopOpacity="0" />
-          </radialGradient>
           <marker
             id="ks-tip"
             viewBox="0 0 10 10"
@@ -218,6 +270,7 @@ function Constellation({
           </marker>
         </defs>
         <g
+          className="ks-sky"
           transform={
             'translate(' +
             w / 2 +
@@ -240,7 +293,7 @@ function Constellation({
               rx={r * chart.rx}
               ry={r * chart.ry}
               stroke="var(--muted)"
-              strokeOpacity=".32"
+              strokeOpacity=".23"
               strokeDasharray="2 5"
               fill="none"
             />
@@ -248,16 +301,19 @@ function Constellation({
           {chart.lines.map((e) => (
             <path
               key={e.id}
+              data-ks-node={e.target}
+              className="ks-path"
+              pathLength={1}
               d={e.d}
               fill="none"
-              stroke={e.active ? 'var(--accent)' : 'var(--graph-edge)'}
-              strokeWidth={e.active ? 1.25 : 1}
-              opacity={e.active ? 0.9 : 0.72}
+              stroke={e.target ? 'var(--accent)' : 'var(--graph-edge)'}
+              strokeWidth={e.target ? 1.25 : 1}
+              opacity={e.target ? 0.86 : 0.47}
               markerEnd="url(#ks-tip)"
             />
           ))}
           {chart.points.map(({ node: n, x, y, level }) => {
-            const r = level === 0 ? 12 : level === 1 ? 6 : 4
+            const r = level === 0 ? 17 : level === 1 ? 6 : 4
             const name = n.name
             const len = w < 470 ? (level ? 4 : 6) : level ? 8 : 15
             const label = Array.from(name).length > len ? Array.from(name).slice(0, len).join('') + '…' : name
@@ -270,6 +326,7 @@ function Constellation({
                 aria-label={tr(names[n.type]) + ' · ' + name}
                 aria-pressed={!level}
                 className="ks-star"
+                data-ks-node={level ? n.id : undefined}
                 color={tone(n)}
                 onClick={() => {
                   scale(1)
@@ -284,19 +341,15 @@ function Constellation({
                 }}
               >
                 <title>{name}</title>
-                <circle r={r * 3.9} fill="currentColor" opacity=".1" style={{ filter: 'blur(6px)' }} />
-                <circle r={r + 5} fill="none" opacity={level ? 0.35 : 0.78} stroke="currentColor" />
+                <circle className="ks-halo" r={r + 6} fill="currentColor" />
+                <circle className="ks-rim" r={r + 5} fill="none" stroke="currentColor" />
+                <circle className="ks-core" r={r} fill="currentColor" />
                 {!level && (
-                  <circle
-                    r={r + 12}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeOpacity=".48"
-                    strokeDasharray="2 7"
-                  />
+                  <>
+                    <FocusIcon x={-9} y={-9} size={18} color="var(--panel)" aria-hidden="true" />
+                    <circle className="ks-wave" r={24} fill="none" stroke="currentColor" />
+                  </>
                 )}
-                <circle r={r} fill="currentColor" />
-                <circle r={r * 0.7} fill="url(#ks-light)" />
                 <circle r={19} fill="transparent" />
                 <text
                   textAnchor="middle"
@@ -474,7 +527,9 @@ function Edit({
   )
 }
 
-export function KnowledgeStars({ library }: { library: LibraryView }) {
+// The graph and document library are independent reads. Start both on
+// navigation, but only allow inspection and editing once both have loaded.
+export function KnowledgeStars({ library }: { library: LibraryView | undefined }) {
   const tr = useT()
   const [data, update] = useState<Ontology>(),
     [error, warn] = useState(''),
@@ -499,6 +554,7 @@ export function KnowledgeStars({ library }: { library: LibraryView }) {
     return () => c.abort()
   }, [attempt])
   const network = useMemo(() => graph(data ?? { nodes: [], edges: [], truncated: false }), [data])
+  if (!library) return <div className="empty">{tr('正在读取知识库…')}</div>
   const { byId, sorted, adjacent } = network
   const initial = sorted.find((n) => n.type === 'category' && n.source === 'tenant') ?? sorted[0]
   const focus = byId.get(path.at(-1) ?? '') ?? initial
@@ -507,9 +563,11 @@ export function KnowledgeStars({ library }: { library: LibraryView }) {
     filter('')
     kind('')
   }
-  const results = sorted.filter(
-    (n) => (!type || type === n.type) && n.name.toLowerCase().includes(query.trim().toLowerCase()),
-  )
+  const needle = query.trim().toLowerCase()
+  const results =
+    type || needle
+      ? sorted.filter((n) => (!type || type === n.type) && n.name.toLowerCase().includes(needle))
+      : sorted
   const scope = focus?.source === 'platform' ? 'platform' : 'tenant'
   const doc =
     focus?.type === 'document' && focus.ref
@@ -598,7 +656,17 @@ export function KnowledgeStars({ library }: { library: LibraryView }) {
         </button>
       </div>
       {data.truncated && <p role="status">{tr('图谱已达到显示上限，仅展示部分自动关系。')}</p>}
-      <div className="ks-body panel">
+      <div
+        className="ks-body panel"
+        onPointerMove={(e) => e.pointerType !== 'touch' && preview(e.currentTarget, e.target)}
+        onPointerLeave={(e) => preview(e.currentTarget)}
+        onFocus={(e) => preview(e.currentTarget, e.target)}
+        onBlur={(e) => preview(e.currentTarget)}
+        onClickCapture={(e) => preview(e.currentTarget)}
+        onKeyDownCapture={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') preview(e.currentTarget)
+        }}
+      >
         {focus && <Constellation network={network} focus={focus} choose={choose} />}
         <aside>
           {query || type ? (
@@ -618,7 +686,7 @@ export function KnowledgeStars({ library }: { library: LibraryView }) {
                 </button>
               </div>
               {results.map((n) => (
-                <button key={n.id} className="ks-item" onClick={() => choose(n.id)}>
+                <button key={n.id} className="ks-item" data-ks-node={n.id} onClick={() => choose(n.id)}>
                   <span>
                     {n.name}
                     <small>
@@ -632,12 +700,16 @@ export function KnowledgeStars({ library }: { library: LibraryView }) {
           ) : focus ? (
             <>
               <div className="ks-row">
-                <span className="tag green">{tr(names[focus.type])}</span>
+                <span className="tag ks-kind" style={{ color: tone(focus) }}>
+                  {tr(names[focus.type])}
+                </span>
                 <small>{tr(origins[focus.source])}</small>
                 <div className="space" />
                 {buttons(focus)}
               </div>
-              <h2>{focus.name}</h2>
+              <h2 key={focus.id} aria-live="polite">
+                {focus.name}
+              </h2>
               <div className="ks-case-actions">
                 <button
                   className="ks-doc"
@@ -694,7 +766,8 @@ export function KnowledgeStars({ library }: { library: LibraryView }) {
                 const n = byId.get(other(e, focus.id))!
                 return (
                   <div className="ks-row" key={e.id}>
-                    <button className="ks-item" onClick={() => choose(n.id)}>
+                    <button className="ks-item ks-relation" data-ks-node={n.id} onClick={() => choose(n.id)}>
+                      <i style={{ color: tone(n) }} aria-hidden="true" />
                       <span>
                         <small>
                           {out ? <ArrowRight size={12} /> : <ArrowUpLeft size={12} />}
@@ -703,6 +776,7 @@ export function KnowledgeStars({ library }: { library: LibraryView }) {
                         {n.name}
                         {e.description && <small>{e.description}</small>}
                       </span>
+                      <ArrowRight size={13} aria-hidden="true" />
                     </button>
                     {buttons(e)}
                   </div>

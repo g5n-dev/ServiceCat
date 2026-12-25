@@ -98,7 +98,9 @@ export async function fetchEvidence(
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(cap.timeoutMs)])
   let data: unknown
   try {
-    data = await callTool(cap, params ?? {}, randomUUID(), token, deadline, connection, 'evidence')
+    data = await callTool(cap, params ?? {}, randomUUID(), token, deadline, connection, {
+      purpose: 'evidence',
+    })
   } catch (err) {
     if (deadline.aborted) throw Error('只读取数超时，请稍后重试')
     throw err

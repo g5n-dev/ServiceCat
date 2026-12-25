@@ -50,6 +50,8 @@ const fields = {
     failures: flag,
     latency: flag,
     success: flag,
+    tvoice: flag,
+    reuse: flag,
     tokens: flag,
     budget: flag,
     releases: flag,

@@ -7,14 +7,10 @@ import {
   type ModelConfig,
 } from '../models.ts'
 
-export class ModelError extends Error {
-  constructor(
-    message: string,
-    readonly status = 400,
-  ) {
-    super(message)
-  }
-}
+import { normalizeRecognition, type Transcription } from '../recognition.ts'
+import { ModelError } from './modelError.ts'
+import { checkMiniMax, miniMaxAudio, miniMaxRequest } from './minimax.ts'
+export { ModelError }
 
 export interface Connection {
   config: ModelConfig
@@ -46,7 +42,12 @@ function requestHeaders({ config, key }: Connection): Record<string, string> {
   return key ? { Authorization: `Bearer ${key}` } : {}
 }
 
-type ModelResponse = { headers: Headers; body: AsyncIterable<Uint8Array> }
+type ModelResponse = {
+  headers: Headers
+  body: AsyncIterable<Uint8Array>
+  signal: AbortSignal
+  waitForConsumer: (write: () => void | Promise<void>) => Promise<void>
+}
 
 // Bind the reader itself to the request deadline. After headers arrive,
 // aborting fetch alone may leave a locked body waiting for the next frame.
@@ -96,7 +97,32 @@ async function request<T>(
   const controller = new AbortController()
   const cancel = () => controller.abort(signal.reason)
   signal.addEventListener('abort', cancel, { once: true })
-  const timer = setTimeout(() => controller.abort(), connection.config.timeoutMs).unref()
+  const expire = () => controller.abort()
+  let expiresAt = performance.now() + connection.config.timeoutMs
+  let timer = setTimeout(expire, connection.config.timeoutMs).unref()
+
+  // Only a flow-controlled sink has its own stall watchdog. Preserve the
+  // cumulative provider budget across fragments, even on a very slow link.
+  async function waitForConsumer(write: () => void | Promise<void>) {
+    const remaining = expiresAt - performance.now()
+    if (remaining <= 0) expire()
+    controller.signal.throwIfAborted()
+    clearTimeout(timer)
+    let interrupt: (reason: unknown) => void
+    const stop = () => interrupt(controller.signal.reason)
+    try {
+      await new Promise<void>((resolve, reject) => {
+        interrupt = reject
+        controller.signal.addEventListener('abort', stop, { once: true })
+        Promise.resolve(write()).then(resolve, reject)
+      })
+    } finally {
+      controller.signal.removeEventListener('abort', stop)
+    }
+    controller.signal.throwIfAborted()
+    expiresAt = performance.now() + remaining
+    timer = setTimeout(expire, Math.ceil(remaining)).unref()
+  }
   try {
     const response = await fetch(connection.config.baseUrl + path, {
       method: body ? 'POST' : 'GET',
@@ -125,6 +151,8 @@ async function request<T>(
     }
     const result = await read({
       headers: response.headers,
+      waitForConsumer,
+      signal: controller.signal,
       body: responseBytes(response.body, controller.signal),
     })
     controller.signal.throwIfAborted()
@@ -150,15 +178,26 @@ async function request<T>(
 
 // Enforce the limit on decoded bytes as well as any declared length. Proxies may
 // compress the body or stream it without sending Content-Length.
-async function readBody(response: ModelResponse, limit: number) {
+async function consumeBody(
+  response: ModelResponse,
+  limit: number,
+  write: (data: Uint8Array) => void | Promise<void>,
+) {
   if (Number(response.headers.get('content-length')) > limit) throw new ModelError('模型响应帧过长', 502)
-  const chunks: Uint8Array[] = []
   let size = 0
   for await (const chunk of response.body) {
     size += chunk.byteLength
     if (size > limit) throw new ModelError('模型响应帧过长', 502)
-    chunks.push(chunk)
+    if (chunk.byteLength) await write(chunk)
   }
+  return size
+}
+
+async function readBody(response: ModelResponse, limit: number) {
+  const chunks: Uint8Array[] = []
+  const size = await consumeBody(response, limit, (chunk) => {
+    chunks.push(chunk)
+  })
   return Buffer.concat(chunks, size)
 }
 
@@ -170,6 +209,7 @@ async function readJson(response: ModelResponse) {
 export function discover(connection: Connection, signal: AbortSignal) {
   if (connection.config.provider === 'dashscope')
     throw new ModelError('百炼语音识别使用固定模型，不支持获取模型列表')
+  if (connection.config.provider === 'minimax') throw new ModelError('请从预设中选择 MiniMax 语音模型')
   const local = connection.config.provider === 'ollama'
   return request(connection, local ? '/api/tags' : '/models', null, signal, async (response) => {
     const result = await readJson(response)
@@ -360,6 +400,23 @@ export async function chat(connection: Connection, input: Input) {
             : frame.choices?.[0]?.finish_reason
       if (reason === 'length' || reason === 'max_tokens' || reason === 'model_context_window_exceeded')
         throw new ModelError('回复超出长度限制', 502)
+      const choice = frame.choices?.[0]
+      const message = choice?.message ?? frame.message
+      if (reason === 'content_filter' || reason === 'refusal' || choice?.delta?.refusal || message?.refusal)
+        throw new ModelError('模型回复被内容过滤器拦截', 502)
+      // This text-only request declares no tools. Never publish a chunk
+      // that the provider marks as a tool invocation, even with text.
+      if (
+        ['tool_calls', 'function_call', 'tool_use'].includes(reason) ||
+        choice?.delta?.tool_calls?.length ||
+        choice?.delta?.function_call ||
+        message?.tool_calls?.length ||
+        message?.function_call ||
+        frame.content_block?.type === 'tool_use' ||
+        (Array.isArray(frame.content) &&
+          frame.content.some((block: { type?: string }) => block?.type === 'tool_use'))
+      )
+        throw new ModelError('模型返回了未请求的工具调用', 502)
       const usage = frame?.usage ?? frame?.message?.usage
       // Providers send cumulative snapshots. A later count (including an
       // explicit zero) replaces the previous one; missing fields don't.
@@ -385,7 +442,6 @@ export async function chat(connection: Connection, input: Input) {
         cacheRead = tokenCount(usage?.cache_read_input_tokens) ?? cacheRead
         cacheWrite = tokenCount(usage?.cache_creation_input_tokens) ?? cacheWrite
       } else {
-        const choice = frame?.choices?.[0]
         const delta = choice?.delta?.content
         add(delta ?? choice?.message?.content, streamed && delta != null)
         prompt = tokenCount(usage?.prompt_tokens) ?? tokenCount(usage?.input_tokens) ?? prompt
@@ -440,6 +496,11 @@ function checkWavDuration(audio: Uint8Array<ArrayBuffer>) {
     throw new ModelError('百炼语音识别每段录音不能超过 5 分钟')
 }
 
+function transcription(result: { text: string }): Transcription {
+  const recognition = normalizeRecognition(result.text, result)
+  return recognition ? { text: result.text, recognition } : { text: result.text }
+}
+
 function dashScopeASR(
   connection: Connection,
   audio: Uint8Array<ArrayBuffer>,
@@ -468,12 +529,21 @@ function dashScopeASR(
       const result = await readJson(response)
       if (result?.error || result?.code || typeof result?.output?.text !== 'string')
         throw new ModelError('百炼语音识别未返回有效结果，请检查工作空间、录音格式和时长', 502)
-      return result.output.text as string
+      return transcription(result.output)
     },
   )
 }
 
 export function transcribe(
+  connection: Connection,
+  audio: Uint8Array<ArrayBuffer>,
+  mime: string,
+  signal: AbortSignal,
+) {
+  return transcribeWithEvidence(connection, audio, mime, signal).then(({ text }) => text)
+}
+
+export function transcribeWithEvidence(
   connection: Connection,
   audio: Uint8Array<ArrayBuffer>,
   mime: string,
@@ -502,11 +572,28 @@ export function transcribe(
   return request(connection, '/audio/transcriptions', form, signal, async (response) => {
     const result = await readJson(response)
     if (typeof result?.text !== 'string') throw new ModelError('语音识别服务未返回有效结果', 502)
-    return result.text as string
+    return transcription(result)
   })
 }
 
-export function speech(connection: Connection, input: string, signal: AbortSignal) {
+export function streamSpeech(
+  connection: Connection,
+  input: string,
+  signal: AbortSignal,
+  write: (data: Uint8Array, mime: string, signal: AbortSignal) => void | Promise<void>,
+  limit = 8 * 1024 * 1024,
+  pauseDuringWrite = false,
+) {
+  function deliver(response: ModelResponse): typeof write {
+    if (!pauseDuringWrite) return write
+    return (data, mime, deadline) => response.waitForConsumer(() => write(data, mime, deadline))
+  }
+  if (connection.config.provider === 'minimax') {
+    checkMiniMax(connection)
+    return request(connection, '/t2a_v2', miniMaxRequest(connection.config, input), signal, (response) =>
+      miniMaxAudio(frames(response, false), response.signal, deliver(response), limit),
+    )
+  }
   const { model, voice } = connection.config
   return request(
     connection,
@@ -520,9 +607,25 @@ export function speech(connection: Connection, input: string, signal: AbortSigna
         type !== 'application/octet-stream'
       )
         throw new ModelError('语音合成服务未返回音频', 502)
-      const audio = await readBody(response, 64 * 1024 * 1024)
-      if (!audio.length) throw new ModelError('语音合成服务返回空音频', 502)
-      return { audio, mime: type.startsWith('audio/') ? type : 'audio/mpeg' }
+      const mime = type.startsWith('audio/') ? type : 'audio/mpeg'
+      const send = deliver(response)
+      const bytes = await consumeBody(response, limit, (chunk) => send(chunk, mime, response.signal))
+      if (!bytes) throw new ModelError('语音合成服务返回空音频', 502)
+      return { bytes, mime }
     },
   )
+}
+
+export async function speech(connection: Connection, input: string, signal: AbortSignal) {
+  const chunks: Uint8Array[] = []
+  const { bytes, mime } = await streamSpeech(
+    connection,
+    input,
+    signal,
+    (chunk) => {
+      chunks.push(chunk)
+    },
+    64 * 1024 * 1024,
+  )
+  return { audio: Buffer.concat(chunks, bytes), mime }
 }

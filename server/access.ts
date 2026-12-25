@@ -1,3 +1,4 @@
+import { streamTask, streamEvent } from './lazyResult.ts'
 import type { Request } from 'express'
 import type { CardSnapshot } from '../cards.ts'
 import type { User } from './auth.ts'
@@ -36,8 +37,10 @@ export function permit(user: User, req: Request, get: (id: string) => Session | 
     return role === 'operator' || (role === 'customer' && mayUse(user, get(req.body?.sessionId)))
   }
   if (role !== 'operator') return false
+  if (method === 'GET' && path === '/performance') return true
+  if (method === 'GET' && /^\/tasks\/[a-zA-Z0-9_-]+\/result$/.test(path)) return true
   if (method === 'GET' && /^\/training(?:\/[\da-f-]{36})?\/?$/.test(path)) return true
-  if (method === 'POST' && /^\/training(?:\/(?:sample|remove))?\/?$/.test(path)) return true
+  if (method === 'POST' && /^\/training(?:\/(?:sample|suggestions|remove))?\/?$/.test(path)) return true
   if (method === 'POST' && /^\/copilot\/(?:pair|status|cancel|suggest)$/.test(path)) return true
   if (
     method === 'GET' &&
@@ -125,7 +128,13 @@ function forStream(session: ReturnType<typeof projectSession>, root: string) {
     }),
   }
 }
-export function project(state: State, user: User, changes?: Changes, streamRoot?: string) {
+export function project(
+  state: State,
+  user: User,
+  changes?: Changes,
+  streamRoot?: string,
+  compact = !!streamRoot,
+) {
   const rows = changes || state
   const sessions = rows.sessions
     .filter((s) => mayUse(user, s))
@@ -158,7 +167,8 @@ export function project(state: State, user: User, changes?: Changes, streamRoot?
       })),
     }
   }
-  const { events, tasks } = rows
+  const tasks = compact ? rows.tasks.map(streamTask) : rows.tasks
+  const events = compact ? rows.events.map(streamEvent) : rows.events
   if (changes) {
     const delta = {
       modelUsage:
@@ -176,6 +186,7 @@ export function project(state: State, user: User, changes?: Changes, streamRoot?
     const edits = new Set(events.filter((e) => !e.sessionId).map((e) => e.type))
     const discovery = [...edits].some((type) => type.startsWith('config.discovery.'))
     if (
+      !changes.fullConfig &&
       [...edits].every(
         (type) =>
           type === 'config.interruption.saved' ||
@@ -197,8 +208,9 @@ export function project(state: State, user: User, changes?: Changes, streamRoot?
     }
   }
   const admin = user.role === 'admin'
-  const capabilities = state.capabilities.map(({ secret, url, body, schema, ...item }) =>
-    admin ? { ...item, url, body, schema, hasSecret: !!secret } : item,
+  const capabilities = state.capabilities.map(
+    ({ secret, url, body, schema, query, source, replyPath, ...item }) =>
+      admin ? { ...item, url, body, schema, query, source, replyPath, hasSecret: !!secret } : item,
   )
   const models = state.models.map((m) => (admin ? m : { ...m, baseUrl: '', hasKey: false }))
   return {

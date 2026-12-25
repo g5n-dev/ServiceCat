@@ -75,6 +75,18 @@ test('中英文只看保留提及顺序，混合显隐绑定各自指标，支�
   ])
 })
 
+test('语音首帧、模型延迟和预取复用率可独立调整，助手保留顺序', () => {
+  const draft = proposal(only, card('tvoice'), card('reuse'), card('latency'))
+  for (const prompt of [
+    '大盘只看 Tvoice P95、预取复用率和模型 P95',
+    '大盘只看语音首帧 P95、预取复用率和模型耗时 P95',
+    'Dashboard: show only Tvoice P95, prefetch reuse rate and model P95',
+  ]) {
+    assert.deepEqual(dashboardSuggestion(prompt), draft.changes)
+    assert.ok(localCopilot(prompt).accepts(draft))
+  }
+})
+
 test('未识别完整要求、重复或冲突时不截取半句生成大盘指令', () => {
   for (const prompt of [
     '大盘只看近24小时活跃会话和未定义指标',

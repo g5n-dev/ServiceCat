@@ -8,16 +8,16 @@ import {
   type MenuPage,
   type MenuLink,
 } from './workspaceMenu'
-import { OpsAssistant } from './OpsAssistant'
+import { AssistantEntry } from './AssistantEntry'
 import { useChallengeHub } from './challengeHub'
-import { searchConversations } from './sessionSearch'
+import { WorkspaceSearch, WorkflowLinks, workflowLinks } from './WorkspaceSearch'
 import { useT } from './i18n'
 import { PreferenceButton, usePreferences } from './Preferences'
 import { Workspace } from './Workspace'
 import type { Identity } from './workspaceIdentity'
-import { Interruptions } from './Interruptions'
+import { resolveBody } from './workspacePages'
 import { createRoot } from 'react-dom/client'
-import { useState, useRef, useEffect, useLayoutEffect, lazy, Suspense } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, Suspense } from 'react'
 import {
   ChevronLeft,
   Link2,
@@ -71,30 +71,6 @@ import './base.css'
 import './date-fields.css'
 import './graph.css'
 import './shell.css'
-const CardDesigner = lazy(() => import('./CardDesigner').then((x) => ({ default: x.CardDesigner })))
-const Tenants = lazy(() => import('./Tenants').then((x) => ({ default: x.Tenants })))
-const Knowledge = lazy(() => import('./Knowledge').then((x) => ({ default: x.Knowledge })))
-const Studio = lazy(() => import('./Studio').then((x) => ({ default: x.Studio })))
-const Models = lazy(() => import('./Models').then((x) => ({ default: x.Models })))
-const Evidence = lazy(() => import('./Evidence'))
-const SessionCompare = lazy(() => import('./SessionCompare').then((x) => ({ default: x.SessionCompare })))
-const Sessions = lazy(() => import('./Sessions').then((x) => ({ default: x.Sessions })))
-const Voice = lazy(() => import('./Voice').then((x) => ({ default: x.Voice })))
-const Operations = lazy(() => import('./Operations').then((x) => ({ default: x.Operations })))
-const Admin = lazy(() => import('./Admin').then((x) => ({ default: x.Admin })))
-const PromptStudio = lazy(() => import('./PromptStudio').then((x) => ({ default: x.PromptStudio })))
-const BadCases = lazy(() => import('./BadCases').then((x) => ({ default: x.BadCases })))
-const PolicyComparison = lazy(() =>
-  import('./PolicyComparison').then((x) => ({ default: x.PolicyComparison })),
-)
-const QualityAutomation = lazy(() =>
-  import('./QualityAutomation').then((x) => ({ default: x.QualityAutomation })),
-)
-const Challenges = lazy(() => import('./Challenges').then((x) => ({ default: x.Challenges })))
-const TrainingDesk = lazy(() => import('./TrainingDesk'))
-const TurnMetrics = lazy(() => import('./TurnMetrics').then((x) => ({ default: x.TurnMetrics })))
-const SystemObservability = lazy(() => import('./SystemObservability'))
-const ABExperiment = lazy(() => import('./ABExperiment'))
 const pages: Record<MenuPage, [string, LucideIcon]> = {
   overview: ['运营概览', LayoutDashboard],
   sessions: ['实时会话', Inbox],
@@ -152,6 +128,7 @@ function Loading() {
     </div>
   )
 }
+const macKeys = /Mac|iPhone|iPad/.test(navigator.platform)
 const compactScreen = window.matchMedia('(max-width: 960px)')
 function App({ user, state, logout, online, leaving }: Identity) {
   const { pending: reviews } = useChallengeHub()
@@ -161,7 +138,21 @@ function App({ user, state, logout, online, leaving }: Identity) {
   const [locationState, route] = useState(() => path())
   const { page, id, sub, messageId } = locationState
   const allowed = canVisit(access, locationState)
-  const groups = workspaceMenu(state, access)
+  // Message deltas replace sessions. The menu only needs to know whether
+  // there is a conversation to open, never its transcript.
+  const groups = useMemo(
+    () => workspaceMenu(state, { admin, platform }),
+    [
+      admin,
+      platform,
+      state.rules,
+      state.cards,
+      state.flows,
+      !!state.sessions.length,
+      !!state.evaluations.length,
+    ],
+  )
+  const links = useMemo(() => workflowLinks(groups), [groups])
   const channel =
     id && (page === 'voice' || page === 'simulator') && sub !== 'interruptions'
       ? state.sessions.find((s) => s.id === id)?.channel
@@ -196,7 +187,6 @@ function App({ user, state, logout, online, leaving }: Identity) {
     wasOpen.current = mobile
   }, [mobile, compact])
   const [dialog, show] = useState('')
-  const [q, search] = useState('')
   useEffect(() => {
     let activeHash = location.hash
     const onHash = () => {
@@ -213,17 +203,16 @@ function App({ user, state, logout, online, leaving }: Identity) {
       if (location.hash === activeHash) onHash()
     }
     const keys = (e: KeyboardEvent) => {
-      if (e.isComposing || document.querySelector('dialog[open]')) return
+      if (e.isComposing || e.keyCode === 229 || document.querySelector('dialog[open]')) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        search('')
         show('search')
       }
       if (e.key === 'Escape') {
         open(false)
         show('')
       }
-      if ((e.metaKey || e.ctrlKey) && e.key === 'b') {
+      if (!e.repeat && (e.metaKey || e.ctrlKey) && e.key === 'b') {
         e.preventDefault()
         collapse((v) => !v)
       }
@@ -322,86 +311,19 @@ function App({ user, state, logout, online, leaving }: Identity) {
       navigateHash(destination({ ...link, id: target }))
     } else navigateHash(destination(link))
   }
-  const count = state.sessions.filter((s) => s.status !== 'ended').length
-  const pending = state.tasks.filter((t) => t.status === 'waiting_approval' || t.status === 'uncertain')
-  const alerts = state.events
-    .filter((e) => e.type.endsWith('.failed'))
-    .slice(-6)
-    .reverse()
-  const Body =
-    page === 'trace' && sub === 'system'
-      ? SystemObservability
-      : page === 'evaluations' && sub === 'evidence'
-        ? Evidence
-        : page === 'quality'
-          ? sub === 'training'
-            ? TrainingDesk
-            : sub === 'challenges' || sub === 'annotations'
-              ? Challenges
-              : sub === 'cases'
-                ? BadCases
-                : sub === 'ab'
-                  ? ABExperiment
-                  : sub === 'policy'
-                    ? PolicyComparison
-                    : sub === 'automation'
-                      ? QualityAutomation
-                      : sub === 'metrics'
-                        ? TurnMetrics
-                        : PromptStudio
-          : page === 'tenants'
-            ? Tenants
-            : page === 'cards'
-              ? CardDesigner
-              : page === 'knowledge'
-                ? Knowledge
-                : page === 'voice' && sub === 'interruptions'
-                  ? Interruptions
-                  : page === 'models'
-                    ? Models
-                    : page === 'sessions'
-                      ? sub === 'compare'
-                        ? SessionCompare
-                        : Sessions
-                      : ['simulator', 'voice'].includes(page)
-                        ? Voice
-                        : ['executions', 'evaluations', 'trace'].includes(page)
-                          ? Operations
-                          : ['overview', 'insights', 'billing', 'settings'].includes(page)
-                            ? Admin
-                            : Studio
-  const term = q.trim().toLowerCase()
-  const sections = groups.flatMap((group) => group.items)
-  const subResults = term
-    ? sections.flatMap(({ page: key, links }) =>
-        links
-          .filter((link) =>
-            (
-              link.label +
-              ' ' +
-              linkTitle(link) +
-              ' ' +
-              (link.keywords ?? '') +
-              ' ' +
-              (link.sub ?? link.id ?? link.view ?? link.page)
-            )
-              .toLowerCase()
-              .includes(term),
-          )
-          .map((link) => ({ key, link })),
-      )
-    : []
-  const results = groups.flatMap((group) => {
-    const matchGroup =
-      term.length >= 2 && [group.label, tr(group.label)].some((label) => label.toLowerCase().includes(term))
-    return group.items
-      .filter(
-        ({ page: key, keywords }) =>
-          matchGroup ||
-          [pages[key][0], pageTitle(key), key, keywords].some((label) => label?.toLowerCase().includes(term)),
-      )
-      .map((item) => item.page)
-  })
+  const count = useMemo(() => state.sessions.filter((s) => s.status !== 'ended').length, [state.sessions])
+  const pending = useMemo(
+    () => state.tasks.filter((t) => t.status === 'waiting_approval' || t.status === 'uncertain'),
+    [state.tasks],
+  )
+  const alerts = useMemo(() => {
+    const recent = []
+    for (let i = state.events.length - 1; i >= 0 && recent.length < 6; i--) {
+      if (state.events[i].type.endsWith('.failed')) recent.push(state.events[i])
+    }
+    return recent
+  }, [state.events])
+  const Body = resolveBody(page, sub)
   function nav(
     key: MenuPage,
     selected = false,
@@ -510,23 +432,25 @@ function App({ user, state, logout, online, leaving }: Identity) {
         >
           <Link2 size={16} />
         </button>
-        <div className="space" />
+        <div className="space quick-space">
+          <WorkflowLinks current={locationState} links={links} navigate={navigate} />
+        </div>
         <span className={'connection' + (online ? '' : ' offline')}>
           <i className="dot" />
           {online ? tr('运行正常') : tr('重新连接中')}
         </span>
         <button
           className="cmd"
-          title={tr('搜索 ⌘K')}
+          title={macKeys ? tr('搜索 ⌘K') : tr('搜索') + ' Ctrl+K'}
+          aria-keyshortcuts="Control+k Meta+k"
           aria-label={tr('搜索工作空间')}
           onClick={() => {
             show('search')
-            search('')
           }}
         >
           <Search size={15} />
           <span>{tr('搜索')}</span>
-          <kbd>⌘ K</kbd>
+          <kbd>{macKeys ? '⌘' : 'Ctrl'} K</kbd>
         </button>
         <PreferenceButton />
         <button className="icon-btn theme-quick" aria-label={tr('切换主题')} onClick={toggleDark}>
@@ -536,7 +460,9 @@ function App({ user, state, logout, online, leaving }: Identity) {
           <Bell size={18} />
           {pending.length + reviews + alerts.length > 0 && <i />}
         </button>
-        {(admin || user.role === 'operator') && <OpsAssistant key={user.id} {...props} suspended={mobile} />}
+        {(admin || user.role === 'operator') && (
+          <AssistantEntry key={user.id} {...props} suspended={mobile} />
+        )}
         <button className="profile" title={user.name} onClick={() => show('workspace')}>
           <img className="avatar" src="/avatars/26.jpg" width={30} height={30} alt={tr('账户')} />
         </button>
@@ -562,6 +488,11 @@ function App({ user, state, logout, online, leaving }: Identity) {
                 }
                 {...props}
               />
+              <span
+                aria-hidden="true"
+                key={'arrival/' + page + '/' + parent + '/' + (child?.sub ?? '')}
+                className="route-arrival"
+              />
               <RestorePosition entry={currentVisit?.key || ''} />
             </>
           )}
@@ -569,6 +500,7 @@ function App({ user, state, logout, online, leaving }: Identity) {
       </main>
       {dialog && (
         <Modal
+          className={dialog === 'search' ? 'command-dialog' : undefined}
           title={
             dialog === 'link'
               ? tr('复制页面链接')
@@ -578,7 +510,7 @@ function App({ user, state, logout, online, leaving }: Identity) {
                   ? tr('搜索工作空间')
                   : tr('待办与异常')
           }
-          width={dialog === 'workspace' ? 345 : 510}
+          width={dialog === 'workspace' ? 345 : dialog === 'search' ? 580 : 510}
           onClose={() => show('')}
         >
           {dialog === 'link' ? (
@@ -587,96 +519,28 @@ function App({ user, state, logout, online, leaving }: Identity) {
               <input data-initial-focus readOnly value={pageLink()} onFocus={(e) => e.target.select()} />
             </label>
           ) : dialog === 'search' ? (
-            <div
-              className="command"
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return
-                if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-                e.preventDefault()
-                const entries = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('input,button'))
-                const index = entries.indexOf(document.activeElement as HTMLElement)
-                entries[(index + (e.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length]?.focus()
+            <WorkspaceSearch
+              links={links}
+              groups={groups}
+              state={state}
+              go={go}
+              navigate={navigate}
+              pageTitle={pageTitle}
+              sourceTitle={(key) => pages[key][0]}
+              nav={nav}
+              showMessage={(id, matched) => {
+                show('')
+                open(false)
+                navigateHash('sessions/' + encodeURIComponent(id) + '?message=' + encodeURIComponent(matched))
               }}
-            >
-              <input
-                data-initial-focus
-                placeholder={tr('搜索页面、客户、消息或智能体')}
-                value={q}
-                onChange={(e) => search(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
-                  // The dialog closes synchronously. Don't let Enter activate
-                  // the button that regains focus after the result opens.
-                  e.preventDefault()
-                  e.currentTarget.parentElement?.querySelector('button')?.click()
-                }}
-              />
-              {results.map((key) => nav(key))}
-              {subResults.map(({ key, link }) => (
-                <button
-                  key={key + '/' + destination(link)}
-                  className="navlink"
-                  onClick={() => navigate(link)}
-                >
-                  <ChevronRight size={15} />
-                  <span className="ellipsis">{linkTitle(link)}</span>
-                  <small>{pageTitle(key)}</small>
-                </button>
-              ))}
-              {searchConversations(state.sessions, term).map(
-                ({ session: s, messageId: matched, snippet }) => (
-                  <button
-                    className={'navlink' + (matched ? ' message-hit' : '')}
-                    key={s.id + '/' + (matched || '')}
-                    onClick={() => {
-                      if (!matched) return go('sessions', s.id, '')
-                      show('')
-                      open(false)
-                      navigateHash(
-                        'sessions/' + encodeURIComponent(s.id) + '?message=' + encodeURIComponent(matched),
-                      )
-                    }}
-                  >
-                    <Inbox size={16} />
-                    <span className="search-target">
-                      <span className="ellipsis">{s.name}</span>
-                      {snippet && <span className="ellipsis">{snippet}</span>}
-                    </span>
-                    <small>{s.id}</small>
-                  </button>
-                ),
-              )}
-              {state.agents
-                .filter((a) => a.name.toLowerCase().includes(term))
-                .map((a) => (
-                  <button key={a.id} className="navlink" onClick={() => go('agents', a.id)}>
-                    <Bot size={16} />
-                    {a.name}
-                  </button>
-                ))}
-              {!!term &&
-                state.tasks
-                  .filter((t) => t.id.toLowerCase().includes(term))
-                  .slice(0, 10)
-                  .map((t) => (
-                    <button
-                      key={'task/' + t.id}
-                      className="navlink"
-                      onClick={() => go('executions', t.id, '')}
-                    >
-                      <ListChecks size={16} />
-                      <span className="ellipsis">{t.id}</span>
-                      <small>{pageTitle('executions')}</small>
-                    </button>
-                  ))}
-              <p className="no-results muted">{tr('没有匹配结果')}</p>
-            </div>
+            />
           ) : dialog === 'workspace' ? (
             <>
               <p className="muted" style={{ marginBottom: 14 }}>
                 {user.name} · {admin ? tr('管理员') : tr('运营')}
               </p>
-              {sections
+              {groups
+                .flatMap((group) => group.items)
                 .flatMap((section) => section.links)
                 .filter((link) => link.page === 'billing' || (link.page === 'deployment' && !link.sub))
                 .map((link) => nav(link.page))}

@@ -1,0 +1,225 @@
+import { needsApproval } from '../capabilityRules.ts'
+import type { Intent, Policy, Session, State, Task } from '../shared.ts'
+import type { TurnCall, TurnCallHistory } from '../routing.ts'
+import type { Plan } from './intentPlan.ts'
+import { agentAnswer } from './knowledgeQuery.ts'
+import { orderAction } from './taskPlan.ts'
+import type { prepare } from './tools.ts'
+import { closeHistory, elapsed, record } from './turnTrace.ts'
+
+export function functionInput(plan: Plan, text: string) {
+  return { text: plan.inputText || text, intent: plan.intent.type, ...plan.intent.entities }
+}
+
+export function directStep({ intent, calls: [first] }: Plan) {
+  return !intent.parentIntentId && first && !first.approval && !first.waitMs ? first : undefined
+}
+
+export function allowsPrefetch(state: State, policy: Policy, plan: Plan) {
+  return policy.allowPredict && state.rules.find((r) => r.id === plan.intent.ruleId)?.prefetch !== false
+}
+
+export function localRead(state: State, policy: Policy, plan: Plan) {
+  const first = directStep(plan)
+  if (!first || !allowsPrefetch(state, policy, plan)) return
+  const cap = state.capabilities.find((item) => item.id === first.id)
+  if (!cap?.enabled || cap.kind !== 'builtin' || needsApproval(cap)) return
+  if (['order.query', 'logistics.query', 'knowledge.query'].includes(cap.id)) return cap.id
+}
+
+const ttl = 5000
+// Only 'call' may be serialized. Keep shallow input references for equality
+// rather than duplicating arbitrarily long transcripts in every cache key.
+export type Preparation = {
+  call: TurnCall
+  input: Task['input']
+  expires: number
+  partial: boolean
+  used: boolean
+  current: () => boolean
+  value:
+    | { kind: 'order'; result: ReturnType<typeof orderAction>; preview: { orderId: string; status: string } }
+    | { kind: 'note'; note: string }
+    | { kind: 'binding'; request: ReturnType<typeof prepare> }
+}
+
+type Input = Pick<Task, 'capabilityId' | 'input'>
+
+function identity(job: Input, call: TurnCall) {
+  return {
+    call,
+    input: { ...job.input },
+    expires: Date.now() + ttl,
+    partial: false,
+    used: false,
+  }
+}
+
+export function bindRequest(
+  job: Task,
+  request: ReturnType<typeof prepare>,
+  revision: number,
+  started: number,
+): Preparation {
+  // The job fingerprint covers both capability and connection configuration.
+  return {
+    ...identity(job, {
+      capabilityId: job.capabilityId,
+      phase: 'binding',
+      outcome: 'prepared',
+      taskId: job.id,
+      revision,
+      durationMs: elapsed(started),
+    }),
+    current: () => true,
+    value: { kind: 'binding', request },
+  }
+}
+
+function sameInput(read: Preparation, job: Input) {
+  const keys = Object.keys(read.input)
+  return (
+    read.call.capabilityId === job.capabilityId &&
+    keys.length === Object.keys(job.input).length &&
+    keys.every((key) => read.input[key] === job.input[key])
+  )
+}
+
+export function currentRead(read: Preparation | undefined, job: Input) {
+  if (read && !read.used) {
+    if (Date.now() < read.expires && sameInput(read, job) && read.current()) return read
+    read.call.outcome = 'stale'
+  }
+}
+
+// At most 128 active hypotheses per runtime, each bounded by the eight-intent
+// planner. Evict idle results too, even if there is no follow-up utterance.
+export function draftCache() {
+  const active = new Map<Intent, Preparation[]>()
+  let timer: NodeJS.Timeout | undefined
+  function prune() {
+    timer = undefined
+    const now = Date.now()
+    // Revisions borrow their original expiry. The newest draft may therefore
+    // contain the oldest read, and one draft may have several expiry times.
+    let next = Infinity
+    for (const [intent, reads] of active) {
+      const live = reads.filter((read) => read.expires > now)
+      if (!live.length) active.delete(intent)
+      else {
+        if (live.length !== reads.length) active.set(intent, live)
+        for (const read of live) next = Math.min(next, read.expires)
+      }
+    }
+    if (Number.isFinite(next)) timer = setTimeout(prune, next - now).unref()
+  }
+  return {
+    peek(draft?: Intent) {
+      return draft && active.get(draft)
+    },
+    save(draft: Intent, values: Iterable<Preparation>) {
+      const reads = [...values]
+      if (!reads.length) return
+      if (active.size >= 128) active.delete(active.keys().next().value!)
+      active.set(draft, reads)
+      if (!timer) prune()
+    },
+    remove(draft?: Intent) {
+      if (!draft) return
+      const reads = active.get(draft)
+      active.delete(draft)
+      return reads
+    },
+    clear() {
+      clearTimeout(timer)
+      timer = undefined
+      active.clear()
+    },
+  }
+}
+
+function snapshot(
+  state: State,
+  session: Session,
+  job: Input,
+): Pick<Preparation, 'current' | 'value'> | undefined {
+  if (job.capabilityId === 'knowledge.query') {
+    const notes = state.agents.find((a) => a.id === session.agentId)?.knowledge
+    const note = notes && agentAnswer(String(job.input.text), notes)
+    if (note)
+      return {
+        current: () => state.agents.find((a) => a.id === session.agentId)?.knowledge === notes,
+        value: { kind: 'note', note },
+      }
+    return
+  }
+  const orders = () => (session.simulation?.sandbox ? (session.sandboxOrders ?? state.orders) : state.orders)
+  const index = orders()?.findIndex((order) => order.id === job.input.orderId) ?? -1
+  const order = orders()?.[index]
+  if (!order) return
+  const { id, status, address } = order
+  return {
+    current: () => {
+      const live = orders()?.[index]
+      return live?.id === id && live.status === status && live.address === address
+    },
+    value: { kind: 'order', result: orderAction([order], job), preview: { orderId: id, status } },
+  }
+}
+
+export function prefetch(
+  state: State,
+  policy: Policy,
+  session: Session,
+  plans: Plan[],
+  text: string,
+  phase: 'partial' | 'final',
+  previous?: TurnCallHistory,
+  cache?: Preparation[],
+) {
+  const reads = new Map<Plan, Preparation>()
+  const trace = closeHistory(previous, phase === 'final' && !cache ? 'stale' : 'discarded')
+  // The previous trace may already have lost older rows to the bound. Every
+  // live candidate is in the latest revision and therefore still retained.
+  const draft = cache?.flatMap((read) => {
+    const call = trace.calls[previous?.calls.indexOf(read.call) ?? -1]
+    return call ? [{ ...read, call }] : []
+  })
+  if (policy.allowPredict && state.agents.some((a) => a.id === session.agentId && a.enabled)) {
+    for (const plan of plans) {
+      const capabilityId = localRead(state, policy, plan)
+      if (!capabilityId || plan.intent.status !== 'matched') continue
+      const started = performance.now()
+      const job = { capabilityId, input: functionInput(plan, text) }
+      const index = draft?.findIndex((read) => sameInput(read, job)) ?? -1
+      const prior = index >= 0 ? currentRead(draft!.splice(index, 1)[0], job) : undefined
+      if (prior) {
+        if (phase === 'partial') {
+          const call = record(trace, {
+            capabilityId,
+            phase,
+            revision: plans[0].intent.revision,
+            sourceRevision: prior.call.sourceRevision ?? prior.call.revision,
+            outcome: 'prepared',
+            durationMs: elapsed(started),
+          })
+          reads.set(plan, { ...prior, call })
+        } else {
+          prior.call.outcome = 'prepared'
+          reads.set(plan, { ...prior, partial: true })
+        }
+        continue
+      }
+      const result = snapshot(state, session, job)
+      const call = record(trace, {
+        capabilityId,
+        phase,
+        revision: plans[0].intent.revision,
+        outcome: result ? 'prepared' : 'miss',
+        durationMs: elapsed(started),
+      })
+      if (result) reads.set(plan, { ...identity(job, call), ...result })
+    }
+  }
+  return { reads, trace }
+}

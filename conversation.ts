@@ -1,20 +1,71 @@
-import type { Intent } from './routing.ts'
+export type { TurnCall } from './routing.ts'
+import type { Intent, TurnCall } from './routing.ts'
 import type { Order } from './execution.ts'
 
-export type Channel = 'chat' | 'voice' | 'phone' | 'avatar' | 'webhook' | 'wechat'
+export type Channel = 'sim' | 'chat' | 'voice' | 'phone' | 'avatar' | 'webhook' | 'wechat'
 export type Attachment = { name: string; mime: string; url: string }
 // Compact staff-only references on the original input survive trace rotation.
 // No prompt text, generated content, endpoint, credentials or error payload.
+export type VoiceWindow = { target: number; characters: number; reason: 'target' | 'limit' | 'drain' }
+export type ModelDecision = {
+  preferMs: number
+  durationMs: number
+  reason: 'first' | 'primary' | 'timeout' | 'fallback' | 'failed' | 'cancelled'
+  candidates: {
+    id: string
+    name: string
+    provider: string
+    status: 'selected' | 'failed' | 'cancelled' | 'discarded'
+    durationMs: number
+    readyMs?: number
+  }[]
+}
+export type SpeechAssessment = {
+  confidence?: number
+  minSegmentConfidence?: number
+  incompleteAlternatives?: boolean
+  threshold: number
+  alternatives: number
+  decision: 'accepted' | 'equivalent' | 'low' | 'conflict'
+}
 export type TurnCaseInfo = {
+  recognition?: SpeechAssessment
+  modelDecision?: ModelDecision
+  voiceRouting?: import('./sim.ts').VoiceDecision
+  dispatch?: {
+    calls?: TurnCall[]
+    dropped?: number
+    direct: number
+    prepared: number
+    reused: number
+    partial: number
+    bound: number
+    planMs: number
+  }
   promptVersion?: string
   policyVersion?: string
   model?: { id: string; name: string; failed: boolean }
   latency?: number
+  simDownlinkMs?: number
+  // Peak decoded PCM waiting in the elected model queue, excluding transport buffers.
+  modelQueuePeakBytes?: number
+  // Cumulative SIM queue handoff, before playback ACKs. durationMs measures the first phrase.
+  voicePhrase?: { characters: number; count: number; durationMs: number; windows?: VoiceWindow[] }
   firstToken?: number
   interrupted?: true
   backchannel?: true
 }
+// A present record with no closures means that this turn kept the previous
+// context. Only legacy turns need to reinterpret the original utterance.
+export type IntentChange = {
+  policyVersion: string
+  boundary?: 'context' | 'topic'
+  closed?: string[]
+}
 export type Message = {
+  intentChange?: IntentChange
+  inherited?: true
+  injected?: true
   caseInfo?: TurnCaseInfo
   id: string
   clientMessageId?: string
@@ -30,6 +81,8 @@ export type Message = {
 }
 export type TurnReview = { at: number; by: string }
 export type Session = {
+  brief?: import('./sessionBrief.ts').SessionBrief
+  fork?: { sessionId: string; messageId: string; context?: string }
   sandbox?: boolean
   turnReviews?: Record<string, TurnReview>
   pendingReply?: { turnId: string; startedAt: number; text: string }

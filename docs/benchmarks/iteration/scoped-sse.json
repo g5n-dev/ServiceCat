@@ -1,0 +1,918 @@
+{
+  "node": "v24.22.3",
+  "description": "Per tick counts from real local HTTP SSE connections and SQLite AFTER INSERT/UPDATE triggers. Both versions use the installed dependencies, one fresh workspace and admin login per revision. Timing and database file sizes are not measured.",
+  "fixture": {
+    "sessions": 100,
+    "tasks": 100,
+    "repetitions": 5,
+    "streams": [
+      1,
+      8,
+      32
+    ]
+  },
+  "before": {
+    "revision": "6f8336048758f94a4771d6a4f9256815da6f81c7",
+    "blobs": {
+      "server/access.ts": "25e56139dd80ae7ecd6c3ba9daa485b04cf3be14",
+      "server/app.ts": "294952f15cac486cdd0219b2b5bc8a984edf85e6",
+      "server/store.ts": "dcd7f4b8253bcd65532c2e4390e3168bccac4797"
+    },
+    "fanout": [
+      {
+        "connections": 1,
+        "rounds": [
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 2
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 2
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 2
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 2
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 2
+          }
+        ]
+      },
+      {
+        "connections": 8,
+        "rounds": [
+          {
+            "patchEncodes": 8,
+            "tokenEncodes": 8,
+            "deliveredFrames": 16
+          },
+          {
+            "patchEncodes": 8,
+            "tokenEncodes": 8,
+            "deliveredFrames": 16
+          },
+          {
+            "patchEncodes": 8,
+            "tokenEncodes": 8,
+            "deliveredFrames": 16
+          },
+          {
+            "patchEncodes": 8,
+            "tokenEncodes": 8,
+            "deliveredFrames": 16
+          },
+          {
+            "patchEncodes": 8,
+            "tokenEncodes": 8,
+            "deliveredFrames": 16
+          }
+        ]
+      },
+      {
+        "connections": 32,
+        "rounds": [
+          {
+            "patchEncodes": 32,
+            "tokenEncodes": 32,
+            "deliveredFrames": 64
+          },
+          {
+            "patchEncodes": 32,
+            "tokenEncodes": 32,
+            "deliveredFrames": 64
+          },
+          {
+            "patchEncodes": 32,
+            "tokenEncodes": 32,
+            "deliveredFrames": 64
+          },
+          {
+            "patchEncodes": 32,
+            "tokenEncodes": 32,
+            "deliveredFrames": 64
+          },
+          {
+            "patchEncodes": 32,
+            "tokenEncodes": 32,
+            "deliveredFrames": 64
+          }
+        ]
+      }
+    ],
+    "saves": [
+      {
+        "method": "commitSession",
+        "rounds": [
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          }
+        ]
+      },
+      {
+        "method": "saveReply",
+        "rounds": [
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          }
+        ]
+      },
+      {
+        "method": "commitTask",
+        "rounds": [
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          }
+        ]
+      },
+      {
+        "method": "commitConfig",
+        "rounds": [
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          }
+        ]
+      },
+      {
+        "method": "explicitSave",
+        "rounds": [
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          }
+        ]
+      }
+    ]
+  },
+  "after": {
+    "revision": "WORKTREE",
+    "blobs": {
+      "server/access.ts": "e79d8760c978ffe30149f510d2c86b207a390020",
+      "server/app.ts": "2e3fc3c97b7f00e0cf6450acc68957d015899957",
+      "server/store.ts": "b80e60d12bd8fee1e24c3ced490bff034f9d7fe9"
+    },
+    "fanout": [
+      {
+        "connections": 1,
+        "rounds": [
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 2
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 2
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 2
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 2
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 2
+          }
+        ]
+      },
+      {
+        "connections": 8,
+        "rounds": [
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 16
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 16
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 16
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 16
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 16
+          }
+        ]
+      },
+      {
+        "connections": 32,
+        "rounds": [
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 64
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 64
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 64
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 64
+          },
+          {
+            "patchEncodes": 1,
+            "tokenEncodes": 1,
+            "deliveredFrames": 64
+          }
+        ]
+      }
+    ],
+    "saves": [
+      {
+        "method": "commitSession",
+        "rounds": [
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 0,
+            "config": false
+          },
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 0,
+            "config": false
+          },
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 0,
+            "config": false
+          },
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 0,
+            "config": false
+          },
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 0,
+            "config": false
+          }
+        ]
+      },
+      {
+        "method": "saveReply",
+        "rounds": [
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 0,
+            "config": false
+          },
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 0,
+            "config": false
+          },
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 0,
+            "config": false
+          },
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 0,
+            "config": false
+          },
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 0,
+            "config": false
+          }
+        ]
+      },
+      {
+        "method": "commitTask",
+        "rounds": [
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 1,
+              "events": 0
+            },
+            "total": 2,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 1,
+            "config": false
+          },
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 1,
+              "events": 0
+            },
+            "total": 2,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 1,
+            "config": false
+          },
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 1,
+              "events": 0
+            },
+            "total": 2,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 1,
+            "config": false
+          },
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 1,
+              "events": 0
+            },
+            "total": 2,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 1,
+            "config": false
+          },
+          {
+            "writes": {
+              "workspace": 0,
+              "sessions": 1,
+              "jobs": 1,
+              "events": 0
+            },
+            "total": 2,
+            "reset": false,
+            "batchSessions": 1,
+            "batchTasks": 1,
+            "config": false
+          }
+        ]
+      },
+      {
+        "method": "commitConfig",
+        "rounds": [
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 0,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 0,
+            "batchTasks": 0,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 0,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 0,
+            "batchTasks": 0,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 0,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 0,
+            "batchTasks": 0,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 0,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 0,
+            "batchTasks": 0,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 0,
+              "jobs": 0,
+              "events": 0
+            },
+            "total": 1,
+            "reset": false,
+            "batchSessions": 0,
+            "batchTasks": 0,
+            "config": true
+          }
+        ]
+      },
+      {
+        "method": "explicitSave",
+        "rounds": [
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          },
+          {
+            "writes": {
+              "workspace": 1,
+              "sessions": 100,
+              "jobs": 100,
+              "events": 0
+            },
+            "total": 201,
+            "reset": true,
+            "batchSessions": 100,
+            "batchTasks": 100,
+            "config": true
+          }
+        ]
+      }
+    ]
+  }
+}

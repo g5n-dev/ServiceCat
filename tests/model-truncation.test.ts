@@ -149,3 +149,46 @@ test('对外模型入口以本地规则替换截断内容，流结束后与重�
     assert.equal(session.intents[0].status, 'failed')
   }
 })
+
+test('文本模型 · 过滤和工具声明先于同帧文字处理，拦截迟报终止标记', async (t) => {
+  let body = ''
+  const baseUrl = await local(t, (res) =>
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' }).end(body),
+  )
+  const connection: Connection = {
+    key: '',
+    config: {
+      id: 'test',
+      kind: 'chat',
+      name: '测试',
+      model: 'local',
+      baseUrl,
+      timeoutMs: 2000,
+      active: true,
+      hasKey: false,
+      maxTokens: 50,
+      stream: true,
+      provider: 'openai',
+    },
+  }
+  for (const extra of [
+    { finish_reason: 'content_filter' },
+    { delta: { content: '不应显示', refusal: '拒绝' } },
+    { finish_reason: 'tool_calls' },
+    { finish_reason: 'function_call' },
+    { delta: { content: '不应显示', tool_calls: [{ index: 0 }] } },
+    { delta: { content: '不应显示', function_call: { name: 'test' } } },
+  ]) {
+    body =
+      'data: {"choices":[{"delta":{"content":"安全前缀"}}]}\n\n' +
+      'data: ' +
+      JSON.stringify({ choices: [{ delta: { content: '不应显示' }, ...extra }] }) +
+      '\n\ndata: [DONE]\n\n'
+    const parts: string[] = []
+    await assert.rejects(
+      chat(connection, { signal: new AbortController().signal, messages: [], onToken: (v) => parts.push(v) }),
+      (error) => error instanceof ModelError && error.status === 502,
+    )
+    assert.deepEqual(parts, ['安全前缀'])
+  }
+})

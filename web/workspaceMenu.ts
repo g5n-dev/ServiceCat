@@ -17,6 +17,7 @@ export function canVisit({ admin, platform }: Access, { page, sub }: Target) {
     page === 'billing' ||
     page === 'settings' ||
     (page === 'models' && sub === 'connect') ||
+    (page === 'voice' && sub === 'devices') ||
     (page === 'capabilities' && sub === 'connections')
   )
     return admin
@@ -67,6 +68,7 @@ export function workspaceMenu(data: Data, access: Access) {
           tabs('voice', {
             voice: '实时语音',
             phone: '电话仿真',
+            devices: 'SIM 终端',
             avatar: '虚拟形象体验',
           }),
         ),
@@ -99,7 +101,10 @@ export function workspaceMenu(data: Data, access: Access) {
             compare: '会话对比',
           }),
         ]),
-        section('insights', tabs('insights', { all: '意图概览', discovery: '高频意图' })),
+        section(
+          'insights',
+          tabs('insights', { all: '意图概览', frequency: '问题与调用排行', discovery: '高频意图' }),
+        ),
       ],
     },
     {
@@ -201,6 +206,7 @@ export function workspaceMenu(data: Data, access: Access) {
             all: '全部能力',
             builtin: '内置工具',
             http: 'HTTP 接口',
+            sql: 'SQL 查询',
             mcp: 'MCP 工具',
             a2a: 'A2A 智能体',
           }),
@@ -254,7 +260,12 @@ export function workspaceMenu(data: Data, access: Access) {
             keywords: '系统级监控 模型调用 model telemetry model calls OpenTelemetry',
           },
           ...(data.sessions.length ? [{ page: 'trace' as const, view: 'apm', label: 'APM 视图' }] : []),
-          { page: 'quality', sub: 'metrics', label: '轮次观测', keywords: '指标观测 效果观测 metrics' },
+          {
+            page: 'quality',
+            sub: 'metrics',
+            label: '轮次观测',
+            keywords: '指标观测 效果观测 metrics Tvoice 首帧 预取',
+          },
         ]),
       ],
     },

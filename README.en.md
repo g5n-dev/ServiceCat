@@ -15,12 +15,18 @@
 
 <p align="center">
   <a href="#quick-start"><b>Quick start</b></a> · <a href="#system-design">System design</a> · <a href="#human-approval">Human approval</a> · <a href="#workspace">Workspace</a> · <a href="#metrics-and-comparisons">Metrics and comparisons</a> · <a href="#training-labels">Training labels</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#verification">Verification</a>
-  <br><sub><a href="docs/metrics.md">11 layers · 43 metrics</a>　·　<a href="docs/training.md">8 label types · 10 JSONL formats</a>　·　<a href="docs/guide.md">Full guide (中文)</a></sub>
+  <br><sub><a href="docs/metrics.md">11 layers · 43 metrics</a>　·　<a href="docs/training.md">8 label types · 2 optional reviews · 12 JSONL formats</a>　·　<a href="docs/guide.md">Full guide (中文)</a></sub>
 </p>
 
 ![A spoken order lookup with live captions and an order status card](docs/showcase/voice.gif)
 
 <p align="center"><sub>Recorded in Chrome · Synthesized Mandarin through a virtual microphone · Local Whisper transcription · Sample order · Silent GIF</sub></p>
+
+[Agent clarification and topic guidance](docs/clarification.md) · [Task evidence and speech naturalness](docs/training.md) · [Architecture and performance checks](docs/interaction-performance.md) (中文)
+
+In **Turns**, filter for rows with branches. Open a turn, choose a child, then use the slider to compare replies, intents, tool execution and Tvoice after the fork. Press Escape to return to the same review queue. Inherited messages are read-only. [See the two paths](docs/showcase/branch-evidence.png)
+
+Each agent can keep 1–8 scope reminders and 1–8 redirect replies. The two groups rotate independently within a conversation. [Configure and preview](docs/showcase/guidance.png)
 
 ## Quick start
 

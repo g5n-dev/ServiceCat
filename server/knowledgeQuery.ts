@@ -5,6 +5,7 @@ import type { KnowledgeScope, Match, PausedMatch } from '../knowledge.ts'
 export type PauseCheck = { found: boolean } | Map<string, PausedMatch>
 export type KnowledgeSearch = (text: string, now?: number, paused?: PauseCheck) => Match[]
 export type KnowledgePrompt = {
+  canStream?: boolean
   filterCopies: (text: string) => string
   isCurrent: (scope: KnowledgeScope, entityId: string, revision: string) => boolean
 }

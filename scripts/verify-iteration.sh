@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Run the same isolated, serial workloads locally and in CI. The fixed reference
+# prevents small regressions from disappearing into a moving baseline.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PW_CHANNEL="${PW_CHANNEL:-chromium}"
+base=299adafb926845f8b7ed97fad8984610cd68f37d
+mkdir -p artifacts
+out=$(mktemp -d "$PWD/artifacts/iteration.XXXXXXXX")
+echo "Iteration report: $out"
+printf 'base=%s\nhead=%s\nnode=%s\n' "$base" "$(git rev-parse HEAD)" "$(node -v)" > "$out/environment.txt"
+git status --porcelain >> "$out/environment.txt"
+npm run --silent verify:architecture | tee "$out/architecture.json"
+npm run build
+
+# Build only trusted repository code. Never fall back to comparing dist to itself.
+reference=$(mktemp -d)
+trap 'rm -rf -- "$reference"' EXIT
+git archive "$base" | tar -x -C "$reference"
+cmp package-lock.json "$reference/package-lock.json" || {
+  echo "Lockfile changed. Review and rebuild the reference with its own dependencies." >&2
+  exit 1
+}
+ln -s "$PWD/node_modules" "$reference/node_modules"
+(cd "$reference" && node_modules/.bin/vite build --logLevel error)
+
+failed=0
+measure() {
+  local name=$1
+  shift
+  echo "Running $name"
+  if ! "$@" > "$out/$name.json"; then
+    echo "Failed: $name" >&2
+    failed=1
+  fi
+}
+measure realtime node --import tsx scripts/bench-realtime-delivery.ts "$reference"
+measure media node --import tsx scripts/bench-media-flow.ts --full-start --runs 3
+measure media-blocked node --import tsx scripts/bench-media-flow.ts --full-start --runs 3 --scenario sustained --onset-delay-ms 80
+measure tools node --expose-gc --import tsx scripts/bench-tool-payloads.ts
+measure scoped-sse node --import tsx scripts/bench-scoped-sse.mjs 6f8336048758f94a4771d6a4f9256815da6f81c7 WORKTREE
+measure clarification node --import tsx scripts/bench-clarification.ts "$reference"
+measure ontology node scripts/bench-ontology.mjs
+measure interactions node --import tsx scripts/bench-interactions.ts "$reference/dist" 4
+measure live node --import tsx scripts/bench-live-ui.ts --baseline-dist "$reference/dist" --runs 3
+node scripts/check-iteration.mjs "$out" || failed=1
+
+# Functional tests run after measurements, never concurrently with the timers.
+node --import tsx --test --test-concurrency=3 tests/*.test.ts | tee "$out/tests.txt" || failed=1
+npm run e2e -- tests/{clarification-control,topic,topic-variants,ui-topic-chain,turn-clarification,turn-routing,voice-ui,voice-order,voice-overlap,voice-backchannel,voice-recovery,voice-replay,workspace-motion,ontology-motion,live-motion,training-controls,training-links,ux-shell,workspace-lazy,streaming-tokens,copilot,dashboard,token-usage,workspace-menu,navigation,session-continuity,sim-ui,rule-cases,ontology,preferences,training,turn-ops,studio-navigation,directory-setup,performance,evidence-ontology,knowledge-hit-links,session-compare,session-tree,session-tree-edges,session-branches,turn-branches,turn-review,turn-tree,task-review,training-suggestions,tts-player,tts-review}.spec.ts | tee "$out/browser.txt" || failed=1
+echo "Iteration report: $out"
+exit "$failed"

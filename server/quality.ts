@@ -16,6 +16,7 @@ import {
   type PromptContent,
   type Scene,
 } from '../quality.ts'
+import { localRead } from './turnPrefetch.ts'
 import { effectivePolicy, planTurn } from './intent.ts'
 import { gated, releaseRoutes } from './release.ts'
 import type { openStore } from './store.ts'
@@ -131,16 +132,8 @@ function compare(state: State, policy: Policy, search?: Search) {
     if (blocked) total.blocked++
     if (approval) total.approval++
     total.calls += calls.length
-    if (
-      effectivePolicy(ctx, agentId).allowPredict &&
-      plans[0].calls.some(
-        (c) =>
-          !c.approval &&
-          ['order.query', 'logistics.query'].includes(c.id) &&
-          ctx.capabilities.some((cap) => cap.id === c.id && cap.kind === 'builtin'),
-      )
-    )
-      total.predictions++
+    const policy = effectivePolicy(ctx, agentId)
+    if (plans.some((plan) => localRead(ctx, policy, plan))) total.predictions++
     return {
       actual,
       status: intent.status,
@@ -302,7 +295,12 @@ export function qualityRoutes(
     const { sessionId, messageId, action, expectedAt } = reviewInput.parse(req.body)
     const session = store.getSession(sessionId)
     const message = session?.messages.find((m) => m.id === messageId)
-    if (!session || message?.role !== 'user' || (!message.text.trim() && !message.attachments?.length)) {
+    if (
+      !session ||
+      message?.role !== 'user' ||
+      (message.inherited && action === 'pass') ||
+      (!message.text.trim() && !message.attachments?.length)
+    ) {
       res.status(404).json({ error: '找不到该轮客户消息' })
       return
     }

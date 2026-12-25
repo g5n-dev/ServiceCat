@@ -1,3 +1,6 @@
+import { streamingText } from './streamingDrafts'
+import { StreamingText } from './streamingTokens'
+import { BranchButton } from './BranchButton'
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowLeft,
@@ -59,7 +62,7 @@ function matches(row: CompareRow, q: string, state: State) {
       t &&
       ([t.input, ...t.responses].some(
         (m) =>
-          hasText(m.text, q) ||
+          hasText(streamingText(m), q) ||
           hasText(m.source?.title, q) ||
           m.attachments?.some((a) => hasText(a.name, q)) ||
           m.card?.blocks.some(
@@ -170,7 +173,13 @@ function Content({ m, reveal }: { m: Message; reveal?: boolean }) {
   const tr = useT()
   return (
     <>
-      {m.text && <p>{m.text}</p>}
+      {m.streaming ? (
+        <p>
+          <StreamingText message={m} />
+        </p>
+      ) : (
+        m.text && <p>{m.text}</p>
+      )}
       {m.streaming && <small>{tr('生成中')}</small>}
       {m.attachments?.map((a, i) => (
         <a key={i} href={a.url} download={a.name} className="scmp-file">
@@ -291,7 +300,11 @@ function Cell({
         <div className="scmp-snippet">
           <CornerDownRight size={13} />
           <span className="ellipsis">
-            {reply?.text || reply?.attachments?.[0]?.name || tr(pending ? '生成中' : '暂无回复')}
+            {reply?.streaming ? (
+              <StreamingText message={reply} fallback={tr('生成中')} />
+            ) : (
+              reply?.text || reply?.attachments?.[0]?.name || tr(pending ? '生成中' : '暂无回复')
+            )}
           </span>
         </div>
       )}
@@ -350,6 +363,10 @@ export function SessionCompare({ state, go, id, user }: PageProps) {
     return requested.flatMap((key) => index.get(key) ?? []).slice(0, columns.length)
   }, [id, requested, state.sessions])
   const ids = sessions.map((s) => s.id)
+  const branch =
+    sessions.find((s) => s.fork && ids.includes(s.fork.sessionId)) ??
+    sessions.find((s) => s.fork) ??
+    state.sessions.find((s) => s.fork && ids.includes(s.fork.sessionId))
   const [picking, pick] = useState(!!id && requested.length === 1 && sessions.length === 1)
   const [selection, setSelection] = useState<Turn[]>()
   const [alignment, align] = useVisitState<Alignment>('compare.align', 'ordinal')
@@ -400,7 +417,7 @@ export function SessionCompare({ state, go, id, user }: PageProps) {
       // Assign all real turns from each matching row, including the baseline
       // and those beyond the current display batch. Missing cells are not tasks.
       for (const turn of row.cells) {
-        if (turn) selected.set(turn.session.id + '/' + turn.input.id, turn)
+        if (turn && !turn.input.inherited) selected.set(turn.session.id + '/' + turn.input.id, turn)
       }
     })
     const targets = [...selected.values()]
@@ -444,6 +461,7 @@ export function SessionCompare({ state, go, id, user }: PageProps) {
       <header className="page-head">
         <div className="scmp-title">
           <h1>{tr('会话对比')}</h1>
+          {branch && <BranchButton key={branch.id} state={state} go={go} seed={branch.id} />}
           {ready && (user?.role === 'admin' || user?.role === 'operator') && (
             <button
               className="row"

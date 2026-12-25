@@ -1,0 +1,182 @@
+.tt-panel,
+.tt-route {
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.tt-panel code,
+.tt-route code,
+.tt-reads code {
+  font: 11px var(--mono);
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+.tt-reads {
+  background: var(--soft);
+  border-radius: 9px;
+  padding: 5px 10px;
+  margin: 10px 0;
+  font-size: 12px;
+}
+.tt-reads > div,
+.tt-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  width: 100%;
+  padding-block: 7px;
+}
+.tt-reads > div + div,
+.tt-job {
+  border-top: 1px solid var(--line);
+}
+.tt-reads b,
+.tt-route strong,
+.tt-route [data-status='selected'] span {
+  color: var(--accent);
+}
+.tt-reads [data-state='discarded'] b,
+.tt-reads [data-state='stale'] b,
+.tt-reads [data-state='miss'] b,
+.tt-route [data-status='timeout'] span,
+.tt-route [data-status='failed'] span {
+  color: var(--orange);
+}
+.tt-row {
+  padding: 10px 4px;
+}
+.tt-row:hover,
+.tt-row[aria-expanded='true'] {
+  background: var(--tint);
+}
+.tt-row code {
+  display: block;
+  margin-top: 2px;
+}
+.tt-data {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  padding: 12px 6px;
+}
+.tt-data > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.tt-data pre {
+  max-height: 230px;
+  margin: 0;
+  overflow: auto;
+  max-width: 100%;
+}
+.tt-route {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+}
+.tt-route h3,
+.tt-route b {
+  color: var(--text);
+}
+.tt-route p {
+  margin: 8px 0;
+}
+.tt-route ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.tt-route li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 64px;
+  align-items: center;
+  gap: 5px 10px;
+  padding: 9px 10px;
+}
+.tt-route li + li {
+  border-top: 1px solid var(--line);
+}
+.tt-route li[data-status='selected'] {
+  background: var(--tint);
+}
+.tt-route li span {
+  font-weight: 650;
+}
+.tt-route li small {
+  text-align: right;
+}
+.tt-route code {
+  display: block;
+  margin-top: 3px;
+}
+.tt-models li {
+  grid-template-columns: minmax(0, 1fr) auto minmax(120px, auto);
+}
+.tt-windows {
+  margin: 12px 0;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.tt-windows dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(106px, 100%), 1fr));
+  gap: 6px;
+  margin: 6px 0 0;
+}
+.tt-windows dl > div {
+  position: relative;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--soft);
+  padding: 7px 8px 9px;
+}
+.tt-windows dd {
+  margin: 2px 0 0;
+}
+.tt-windows i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--accent);
+}
+@media (max-width: 580px) {
+  .tt-route li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .tt-route li div {
+    grid-column: 1/-1;
+  }
+  .tt-reads > div,
+  .tt-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+  .tt-reads small,
+  .tt-row small {
+    grid-column: 2/-1;
+  }
+  .tt-reads > div > span {
+    font-size: 11px;
+  }
+}
+
+.tt-delivery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
+  gap: 10px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.tt-delivery dd {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 3px 0 0;
+}

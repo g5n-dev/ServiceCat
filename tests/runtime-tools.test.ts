@@ -211,3 +211,37 @@ test('invalid endpoints and missing substitutions are rejected before dispatch',
   cap.url = 'https://example.test/service/{{orderId}}'
   assert.throws(() => prepare(cap, {}))
 })
+
+test('MCP 握手期间撤回能力授权，不能发送尚未出站的工具请求', async (t) => {
+  const methods: string[] = []
+  const { state, cap, runtime, close } = await fixture(async (req, res) => {
+    let body = ''
+    for await (const part of req) body += part
+    const { id, method } = JSON.parse(body)
+    methods.push(method)
+    if (method === 'notifications/initialized') {
+      state.agents[0].capabilityIds = state.agents[0].capabilityIds.filter((c) => c !== cap.id)
+      res.writeHead(202).end()
+      return
+    }
+    const result =
+      method === 'initialize'
+        ? { protocolVersion: '2025-06-18', capabilities: { tools: {} } }
+        : { structuredContent: { message: '不应调用' } }
+    res
+      .writeHead(200, { 'content-type': 'application/json' })
+      .end(JSON.stringify({ id, jsonrpc: '2.0', result }))
+  })
+  t.after(close)
+  cap.kind = 'mcp'
+  cap.tool = 'search'
+  await runtime.send('s', '检索商品')
+  const job = state.tasks[0]
+  assert.equal(job.status, 'waiting_approval')
+  runtime.task(job.id, 'approve')
+  await waitFor(() => ['completed', 'failed', 'uncertain'].includes(job.status))
+  assert.deepEqual(methods, ['initialize', 'notifications/initialized'])
+  assert.equal(job.status, 'failed')
+  assert.match(job.error!, /配置或授权已变更/)
+  assert.equal(job.result, undefined)
+})

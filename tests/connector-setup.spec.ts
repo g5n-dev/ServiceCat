@@ -224,12 +224,11 @@ test('MCP 从发现工具到 Schema 校验、确认试调和保存，试调不�
     }
     if (method === 'notifications/initialized') res.writeHead(202).end()
     else if (method === 'tools/list')
-      rpc({
-        tools: [
-          { name: 'other', inputSchema: { type: 'object' } },
-          { name: tool, description: '按编号查询商家订单', inputSchema },
-        ],
-      })
+      rpc(
+        params.cursor === 'next'
+          ? { tools: [{ name: tool, description: '按编号查询商家订单', inputSchema }] }
+          : { tools: [{ name: 'other', inputSchema: { type: 'object' } }], nextCursor: 'next' },
+      )
     else if (method === 'tools/call') {
       invocations.push(params)
       rpc({ structuredContent: { text: '商家已接单', echo: 'Bearer ' + token } })
@@ -252,8 +251,13 @@ test('MCP 从发现工具到 Schema 校验、确认试调和保存，试调不�
     await page.getByLabel('MCP 服务地址').fill(url)
     await page.getByLabel('Bearer 令牌').fill(token)
     await button('发现工具').click()
-    await page.getByLabel('选择工具', { exact: true }).selectOption(tool)
+    await expect(button('下一页工具')).toBeVisible()
     const discovery = ['initialize', 'notifications/initialized', 'tools/list']
+    expect(methods).toEqual(discovery)
+    await button('下一页工具').click()
+    await page.getByLabel('选择工具', { exact: true }).selectOption(tool)
+    await expect(page.getByLabel('选择工具', { exact: true }).locator('option')).toHaveCount(2)
+    discovery.push('tools/list')
     expect(methods).toEqual(discovery)
     await expect(page.getByLabel('能力名称')).toHaveValue(tool)
     await expect(page.getByLabel('工具名称')).toHaveValue(tool)

@@ -178,3 +178,30 @@ test('校验租户、会话与真实客户消息，纯附件可复核，拒绝�
   await admin.call(endpoint, body)
   assert.ok(!JSON.stringify(await other.call('/state')).includes('turnReviews'))
 })
+
+test('继承轮只提供上下文，不接受再次通过、标注或收录', async (t) => {
+  const { admin } = await environment(t)
+  const { id } = await admin.call('/sessions', { agentId: 'mia', name: '原会话' }, 201)
+  await admin.call('/sessions/' + id + '/messages', { text: '你好' })
+  const state: State = await admin.call('/state')
+  const user = state.sessions.find((s) => s.id === id)!.messages.find((m) => m.role === 'user')!
+  const child = await admin.call('/sessions/' + id + '/fork', { messageId: user.id }, 201)
+  const copy = child.messages.find((m: { role: string }) => m.role === 'user')
+  assert.ok(copy.inherited)
+  const source = { sessionId: child.id, messageId: copy.id }
+  await admin.call(endpoint, pass(child.id, copy.id), 404)
+  await admin.call(
+    '/training',
+    {
+      input: { source, prompt: user.text, label: { kind: 'sft', response: '你好' }, note: '' },
+      previous: null,
+    },
+    409,
+  )
+  await admin.call(
+    '/badcases',
+    { ...source, expected: 'unknown', cause: 'intent', status: 'open', outcome: '', owner: '', notes: '' },
+    400,
+  )
+  await admin.call(endpoint, pass(id, user.id))
+})

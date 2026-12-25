@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { EventRecord, Intent, Session, Task } from '../shared.ts'
 import { formatCount } from '../web/tokenText.ts'
+import { turnTimings } from '../web/turnView.ts'
 import {
   durationOf,
   attemptDuration,
   failureEvent,
   modelStats,
+  modelDetails,
   ms,
   nodeState,
   sessionTraces,
@@ -75,6 +77,88 @@ function dag(events: EventRecord[]) {
 function ids(nodes: ApmNode[]) {
   return nodes.map((n) => n.id).sort()
 }
+
+test('并行模型共用调用节点，候选回执只计用量，仲裁和未选中结果均不抢占终态', () => {
+  const refs = { intentId: 'order' }
+  const start = event('begin', 'model.started', { modelId: 'a', model: 'primary', candidateCount: 3 }, refs)
+  const receipt = event(
+    'paid',
+    'model.completed',
+    {
+      modelId: 'b',
+      model: 'discarded',
+      routeDisposition: 'discarded',
+      durationMs: 60,
+      totalTokens: 11,
+    },
+    refs,
+  )
+  const decision = event(
+    'pick',
+    'model.arbitrated',
+    {
+      durationMs: 85,
+      candidates: [{ id: 'c', name: 'winner', provider: 'provider-c', status: 'selected' }],
+    },
+    refs,
+  )
+  const first = event('first', 'model.first_token', { durationMs: 90 }, refs)
+  const result = event(
+    'ok',
+    'model.completed',
+    { modelId: 'c', model: 'winner', durationMs: 130, totalTokens: 7 },
+    refs,
+  )
+  const events = [start, receipt, decision, first, result]
+  const [group] = sessionTraces({ events, tasks: [] }, session('order'))
+  const nodes = turnDag(group)
+  assert.equal(nodes.length, 1)
+  assert.deepEqual(nodes[0].events, events)
+  assert.equal(durationOf(nodes[0]), 130)
+  assert.equal(nodeState(nodes[0]), 'ok')
+  assert.deepEqual(modelDetails(nodes[0]), {
+    model: 'winner',
+    modelId: 'c',
+    provider: 'provider-c',
+    done: result,
+  })
+  assert.equal(group.turn!.firstToken, 90)
+  assert.equal(new Map(turnTimings(group.turn!)).get('模型耗时'), 130)
+  assert.equal(modelStats(events).total, 18)
+  assert.equal(modelStats(events).completed, 1)
+  assert.equal(modelStats(events).discarded, 1)
+
+  for (const subset of [
+    [receipt],
+    [start, receipt],
+    [start, receipt, decision],
+    [start, receipt, decision, first],
+  ]) {
+    const [pending] = dag(subset)
+    assert.equal(nodeState(pending), 'pending')
+    assert.equal(durationOf(pending), undefined)
+    assert.equal(modelDetails(pending).done, undefined)
+  }
+  const stopped = dag([
+    start,
+    receipt,
+    decision,
+    first,
+    event('stop', 'runtime.interrupted', { generation: true }),
+  ])
+  assert.deepEqual(stopped.map(nodeState), ['interrupted', 'interrupted'])
+  assert.equal(modelDetails(stopped[0]).model, 'winner')
+  assert.equal(durationOf(stopped[0]), undefined)
+  const failed = dag([
+    start,
+    receipt,
+    event('fail', 'model.failed', { modelId: 'c', durationMs: 105 }, refs),
+    decision,
+  ])
+  assert.deepEqual(failed.map(nodeState), ['error'])
+  assert.equal(durationOf(failed[0]), 105)
+  assert.equal(modelDetails(failed[0]).done, undefined)
+})
 
 test('独立意图从同一输入分叉，仅按明确的父意图和任务依赖连线，回复汇合后才播放', () => {
   const order = { intentId: 'order' }

@@ -7,6 +7,7 @@ import { Router, type ErrorRequestHandler } from 'express'
 import { z } from 'zod'
 import {
   normalizeAnswer,
+  listeningCondition,
   trainingExport,
   trainingFormats,
   trainingInputSchema,
@@ -20,6 +21,8 @@ import {
 } from '../training.ts'
 import type { User } from './auth.ts'
 import type { openStore } from './store.ts'
+import { buildTurns, type Turn } from '../turns.ts'
+import { taskEvidence } from '../trainingTask.ts'
 
 const limit = 2000
 const maxBytes = 64 * 1024
@@ -48,11 +51,37 @@ function conflict(message: string): never {
   throw new TrainingError(409, message)
 }
 
+// Limit indexing to selected sessions, once per request even on bulk export.
+// No tool arguments, results, event payloads or receipts enter the label.
+function sourceEvidence(store: Store, inputs: TrainingInput[]) {
+  const ids = new Set(inputs.flatMap((input) => (input.task && input.source ? [input.source.sessionId] : [])))
+  const sessions = new Map<string, Turn[]>()
+  if (ids.size) {
+    const turns = buildTurns({
+      sessions: store.state.sessions.filter((s) => ids.has(s.id)),
+      tasks: store.state.tasks,
+      events: store.state.events,
+      badCases: [],
+    })
+    for (const turn of turns) {
+      const id = turn.session.id
+      if (!sessions.has(id)) sessions.set(id, [])
+      sessions.get(id)!.push(turn)
+    }
+  }
+  return (input: TrainingInput) => {
+    if (!input.task || !input.source) return undefined
+    const evidence = taskEvidence(input, sessions.get(input.source.sessionId) ?? [])
+    if (!evidence) conflict('任务来源已变化，请重新选择原始轮次')
+    return evidence
+  }
+}
+
 function scopeOf(store: Store, { source, prompt, label }: TrainingInput): TrainingScope {
   if (!source) return 'manual'
   const session = store.getSession(source.sessionId)
   const input = session?.messages.find((m) => m.id === source.messageId)
-  if (!session || input?.role !== 'user' || input.text.trim() !== prompt)
+  if (!session || input?.role !== 'user' || input.inherited || input.text.trim() !== prompt)
     conflict('原始轮次不存在或原话已变化，请重新选择')
   // Match buildTurns for historical replies without turnId. A late stream
   // carrying its own turnId must not invalidate an unrelated single turn.
@@ -80,7 +109,7 @@ function scopeOf(store: Store, { source, prompt, label }: TrainingInput): Traini
 
 // The key contains no reviewer-supplied row ID. One vote per reviewer and
 // source, except separately identified policy rollouts for the same prompt.
-function identity({ source, prompt, label }: TrainingInput) {
+function identity({ source, prompt, label, tts }: TrainingInput) {
   const unit = source ? [source.sessionId, source.messageId] : [prompt.normalize('NFKC')]
   // Imported evaluations can share a prompt. A different candidate or set
   // is a different sample. Reversing the vote or ranking is a revision.
@@ -91,6 +120,10 @@ function identity({ source, prompt, label }: TrainingInput) {
       unit.push(...candidates.map(normalizeAnswer).sort())
     }
   }
+  // A dry take and the same clip under different listening conditions
+  // are independent observations. Preserve the legacy identity for all
+  // historical labels with no listening dimensions.
+  if (tts) unit.push(...listeningCondition(tts))
   const rollout = label.kind === 'ppo' || label.kind === 'grpo' ? label.rolloutId : null
   return createHash('sha256')
     .update(JSON.stringify([unit, label.kind, rollout]))
@@ -162,10 +195,11 @@ export function createTraining(dataDir: string, store: Store) {
   router.post('/', (req, res) => {
     const user: User = res.locals.user
     const { input, previous } = save.parse(req.body)
-    const body = JSON.stringify(input)
+    const scope = scopeOf(store, input)
+    const evidence = input.task ? sourceEvidence(store, [input])(input) : undefined
+    const body = JSON.stringify(evidence ? { ...input, taskEvidence: evidence } : input)
     if (Buffer.byteLength(body) > maxBytes) throw new TrainingError(413, '单条训练标注不能超过 64 KiB')
     const key = identity(input)
-    const scope = scopeOf(store, input)
     const result = transaction(() => {
       const found = byKey.get(user.id, key)
       if (!previous && !found) {
@@ -181,12 +215,17 @@ export function createTraining(dataDir: string, store: Store) {
         !isDeepStrictEqual(current.source, input.source)
       )
         conflict('不能更改标注来源或类型')
+      if (previous && !isDeepStrictEqual(listeningCondition(current.tts), listeningCondition(input.tts)))
+        conflict('听评条件已更改，请另存为新标注')
       if (found && found.id !== current.id) conflict('这个样本已有同类标注，请打开原记录修订')
       // A retry after a lost response is a no-op, including after an edit.
       if (
         (!previous || previous.revision === current.revision || previous.revision + 1 === current.revision) &&
         current.prompt === input.prompt &&
         current.note === input.note &&
+        isDeepStrictEqual(current.tts, input.tts) &&
+        isDeepStrictEqual(current.task, input.task) &&
+        isDeepStrictEqual(current.taskEvidence, evidence) &&
         isDeepStrictEqual(current.label, input.label)
       )
         return current
@@ -223,6 +262,11 @@ export function createTraining(dataDir: string, store: Store) {
       false,
     )
     if (rows.some((r) => r.scope !== rows[0].scope)) conflict('不同来源的数据请分开导出')
+    if ((format === 'task' || format === 'raw') && rows.some((r) => r.task)) {
+      const evidence = sourceEvidence(store, rows)
+      if (rows.some((r) => !isDeepStrictEqual(r.taskEvidence, evidence(r))))
+        conflict('任务证据已变化，请重新复核原始轮次')
+    }
     // Only preference exports can expand the 100 × 64 KiB input bound.
     // Check one line at a time before materializing up to 28 pairs per ranking.
     if ((format === 'rm' || format === 'dpo') && rows.some((r) => r.kind === 'listwise')) {

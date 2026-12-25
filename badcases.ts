@@ -71,7 +71,9 @@ export function caseOrigin(
   const session = state.sessions.find((item) => item.id === id)
   if (!session || (source.sessionId && session.id !== source.sessionId))
     throw new Error('来源会话不存在或与事件不匹配')
-  const users = session.messages.filter((m) => m.role === 'user' && (m.text.trim() || m.attachments?.length))
+  const users = session.messages.filter(
+    (m) => m.role === 'user' && !m.inherited && (m.text.trim() || m.attachments?.length),
+  )
   const intentId =
     event?.intentId ||
     (event?.taskId && state.tasks.find((t) => t.sessionId === id && t.id === event.taskId)?.intentId)

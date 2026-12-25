@@ -1,3 +1,6 @@
+import { pcmWave } from './pcm.ts'
+import { checkMiniMax } from './minimax.ts'
+import { MINIMAX_VOICE } from '../models.ts'
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto'
 import { commitPrivateFile } from './privateFile.ts'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -14,11 +17,12 @@ import {
   ModelError,
   speech,
   transcribe,
+  transcribeWithEvidence,
   type Connection,
 } from './model-transport.ts'
 
 const inputSchema = z.object({
-  provider: z.enum(['openai', 'ollama', 'anthropic', 'dashscope']),
+  provider: z.enum(['openai', 'ollama', 'anthropic', 'dashscope', 'minimax']),
   kind: z.enum(['chat', 'asr', 'tts']).default('chat'),
   name: z.string().trim().min(1).max(80),
   model: z.string().trim().min(1).max(200),
@@ -109,23 +113,10 @@ function signalFor(res: Response) {
   return controller.signal
 }
 
-// A short silent PCM clip exercises the configured endpoint without user recordings.
-function silence() {
-  const length = 16000
-  const data = Buffer.alloc(length + 44)
-  data.write('RIFF')
-  data.writeUInt32LE(length + 36, 4)
-  data.write('WAVEfmt ', 8)
-  data.writeUInt32LE(16, 16)
-  data.writeUInt16LE(1, 20)
-  data.writeUInt16LE(1, 22)
-  data.writeUInt32LE(16000, 24)
-  data.writeUInt32LE(32000, 28)
-  data.writeUInt16LE(2, 32)
-  data.writeUInt16LE(16, 34)
-  data.write('data', 36)
-  data.writeUInt32LE(length, 40)
-  return data
+type WriteEvent = (type: string, sessionId: string, data: Record<string, unknown>) => void
+
+function modelFields({ id: modelId, provider, model, kind }: ModelConfig) {
+  return { modelId, provider, model, kind }
 }
 
 export function createGateway({
@@ -134,18 +125,27 @@ export function createGateway({
   commitConfig,
   dataDir,
   emit,
+  appendEvent,
 }: {
   state: State
   save: () => void
   commitConfig?: (stage: () => void) => void
   dataDir: string
-  emit?: (type: string, sessionId: string, data: Record<string, unknown>) => void
+  emit?: WriteEvent
+  appendEvent?: WriteEvent
 }) {
   const keys = vault(dataDir)
   const router = Router()
-  function audit(type: string, config: ModelConfig, sessionId = '', metrics: Record<string, unknown> = {}) {
-    const { id: modelId, provider, model, kind } = config
-    emit?.(type, sessionId, { modelId, provider, model, kind, ...metrics })
+  // Only probes and voice requests are observations. Model changes must
+  // still be staged with the configuration and key they describe.
+  function observe(res: Response, type: string, metrics: Record<string, unknown>) {
+    const { model, session = '' } = res.locals
+    // A rejected database write is not a second, failed provider request.
+    delete res.locals.model
+    const data = { ...modelFields(model), ...metrics }
+    if (appendEvent) return appendEvent(type, session, data)
+    emit?.(type, session, data)
+    save()
   }
   const publicModels = () => state.models.map((config) => ({ ...config }))
   function find(id: string) {
@@ -167,6 +167,7 @@ export function createGateway({
       values.name ||= '连接测试'
       values.model ||= 'discovery'
     }
+    if (values.provider === 'minimax') values.voice ??= MINIMAX_VOICE
     const parsed = inputSchema.safeParse(values)
     if (!parsed.success) throw new ModelError('请检查模型参数 · ' + parsed.error.issues[0].path.join('.'))
     const { apiKey, clearKey, active, ...data } = parsed.data
@@ -174,6 +175,9 @@ export function createGateway({
     if (data.provider === 'dashscope') {
       if (discovery) throw new ModelError('百炼语音识别使用固定模型，不支持获取模型列表')
       data.stream = false
+    } else if (data.provider === 'minimax') {
+      if (discovery) throw new ModelError('请从预设中选择 MiniMax 语音模型')
+      data.stream = true
     } else if (data.provider !== 'openai' && data.kind !== 'chat')
       throw new ModelError('语音服务需要 OpenAI 兼容协议或百炼语音识别协议')
     if (saved && data.kind !== saved.kind) throw new ModelError('已保存的模型不能更改用途')
@@ -190,6 +194,7 @@ export function createGateway({
     const makeDefault = active ?? saved?.active ?? !state.models.some((m) => m.kind === data.kind && m.active)
     const config = { ...data, id: saved?.id ?? randomUUID(), active: makeDefault, hasKey: !!key }
     if (config.provider === 'dashscope') checkDashScope({ config, key })
+    if (config.provider === 'minimax') checkMiniMax({ config, key })
     return { config, key }
   }
 
@@ -201,7 +206,7 @@ export function createGateway({
   ) {
     const stage = () => {
       state.models = models
-      audit(type, config, '', metrics)
+      emit?.(type, '', { ...modelFields(config), ...metrics })
     }
     if (commitConfig) return commitConfig(stage)
     // Standalone gateways may supply just an in-memory store.
@@ -230,7 +235,12 @@ export function createGateway({
 
   const generate: Generate = async (input) => {
     const start = input.startedAt ?? performance.now()
-    const raw = await chat(resolve('chat', input.modelId), input)
+    let raw
+    try {
+      raw = await chat(resolve('chat', input.modelId), input)
+    } finally {
+      input.onGenerationEnd?.(raw)
+    }
     const durationMs = Math.round(performance.now() - start)
     const result = await meterGeneration(input, raw)
     // Local counting is not part of provider response latency.
@@ -273,7 +283,11 @@ export function createGateway({
   }
   router.delete('/:id', (req, res) => {
     const target = find(req.params.id)
-    if (state.agents.some((agent) => agent.modelId === target.id))
+    if (
+      state.agents.some(
+        (agent) => agent.modelId === target.id || agent.modelRoute?.alternatives.includes(target.id),
+      )
+    )
       throw new ModelError('仍有智能体绑定此模型，请先更改智能体的模型配置', 409)
     keys.write(target, '', () =>
       commit(
@@ -297,7 +311,7 @@ export function createGateway({
     const signal = signalFor(res)
     let text = ''
     if (connection.config.kind === 'asr') {
-      await transcribe(connection, silence(), 'audio/wav', signal)
+      await transcribe(connection, pcmWave(16000), 'audio/wav', signal)
       text = '语音识别接口已接受测试音频'
     } else if (connection.config.kind === 'tts') {
       const { audio } = await speech(connection, '你好，客服喵。', signal)
@@ -311,8 +325,7 @@ export function createGateway({
       text = probe.text.slice(0, 160)
     }
     const latencyMs = Math.round(performance.now() - started)
-    audit('model.tested', connection.config, '', { latencyMs })
-    save()
+    observe(res, 'model.tested', { latencyMs })
     res.json({ ok: true, text, latencyMs })
   })
   function voiceRoute(
@@ -343,19 +356,13 @@ export function createGateway({
     const connection = voiceRoute('asr', res, req.body)
     const started = performance.now()
     const speechId = req.body?.linkTurn === true ? randomUUID() : undefined
-    const text = await transcribe(connection, audio, mime, signalFor(res))
-    audit(
-      req.body.partial === true ? 'asr.preview' : 'asr.completed',
-      connection.config,
-      res.locals.session,
-      {
-        ...(speechId ? { speechId } : {}),
-        bytes: audio.length,
-        latencyMs: Math.round(performance.now() - started),
-      },
-    )
-    save()
-    res.json({ text, speechId })
+    const result = await transcribeWithEvidence(connection, audio, mime, signalFor(res))
+    observe(res, req.body.partial === true ? 'asr.preview' : 'asr.completed', {
+      ...(speechId ? { speechId } : {}),
+      bytes: audio.length,
+      latencyMs: Math.round(performance.now() - started),
+    })
+    res.json({ ...result, speechId })
   })
   router.post('/speech', async (req, res) => {
     const { text } = req.body || {}
@@ -370,12 +377,12 @@ export function createGateway({
     }
     const started = performance.now()
     const { audio, mime } = await speech(connection, text, signalFor(res))
-    audit('tts.completed', connection.config, res.locals.session, {
+    observe(res, 'tts.completed', {
+      voice: connection.config.voice,
       ...(res.locals.turn ? { turnId: res.locals.turn } : {}),
       bytes: audio.length,
       latencyMs: Math.round(performance.now() - started),
     })
-    save()
     res.set('Cache-Control', 'no-store').type(mime).send(audio)
   })
   const errors: ErrorRequestHandler = (error, _req, res, next) => {
@@ -383,11 +390,11 @@ export function createGateway({
     if (res.destroyed && error?.name === 'AbortError') return
     if (res.locals.model) {
       const type = _req.path === '/test' ? 'model.test' : res.locals.model.kind
-      audit(type + '.failed', res.locals.model, res.locals.session, {
+      observe(res, type + '.failed', {
+        ...(type === 'asr' && res.locals.session ? { speechId: randomUUID() } : {}),
         status: error.status ?? 500,
         ...(res.locals.turn ? { turnId: res.locals.turn } : {}),
       })
-      save()
     }
     if (error instanceof ModelError) res.status(error.status).json({ error: error.message })
     else next(error)

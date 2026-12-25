@@ -13,8 +13,8 @@ async function browserSpeechFixture(page: Page) {
       value: class {
         onresult!: (result: unknown) => void
         receive = (event: Event) => {
-          const { transcript, isFinal } = (event as CustomEvent).detail
-          this.onresult({ resultIndex: 0, results: [{ 0: { transcript }, isFinal }] })
+          const { transcript, isFinal, confidence } = (event as CustomEvent).detail
+          this.onresult({ resultIndex: 0, results: [{ 0: { transcript, confidence }, length: 1, isFinal }] })
         }
         start() {
           window.addEventListener('transcript', this.receive)
@@ -60,12 +60,12 @@ test('模拟浏览器识别和播报，附和恢复播报，修正打断，关�
   const state = async (): Promise<State> => (await request.get('/api/state')).json()
   const { interruption } = await state()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  const transcript = (transcript: string, isFinal = true) =>
+  const transcript = (transcript: string, isFinal = true, confidence?: number) =>
     page.evaluate(
       (detail) => {
         window.dispatchEvent(new CustomEvent('transcript', { detail }))
       },
-      { transcript, isFinal },
+      { transcript, isFinal, confidence },
     )
   const history = page.locator('body')
   let sessionId = ''
@@ -78,11 +78,15 @@ test('模拟浏览器识别和播报，附和恢复播报，修正打断，关�
     await button('开始对话').click()
     sessionId = (await (await created).json()).id
     await expect(button('关闭麦克风')).toBeVisible()
-    await transcript('你好')
+    const greeting = page.waitForRequest('**/api/sessions/' + sessionId + '/messages')
+    await transcript('你好', true, 0.83)
+    expect((await greeting).postDataJSON().recognition).toEqual({ confidence: 0.83 })
     await expect(history).toHaveAttribute('data-speech', 'speak')
     await transcript('知道', false)
     await expect(history).toHaveAttribute('data-speech', 'speak pause')
-    await transcript('知道了')
+    const acknowledgement = page.waitForRequest('**/api/sessions/' + sessionId + '/messages')
+    await transcript('知道了', true, 0)
+    expect((await acknowledgement).postDataJSON()).not.toHaveProperty('recognition')
     await expect(history).toHaveAttribute('data-speech', 'speak pause resume')
     await expect(page.locator('.caption.user').last()).toContainText('知道了')
     await transcript('不是这个订单，我指的是 SC20260519')

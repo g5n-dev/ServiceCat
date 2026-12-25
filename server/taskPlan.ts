@@ -1,3 +1,4 @@
+import { inScope } from './brief.ts'
 import { createHash } from 'node:crypto'
 import type { Capability, Intent, Session, State, Task } from '../shared.ts'
 import { effectivePolicy, orderNumbers, revisedText, unconfirmedDemoOrder } from './intent.ts'
@@ -30,6 +31,7 @@ export function inspectPlan(
     !session ||
     !!job.sandbox !== !!session.simulation?.sandbox ||
     !intent ||
+    !inScope(session.brief, intent, cap?.id) ||
     !agent?.enabled ||
     !cap?.enabled ||
     !agent.capabilityIds.includes(cap.id) ||
@@ -50,7 +52,7 @@ export function inspectPlan(
       return '请提供订单号后重新发起请求。'
     }
   }
-  const policy = effectivePolicy(state, agent.id)
+  const policy = effectivePolicy(state, agent.id, session.brief)
   if (intent.confidence < policy.minConfidence) {
     return '最新策略已提高意图阈值，请重新发起请求。'
   }
@@ -59,7 +61,7 @@ export function inspectPlan(
 }
 
 // The caller supplies the order book. Exploration passes a private copy of a single order.
-export function orderAction(orders: State['orders'], job: Task) {
+export function orderAction(orders: State['orders'], job: Pick<Task, 'capabilityId' | 'input'>) {
   const id = job.capabilityId
   const order = orders?.find((x) => x.id === job.input.orderId)
   if (!order) throw new ToolError('未找到订单 ' + job.input.orderId + '，请核对订单号。')

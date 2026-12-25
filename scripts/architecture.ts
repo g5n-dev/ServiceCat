@@ -89,7 +89,8 @@ export function sources(root: string) {
   const files = readdirSync(root)
   for (const dir of layers) {
     for (const file of readdirSync(posix.join(root, dir), { recursive: true, encoding: 'utf8' }))
-      files.push(posix.join(dir, file))
+      if (dir !== 'sdk' || !/(?:^|\/)(?:dist|node_modules|build|\.venv|__pycache__)\//.test(file))
+        files.push(posix.join(dir, file))
   }
   return new Map(
     files
@@ -97,6 +98,72 @@ export function sources(root: string) {
       .sort()
       .map((f) => [f, readFileSync(posix.join(root, f), 'utf8')]),
   )
+}
+
+// Limit runtime edges at domain boundaries. Contracts can still be imported as types.
+const runtimeImports = new Map([
+  // Task evidence and branch comparison read the same in-memory turn data.
+  ['turns.ts', []],
+  ['turnSignals.ts', ['turns.ts']],
+  ['sessionComparison.ts', ['turns.ts']],
+  ['trainingTask.ts', ['turnSignals.ts']],
+  ['trainingTts.ts', ['zod']],
+  ['training.ts', ['zod', 'trainingTts.ts']],
+  // The sampler receives a generator and store from its caller. Model usage
+  // helpers must stay independent of providers, and saving labels must never sample.
+  ['models.ts', []],
+  ['server/trainingSampling.ts', ['node:crypto', 'zod', 'models.ts']],
+  [
+    'server/training.ts',
+    [
+      'node:crypto',
+      'node:fs',
+      'node:path',
+      'node:sqlite',
+      'node:util',
+      'express',
+      'zod',
+      'training.ts',
+      'turns.ts',
+      'trainingTask.ts',
+    ],
+  ],
+  ['server/knowledgeIndex.ts', ['server/knowledgeCopies.ts', 'server/knowledgeQuery.ts']],
+  [
+    'server/knowledgeLibrary.ts',
+    [
+      'node:crypto',
+      'node:fs',
+      'node:path',
+      'node:sqlite',
+      'server/check.ts',
+      'server/knowledgeIndex.ts',
+      'server/knowledgeRevision.ts',
+    ],
+  ],
+  ['server/knowledgeRevision.ts', ['node:crypto']],
+  ['server/taskState.ts', []],
+  ['server/turnContext.ts', ['server/intentOrder.ts']],
+  ['server/turnVoice.ts', ['server/voiceWindow.ts']],
+  ['server/voiceWindow.ts', []],
+  ['server/modelRace.ts', ['server/voiceWindow.ts', 'modelRouteRules.ts']],
+  ['server/realtimeStream.ts', []],
+  ['server/realtimeInput.ts', []],
+  ['server/simResponse.ts', ['node:crypto']],
+  ['server/turnHarness.ts', ['server/turnPrefetch.ts', 'server/turnTrace.ts']],
+  ['server/turnTrace.ts', []],
+  ['server/voiceRouting.ts', []],
+  ['recognition.ts', []],
+  ['server/recognitionDecision.ts', ['recognition.ts']],
+  ['server/intentAmbiguity.ts', ['intentTerms.ts']],
+  ['clarification.ts', ['recognition.ts']],
+  ['server/pcm.ts', []],
+  ['server/simCapture.ts', ['speech.ts', 'server/pcm.ts']],
+  ['server/simPlayback.ts', ['sdk/media-flow/index.ts', 'node:crypto']],
+])
+function allowedRuntimeImport(from: string, target: string) {
+  if (from.startsWith('sdk/media-flow/')) return target.startsWith('sdk/media-flow/')
+  return runtimeImports.get(from)?.includes(target) ?? true
 }
 
 export async function audit(files: Map<string, string>) {
@@ -116,7 +183,10 @@ export async function audit(files: Map<string, string>) {
         report('UI dependency outside web')
       if (/^(express|ws)(\/|$)/.test(spec) && source !== 'server' && source !== 'sdk')
         report('server transport outside server or SDK')
-      if (!spec.startsWith('.') && !spec.startsWith('/')) continue
+      if (!spec.startsWith('.') && !spec.startsWith('/')) {
+        if (ref.kind !== 'type' && !allowedRuntimeImport(from, spec)) report('unexpected runtime dependency')
+        continue
+      }
       if (/\.(css|svg|png|woff2|json)$/.test(spec)) continue
       const base = spec.startsWith('/') ? spec.slice(1) : posix.join(posix.dirname(from), spec)
       const to = [
@@ -129,8 +199,15 @@ export async function audit(files: Map<string, string>) {
         continue
       }
       const target = layer(to)
-      if (source !== target && !(target === 'shared' && (source === 'web' || source === 'server'))) {
+      const mediaPublicApi = source === 'server' && to === 'sdk/media-flow/index.ts'
+      if (
+        source !== target &&
+        !mediaPublicApi &&
+        !(target === 'shared' && (source === 'web' || source === 'server'))
+      ) {
         report(`forbidden dependency ${source} → ${target}`)
+      } else if (ref.kind !== 'type' && !allowedRuntimeImport(from, to)) {
+        report('unexpected runtime dependency')
       }
       edges.push({ ...ref, from, to })
     }

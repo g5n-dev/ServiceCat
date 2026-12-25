@@ -412,3 +412,29 @@ button.an-row:hover,
     font-size: 14px;
   }
 }
+.an-page .an-totals {
+  background: linear-gradient(110deg, color-mix(in srgb, var(--tint) 64%, var(--panel)), var(--panel) 48%);
+}
+.an-page button.an-row:is(:focus-visible, :hover) {
+  background: color-mix(in srgb, var(--tint) 65%, var(--panel));
+  box-shadow: inset 3px 0 var(--accent);
+}
+.an-page button.an-row:is(:focus-visible, :hover) > svg {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .an-page button.an-row > svg {
+    transition:
+      translate var(--motion-fast) var(--ease-out),
+      color var(--motion-fast);
+  }
+  .an-page button.an-row:is(:focus-visible, :hover) > svg {
+    translate: 2px 0;
+  }
+  .an-page progress::-webkit-progress-value {
+    transition: width var(--motion-enter) var(--ease-out);
+  }
+  .an-page progress::-moz-progress-bar {
+    transition: width var(--motion-enter) var(--ease-out);
+  }
+}

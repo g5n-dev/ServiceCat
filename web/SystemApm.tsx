@@ -13,12 +13,14 @@ const states: Record<CallState, string> = {
   failed: '调用失败',
   interrupted: '已打断',
   incomplete: '未完成',
+  discarded: '候选未选中',
 }
 const tones: Record<CallState, string> = {
   success: 'green',
   failed: 'red',
   interrupted: 'orange',
   incomplete: '',
+  discarded: '',
 }
 const initial = { model: '', scene: '', result: '', page: 0 }
 const pageSize = 10
@@ -41,6 +43,7 @@ export function SystemApm({ state, go, external }: PageProps & { external?: Reac
     [calls, model, scene, result],
   )
   const { counts, successRate, duration, first, tokens } = useMemo(() => callSummary(rows), [rows])
+  const tokenReceipts = counts.success + counts.discarded
   const models = new Map(calls.map((c) => [c.variant, c]))
   const aliases = new Map(state.models.map((m) => [m.id, m.name]))
   const pages = Math.ceil(rows.length / pageSize)
@@ -161,9 +164,9 @@ export function SystemApm({ state, go, external }: PageProps & { external?: Reac
                     {tr(label)}
                     {field !== 'total' ? ' Token' : ''}
                   </span>
-                  <b>{formatCount(tokens, field, measured < counts.success)}</b>
+                  <b>{formatCount(tokens, field, measured < tokenReceipts)}</b>
                   <small>
-                    {tr('有数值')} {measured} / {counts.success}
+                    {tr('有数值')} {measured} / {tokenReceipts}
                   </small>
                 </div>
               ))}
@@ -197,9 +200,11 @@ export function SystemApm({ state, go, external }: PageProps & { external?: Reac
                 </tbody>
               </table>
               <p className="sap-note">
-                {tr(
-                  '成功率仅按成功和失败计算。延迟分位仅使用有计时的事件。Token 仅汇总成功调用，— 为未记录，≈ 为估算，≥ 为不完整合计。',
-                )}
+                {counts.discarded
+                  ? tr('未选中的并行结果仅计入 Token 用量，不计入响应耗时和成功率。')
+                  : tr(
+                      '成功率仅按成功和失败计算。延迟分位仅使用有计时的事件。Token 仅汇总成功调用，— 为未记录，≈ 为估算，≥ 为不完整合计。',
+                    )}
               </p>
             </section>
             <section className="panel sap-list">

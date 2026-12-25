@@ -1,0 +1,135 @@
+{
+  "node": "v24.22.3",
+  "mode": "local WebSocket, immediate transcript, no player",
+  "frames": 30,
+  "intervalMs": 20,
+  "packetBytes": 960,
+  "original": {
+    "median": {
+      "callToReadMs": 593.141,
+      "firstDeltaToReadMs": 588.786,
+      "callToEndMs": 593.15,
+      "peakDecodedQueueBytes": 28800
+    },
+    "samples": [
+      {
+        "callToReadMs": 600.566,
+        "firstDeltaToReadMs": 590.166,
+        "callToEndMs": 600.638,
+        "peakDecodedQueueBytes": 28800
+      },
+      {
+        "callToReadMs": 589.056,
+        "firstDeltaToReadMs": 586.515,
+        "callToEndMs": 589.111,
+        "peakDecodedQueueBytes": 28800
+      },
+      {
+        "callToReadMs": 593.458,
+        "firstDeltaToReadMs": 586.895,
+        "callToEndMs": 593.516,
+        "peakDecodedQueueBytes": 28800
+      },
+      {
+        "callToReadMs": 595.726,
+        "firstDeltaToReadMs": 593.31,
+        "callToEndMs": 595.741,
+        "peakDecodedQueueBytes": 28800
+      },
+      {
+        "callToReadMs": 593.141,
+        "firstDeltaToReadMs": 590.54,
+        "callToEndMs": 593.15,
+        "peakDecodedQueueBytes": 28800
+      },
+      {
+        "callToReadMs": 586.633,
+        "firstDeltaToReadMs": 584.794,
+        "callToEndMs": 586.642,
+        "peakDecodedQueueBytes": 28800
+      },
+      {
+        "callToReadMs": 589.998,
+        "firstDeltaToReadMs": 587.724,
+        "callToEndMs": 590.008,
+        "peakDecodedQueueBytes": 28800
+      },
+      {
+        "callToReadMs": 602.804,
+        "firstDeltaToReadMs": 598.959,
+        "callToEndMs": 602.911,
+        "peakDecodedQueueBytes": 28800
+      },
+      {
+        "callToReadMs": 590.625,
+        "firstDeltaToReadMs": 588.786,
+        "callToEndMs": 590.635,
+        "peakDecodedQueueBytes": 28800
+      }
+    ]
+  },
+  "incremental": {
+    "median": {
+      "callToReadMs": 5.269,
+      "firstDeltaToReadMs": 0.162,
+      "callToEndMs": 616.503,
+      "peakDecodedQueueBytes": 960
+    },
+    "samples": [
+      {
+        "callToReadMs": 2.668,
+        "firstDeltaToReadMs": 0.15,
+        "callToEndMs": 660.583,
+        "peakDecodedQueueBytes": 960
+      },
+      {
+        "callToReadMs": 2.642,
+        "firstDeltaToReadMs": 0.154,
+        "callToEndMs": 587.839,
+        "peakDecodedQueueBytes": 960
+      },
+      {
+        "callToReadMs": 2.344,
+        "firstDeltaToReadMs": 0.149,
+        "callToEndMs": 635.121,
+        "peakDecodedQueueBytes": 960
+      },
+      {
+        "callToReadMs": 5.269,
+        "firstDeltaToReadMs": 0.248,
+        "callToEndMs": 653.157,
+        "peakDecodedQueueBytes": 960
+      },
+      {
+        "callToReadMs": 13.079,
+        "firstDeltaToReadMs": 0.323,
+        "callToEndMs": 601.052,
+        "peakDecodedQueueBytes": 960
+      },
+      {
+        "callToReadMs": 1.934,
+        "firstDeltaToReadMs": 0.13,
+        "callToEndMs": 630.847,
+        "peakDecodedQueueBytes": 960
+      },
+      {
+        "callToReadMs": 6.171,
+        "firstDeltaToReadMs": 0.162,
+        "callToEndMs": 590.74,
+        "peakDecodedQueueBytes": 960
+      },
+      {
+        "callToReadMs": 24.386,
+        "firstDeltaToReadMs": 1.108,
+        "callToEndMs": 616.503,
+        "peakDecodedQueueBytes": 960
+      },
+      {
+        "callToReadMs": 5.303,
+        "firstDeltaToReadMs": 0.207,
+        "callToEndMs": 590.626,
+        "peakDecodedQueueBytes": 960
+      }
+    ]
+  }
+}

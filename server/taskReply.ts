@@ -1,0 +1,143 @@
+import type { Message, Session, Task } from '../shared.ts'
+import { interpolate } from './tools.ts'
+import {
+  resolveAnswer,
+  unconfirmedAnswer,
+  type KnowledgePrompt,
+  type KnowledgeSearch,
+} from './knowledgeQuery.ts'
+
+export type KnowledgeContext = {
+  search?: KnowledgeSearch
+  promptFilter?: () => KnowledgePrompt
+}
+
+type Job = Task & { template?: string }
+
+export function knowledgeSource(job: Job) {
+  return job.capabilityId === 'knowledge.query' && job.status === 'completed'
+    ? (job.result as { source?: import('../shared.ts').Message['source'] })?.source
+    : undefined
+}
+
+// A flow can wait after lookup, or publish a receipt after a sibling job.
+// Check the selected version again without rewriting the execution record.
+export function deliveryJob(job: Job, { search, promptFilter }: KnowledgeContext): Job {
+  if (job.status !== 'completed') return job
+  if (job.capabilityId !== 'knowledge.query') {
+    // A knowledge flow can finish with a connector. Check both the rendered
+    // message and its fallback, leaving the recorded tool response intact.
+    if (job.input.intent !== 'knowledge.query' || !promptFilter) return job
+    const { filterCopies } = promptFilter()
+    const plain = job.template ? { ...job, template: undefined } : job
+    const fallback = toolAnswer(plain)
+    const paused = filterCopies(fallback) !== fallback
+    if (job.template) {
+      const text = toolAnswer(job)
+      const includesPausedResult = paused && text.includes(fallback)
+      if (!includesPausedResult && filterCopies(text) === text) return job
+    }
+    return paused ? { ...plain, result: { message: unconfirmedAnswer } } : plain
+  }
+  // Sandboxes use the same local knowledge index as live conversations.
+  if (!search) return job
+  const result = job.result as {
+    message?: string
+    documentEntityId?: string
+    documentRevision?: string
+    knowledgeNeedsReview?: boolean
+  }
+  if (result?.knowledgeNeedsReview) return job
+  const { hit, needsReview } = resolveAnswer(search, String(job.input.text))
+  if (
+    needsReview ||
+    result?.documentEntityId !== hit?.entityId ||
+    result?.documentRevision !== hit?.liveRevision
+  )
+    return { ...job, result: { message: unconfirmedAnswer, knowledgeNeedsReview: true } }
+  // A fixed reply copied from a suspended article could otherwise be
+  // attributed to a different, eligible article selected by the lookup.
+  const note = !hit && typeof result?.message === 'string' && result.message
+  const filter = (job.template || note) && promptFilter?.()
+  if (
+    filter &&
+    ((note && filter.filterCopies(note) !== note) ||
+      (job.template && filter.filterCopies(job.template) !== job.template))
+  ) {
+    if (hit) return { ...job, template: undefined }
+    return { ...job, result: { message: unconfirmedAnswer, knowledgeNeedsReview: true } }
+  }
+  return job
+}
+
+export function toolAnswer(job: Job) {
+  if (job.receipt) {
+    if (job.receipt.review === 'rejected') return '端侧执行结果未获认可，请联系人工核实。'
+    if (job.receipt.review === 'accepted') return '端侧执行结果已由人工核实。'
+    return '已收到端侧执行回执，待人工核实，请勿重复提交。'
+  }
+  if (job.status === 'uncertain') return '外部操作的结果尚未确认，请联系人工核实，暂勿重复提交。'
+  if (job.status === 'failed') return job.error || '操作未成功。'
+  if (job.status === 'cancelled') {
+    if (job.capabilityId === 'order.cancel' && !job.attempts && job.input.orderId)
+      return '订单 ' + job.input.orderId + ' 的取消申请已撤销，未执行取消操作。'
+    return '已撤销待执行任务。'
+  }
+  if (job.status === 'paused') return '任务已暂停。'
+  if (job.status === 'waiting_approval') return '该操作需人工审批，尚未执行。'
+  if (job.status !== 'completed') return '任务已加入执行队列。'
+  const result = job.result as { message?: string; text?: string; knowledgeNeedsReview?: boolean }
+  // This also applies to delayed approval receipts. A fixed flow template
+  // must not reproduce a policy that the operator paused.
+  if (job.capabilityId === 'knowledge.query' && result?.knowledgeNeedsReview) return unconfirmedAnswer
+  const value =
+    typeof result === 'string'
+      ? result
+      : Array.isArray(result)
+        ? result.find((r) => r?.type === 'text')?.text
+        : (result?.message ?? result?.text)
+  // Preserve the full response in trace and task details. Only verified plain
+  // text belongs in a customer message and in the speech synthesis queue.
+  const text = typeof value === 'string' && value.trim() && !/^\s*[{[<]/.test(value) ? value : '操作已完成。'
+  if (job.template) {
+    try {
+      return interpolate(job.template, { ...job.input, result: text })
+    } catch {
+      /* A missing reply variable should not turn a completed task into a failed action. */
+    }
+  }
+  return text.slice(0, 3000)
+}
+
+// Bind a cited answer to its original execution, including after restart.
+// A title can be reused, so an untraceable citation is unsafe to replay.
+export function citedHistoryText(
+  session: Session,
+  message: Message,
+  prompt: KnowledgePrompt,
+  lastJob: (intentId: string) => Job | undefined,
+) {
+  const { source, turnId, text } = message
+  if (!source) return prompt.filterCopies(text)
+  if (!turnId) return ''
+  const intent = session.intents.findLast((item) => {
+    if (item.messageId !== turnId) return false
+    const last = lastJob(item.id)
+    return last && knowledgeSource(last)?.scope === source.scope
+  })
+  const job = intent && lastJob(intent.id)
+  if (!job || job.sessionId !== session.id) return ''
+  const { documentEntityId, documentRevision } = job.result as {
+    documentEntityId?: string
+    documentRevision?: string
+  }
+  if (
+    documentEntityId &&
+    documentRevision &&
+    prompt.isCurrent(source.scope, documentEntityId, documentRevision)
+  )
+    return text
+  // Keep independently verified results, such as the order in a mixed turn.
+  const quoted = toolAnswer(job)
+  return text.includes(quoted) ? prompt.filterCopies(text.replace(quoted, '').trim()) : ''
+}

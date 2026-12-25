@@ -260,6 +260,25 @@
 .st-toggle[aria-checked='true'] i:before {
   transform: translateX(13px);
 }
+.st-model-route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.st-model-route .st-warning svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.st-model-route .st-perms {
+  max-height: 12rem;
+}
+.st-model-route .st-perms input {
+  flex-shrink: 0;
+}
+.st-model-route .st-perms label:has(input:disabled) {
+  cursor: default;
+  color: var(--muted);
+}
 .st-perms {
   border: 1px solid var(--line);
   border-radius: 9px;

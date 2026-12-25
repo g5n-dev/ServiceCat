@@ -1,3 +1,4 @@
+import { resultReader, unchangedResult } from './lazyResult.ts'
 import type { AuditEntry } from './auditOutbox.ts'
 import { recordWorkspaceVersion } from './workspaceVersions.ts'
 import type { Token } from '../workspaceContracts.ts'
@@ -18,16 +19,20 @@ export type Changes = {
   tasks: Task[]
   events: EventRecord[]
   config: boolean
+  fullConfig?: boolean
   reset: boolean
 }
 export type { Token } from '../workspaceContracts.ts'
+export type Observation = Pick<EventRecord, 'type' | 'data'>
 
 // This is the UI/trace replay window only. Usage migrations read the original
 // events independently and must still fail if a counter cannot be rebuilt.
-function recentEvents(db: DatabaseSync) {
-  const rows = db.prepare('SELECT body FROM events ORDER BY time DESC,rowid DESC LIMIT 3000').all()
+function recentEvents(db: DatabaseSync, reader: ReturnType<typeof resultReader>) {
+  const rows = db.prepare('SELECT body FROM events ORDER BY time DESC,rowid DESC LIMIT 3000').iterate()
   const events: EventRecord[] = []
-  for (const row of rows.reverse()) {
+  let count = 0
+  for (const row of rows) {
+    count++
     let event: EventRecord
     try {
       event = JSON.parse(String(row.body))
@@ -42,14 +47,16 @@ function recentEvents(db: DatabaseSync) {
       event.data &&
       typeof event.data === 'object' &&
       !Array.isArray(event.data)
-    )
+    ) {
+      reader.event(event, String(row.body).length)
       events.push(event)
+    }
   }
-  if (events.length !== rows.length)
+  if (events.length !== count)
     console.warn(
-      `ServiceCat 载入近期事件时跳过 ${rows.length - events.length} 条损坏记录，原记录仍按留存策略保留。`,
+      `ServiceCat 载入近期事件时跳过 ${count - events.length} 条损坏记录，原记录仍按留存策略保留。`,
     )
-  return events
+  return events.reverse()
 }
 
 export function openStore(dir: string, demos: boolean, tenantId = 'default') {
@@ -68,6 +75,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
  CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, time INTEGER, body TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS by_time ON events(time);`)
+  const reader = resultReader(db)
   const doc = db.prepare('SELECT body FROM workspace WHERE id=1').get()
   const state: State = doc ? JSON.parse(String(doc.body)) : seed(demos, tenantId)
   state.interruption ??= structuredClone(defaultInterruption)
@@ -78,12 +86,15 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       .prepare('SELECT body FROM sessions ORDER BY rowid DESC')
       .all()
       .map((e) => JSON.parse(String(e.body)))
-    state.tasks = db
-      .prepare('SELECT body FROM jobs ORDER BY rowid DESC')
-      .all()
-      .map((e) => JSON.parse(String(e.body)))
+    state.tasks = []
+    for (const { body } of db.prepare('SELECT body FROM jobs ORDER BY rowid DESC').iterate()) {
+      const serialized = String(body)
+      const task = JSON.parse(serialized)
+      reader.task(task, serialized.length)
+      state.tasks.push(task)
+    }
   }
-  if (doc) state.events = recentEvents(db)
+  if (doc) state.events = recentEvents(db, reader)
   const meter = openUsage(db)
   state.modelUsage = meter.read()
   const migrateCards = !Array.isArray(state.cards)
@@ -100,7 +111,9 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     db.prepare('INSERT INTO ' + table + ' VALUES (?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body')
   const saveSession = persist('sessions'),
     saveTask = persist('jobs')
+  const sessionById = db.prepare('SELECT body FROM sessions WHERE id=?')
   const insert = db.prepare('INSERT INTO events VALUES (?,?,?)')
+  const deleteOldEvents = db.prepare('DELETE FROM events WHERE time<?')
   const reportById = db.prepare(
     'SELECT p.body, s.body AS summary FROM policy_experiments p JOIN experiment_summaries s ON s.id=p.id WHERE p.id=?',
   )
@@ -122,6 +135,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
   }
   // Live speech settings are delivered on commit, independently of the 32ms
   // UI notification batch. Only a replacement after a successful write emits.
+  const commitListeners = new Set<(events: readonly EventRecord[], ms: number) => void>()
   const speechListeners = new Set<() => void>()
   let publishedSpeech = state.interruption
   const listeners = new Set<(change: Changes, tokens: Token[]) => void>()
@@ -136,6 +150,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     tasks: new Set<Task>(),
     events: [] as EventRecord[],
     config: false,
+    fullConfig: false,
     reset: false,
   }
   const tokens = new Map<string, Token>()
@@ -148,6 +163,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
         tasks: [...changes.tasks],
         events: changes.events,
         config: changes.config,
+        fullConfig: changes.fullConfig,
         reset: changes.reset,
       }
       const clips = [...tokens.values()]
@@ -156,6 +172,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       changes.tasks.clear()
       changes.events = []
       changes.config = false
+      changes.fullConfig = false
       changes.reset = false
       tokens.clear()
       for (const fn of listeners) fn(update, clips)
@@ -179,10 +196,33 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     }
     return s
   }
-  function save(all = false, reviewed?: Session, experiment?: Comparison | PolicyReport) {
+  // Only a public checkpoint may infer a full save from an empty journal.
+  // Scoped writers know exactly which rows they own even without events.
+  function save(all = false) {
+    flush({ full: all || !pending.length })
+  }
+  type Scope = {
+    reviewed?: Session
+    task?: Task
+    successors?: Task[]
+    config?: boolean
+    appendOnly?: boolean
+  }
+  function flush(
+    scope: Scope & {
+      full?: boolean
+      session?: Session
+      experiment?: Comparison | PolicyReport
+      fullConfig?: boolean
+    },
+  ) {
     if (closed) return
-    const full = all || (!pending.length && !reviewed)
-    const config = full || pending.some((e) => !e.sessionId || e.type.startsWith('config.'))
+    const start = performance.now()
+    const { full = false, session, reviewed, experiment, appendOnly, task } = scope
+    const config =
+      full ||
+      scope.config ||
+      (!appendOnly && pending.some((e) => !e.sessionId || e.type.startsWith('config.')))
     const orders =
       config || pending.some((e) => e.type === 'execution.completed')
         ? JSON.stringify(state.orders)
@@ -190,8 +230,11 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     const sessions = new Set<Session>(full ? [...state.sessions].reverse() : []),
       tasks = new Set<Task>(full ? [...state.tasks].reverse() : [])
     if (full) index()
+    if (session && session !== reviewed) sessions.add(session)
+    if (task) tasks.add(task)
+    if (scope.successors) for (const child of scope.successors) tasks.add(child)
     for (const e of pending) {
-      if (e.sessionId) {
+      if (!appendOnly && e.sessionId) {
         const s = getSession(e.sessionId)
         if (s) sessions.add(s)
       }
@@ -204,6 +247,8 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     const cutoff = pending.some((e) => e.type === 'config.settings.saved')
       ? Date.now() - state.settings.retentionDays * 86400000
       : undefined
+    const savedTasks: [Task, number][] = []
+    const savedEvents: [EventRecord, number][] = []
     // A committed action, its task, customer feedback and audit events share a transaction.
     let usage = state.modelUsage
     db.exec('BEGIN IMMEDIATE')
@@ -220,9 +265,16 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       if (cutoff !== undefined) deleteExpired(cutoff)
       for (const s of sessions) saveSession.run(s.id, JSON.stringify(s))
       if (reviewed && !sessions.has(reviewed)) saveSession.run(reviewed.id, JSON.stringify(reviewed))
-      for (const t of tasks) saveTask.run(t.id, JSON.stringify(t))
+      for (const t of tasks) {
+        if (unchangedResult(t)) continue
+        const body = JSON.stringify(t)
+        saveTask.run(t.id, body)
+        savedTasks.push([t, body.length])
+      }
       for (const event of pending) {
-        if (!insert.run(event.id, event.time, JSON.stringify(event)).changes) throw Error('事件未保存')
+        const body = JSON.stringify(event)
+        savedEvents.push([event, body.length])
+        if (!insert.run(event.id, event.time, body).changes) throw Error('事件未保存')
         if (event.type === 'model.completed') meter.record(event)
       }
       if (pending.some((e) => e.type === 'model.completed')) usage = meter.read()
@@ -232,7 +284,11 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       db.exec('ROLLBACK')
       throw err
     }
-    for (const task of tasks) jobs.set(task.id, task)
+    for (const [t, length] of savedTasks) {
+      jobs.set(t.id, t)
+      reader.task(t, length)
+    }
+    for (const [e, length] of savedEvents) reader.event(e, length)
     if (cutoff !== undefined) trimMemory(cutoff)
     // A staged message must not evict an unrelated conversation's trace if its write rolls back.
     while (traces.size > 30000) traces.delete(traces.keys().next().value!)
@@ -258,9 +314,20 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       }
       for (const t of tasks) changes.tasks.add(t)
       changes.events.push(...pending)
-      changes.config ||= full || pending.some((e) => !e.sessionId)
+      changes.config ||= !!config
+      changes.fullConfig ||= !!scope.fullConfig
       changes.reset ||= full
       queue()
+    }
+    if (commitListeners.size) {
+      const ms = performance.now() - start
+      for (const observe of commitListeners) {
+        try {
+          observe(pending, ms)
+        } catch {
+          commitListeners.delete(observe)
+        }
+      }
     }
     pending = []
     if (state.events.length > 3000) state.events.splice(0, state.events.length - 3000)
@@ -274,7 +341,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     objects: object[],
     keys: string[],
     stage: () => void,
-    reviewed?: Session,
+    scope: Scope = {},
   ) {
     if (closed) throw new Error('工作空间已关闭')
     if (session) objects.push(session)
@@ -287,7 +354,15 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     const traceKeys = keys.map((key) => [key, traces.get(key)] as const)
     try {
       stage()
-      save(false, reviewed)
+      flush({
+        ...scope,
+        session,
+        // Normal task transitions name each changed child in its own event.
+        successors: pending.length === queued ? scope.successors : undefined,
+        // A configuration edit lacking a global event cannot be reconstructed
+        // from event types, even when a different edit shares the same batch.
+        fullConfig: scope.config && !pending.slice(queued).some((e) => !e.sessionId),
+      })
     } catch (error) {
       for (const [target, snapshot] of before) {
         for (const key of Object.keys(target))
@@ -308,6 +383,24 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       throw error
     }
   }
+  // Observations in one synchronous media transition share a durable commit.
+  // Roll back every new audio trace if any observation fails to persist.
+  function appendEvents(sessionId: string, observations: readonly Observation[]) {
+    if (!observations.length) return
+    const keys = [sessionId, 'draft:' + sessionId]
+    for (const { data } of observations) {
+      if (typeof data.speechId === 'string') keys.push('audio:' + sessionId + ':' + data.speechId)
+    }
+    commitInteraction(
+      undefined,
+      [],
+      keys,
+      () => {
+        for (const { type, data } of observations) emit(type, sessionId, data)
+      },
+      { appendOnly: pending.length === 0 },
+    )
+  }
   function commitTask(
     job: Task,
     intent: Intent | undefined,
@@ -326,6 +419,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       objects,
       [job.id, job.intentId, job.sessionId, ...successors.flatMap((child) => [child.id, child.intentId])],
       stage,
+      { task: job, successors },
     )
   }
   // Configuration writers replace top-level fields. Existing nested objects
@@ -341,7 +435,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
         stage()
         recordWorkspaceVersion(state, before, pending.length > queued ? pending.at(-1) : undefined)
       },
-      reviewed,
+      { reviewed, config: true },
     )
   }
   const recorded = db.prepare('SELECT 1 FROM events WHERE id=?')
@@ -390,7 +484,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
   // SQLite on failure avoids copying the transcript on every successful turn.
   function saveReply(session: Session, turnId: string, failure: () => void) {
     try {
-      save()
+      flush({ session })
     } catch (error) {
       const trace = traces.get('turn:' + session.id + ':' + turnId)
       // Supersession events use the older intent's trace, but the rejected
@@ -408,7 +502,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       pending = pending.filter((e) => !rejected.has(e))
       state.events = state.events.filter((e) => !rejected.has(e))
       tokens.delete(session.id)
-      const row = db.prepare('SELECT body FROM sessions WHERE id=?').get(session.id)
+      const row = sessionById.get(session.id)
       if (!row) throw error
       const checkpoint: Session = JSON.parse(String(row.body))
       // The scheduler holds direct references to intents of committed tasks.
@@ -491,7 +585,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
         total: report.total,
         regressed: report.regressed,
       })
-      save(false, undefined, report)
+      flush({ experiment: report })
     })
   }
   function applyExperiment(
@@ -549,7 +643,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
         note: report.name,
         ab: !!report.ab,
       })
-      save(false, undefined, applied)
+      flush({ experiment: applied })
     })
   }
   // Persist review-only edits without appending a conversation event or
@@ -562,7 +656,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     if (Object.keys(next).length) session.turnReviews = next
     else delete session.turnReviews
     try {
-      save(false, session)
+      flush({ reviewed: session })
     } catch (error) {
       if (previous) session.turnReviews = previous
       else delete session.turnReviews
@@ -592,7 +686,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       type === 'planning.prepared'
     let traceId: string
     const priorTurn = typeof data.turnId === 'string' && traces.get('turn:' + sessionId + ':' + data.turnId)
-    if (priorTurn && type.startsWith('tts.')) traceId = priorTurn
+    if (priorTurn && (type.startsWith('tts.') || type.startsWith('sim.'))) traceId = priorTurn
     else if (audio) {
       traceId = audio
       if (type === 'audio.speech.started' || type === 'asr.preview') traces.set(hypothesis, audio)
@@ -649,7 +743,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
   function deleteExpired(cutoff: number) {
     trimExperiments(cutoff)
     meter.trim()
-    db.prepare('DELETE FROM events WHERE time<?').run(cutoff)
+    deleteOldEvents.run(cutoff)
   }
   function trimMemory(cutoff: number) {
     const kept = state.events.filter((e) => e.time >= cutoff)
@@ -670,12 +764,19 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
   const timer = setInterval(trim, 3600000).unref()
   return {
     state,
+    sqlDir: join(dir, 'sql'),
     tokenUsage: meter.tokens,
     save,
     commitTask,
     commitConfig,
     acceptAudit,
     startSession,
+    // Pure observations do not mutate conversation state. Never rewrite the
+    // whole transcript or notify transcript subscribers just for a media event.
+    appendEvents,
+    appendEvent(type: string, sessionId: string, data: Record<string, unknown>) {
+      appendEvents(sessionId, [{ type, data }])
+    },
     commitSession,
     saveReply,
     commitExperiment,
@@ -689,15 +790,18 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     emit,
     listeners,
     speechListeners,
+    commitListeners,
     trim,
     stream,
     getSession,
+    getTask: (id: string) => jobs.get(id),
     hasSession: (id: string) => lookup.has(id),
     close() {
       clearInterval(timer)
       save(true)
       closed = true
       speechListeners.clear()
+      commitListeners.clear()
       clearTimeout(notify)
       db.close()
     },

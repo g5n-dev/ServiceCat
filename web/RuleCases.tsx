@@ -13,6 +13,7 @@ import {
 } from '../ruleCases'
 import type { Ontology, OntologyNode } from '../ontology'
 import { turnStatus, type Turn } from '../turns'
+import { modelResult } from '../modelEvents'
 import { useT } from './i18n'
 import { api, format, Modal, type PageProps } from './ui'
 import { useVisitState, seedVisitState, visit } from './navigation'
@@ -68,6 +69,7 @@ export function RuleCases({ turns, scope, setScope, state, go }: Props) {
   const [editing, edit] = useState(scope.focus ?? '')
   const [tagQuery, search] = useState('')
   const [tag, choose] = useState('')
+  const [added, markAdded] = useState('')
   const [compare, show] = useVisitState('case.compare', false)
   const lastChange = state.events.findLast((e) => e.type.startsWith('knowledge.'))?.id
   const { kind, key, citation } = scope
@@ -254,6 +256,7 @@ export function RuleCases({ turns, scope, setScope, state, go }: Props) {
         AbortSignal.timeout(12000),
       )
       setGraph(result)
+      markAdded(remove ? '' : tag)
       choose('')
       search('')
     } catch (e) {
@@ -332,7 +335,7 @@ export function RuleCases({ turns, scope, setScope, state, go }: Props) {
       '模型调用',
       (t) =>
         t.events
-          .filter((e) => e.type === 'model.completed' || e.type === 'model.failed')
+          .filter(modelResult)
           .map((e) => e.data.model || e.data.modelId)
           .join(' → ') ||
         t.input.caseInfo?.model?.name ||
@@ -682,11 +685,12 @@ export function RuleCases({ turns, scope, setScope, state, go }: Props) {
                   </button>
                 </div>
                 <div>{messageText(target.input)}</div>
-                <div className="rc-tags">
+                <div className="rc-tags" aria-live="polite">
                   {confirmed.map((v) => (
                     <button
                       key={v.id}
                       className="tag green"
+                      data-added={added === v.nodeId}
                       disabled={busy}
                       onClick={() => void save(v.id)}
                       aria-label={tr('移除标签') + ' ' + index.nodes.get(v.nodeId)?.name}
@@ -784,6 +788,7 @@ export function RuleCases({ turns, scope, setScope, state, go }: Props) {
                         disabled={!graph || busy}
                         onClick={() => {
                           edit(id)
+                          markAdded('')
                           search('')
                           choose('')
                         }}

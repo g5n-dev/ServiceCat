@@ -10,6 +10,7 @@ import {
   CloudDownload,
   CodeXml,
   Cpu,
+  Database,
   FileJson,
   FlaskConical,
   Import,
@@ -32,22 +33,28 @@ import {
   uid,
   useMutation,
   type StudioProps,
+  dismissStudioDetail,
 } from './StudioControls'
 import { importOperations, type ImportedOperation } from './openapi'
 import { ConnectorTest } from './ConnectorTest'
 import { ConnectionForm, Connections } from './Connections'
 import { EntrySettings } from './EntrySettings'
+import { lookupQuery, sqlExample } from '../sqlLookup.ts'
+import { SqlFields } from './SqlFields'
 import './connector.css'
 
+import './studio.css'
 const kinds = {
   builtin: { icon: Braces, title: '内置' },
   http: { icon: CodeXml, title: 'HTTP' },
+  sql: { icon: Database, title: 'SQL' },
   mcp: { icon: Plug, title: 'MCP' },
   a2a: { icon: Bot, title: 'A2A' },
 }
 type Protocol = Exclude<Capability['kind'], 'builtin'>
 const methods = [
   { kind: 'http', title: 'HTTP 接入', hint: '业务接口与 Webhook', Icon: CodeXml },
+  { kind: 'sql', title: 'SQL 接入', hint: '只读查询与命名参数', Icon: Database },
   { kind: 'mcp', title: 'MCP 接入', hint: '发现并注册工具', Icon: Plug },
   { kind: 'a2a', title: 'A2A 接入', hint: '通过 Agent Card 发现智能体', Icon: Bot },
   { kind: 'models', title: 'OpenAI 兼容', hint: '连接模型服务', Icon: Cpu },
@@ -62,22 +69,16 @@ const blank = (kind: Protocol = 'http'): Capability => ({
   a2aVersion: kind === 'a2a' ? '1.0' : undefined,
   url: '',
   enabled: true,
-  risk: kind === 'http' ? 'low' : 'medium',
+  risk: kind === 'http' || kind === 'sql' ? 'low' : 'medium',
+  query: kind === 'sql' ? sqlExample : undefined,
   timeoutMs: 10000,
-  body: kind === 'a2a' ? defaultMessage : '{}',
+  body: kind === 'a2a' ? defaultMessage : kind === 'sql' ? '' : '{}',
   schema: '',
   idempotent: false,
 })
 
-export function Capabilities({
-  state,
-  go,
-  id,
-  sub,
-  onSub,
-  user,
-  dismissDetail,
-}: StudioProps & { dismissDetail: () => void }) {
+export function Capabilities(props: StudioProps) {
+  const { state, go, id, sub, onSub, user } = props
   const tr = useT()
 
   const admin = user?.role === 'admin'
@@ -97,7 +98,7 @@ export function Capabilities({
   const linked = saved && selected?.capabilityIds.includes(saved.id)
   function closeEditor() {
     setEditing(undefined)
-    dismissDetail()
+    dismissStudioDetail(props)
   }
   const list = state.capabilities.filter(
     (c) =>
@@ -128,7 +129,9 @@ export function Capabilities({
             </button>
             <button
               className="btn primary"
-              onClick={() => setEditing(blank(tab === 'mcp' || tab === 'a2a' ? tab : 'http'))}
+              onClick={() =>
+                setEditing(blank(tab === 'sql' || tab === 'mcp' || tab === 'a2a' ? tab : 'http'))
+              }
             >
               <CirclePlus size={16} />
               {tr('注册能力')}
@@ -510,7 +513,8 @@ function CapabilityEditor({
 
   const [draft, setDraft] = useState(original)
   const [clearSecret, setClearSecret] = useState(false)
-  const [tools, setTools] = useState<McpTool[]>([])
+  const [directory, setDirectory] = useState<{ tools: McpTool[]; nextPageToken?: string }>({ tools: [] })
+  const { tools, nextPageToken } = directory
   const [card, setCard] = useState<AgentCard>()
   const [credentialReset, resetCredential] = useState(false)
   const [bindingChanged, setBindingChanged] = useState(false)
@@ -523,6 +527,7 @@ function CapabilityEditor({
   const busy = saving.busy || discovery.busy
   const update = (data: Partial<Capability>) => setDraft({ ...draft, ...data })
   const builtin = draft.kind === 'builtin'
+  const sql = draft.kind === 'sql'
   const mcp = draft.kind === 'mcp'
   const a2a = draft.kind === 'a2a'
   const [exists] = useState(() => state.capabilities.some((c) => c.id === original.id))
@@ -538,7 +543,7 @@ function CapabilityEditor({
   const agents = state.agents.filter((a) => a.capabilityIds.includes(original.id))
   const mappings = state.rules.filter((r) => r.capabilityId === original.id)
   function resetResults() {
-    setTools([])
+    setDirectory({ tools: [] })
     setCard(undefined)
     discovery.setError('')
     saving.setError('')
@@ -564,7 +569,13 @@ function CapabilityEditor({
     if (!testing && !draft.name.trim()) throw Error('请填写能力名称')
     if (builtin) return
     if (unavailable) throw Error('请选择已启用的连接器')
-    serviceURL(endpoint)
+    if (sql) {
+      if (!draft.source || !/^[A-Za-z][\w-]{0,63}$/.test(draft.source))
+        throw Error('请填写有效的 SQL 数据源别名')
+      lookupQuery(draft.query)
+    } else serviceURL(endpoint)
+    if (draft.replyPath && !/^[\w-]+(?:\.[\w-]+)*$/.test(draft.replyPath))
+      throw Error('请用点号分隔回复字段，例如 data.status')
     if (bound && draft.kind === 'http') {
       const path = draft.url || ''
       if (
@@ -605,7 +616,7 @@ function CapabilityEditor({
     check(testing)
     const item = {
       ...draft,
-      name: draft.name.trim() || serviceURL(endpoint).hostname.slice(0, 100),
+      name: draft.name.trim() || (sql ? draft.source! : serviceURL(endpoint).hostname.slice(0, 100)),
       url: bound && (mcp || a2a) ? '' : draft.url,
       secret: bound ? undefined : draft.secret?.trim() || undefined,
       clearSecret: !bound && clearSecret,
@@ -615,9 +626,9 @@ function CapabilityEditor({
     if (builtin) delete item.secret
     return item
   }
-  function discover() {
+  function discover(pageToken?: string) {
     if (busy) return
-    resetResults()
+    if (!pageToken) resetResults()
     discovery.run(async () => {
       if (unavailable) throw Error('请选择已启用的连接器')
       const current = serviceURL(endpoint)
@@ -630,9 +641,14 @@ function CapabilityEditor({
           }
       const signal = AbortSignal.timeout(20000)
       if (mcp) {
-        const res = await api<{ tools: McpTool[] }>('/mcp/discover', args, 'POST', signal)
-        if (!res.tools.length) throw Error('此服务未返回工具')
-        setTools(res.tools)
+        const res = await api<typeof directory>(
+          '/mcp/discover',
+          { ...args, paged: true, pageToken },
+          'POST',
+          signal,
+        )
+        if (!res.tools.length && !res.nextPageToken) throw Error('此服务未返回工具')
+        setDirectory(res)
       } else if (a2a) {
         const result = await api<AgentCard>('/a2a/discover', args, 'POST', signal)
         const target = serviceURL(result.url)
@@ -674,7 +690,7 @@ function CapabilityEditor({
       >
         {!exists && (
           <div className="st-tabs">
-            {(['http', 'mcp', 'a2a'] as const).map((kind) => {
+            {(['http', 'sql', 'mcp', 'a2a'] as const).map((kind) => {
               const Icon = kinds[kind].icon
               return (
                 <button
@@ -732,7 +748,8 @@ function CapabilityEditor({
             onChange={(e) => update({ description: e.target.value })}
           />
         </label>
-        {!builtin && (
+        {sql && <SqlFields draft={draft} update={update} />}
+        {!builtin && !sql && (
           <>
             <div className="connector-binding">
               <label className="field">
@@ -845,7 +862,7 @@ function CapabilityEditor({
                 <button
                   type="button"
                   className="btn"
-                  onClick={discover}
+                  onClick={() => discover()}
                   disabled={busy || !endpoint || unavailable || !!needsToken}
                 >
                   <CloudDownload size={15} />
@@ -883,7 +900,7 @@ function CapabilityEditor({
                   disabled={clearSecret}
                   value={draft.secret || ''}
                   onChange={(e) => {
-                    if (mcp) setTools([])
+                    if (mcp) setDirectory({ tools: [] })
                     discovery.setError('')
                     resetCredential(false)
                     update({ secret: e.target.value })
@@ -915,7 +932,7 @@ function CapabilityEditor({
                 onChange={(value) => {
                   setClearSecret(value)
                   resetCredential(false)
-                  setTools([])
+                  setDirectory({ tools: [] })
                   update({ secret: '' })
                 }}
               >
@@ -938,13 +955,26 @@ function CapabilityEditor({
                     type="button"
                     className="btn"
                     disabled={busy || !endpoint || unavailable || !!needsToken}
-                    onClick={discover}
+                    onClick={() => discover()}
                   >
                     <CloudDownload size={15} />
                     {tr('发现工具')}
                   </button>
                 </div>
                 {discovery.alert}
+                {nextPageToken && (
+                  <div className="connector-discovery">
+                    <p>{tr('仅加载当前页。点「发现工具」可回到首页。')}</p>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={busy || unavailable || !!needsToken}
+                      onClick={() => discover(nextPageToken)}
+                    >
+                      {tr('下一页工具')} <ChevronRight size={14} />
+                    </button>
+                  </div>
+                )}
                 {!!tools.length && (
                   <label className="field">
                     {tr('选择工具')}
@@ -975,16 +1005,35 @@ function CapabilityEditor({
                 )}
               </>
             )}
-            <details className="st-template" open={!!draft.schema || (!exists && !mcp)}>
+          </>
+        )}
+        {!builtin && (
+          <>
+            {(sql || draft.kind === 'http') && (
+              <label className="field">
+                {tr('回复字段（可选）')}
+                <input
+                  className="mono"
+                  value={draft.replyPath ?? ''}
+                  maxLength={256}
+                  placeholder={sql ? 'rows.0.status' : 'data.status'}
+                  onChange={(e) => update({ replyPath: e.target.value || undefined })}
+                />
+                <small className="st-muted">{tr('用点号选择返回值中的文本或数字。留空沿用默认回复。')}</small>
+              </label>
+            )}
+            <details className="st-template" open={!!draft.schema || (!exists && !mcp && !sql)}>
               <summary>{tr('参数模板与校验')}</summary>
               <label className="field">
-                {mcp
-                  ? tr('工具参数')
-                  : a2a
-                    ? tr('消息模板')
-                    : draft.method === 'GET'
-                      ? tr('查询参数')
-                      : tr('请求体')}
+                {sql
+                  ? tr('绑定参数')
+                  : mcp
+                    ? tr('工具参数')
+                    : a2a
+                      ? tr('消息模板')
+                      : draft.method === 'GET'
+                        ? tr('查询参数')
+                        : tr('请求体')}
                 （JSON）
                 <textarea
                   className="mono"
@@ -995,7 +1044,9 @@ function CapabilityEditor({
                 />
                 <small className="st-muted">
                   {tr('可用变量')} {'{{text}}、{{orderId}}、{{address}}、{{intent}}'}
-                  {a2a ? (
+                  {sql ? (
+                    tr('。留空按同名参数绑定。')
+                  ) : a2a ? (
                     <>
                       <br />
                       {tr('仅发送 text 字段。模板留空时使用客户原话。')}
@@ -1052,7 +1103,7 @@ function CapabilityEditor({
           <Toggle checked={draft.enabled} onChange={(enabled) => update({ enabled })}>
             {tr('启用能力')}
           </Toggle>
-          {!builtin && (
+          {!builtin && !sql && (
             <Toggle checked={!!draft.idempotent} onChange={(idempotent) => update({ idempotent })}>
               {tr('接口支持幂等')}
             </Toggle>
@@ -1092,7 +1143,7 @@ function CapabilityEditor({
           </button>
         </footer>
       </form>
-      {connectorForm && draft.kind !== 'builtin' && (
+      {connectorForm && draft.kind !== 'builtin' && draft.kind !== 'sql' && (
         <ConnectionForm
           original={connectorForm === 'new' ? undefined : connectorForm}
           protocol={draft.kind}
@@ -1113,6 +1164,10 @@ function CapabilityEditor({
           capability={test}
           connection={connection}
           confirmAll={state.policy.approval === 'all'}
+          onReplyPath={(replyPath) => {
+            update({ replyPath })
+            setTest(undefined)
+          }}
           onClose={() => setTest(undefined)}
         />
       )}

@@ -1,3 +1,4 @@
+import { StreamingText } from './streamingTokens'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, ChevronDown, Search, SearchX, X } from 'lucide-react'
 import type { Session, State } from '../shared'
@@ -121,7 +122,13 @@ export function SessionPicker({ state, initial, onApply, onClose }: Props) {
             const index = selected.indexOf(s.id)
             const picked = index !== -1
             const last = s.messages.at(-1)
-            const text = snippet || last?.text || last?.attachments?.[0]?.name || tr('暂无消息')
+            const text =
+              snippet ||
+              (last?.streaming ? (
+                <StreamingText message={last} fallback={tr('生成中')} />
+              ) : (
+                last?.text || last?.attachments?.[0]?.name || tr('暂无消息')
+              ))
             return (
               <label className={'sp-option' + (picked ? ' picked' : '')} key={s.id}>
                 <input

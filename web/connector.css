@@ -1,6 +1,6 @@
 .connector-shortcuts {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 20px;
 }
@@ -162,7 +162,12 @@
   color: var(--orange);
   white-space: normal;
 }
-@media (max-width: 1240px) {
+@media (max-width: 1320px) {
+  .connector-shortcuts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1060px) {
   .connector-shortcuts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -251,4 +256,62 @@
   .connector-page .st-cap > span:nth-child(3) {
     display: none;
   }
+}
+
+.sql-source {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.sql-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.sql-sources code,
+.sql-sources button[aria-pressed='true'] {
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: var(--accent);
+  background: var(--tint);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.sql-source .field {
+  min-width: 0;
+}
+.sql-source textarea {
+  line-height: 1.55;
+}
+.connector-trial .connector-target code {
+  white-space: pre-wrap;
+}
+@media (max-width: 480px) {
+  .connector-editor .st-tabs {
+    flex-wrap: wrap;
+  }
+  .sql-source {
+    padding: 10px;
+  }
+  .sql-source .connector-binding {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.connector-result .field {
+  margin-top: 10px;
+  min-width: 0;
+}
+.connector-result .field select {
+  width: 100%;
+  min-width: 0;
 }

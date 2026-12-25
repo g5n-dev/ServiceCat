@@ -1,3 +1,7 @@
+import { createSampler, type Exporter } from './performance.ts'
+import { briefSchema, checkBrief } from './brief.ts'
+import { candidates } from './candidates.ts'
+import { createSim } from './sim.ts'
 import { evidenceRoutes } from './evidence.ts'
 import { createExploration } from './exploration.ts'
 import { createCopilot } from './copilot.ts'
@@ -16,6 +20,7 @@ import { mayUse, permit, project, projectSession } from './access.ts'
 import type { Changes, Token } from './store.ts'
 import { openStore } from './store.ts'
 import { createRuntime } from './runtime.ts'
+import { forkSession } from './sessionFork.ts'
 import { actionReceipt, receiptDecision, ReceiptConflict } from './tasks.ts'
 import { speechDecision } from './speechDecision.ts'
 import { badCaseRoutes } from './badcases.ts'
@@ -27,6 +32,8 @@ import { createGateway } from './gateway.ts'
 import { qualityRoutes } from './quality.ts'
 import { qualityAutomation } from './qualityAutomation.ts'
 import { intentDiscovery } from './intentDiscovery.ts'
+import { frequencyQuery, frequencyReport } from './frequency.ts'
+import { prepareQuestions } from './frequencyFacts.ts'
 import type { Generate } from '../models.ts'
 import { configuration, check, id, parsePolicy } from './config.ts'
 import type { Session, State } from '../shared.ts'
@@ -46,7 +53,22 @@ const clientId = z.uuid().optional()
 function deliveryId(...parts: string[]) {
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 32)
 }
+// Optional evidence can make a turn more conservative. It never grants
+// permission to execute a tool or replaces the policy's intent threshold.
+const confidence = z.number().min(0).max(1).optional()
+const recognitionInput = z
+  .strictObject({
+    confidence,
+    minSegmentConfidence: confidence,
+    incompleteAlternatives: z.boolean().optional(),
+    alternatives: z
+      .array(z.strictObject({ text: z.string().trim().min(1).max(500), confidence }))
+      .max(3)
+      .optional(),
+  })
+  .optional()
 const input = z.object({
+  recognition: recognitionInput,
   clientMessageId: clientId,
   text: message,
   attachments: z
@@ -66,6 +88,7 @@ const input = z.object({
     .default([]),
 })
 const create = z.object({
+  brief: briefSchema.optional(),
   agentId: id,
   name: z.string().trim().max(60).default(''),
   channel: z.enum(['chat', 'voice', 'phone', 'avatar', 'webhook']).default('chat'),
@@ -81,14 +104,21 @@ export function usage(state: State) {
   const rows = state.modelUsage ?? state.events.filter((e) => e.type === 'model.completed').map(modelUsage)
   return estimate(rows, state.settings).total
 }
-type Options = { dataDir: string; detect?: boolean; demos?: boolean; webhookKey?: string }
-export async function createApp({ dataDir, detect = true, demos = true, webhookKey }: Options) {
+type Options = {
+  telemetry?: Exporter
+  dataDir: string
+  detect?: boolean
+  demos?: boolean
+  webhookKey?: string
+}
+export async function createApp({ telemetry, dataDir, detect = true, demos = true, webhookKey }: Options) {
   mkdirSync(dataDir, { mode: 0o700, recursive: true })
   const shared = library(dataDir, 'platform')
   const registry = tenants(dataDir, (tenantId, dataDir, admin) =>
-    createWorkspace({ shared, dataDir, demos: false, tenantId, admin }),
+    createWorkspace({ telemetry, shared, dataDir, demos: false, tenantId, admin }),
   )
   const platform = createWorkspace({
+    telemetry,
     shared,
     dataDir,
     demos,
@@ -122,6 +152,7 @@ export async function createApp({ dataDir, detect = true, demos = true, webhookK
   }
 }
 export function createWorkspace({
+  telemetry,
   shared,
   dataDir,
   demos = false,
@@ -143,6 +174,10 @@ export function createWorkspace({
   const store = openStore(dataDir, demos, tenantId)
   auth.flushAudit()
   const streams = new Set<() => void>()
+  // Each store emits a fresh Changes instance per tick. Share only projections
+  // whose visibility is identical. Customers need their own session and voice filters.
+  type Frames = { state?: string; tokens?: string }
+  const staffFrames = new WeakMap<Changes, Map<string, Frames>>()
   const { state, emit } = store
   const gateway = createGateway({ ...store, dataDir })
   const knowledge = knowledgeService(dataDir, shared, !!platform, store)
@@ -190,6 +225,9 @@ export function createWorkspace({
     res.set('Cache-Control', 'no-store')
     next()
   })
+  const sim = createSim(tenantId, store, gateway, runtime, (deviceId, agentId, brief) =>
+    startSession({ channel: 'sim', agentId, brief, name: 'SIM · ' + deviceId }, 'sim:' + deviceId),
+  )
   const entry = createEntry(dataDir, tenantId, store, newSession, runtime)
   const evidence = evidenceRoutes(
     dataDir,
@@ -225,16 +263,37 @@ export function createWorkspace({
     }
     next()
   })
+  const sampler = createSampler(!!platform, sim.traffic, telemetry)
+  store.commitListeners.add(sampler.committed)
+  api.get('/performance', (_req, res) =>
+    res.set('Cache-Control', 'no-store').json(sampler.read(!!platform && res.locals.user.role === 'admin')),
+  )
+  api.use((req, res, next) => {
+    if (req.path !== '/events') {
+      const start = performance.now()
+      res.once('finish', () => sampler.http(performance.now() - start))
+    }
+    next()
+  })
   api.use('/exploration', exploration.router)
   api.use('/copilot', copilot.router)
   api.use('/evidence', evidence.router)
+  api.use('/sim', sim.router)
   api.use('/entry-settings', entry.settings)
   if (platform) api.use('/tenants', platform)
   else
     api.use('/tenants', (_req, res) => {
       res.status(403).json({ error: '仅平台管理员可以管理租户' })
     })
-  api.get('/state', (_req, res) => res.json(project(state, res.locals.user)))
+  api.get('/tasks/:id/result', (req, res) => {
+    const task = store.getTask(req.params.id)
+    if (!task || !['admin', 'operator'].includes(res.locals.user.role))
+      return res.status(404).json({ error: '任务不存在' })
+    res.set('Cache-Control', 'no-store').json({ id: task.id, updatedAt: task.updatedAt, result: task.result })
+  })
+  api.get('/state', (req, res) =>
+    res.json(project(state, res.locals.user, undefined, undefined, req.query.view === 'summary')),
+  )
   api.get('/usage/tokens', (req, res) => {
     const { scope } = req.query
     if (scope === undefined || scope === 'current') return res.json(store.tokenUsage())
@@ -278,20 +337,27 @@ export function createWorkspace({
     const root =
       (tenantId === 'default' ? '' : '/t/' + tenantId) + (clientRoute(req) ? '/api/client' : '/api')
     res.set({ 'Content-Type': 'text/event-stream', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' })
-    function write(type: string, data: unknown) {
+    function formatFrame(type: string, data: unknown) {
+      return 'event: ' + type + '\ndata: ' + JSON.stringify(data) + '\n\n'
+    }
+    function writeRaw(frame: string) {
       if (res.writableEnded || res.destroyed) return
       if (res.writableLength > 2048000) return res.end()
-      res.write('event: ' + type + '\ndata: ' + JSON.stringify(data) + '\n\n')
+      res.write(frame)
+    }
+    function write(type: string, data: unknown) {
+      writeRaw(formatFrame(type, data))
     }
     function connected() {
       if (res.writableEnded) return false
-      if (auth.identify(req)?.id === user.id) return true
+      const current = auth.identify(req)
+      if (current?.id === user.id && current.role === user.role) return true
       write('expired', {})
       res.end()
       return false
     }
     let voice = ''
-    function sendState(patch?: Changes) {
+    function stateFrame(patch?: Changes) {
       const data = project(state, user, patch, root)
       if ('voice' in data) {
         const next = JSON.stringify(data.voice)
@@ -299,18 +365,36 @@ export function createWorkspace({
         voice = next
       }
       if (patch && user.role === 'agent' && !data.sessions.length && !data.tasks?.length) return
-      write(patch ? 'patch' : 'snapshot', data)
+      return formatFrame(patch ? 'patch' : 'snapshot', data)
     }
+    function frames(patch: Changes, tokens: Token[]) {
+      const batch: Frames = {}
+      if (patch.reset) batch.state = stateFrame()
+      else if (patch.reviewed?.length && (user.role === 'admin' || user.role === 'operator'))
+        batch.state = stateFrame({ ...patch, sessions: [...new Set([...patch.sessions, ...patch.reviewed])] })
+      else if (patch.events.length || patch.config || patch.sessions.length || patch.tasks.length)
+        batch.state = stateFrame(patch)
+      if (tokens.length) {
+        const visible = tokens.filter((t) => mayUse(user, store.getSession(t.sessionId)))
+        if (visible.length) batch.tokens = formatFrame('tokens', visible)
+      }
+      return batch
+    }
+    const key = user.role + ':' + root
     const send = (patch: Changes, tokens: Token[]) => {
       if (!connected()) return
-      if (patch.reset) sendState()
-      else if (patch.reviewed?.length && (user.role === 'admin' || user.role === 'operator'))
-        sendState({ ...patch, sessions: [...new Set([...patch.sessions, ...patch.reviewed])] })
-      else if (patch.events.length || patch.config) sendState(patch)
-      const visible = tokens.filter((t) => mayUse(user, store.getSession(t.sessionId)))
-      if (visible.length) write('tokens', visible)
+      let batch: Frames
+      if (user.role === 'customer') batch = frames(patch, tokens)
+      else {
+        let cache = staffFrames.get(patch)
+        if (!cache) staffFrames.set(patch, (cache = new Map()))
+        batch = cache.get(key) ?? frames(patch, tokens)
+        cache.set(key, batch)
+      }
+      if (batch.state) writeRaw(batch.state)
+      if (batch.tokens) writeRaw(batch.tokens)
     }
-    sendState()
+    writeRaw(stateFrame()!)
     store.listeners.add(send)
     const refreshChallenges = (involved: Set<string>) => {
       if ((user.role !== 'agent' || involved.has(user.id)) && connected()) write('challenges', {})
@@ -345,9 +429,20 @@ export function createWorkspace({
   api.use('/cards', cardRoutes(store))
   api.use('/challenges', challenges.router)
   api.post('/training/sample', sampling)
+  api.post('/training/suggestions', sampling.suggestions)
   api.use('/training', training.router)
   api.use('/quality/automation', automation.router)
   api.use('/quality/discovery', discovery.router)
+  api.post('/quality/frequency', async (req, res) => {
+    const query = frequencyQuery.parse(req.body)
+    const at = Date.now()
+    await prepareQuestions(state.sessions, query, at, () => res.destroyed)
+    if (res.destroyed) return
+    const current = auth.identify(req)
+    if (!current || current.id !== res.locals.user.id || !permit(current, req, store.getSession))
+      return res.status(403).json({ error: '没有此操作的权限' })
+    res.json(frequencyReport(state, query, at))
+  })
   api.use(
     '/quality',
     qualityRoutes(store, (x) => parsePolicy(state, x), generate, knowledge.search),
@@ -359,11 +454,21 @@ export function createWorkspace({
     return s
   }
   function newSession(body: unknown, ownerId?: string, reservedId?: string) {
-    const args = create.parse(body)
+    return startSession(create.parse(body), ownerId, reservedId)
+  }
+  // Only the authenticated device bridge can create a SIM session.
+  function startSession(
+    args:
+      | z.infer<typeof create>
+      | { channel: 'sim'; agentId: string; name: string; brief?: Session['brief']; simulation?: never },
+    ownerId?: string,
+    reservedId?: string,
+  ) {
     check(
       state.agents.some((a) => a.id === args.agentId && a.enabled),
       '请选择可用的智能体',
     )
+    if ('brief' in args) checkBrief(state, args.brief)
     let id = reservedId
     if (!id) {
       do {
@@ -409,6 +514,7 @@ export function createWorkspace({
         prior.channel !== spec.channel ||
         (!customer &&
           (spec.agentId !== prior.agentId ||
+            JSON.stringify(spec.brief) !== JSON.stringify(prior.brief) ||
             (spec.name && prior.name !== spec.name) ||
             JSON.stringify(spec.simulation) !== JSON.stringify(prior.simulation)))
       ) {
@@ -421,6 +527,17 @@ export function createWorkspace({
     const s = newSession(args, customer ? user.id : undefined, reservedId)
     res.status(201).json(projectSession(user, s))
   })
+  api.post('/sessions/:id/candidates', (req, res) => {
+    res
+      .set('Cache-Control', 'no-store')
+      .json(candidates(state, session(req.params.id), req.body, knowledge.search))
+  })
+  api.post('/sessions/:id/fork', (req, res) => {
+    const source = session(req.params.id)
+    const branch = forkSession(state, source, req.body, runtime.sessionTasks(source))
+    store.startSession(branch)
+    res.status(201).json(projectSession(res.locals.user, branch))
+  })
   api.post('/sessions/:id/speech', (req, res) => {
     const s = session(req.params.id)
     check(s.status === 'active' || s.status === 'human', '请先开启会话')
@@ -428,7 +545,12 @@ export function createWorkspace({
     res.json(speechDecision(state, s.agentId, text, partial))
   })
   api.post('/sessions/:id/partial', (req, res) => {
-    const intent = runtime.partial(req.params.id, message.parse(req.body.text))
+    check(session(req.params.id).channel !== 'sim', 'SIM 通话仅接收设备上行语音')
+    const intent = runtime.partial(
+      req.params.id,
+      message.parse(req.body.text),
+      recognitionInput.parse(req.body.recognition),
+    )
     res.json(res.locals.user.role === 'customer' ? { ok: true } : { intent })
   })
   api.post('/sessions/:id/messages', async (req, res) => {
@@ -437,7 +559,7 @@ export function createWorkspace({
       '执行方式在创建会话时确定，请另建会话',
     )
     const s = session(req.params.id)
-    const { text, attachments, clientMessageId } = input.parse(req.body)
+    const { text, attachments, clientMessageId, recognition } = input.parse(req.body)
     const user: User = res.locals.user
     const receipt = clientMessageId
       ? { clientMessageId, id: deliveryId(tenantId, s.id, user.id, clientMessageId) }
@@ -464,6 +586,12 @@ export function createWorkspace({
       res.status(409).json({ error: '会话状态已变化，请核对发送身份后重试' })
       return
     }
+    if (s.channel === 'sim') {
+      check(
+        s.status === 'human' && user.role !== 'customer' && req.body.role !== 'user' && !attachments.length,
+        'SIM 通话仅支持接管后发送坐席文字回复',
+      )
+    }
     check(text || attachments.length, '请输入消息')
     if (user.role === 'agent') check(s.status === 'human', '请先接管会话')
     if (s.status === 'human') {
@@ -489,7 +617,7 @@ export function createWorkspace({
         },
         sentId,
       )
-    } else await runtime.send(s.id, text, attachments, receipt)
+    } else await runtime.send(s.id, text, attachments, receipt, undefined, undefined, recognition)
     res.json({ ok: true })
   })
   api.post('/sessions/:id/:action', (req, res) => {
@@ -504,6 +632,10 @@ export function createWorkspace({
       return
     }
     check(s.status !== 'ended', '会话已结束')
+    if (s.channel === 'sim' && act === 'takeover')
+      check(sim.canTakeover(), '人工接管前请启用语音识别和合成模型')
+    const stopMedia =
+      s.channel === 'sim' && (act === 'interrupt' || (act === 'takeover' && s.status !== 'human'))
     if (act === 'interrupt') runtime.interrupt(s.id)
     else {
       const actions = { pause: 'paused', resume: 'active', takeover: 'human', end: 'ended' } as const
@@ -521,6 +653,8 @@ export function createWorkspace({
       if (act === 'resume') store.commitSession(s, transition)
       else runtime.interrupt(s.id, transition)
     }
+    // Stop only after commit. A failed or repeated takeover must not silence the current speaker.
+    if (stopMedia) sim.interrupt(s.id)
     res.json({ ok: true })
   })
   api.post('/tasks/:id/:action', (req, res) => {
@@ -549,6 +683,7 @@ export function createWorkspace({
       req.body?.sandbox === undefined && req.body?.simulation?.sandbox === undefined,
       'Webhook 不支持沙盒，请在仿真中测试',
     )
+    check(!req.body.sessionId || req.body.brief === undefined, '会话背景只允许在创建时设置')
     const text = message.min(1).parse(req.body.text)
     const s = req.body.sessionId
       ? session(id.parse(req.body.sessionId))
@@ -590,7 +725,11 @@ export function createWorkspace({
     auth,
     store,
     gateway,
+    sim,
     close() {
+      sim.close()
+      store.commitListeners.delete(sampler.committed)
+      sampler.close()
       exploration.close()
       copilot.close()
       evidence.close()

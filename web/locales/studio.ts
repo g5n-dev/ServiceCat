@@ -1,6 +1,26 @@
 import priority from './intentPriority'
 export default {
   ...priority,
+  并行: 'Parallel',
+  多模型路由: 'Model routing',
+  '对话模型（主模型）': 'Primary chat model',
+  '请先核对多模型路由，再更改主模型或启停状态。':
+    'Review model routing before changing the primary model or enabling or disabling this agent.',
+  请选择主模型: 'Choose a primary model',
+  并行调用对话模型: 'Run chat models in parallel',
+  '并行调用需要至少两个对话模型。': 'Parallel routing requires at least two chat models.',
+  '仅限无工具、无附件的简单对话轮次。每个模型会收到相同上下文，可能分别计费。端到端语音设备不参与。':
+    'Only simple turns without tools or attachments qualify. Each model receives the same context and may incur charges. End-to-end voice devices are excluded.',
+  仅管理员可以更改多模型路由: 'Only admins can change model routing.',
+  候选模型: 'Alternative models',
+  '主模型优先窗口（毫秒）': 'Primary preference window (ms)',
+  '设为 0 时采用首个可用回复。设为 1 至 2000 毫秒时，首个候选回复可用后会等待主模型，超时则采用候选回复。':
+    'Use 0 for the first usable reply. Set 1–2000 to wait up to that many milliseconds for the primary once an alternative has a usable reply.',
+  多模型路由需要指定主模型: 'Choose a specific primary model for parallel routing.',
+  请选择一至两个候选模型: 'Choose one or two alternatives.',
+  路由模型不能重复: 'Select distinct models for this route.',
+  请检查智能体绑定的候选模型: 'Check this agent’s alternative models.',
+  '优先窗口须为 0 至 2000 的整数': 'Enter a whole number from 0 to 2000 for the preference window.',
   '智能体配置已更新，请重新打开后核对修改。': 'The agent changed. Reopen it and review your changes.',
   '运行策略已更新，请重置后核对修改。': 'The policy changed. Reset the form and review your changes.',
   物流跟踪助手: 'Delivery tracker',
@@ -422,6 +442,9 @@ export default {
   暂不映射: 'Leave unmapped',
   '优先级（0 至 1000）': 'Priority (0–1000)',
   启用意图: 'Enable intent',
+  允许预取: 'Allow prefetch',
+  '需同时开启策略中的「允许预测」。关闭预取仍可正常调用能力。':
+    'Requires Allow predictions in the policy. Turning this off keeps normal calls enabled.',
   保存意图: 'Save intent',
   策略已生效: 'Policy applied',
   运行策略: 'Runtime policy',
@@ -433,7 +456,8 @@ export default {
   最低置信度: 'Minimum confidence',
   '低于阈值的已识别意图将被拦截。': 'Block detected intents below this threshold.',
   预测性准备: 'Predictive lookup',
-  '在收到部分输入时，提前准备可用的只读结果。': 'Prefetch available read-only results from partial input.',
+  '每轮预取本地只读结果，正式输入后可预绑定 GET 和 SQL 参数。':
+    'Prefetch local read-only results each turn. Bind GET and SQL parameters after final input.',
   允许预测: 'Allow predictions',
   用户打断: 'Interruptions',
   '允许新一轮输入打断当前生成。已提交任务独立运行。':

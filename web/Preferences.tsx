@@ -1,4 +1,4 @@
-import { Language } from './i18n'
+import { Language, Translation, useLocale } from './i18n'
 import {
   createContext,
   useContext,
@@ -33,6 +33,8 @@ type Preferences = {
 type PreferencesValue = Preferences & {
   dark: boolean
   saved: boolean
+  requested: Preferences['language']
+  unavailable: boolean
   update: (change: Partial<Preferences>) => void
   toggleDark: () => void
 }
@@ -97,13 +99,14 @@ function AccountPreferences({ account, children }: { account: string; children: 
   const dark = settings.mode === 'system' ? systemDark : settings.mode === 'dark'
   const color = settings.catColor === 'theme' ? settings.skin : settings.catColor
   const key = storageKey(account)
+  const { language, translate, unavailable } = useLocale(settings.language)
 
   useLayoutEffect(() => {
     const root = document.documentElement
     root.dataset.theme = dark ? 'dark' : 'light'
     root.dataset.skin = settings.skin
-    root.lang = settings.language
-  }, [dark, settings.skin, settings.language])
+    root.lang = language
+  }, [dark, settings.skin, language])
 
   useLayoutEffect(() => {
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
@@ -131,12 +134,23 @@ function AccountPreferences({ account, children }: { account: string; children: 
     function update(change: Partial<Preferences>) {
       set((current) => ({ ...current, ...change }))
     }
-    return { ...settings, dark, saved, update, toggleDark: () => update({ mode: dark ? 'light' : 'dark' }) }
-  }, [dark, saved, settings])
+    return {
+      ...settings,
+      requested: settings.language,
+      language,
+      unavailable,
+      dark,
+      saved,
+      update,
+      toggleDark: () => update({ mode: dark ? 'light' : 'dark' }),
+    }
+  }, [dark, saved, settings, language, unavailable])
   return (
     <PreferencesContext.Provider value={value}>
       <CatColorContext.Provider value={color}>
-        <Language.Provider value={settings.language}>{children}</Language.Provider>
+        <Language.Provider value={language}>
+          <Translation.Provider value={translate}>{children}</Translation.Provider>
+        </Language.Provider>
       </CatColorContext.Provider>
     </PreferencesContext.Provider>
   )
@@ -153,7 +167,7 @@ export function PreferenceButton() {
   function close() {
     show(false)
   }
-  const { language, skin, catColor, mode, saved, update } = usePreferences()
+  const { language, requested, unavailable, skin, catColor, mode, saved, update } = usePreferences()
   const en = language === 'en'
   const title = en ? 'Appearance & language' : '外观与语言'
   const follow = en ? 'Follow theme' : '跟随主题'
@@ -257,14 +271,19 @@ export function PreferenceButton() {
                     <input
                       type="radio"
                       name="language"
-                      checked={language === id}
+                      checked={requested === id}
                       onChange={() => update({ language: id })}
                     />
                     {id === 'en' ? 'English' : '简体中文'}
-                    {language === id && <Check size={15} aria-hidden />}
+                    {requested === id && <Check size={15} aria-hidden />}
                   </label>
                 ))}
               </div>
+              {unavailable ? (
+                <small role="alert">English could not load. Reload the page to retry.</small>
+              ) : (
+                requested !== language && <small role="status">Loading English…</small>
+              )}
             </fieldset>
             <footer>
               <small role="status">

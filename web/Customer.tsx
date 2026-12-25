@@ -5,6 +5,8 @@ import { useT } from './i18n'
 import { PreferenceButton } from './Preferences'
 import { ResultCard } from './ResultCard'
 import { AttachmentDraft, AttachmentPicker, MessageAttachments, encodeFiles } from './Attachments'
+import { streamingText } from './streamingDrafts'
+import { StreamingText } from './streamingTokens'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
@@ -23,6 +25,7 @@ import {
 } from 'lucide-react'
 import { action, api, Avatar, failed, format, Modal, stamp } from './ui'
 import type { Identity } from './workspaceIdentity'
+import type { RecognitionEvidence } from '../recognition'
 import type { Session } from '../shared'
 import type { PublicVoice } from '../workspaceContracts'
 import { useVoice } from './useVoice'
@@ -30,7 +33,7 @@ import { SoundField } from './SoundField'
 import './customer.css'
 
 type CustomerProps = Identity<{ sessions: Session[]; voice: PublicVoice }>
-type Draft = { text: string; files: File[]; clientMessageId: string }
+type Draft = { text: string; files: File[]; clientMessageId: string; recognition?: RecognitionEvidence }
 type Operation = { key: string; creating: boolean; kind: 'messages' | 'voice' | 'takeover' | 'end' }
 
 // Match the workspace navigation cache. Limit only disposable navigation
@@ -108,11 +111,11 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
     session: s,
     state: state.voice,
     delivering: working,
-    onPartial(value) {
-      if (s?.status === 'active') void action('/sessions/' + key + '/partial', { text: value })
+    onPartial(value, recognition) {
+      if (s?.status === 'active') void action('/sessions/' + key + '/partial', { text: value, recognition })
     },
-    onFinal(value, speechId) {
-      void send(value, 'speech', speechId)
+    onFinal(value, speechId, recognition) {
+      void send(value, 'speech', speechId, recognition)
     },
     onInterrupt: interrupt,
   })
@@ -186,6 +189,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
           role: 'user',
           text: outgoing.text,
           clientMessageId: outgoing.clientMessageId,
+          recognition: outgoing.recognition,
           attachments,
         })
         // A failed send must not unpin the history on reconnect. Respect a
@@ -208,13 +212,18 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
       refresh()
     }
   }
-  function send(value: string, mode: 'text' | 'speech' | 'quick' = 'quick', speechId?: string) {
+  function send(
+    value: string,
+    mode: 'text' | 'speech' | 'quick' = 'quick',
+    speechId?: string,
+    recognition?: RecognitionEvidence,
+  ) {
     if (mode === 'text') {
       if (draft && (text.trim() || files.length)) void run('messages', draft)
     } else if (value.trim() && (mode === 'speech' || (!draft && !locked))) {
       void run(
         'messages',
-        { text: value, files: [], clientMessageId: speechId ?? crypto.randomUUID() },
+        { text: value, files: [], clientMessageId: speechId ?? crypto.randomUUID(), recognition },
         mode === 'speech',
       )
     }
@@ -248,10 +257,11 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   useLayoutEffect(() => {
     if (echoed) positions.current.delete(key)
   }, [key, echoed])
-  useLayoutEffect(() => {
+  function follow() {
     const el = view.current
     if (el && !voice) el.scrollTop = positions.current.get(key) ?? el.scrollHeight
-  }, [key, voice, recent?.id, recent?.text, recent?.streaming, s?.status])
+  }
+  useLayoutEffect(follow, [key, voice, recent?.id, recent?.text, recent?.streaming, s?.status])
   useEffect(() => {
     if ((!active || s.status === 'paused') && voice && s) stop()
     if (!reply || reply.streaming || reply.id === played.current) return
@@ -342,10 +352,11 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
             </h1>
             <p>
               {mic.interim ||
-                (reply?.streaming && reply.text) ||
-                waitingText ||
-                reply?.text ||
-                tr('您可以直接说出问题')}
+                (reply?.streaming ? (
+                  <StreamingText message={reply} fallback={waitingText || tr('您可以直接说出问题')} />
+                ) : (
+                  waitingText || reply?.text || tr('您可以直接说出问题')
+                ))}
             </p>
             {mic.error && <p className="danger">{mic.error}</p>}
             <div className="row">
@@ -404,7 +415,19 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
               <div className={'portal-turn ' + m.role} key={m.id}>
                 {m.role !== 'user' && <Avatar size={32} />}
                 <div>
-                  {(m.text || m.streaming) && <p>{m.text || waitingText || tr('正在输入…')}</p>}
+                  {(m.text || m.streaming) && (
+                    <p>
+                      {m.streaming ? (
+                        <StreamingText
+                          message={m}
+                          follow={follow}
+                          fallback={waitingText || tr('正在输入…')}
+                        />
+                      ) : (
+                        m.text
+                      )}
+                    </p>
+                  )}
                   <MessageAttachments files={m.attachments} />
                   {m.card && (
                     <ResultCard
@@ -429,7 +452,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
                         title={tr('朗读')}
                         disabled={leaving}
                         onClick={() =>
-                          mic.speaking ? mic.silence() : void mic.speak(m.text, m.id, 'manual')
+                          mic.speaking ? mic.silence() : void mic.speak(streamingText(m), m.id, 'manual')
                         }
                       >
                         <Volume2 size={13} />

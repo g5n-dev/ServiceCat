@@ -1,4 +1,5 @@
 export type IntentRule = {
+  prefetch?: boolean
   parentId?: string
   id: string
   name: string
@@ -19,7 +20,22 @@ export type Policy = {
   maxConcurrent: number
   agentId?: string
 }
+export type TurnCall = {
+  capabilityId: string
+  phase: 'partial' | 'final' | 'binding' | 'direct'
+  outcome: 'prepared' | 'reused' | 'discarded' | 'stale' | 'dispatched' | 'miss'
+  revision: number
+  sourceRevision?: number
+  durationMs: number
+  taskId?: string
+}
+export type TurnCallHistory = { calls: TurnCall[]; dropped: number }
 export type Intent = {
+  disambiguation?: { reason: 'choice' | 'collision' | 'slots' | 'competing'; candidates: string[] }
+  wasMissing?: true
+  briefOrder?: boolean
+  preloads?: TurnCallHistory
+  missingSlot?: 'orderId' | 'address'
   topic?: import('./topic.ts').TopicDecision
   ruleId?: string
   messageId?: string

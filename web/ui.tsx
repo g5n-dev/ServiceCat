@@ -105,11 +105,13 @@ export function Modal({
   onClose,
   children,
   width = 500,
+  className,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   width?: number
+  className?: string
 }) {
   const tr = useT()
 
@@ -126,7 +128,7 @@ export function Modal({
   }, [])
   return createPortal(
     <dialog
-      className="dialog"
+      className={className ? 'dialog ' + className : 'dialog'}
       aria-label={title}
       ref={ref}
       onCancel={(e) => {
@@ -161,6 +163,7 @@ export const channels: Record<Channel, string> = {
   chat: '网页聊天',
   voice: '实时语音',
   phone: '电话仿真',
+  sim: 'SIM 通话',
   avatar: '数字人仿真',
   wechat: '微信',
   webhook: 'Webhook',
@@ -169,6 +172,7 @@ export function ChannelIcon({ channel, size = 13 }: { channel: Channel; size?: n
   const Icon = {
     chat: Globe,
     phone: Phone,
+    sim: Phone,
     voice: Headphones,
     avatar: Contact,
     webhook: Webhook,

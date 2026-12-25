@@ -1,4 +1,5 @@
 import type { EventRecord, Session, State } from './shared.ts'
+import { discardedModel, modelAudit, modelIdentity, modelResult } from './modelEvents.ts'
 import { buildTurns, type Turn } from './turns.ts'
 import { tokenCounts, type TokenField } from './usage.ts'
 
@@ -59,14 +60,24 @@ export function ms(value: unknown) {
 // never describes a later result, even if that result has no recorded time.
 function outcome(node: ApmNode) {
   return (
-    node.events.findLast((e) => !['task.control', 'capability.matched'].includes(e.type)) ??
+    node.events.findLast((e) => !modelAudit(e) && !['task.control', 'capability.matched'].includes(e.type)) ??
     node.events.at(-1)!
   )
 }
 export function durationOf(node: ApmNode) {
   const end = outcome(node)
-  if (end.type === 'model.first_token' || end.type.startsWith('asr.preview')) return
+  if (modelAudit(end) || end.type === 'model.first_token' || end.type.startsWith('asr.preview')) return
   return ms(end.data.durationMs) ?? ms(end.data.latencyMs)
+}
+
+export function modelDetails(node: ApmNode) {
+  const result = node.events.findLast(modelResult)
+  const start = node.events.find((e) => !modelAudit(e) && (e.data.model || e.data.modelId))
+  const decision = node.events.findLast((e) => e.type === 'model.arbitrated')
+  return {
+    ...modelIdentity(start, result, decision),
+    done: result?.type === 'model.completed' ? result : undefined,
+  }
 }
 // execution.* durationMs includes queueing, retries and approval delays.
 // Only measure the last dispatch when both timestamps survived retention.
@@ -97,7 +108,7 @@ export function nodeState(node: ApmNode) {
   )
     return 'interrupted'
   if (last.type.endsWith('.simulated')) return 'simulated'
-  if (node.kind === 'model' && last.type !== 'model.completed') return 'pending'
+  if (node.kind === 'model' && !modelResult(last)) return 'pending'
   if (node.kind === 'tool' && !['execution.completed', 'execution.recovered'].includes(last.type))
     return 'pending'
   if (node.kind === 'asr' && !node.events.some((e) => e.type === 'asr.completed')) return 'pending'
@@ -112,6 +123,7 @@ export function modelStats(events: EventRecord[]) {
     outputs = 0,
     totals = 0,
     completed = 0,
+    discarded = 0,
     failed = 0
   const first: number[] = []
   const estimated = new Set<TokenField>()
@@ -120,7 +132,8 @@ export function modelStats(events: EventRecord[]) {
     if (e.type === 'model.first_token' && ms(e.data.durationMs) !== undefined)
       first.push(Number(e.data.durationMs))
     if (e.type !== 'model.completed') continue
-    completed++
+    if (discardedModel(e)) discarded++
+    else completed++
     const t = tokenCounts(e)
     // A local split of a reported total only affects the two components.
     // Carry an estimate into the total when it actually contributed to it.
@@ -145,6 +158,7 @@ export function modelStats(events: EventRecord[]) {
   first.sort((a, b) => a - b)
   return {
     completed,
+    ...(discarded && { discarded }),
     failed,
     total: totals || inputs || outputs ? total : null,
     input: inputs ? input : null,
@@ -166,6 +180,7 @@ export function turnDag(group: ApmTurn) {
   const branches = new Map<string, ApmNode>()
   const tasks = new Map<string, ApmNode>()
   const models = new Map<string, ApmNode>()
+  const finished = new Map<string, ApmNode>()
   let input: ApmNode | undefined, asr: ApmNode | undefined, reply: ApmNode | undefined
   const jobs = new Map(group.turn?.jobs.map((j) => [j.id, j]))
   const add = (kind: ApmKind, e: EventRecord, from: (ApmNode | undefined)[]) => {
@@ -214,17 +229,26 @@ export function turnDag(group: ApmTurn) {
       }
     } else if (type.startsWith('model.')) {
       const key = branch || e.traceId
-      const current = models.get(key)
+      // Decision metadata and discarded receipts belong to the same call.
+      // Keep a late audit on its original node without reviving the call.
+      const audit = modelAudit(e)
+      const current = models.get(key) ?? (audit ? finished.get(key) : undefined)
       if (type === 'model.started' || !current) models.set(key, add('model', e, [...frontier]))
       else current.events.push(e)
-      if (!['model.started', 'model.first_token'].includes(type)) models.delete(key)
+      if (!audit && type !== 'model.started' && type !== 'model.first_token') {
+        finished.set(key, models.get(key)!)
+        models.delete(key)
+      }
     } else if (type === 'response.generated') {
       reply = add('reply', e, [...frontier])
     } else if (type.startsWith('tts.')) {
       add('tts', e, [reply])
     } else if (type === 'runtime.interrupted' || type === 'runtime.recovered') {
       if (e.data.generation === true) {
-        for (const active of models.values()) active.stopped = true
+        for (const [key, active] of models) {
+          active.stopped = true
+          finished.set(key, active)
+        }
         models.clear()
       }
       add('interrupt', e, [...frontier])

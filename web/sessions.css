@@ -425,15 +425,39 @@
 }
 .cursor {
   width: 2px;
-  height: 14px;
+  height: 1em;
+  margin-left: 3px;
+  border-radius: 2px;
   background: var(--accent);
   display: inline-block;
-  vertical-align: middle;
-  animation: blink 1s infinite;
+  vertical-align: -0.12em;
 }
-@keyframes blink {
+.bubble[data-streaming] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cursor {
+    animation: sc-live-caret 1.1s ease-in-out infinite;
+  }
+  .session-bottom .btn {
+    animation: sc-jump-in var(--motion-enter, 240ms) var(--ease-out, ease-out);
+  }
+  .tool-call button > svg:last-child {
+    transition: translate var(--motion-fast, 135ms) var(--ease-out, ease-out);
+  }
+  .tool-call button:is(:hover, :focus-visible) > svg:last-child {
+    translate: 2px 0;
+  }
+}
+@keyframes sc-live-caret {
   50% {
-    opacity: 0.15;
+    opacity: 0.23;
+  }
+}
+@keyframes sc-jump-in {
+  from {
+    opacity: 0.6;
+    translate: 0 5px;
   }
 }
 .tool-call {
@@ -449,8 +473,10 @@
   border: 1px solid var(--line);
   border-radius: 20px;
 }
-.tool-call button:hover {
+.tool-call button:is(:hover, :focus-visible) {
   color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: color-mix(in srgb, var(--tint) 54%, var(--panel));
 }
 .tool-call svg:first-child {
   color: var(--accent);
@@ -893,6 +919,16 @@
   position: relative;
   z-index: 3;
 }
+.session-bottom .btn b {
+  min-width: 18px;
+  line-height: 18px;
+  padding-inline: 5px;
+  border-radius: 14px;
+  font-size: 11px;
+  color: var(--panel);
+  background: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
 .session-bottom .btn {
   position: absolute;
   right: 25px;
@@ -978,12 +1014,13 @@
 }
 .turn-links button {
   color: var(--accent);
-  font-size: 11px;
-  padding: 2px 0;
-  font-weight: 600;
+  font-size: 11.5px;
+  padding: 3px 5px;
+  font-weight: 620;
+  border-radius: 5px;
 }
-.turn-links button:hover {
-  text-decoration: underline;
+.turn-links button:is(:hover, :focus-visible) {
+  background: var(--tint);
 }
 .incoming .who:has(.turn-links) {
   flex-wrap: wrap;

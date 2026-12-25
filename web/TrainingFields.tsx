@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from 'lucide-react'
 import { changeTrajectorySteps, relativeRewards, type DialogueStep, type TrainingLabel } from '../training'
 import { TrajectoryReview } from './TrajectoryReview'
@@ -89,21 +89,67 @@ function Score({ name, value, change }: Update<number> & { name: string }) {
   )
 }
 
+// Shortcuts belong to a focused answer button only. A prompt, score input
+// or text editor in the same form must keep its usual editing shortcuts.
+function chooseOption(event: KeyboardEvent<HTMLDivElement>) {
+  const { target, currentTarget, key } = event
+  if (
+    !(target instanceof HTMLButtonElement) ||
+    !target.classList.contains('tf-option') ||
+    event.nativeEvent.isComposing ||
+    event.nativeEvent.keyCode === 229 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.shiftKey
+  )
+    return
+  const number = /^[1-5]$/.test(key) ? Number(key) : 0
+  if (!number && !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) return
+  const options = Array.from(currentTarget.querySelectorAll<HTMLButtonElement>('button.tf-option'))
+  const i = options.indexOf(target)
+  const index = number
+    ? number - 1
+    : key === 'Home'
+      ? 0
+      : key === 'End'
+        ? options.length - 1
+        : i + (key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1)
+  const next = options[index]
+  if (!next) return
+  event.preventDefault()
+  if (!number) {
+    next.focus()
+    return
+  }
+  if (event.repeat) return
+  next.click()
+  // A numeric rating advances by one dimension. Preserve the score column
+  // when there is no recorded choice in the next row.
+  const following = currentTarget.closest('.tf-dimension')?.nextElementSibling
+  const marked = following?.querySelector<HTMLButtonElement>('.tf-marks [aria-pressed="true"]')
+  const column = following?.querySelectorAll<HTMLButtonElement>('.tf-marks button')[index]
+  const focus = marked ?? column ?? next
+  focus.focus()
+}
+
 function Pair({ value, change }: Update<Label<'pairwise'>>) {
   const tr = useT()
-  const pick = (choice: typeof value.choice, name: string) => (
+  const pick = (choice: typeof value.choice, name: string, shortcut: string) => (
     <button
       type="button"
       className="btn tf-option"
+      aria-keyshortcuts={shortcut}
       aria-pressed={choice === value.choice}
       onClick={() => change({ ...value, choice })}
     >
-      {choice === value.choice && <Check size={15} />}
+      <Check size={15} aria-hidden />
       {tr(name)}
+      <kbd aria-hidden>{shortcut}</kbd>
     </button>
   )
   return (
-    <div className="tf-pair">
+    <div className="tf-pair" onKeyDown={chooseOption}>
       {(['a', 'b'] as const).map((key) => (
         <section key={key} className={value.choice === key ? 'tf-preferred' : ''}>
           <Answer
@@ -112,12 +158,12 @@ function Pair({ value, change }: Update<Label<'pairwise'>>) {
             rows={5}
             change={(text) => change({ ...value, [key]: text })}
           />
-          {pick(key, key === 'a' ? 'A 更好' : 'B 更好')}
+          {pick(key, key === 'a' ? 'A 更好' : 'B 更好', key === 'a' ? '1' : '2')}
         </section>
       ))}
       <div className="tf-tools">
-        {pick('tie', '同样好')}
-        {pick('neither', '都不合格')}
+        {pick('tie', '同样好', '3')}
+        {pick('neither', '都不合格', '4')}
       </div>
       {(value.choice === 'tie' || value.choice === 'neither') && (
         <small role="status">{tr('保留原始判断，跳过 RM 和 DPO 偏好对。')}</small>
@@ -137,10 +183,51 @@ function Ranked({ value, change }: Update<string[]>) {
     change(responses)
   }
   const count = value.length
+  // Measure only the two cards involved, and only for a committed move.
+  // Keep DOM order and form order identical, even with reduced motion.
+  const moved = useRef<{ focus: HTMLElement; positions: [HTMLElement, number][] } | null>(null)
+  function reorder(focus: HTMLElement, i: number, target: number) {
+    if (target < 0 || target >= count) return
+    const card = focus.closest<HTMLElement>('.tf-card')
+    const other = target < i ? card?.previousElementSibling : card?.nextElementSibling
+    const positions: [HTMLElement, number][] = []
+    if (
+      card &&
+      other instanceof HTMLElement &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      for (const node of [card, other]) positions.push([node, node.getBoundingClientRect().top])
+    }
+    moved.current = { focus, positions }
+    update(move(value, i, target), move(ids, i, target))
+  }
+  useLayoutEffect(() => {
+    const swap = moved.current
+    if (!swap) return
+    moved.current = null
+    for (const [node] of swap.positions) {
+      for (const a of node.getAnimations()) if (a.id === 'rank-swap') a.cancel()
+    }
+    const offsets = swap.positions.map(([node, top]) => top - node.getBoundingClientRect().top)
+    const focus = swap.focus.matches(':disabled')
+      ? swap.focus.closest('.tf-card')?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+      : swap.focus
+    focus?.focus({ preventScroll: true })
+    focus?.scrollIntoView({ block: 'nearest' })
+    swap.positions.forEach(([node], i) => {
+      node.animate([{ translate: '0 ' + offsets[i] + 'px' }, { translate: '0 0' }], {
+        id: 'rank-swap',
+        duration: 190,
+        easing: 'cubic-bezier(.2,.75,.25,1)',
+      })
+    })
+  }, [ids])
   return (
     <>
       <div className="tf-bar">
-        <b>{tr('按偏好从高到低排列')}</b>
+        <b className="tf-order-help">
+          {tr('按偏好从高到低排列')} <kbd>Alt + ↑ / ↓</kbd>
+        </b>
         <code className="tf-order" aria-live="polite">
           {ids.join(' > ')}
         </code>
@@ -155,9 +242,9 @@ function Ranked({ value, change }: Update<string[]>) {
               type="button"
               className="icon-btn"
               aria-label={name}
-              title={name}
+              title={name + (offset < 0 ? ' · Alt + ↑' : ' · Alt + ↓')}
               disabled={target < 0 || target >= count}
-              onClick={() => update(move(value, i, target), move(ids, i, target))}
+              onClick={(event) => reorder(event.currentTarget, i, target)}
             >
               {offset < 0 ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
             </button>
@@ -167,7 +254,9 @@ function Ranked({ value, change }: Update<string[]>) {
           <section key={id} className="tf-card">
             <div className="tf-bar">
               <b>
-                <span className="tf-index">{i + 1}</span>
+                <span className="tf-index" key={i}>
+                  {i + 1}
+                </span>
                 {tr('回答')} {id}
               </b>
               <div className="tf-tools">
@@ -182,6 +271,21 @@ function Ranked({ value, change }: Update<string[]>) {
             </div>
             <textarea
               aria-label={tr('回答') + ' ' + id}
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+              onKeyDown={(event) => {
+                if (
+                  !event.altKey ||
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.shiftKey ||
+                  event.nativeEvent.isComposing ||
+                  event.nativeEvent.keyCode === 229 ||
+                  !['ArrowUp', 'ArrowDown'].includes(event.key)
+                )
+                  return
+                event.preventDefault()
+                if (!event.repeat) reorder(event.currentTarget, i, i + (event.key === 'ArrowUp' ? -1 : 1))
+              }}
               required
               maxLength={12000}
               rows={2}
@@ -233,13 +337,19 @@ function Dimensions({ value, change }: Update<Label<'dimensions'>['dimensions']>
               aria-invalid={!!invalid}
               onChange={(e) => change(replace(value, i, { ...d, name: e.target.value }))}
             />
-            <div className="tf-marks" role="group" aria-label={tr('维度评分') + ' ' + (i + 1)}>
+            <div
+              className="tf-marks"
+              onKeyDown={chooseOption}
+              role="group"
+              aria-label={tr('维度评分') + ' ' + (i + 1)}
+            >
               {[1, 2, 3, 4, 5].map((score) => (
                 <button
                   key={score}
                   className="tf-option"
                   type="button"
                   aria-pressed={d.score === score}
+                  aria-keyshortcuts={String(score)}
                   aria-label={(d.name.trim() || name) + ' ' + score + ' ' + tr('分')}
                   onClick={() => change(replace(value, i, { ...d, score }))}
                 >

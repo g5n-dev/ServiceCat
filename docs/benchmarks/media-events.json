@@ -1,0 +1,53 @@
+{
+  "node": "v24.22.3",
+  "rows": [
+    {
+      "mode": "session",
+      "messages": 10,
+      "iterations": 100,
+      "rewrites": 100,
+      "p50ms": 0.44,
+      "p95ms": 2.9878
+    },
+    {
+      "mode": "event",
+      "messages": 10,
+      "iterations": 100,
+      "rewrites": 0,
+      "p50ms": 0.3527,
+      "p95ms": 1.4954
+    },
+    {
+      "mode": "session",
+      "messages": 300,
+      "iterations": 100,
+      "rewrites": 100,
+      "p50ms": 1.1135,
+      "p95ms": 3.9546
+    },
+    {
+      "mode": "event",
+      "messages": 300,
+      "iterations": 100,
+      "rewrites": 0,
+      "p50ms": 0.2665,
+      "p95ms": 0.4139
+    },
+    {
+      "mode": "session",
+      "messages": 1000,
+      "iterations": 100,
+      "rewrites": 100,
+      "p50ms": 2.0082,
+      "p95ms": 5.744
+    },
+    {
+      "mode": "event",
+      "messages": 1000,
+      "iterations": 100,
+      "rewrites": 0,
+      "p50ms": 0.3475,
+      "p95ms": 0.722
+    }
+  ]
+}

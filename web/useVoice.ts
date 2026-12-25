@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import type { RecognitionEvidence } from '../recognition'
+import { browserUpdates } from './browserTranscript'
 import type { Session, State } from '../shared'
 import type { PublicVoice, SpeechDecision } from '../workspaceContracts'
 import {
@@ -18,8 +20,8 @@ type VoiceOptions = {
   state: Pick<State, 'models' | 'policy' | 'interruption'> | PublicVoice
   session?: Session
   delivering: boolean
-  onPartial: (text: string) => void
-  onFinal: (text: string, speechId?: string) => void
+  onPartial: Capture['partial']
+  onFinal: Capture['final']
   onInterrupt: () => void
 }
 
@@ -63,25 +65,29 @@ function browserRecognition(callbacks: Capture) {
   const { signal, partial, final, fail } = callbacks
   let timer: number | undefined
   let lastInterim = ''
+  let lastGuard: number | undefined
   service.lang = 'zh-CN'
   service.continuous = true
   service.interimResults = true
   service.onresult = (event) => {
     if (signal.aborted) return
-    let draft = '',
-      confirmed = ''
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const result = event.results[i]
-      if (result.isFinal) confirmed += result[0].transcript
-      else draft += result[0].transcript
-    }
-    if (confirmed.trim()) {
+    const { complete, preview } = browserUpdates(event.results, event.resultIndex)
+    if (complete.text) {
       lastInterim = ''
-      final(confirmed.trim())
+      lastGuard = undefined
+      final(complete.text, undefined, complete.recognition)
     }
-    if (lastInterim !== draft.trim()) {
-      lastInterim = draft.trim()
-      partial(lastInterim)
+    // The same words can acquire lower scores or alternatives. Invalidate
+    // earlier speculative work even when the displayed interim did not change.
+    const evidence = preview.recognition
+    const guard =
+      evidence?.alternatives?.length || evidence?.incompleteAlternatives
+        ? -1
+        : (evidence?.minSegmentConfidence ?? evidence?.confidence)
+    if (lastInterim !== preview.text || lastGuard !== guard) {
+      lastInterim = preview.text
+      lastGuard = guard
+      partial(lastInterim, evidence)
     }
   }
   service.onerror = ({ error }) => {
@@ -98,6 +104,7 @@ function browserRecognition(callbacks: Capture) {
     if (signal.aborted) return
     if (lastInterim) {
       lastInterim = ''
+      lastGuard = undefined
       partial('')
     }
     timer = window.setTimeout(() => {
@@ -253,7 +260,7 @@ export function useVoice(options: VoiceOptions) {
   const holdPlayback = useRef(false)
   const interruptedMessage = useRef<string | undefined>(undefined)
   const level = useRef(0)
-  const deferred = useRef<{ text: string; speechId?: string }[]>([])
+  const deferred = useRef<{ text: string; speechId?: string; recognition?: RecognitionEvidence }[]>([])
   const awaitingEcho = useRef<{ id: string; deadline?: number } | undefined>(undefined)
   const [queueRevision, queueChanged] = useReducer((n: number) => n + 1, 0)
   const echoed =
@@ -390,7 +397,7 @@ export function useVoice(options: VoiceOptions) {
       if (!next) return
       const id = next.speechId ?? crypto.randomUUID()
       awaitingEcho.current = { id }
-      onFinal(next.text, id)
+      onFinal(next.text, id, next.recognition)
       if (deferred.current.length) queueChanged()
     }, delay)
     return () => clearTimeout(timer)
@@ -483,7 +490,12 @@ export function useVoice(options: VoiceOptions) {
       holdPlayback.current = active
       if (playback.current) pausePlaying(playback.current, active)
     }
-    function handleText(text: string, confirmed: boolean, speechId?: string) {
+    function handleText(
+      text: string,
+      confirmed: boolean,
+      speechId?: string,
+      recognition?: RecognitionEvidence,
+    ) {
       if (signal.aborted) return
       const { state, session, onPartial, onFinal } = current.current
       if (!session || session.id !== sessionId) return
@@ -500,7 +512,7 @@ export function useVoice(options: VoiceOptions) {
           if (!outstanding) interrupted = false
           publishedDraft = false
           if (text.trim()) {
-            deferred.current.push({ text: text.trim(), speechId })
+            deferred.current.push({ text: text.trim(), speechId, recognition })
             queueChanged()
           }
         }
@@ -523,11 +535,11 @@ export function useVoice(options: VoiceOptions) {
             receipts.add(speechId)
             if (receipts.size > receiptWindow) receipts.delete(receipts.values().next().value!)
           } else acknowledgements.current.clear()
-          onFinal(text, speechId)
+          onFinal(text, speechId, recognition)
         }
       } else if (kind !== 'pending') {
         publishedDraft = !!text
-        onPartial(text)
+        onPartial(text, recognition)
       }
     }
     const callbacks: Capture = {
@@ -538,8 +550,8 @@ export function useVoice(options: VoiceOptions) {
         serverMode = nextMode
         serverKind = kind
       },
-      partial: (text) => handleText(text, false),
-      final: (text, speechId) => handleText(text, true, speechId),
+      partial: (text, recognition) => handleText(text, false, undefined, recognition),
+      final: (text, speechId, recognition) => handleText(text, true, speechId, recognition),
       overlap(active) {
         if (signal.aborted) return
         if (asr) setRecognizing(active)
@@ -584,7 +596,7 @@ export function useVoice(options: VoiceOptions) {
           // interim still waiting for a decision, even if the request started.
           let pending = Promise.resolve()
           let generation = 0
-          const decide = (text: string, confirmed: boolean) => {
+          const decide = (text: string, confirmed: boolean, recognition?: RecognitionEvidence) => {
             const current = ++generation
             const obsolete = () => signal.aborted || (!confirmed && current !== generation)
             pending = pending
@@ -598,7 +610,7 @@ export function useVoice(options: VoiceOptions) {
                 )
                 if (obsolete()) return
                 callbacks.decision?.(result.mode, result.kind)
-                handleText(text, confirmed)
+                handleText(text, confirmed, undefined, recognition)
                 // A browser decision belongs to one transcript only. The next
                 // acoustic onset uses the live projection, including policy edits.
                 serverMode = serverKind = undefined
@@ -609,8 +621,8 @@ export function useVoice(options: VoiceOptions) {
           }
           browserRecognition({
             ...callbacks,
-            partial: (text) => decide(text, false),
-            final: (text) => decide(text, true),
+            partial: (text, recognition) => decide(text, false, recognition),
+            final: (text, _id, recognition) => decide(text, true, recognition),
           })
         }
         const detector = new SpeechGate(config)

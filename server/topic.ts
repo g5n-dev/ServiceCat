@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { matchesTerm } from '../intentTerms.ts'
 import type { Agent, Intent, IntentRule, Session, State } from '../shared.ts'
-import type { TopicConfig, TopicDecision } from '../topic.ts'
+import { topicReply, topicVariants, type TopicConfig, type TopicDecision, type TopicNext } from '../topic.ts'
+import { committedIntent, openRequests } from './intentOrder.ts'
 import type { Plan } from './intentPlan.ts'
 
 const change =
@@ -20,6 +21,18 @@ function tree(config: TopicConfig, rules: IntentRule[]) {
     }
   }
   return { byId, roots, resolve }
+}
+
+// The scoped journal already excludes old roots, closed contexts and turns
+// before an explicit topic change. Only the current pending request matters.
+function nextQuestion(context?: Session): TopicNext {
+  const pending = openRequests(context)[0]
+  if (!pending) return 'general'
+  if (pending.competing || (pending.disambiguation && pending.disambiguation.reason !== 'slots'))
+    return 'choice'
+  if (pending.missingSlot) return pending.missingSlot
+  if (pending.disambiguation?.reason === 'slots') return pending.entities.orderId ? 'address' : 'orderId'
+  return 'general'
 }
 
 export function checkTopic(config: TopicConfig | undefined, rules: IntentRule[]) {
@@ -64,7 +77,7 @@ export function scopedTurn(
   const { resolve, byId } = tree(config, state.rules)
   const switching = switchesTopic(text)
   const input = switching ? text.trim().replace(change, '').trim() : text
-  const latest = !switching ? session?.intents.findLast((i) => i.status !== 'provisional') : undefined
+  const latest = !switching ? session?.intents.findLast(committedIntent) : undefined
   const prior = latest && !latest.topicClosed ? latest.topic : undefined
   const active = prior?.rootId ? resolve(prior.rootId) : undefined
   const locked = active && active.id === prior?.rootId ? active : undefined
@@ -75,7 +88,7 @@ export function scopedTurn(
     // entities. Pre-feature messages, stale roots and corrections form a cut.
     const cut = session.intents.findLastIndex(
       (i) =>
-        i.status !== 'provisional' &&
+        committedIntent(i) &&
         (i.contextClosed ||
           i.topic?.rootId !== locked.id ||
           (i.ruleId && resolve(i.ruleId)?.id !== locked.id)),
@@ -146,7 +159,20 @@ export function scopedTurn(
         .filter(Boolean)
         .join('、') ||
       '当前业务'
-    const reply = config[action].replaceAll('{topic}', () => name)
+    const variants = topicVariants(config, action)
+    let template = variants[0]
+    if (variants.length > 1) {
+      // Rotation follows the committed branch, independent of the active scope
+      // and drift. A single-template decision always used the first option.
+      const previous = session?.intents.findLast(
+        (i) => committedIntent(i) && i.topic?.action === action,
+      )?.topic
+      const offset = previous ? (previous.variant?.index ?? 1) % variants.length : 0
+      topic.variant = { index: offset + 1, total: variants.length }
+      template = variants[offset]
+    }
+    if (template.includes('{next}')) topic.next = nextQuestion(context)
+    const reply = topicReply(template, name, topic.next)
     const intent: Intent = {
       id: randomUUID(),
       type: 'unknown',
@@ -202,25 +228,51 @@ export function scopedTurn(
             ?.keywords.filter((k) => matchesTerm(input.toLowerCase(), k.trim().toLowerCase()))
             .sort((a, b) => b.length - a.length)[0],
       )
-      const ids = [...new Set(allowed.map((p) => p.intent.entities.orderId).filter(Boolean))]
+      // An opening order is a read-only hint. Re-parsing it as a customer's
+      // explicit number would allow a later write to inherit it.
+      const ids = [
+        ...new Set(
+          allowed
+            .filter((p) => !p.intent.briefOrder)
+            .map((p) => p.intent.entities.orderId)
+            .filter(Boolean),
+        ),
+      ]
       safe = [...words, ...(ids.length === 1 ? ids : [])].filter(Boolean).join('，')
     }
     if (!safe) return boundary()
-    plans = select(plan(safe, context), (p) => {
-      const i = p.intent
-      const before = allowed.find(({ intent }) => intent.type === i.type)
-      if (!before || (before.intent.parentIntentId && !i.parentIntentId)) return false
-      // Filtering must never turn an ambiguous or conditional change into
-      // an unconditional write, attach a different order, or skip its parent.
-      if (i.risk !== 'low' || p.calls.some((call) => call.approval)) {
-        const original = before.intent
-        if (i.status === 'matched' && (synthetic || original.status !== 'matched')) return false
-        if (original.entities.shipping_status !== i.entities.shipping_status) return false
-        if (i.entities.orderId && original.entities.orderId !== i.entities.orderId) return false
-        if (i.entities.address && original.entities.address !== i.entities.address) return false
+    // Removing an out-of-scope alternative is not the customer's consent
+    // to run the remaining one. Keep the original clarification even for
+    // read-only tools; re-parsing the filtered words would erase the choice.
+    const clarifying = allowed.every(
+      (p) =>
+        p.intent.status === 'missing' && p.intent.disambiguation && p.intent.competing && !p.calls.length,
+    )
+    if (clarifying) {
+      safe = root.name
+      for (const { intent } of allowed) {
+        // Neither candidates nor slot values from the excluded branch
+        // should be offered on the next turn.
+        intent.disambiguation!.candidates = [...types].slice(0, 8)
+        intent.entities = {}
+        delete intent.orderIdConfirmed
       }
-      return true
-    })
+    } else
+      plans = select(plan(safe, context), (p) => {
+        const i = p.intent
+        const before = allowed.find(({ intent }) => intent.type === i.type)
+        if (!before || (before.intent.parentIntentId && !i.parentIntentId)) return false
+        // Filtering must never turn an ambiguous or conditional change into
+        // an unconditional write, attach a different order, or skip its parent.
+        if (i.risk !== 'low' || p.calls.some((call) => call.approval)) {
+          const original = before.intent
+          if (i.status === 'matched' && (synthetic || original.status !== 'matched')) return false
+          if (original.entities.shipping_status !== i.entities.shipping_status) return false
+          if (i.entities.orderId && original.entities.orderId !== i.entities.orderId) return false
+          if (i.entities.address && original.entities.address !== i.entities.address) return false
+        }
+        return true
+      })
     if (!plans.length) return boundary()
   }
   for (const [i, p] of plans.entries()) {
