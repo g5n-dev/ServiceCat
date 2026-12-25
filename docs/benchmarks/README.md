@@ -4,6 +4,12 @@
 
 本次[工作台、意图和实时语音复测](../interaction-performance.md)使用 Linux、Node 24 和 Chromium。原始读数见[性能记录](iteration/)、[浏览器交互](interactions.json)和[实时更新](live-ui.json)。从项目根目录执行 `npm run verify:iteration`，每次都会新建结果目录。
 
+## 知识检索与重排
+
+[检索复测说明](../knowledge-rag-benchmark.md)列出了固定的对照版本、输入和复测命令。[词法检索](knowledge-rag-index.json)记录五组交替查询的逐次耗时。[双路检索与重排](knowledge-rag.json)记录 BQ 中文配对的前五命中、MRR@5、P50 和 P95，以及合成图谱的命中和扩展上限。配对命中衡量目标文档能否进入候选，最终答复需要另行评审。
+
+在仓库根目录运行 `node --import tsx scripts/bench-knowledge-rag.ts` 即可用合成数据检查本地路径。默认对照是同版本的回退模式。复现归档结果还需独立的历史代码、指定版本的 BQ 样本和冻结向量。两种运行方式均不调用外部知识库。
+
 ## 历史基线
 
 这 18 组性能数据随[首版公开代码](https://github.com/g5n-dev/ServiceCat/commit/8b74b5f7f44b7fabcdbe7055d855351f6509d8dc)发布。加入训练标注后，另用 [`7d25ecb`](https://github.com/g5n-dev/ServiceCat/commit/7d25ecbc1e7258d657b2385cfd257becaede1e39) 的干净副本做了构建、架构、Node 和浏览器测试。[验证记录](verification.json)包含环境、命令、通过和跳过项、构建警告及训练模块覆盖率。性能图表由原始结果复算，本次验证没有重新压测。

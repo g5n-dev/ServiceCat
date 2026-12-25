@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#quick-start"><b>Quick start</b></a> · <a href="#system-design">System design</a> · <a href="#human-approval">Human approval</a> · <a href="#workspace">Workspace</a> · <a href="#metrics-and-comparisons">Metrics and comparisons</a> · <a href="#training-labels">Training labels</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#verification">Verification</a>
-  <br><sub><a href="docs/metrics.md">11 layers · 43 metrics</a>　·　<a href="docs/training.md">8 label types · 2 optional reviews · 12 JSONL formats</a>　·　<a href="docs/guide.md">Full guide (中文)</a></sub>
+  <br><sub><a href="#retrieval-and-turn-control">Retrieval and turn control</a>　·　<a href="docs/metrics.md">11 layers · 43 metrics</a>　·　<a href="docs/training.md">8 label types · 2 optional reviews · 12 JSONL formats</a>　·　<a href="docs/guide.md">Full guide (中文)</a></sub>
 </p>
 
 ![A spoken order lookup with live captions and an order status card](docs/showcase/voice.gif)
@@ -24,7 +24,7 @@
 
 [Agent clarification and topic guidance](docs/clarification.md) · [Task evidence and speech naturalness](docs/training.md) · [Architecture and performance checks](docs/interaction-performance.md) (中文)
 
-In **Turns**, filter for rows with branches. Open a turn, choose a child, then use the slider to compare replies, intents, tool execution and Tvoice after the fork. Press Escape to return to the same review queue. Inherited messages are read-only. [See the two paths](docs/showcase/branch-evidence.png)
+In **Turn analytics**, filter for rows with branches. Open a turn, choose a child, then use the slider to compare replies, intents, tool execution and Tvoice after the fork. Press Escape to return to the same review queue. Inherited messages are read-only. [See the two paths](docs/showcase/branch-evidence.png)
 
 Each agent can keep 1–8 scope reminders and 1–8 redirect replies. The two groups rotate independently within a conversation. [Configure and preview](docs/showcase/guidance.png)
 
@@ -93,6 +93,14 @@ When a customer asks to cancel an order, an administrator can check the original
 - **Review and labeling** · Conversation traces connect speech recognition, intent detection, model calls, and tool use. Save a problematic turn as a Badcase, assign it to independent reviewers, and send disagreements to a human adjudicator. [Turn review](docs/quality.md) · [Labeling statistics](docs/quality.md#标注统计)
 - **Evaluation and releases** · Import recordings, CSV, JSON, or logs. Audio alone reveals pauses and overlapping speech. Transcripts and call logs help pinpoint errors. Runtime policies support offline A/B replay, configurable release gates, approval, rollout, and post-release checks. [Evaluation SDK](sdk/README.md) · [Versions and rollback](docs/strategy-workflow.md)
 - **Teams and integrations** · Each tenant manages its own accounts, models, conversations, and knowledge. Track token usage by feature, tenant, and model, with separate figures for reported and estimated usage. The interface supports Simplified Chinese and English. [Role-based dashboards](docs/dashboard.md) · [SCIM 2.0 user sync](docs/employee-directory.md) · [HTTP, MCP, and A2A](docs/connectors.md)
+
+### Retrieval and turn control
+
+1. **Test retrieval.** Publish an article in [Knowledge](http://127.0.0.1:4318/studio#knowledge). In the knowledge map, connect a customer’s alias to the article through a synonym or reference. Enter the original question in **Test retrieval** to compare lexical and vector ranks, graph paths, reranking scores and stage timings. [Walk through an example](docs/knowledge-rag.md)
+2. **Check the answer.** Select the original turn in [Turn analytics](http://127.0.0.1:4318/studio#quality?tab=metrics) and open `knowledge.query` under **Tools and prefetch** to check the article revision used. A graph-only answer requires an exact match to a manually defined entity and an unambiguous, untruncated path consisting of references or synonyms.
+3. **Investigate a pause.** Filter [Turn control](docs/turn-orchestration.md) by Interrupt, No response, None (an acknowledgment requiring no new reply) or Yield (a committed reply or human handoff). Inspect the source, timing and any fallback. Check the device receipt to confirm playback.
+
+**External retrieval is off by default.** Configure [Tencent ima, Dify or HTTP](docs/knowledge-providers.md) per tenant. Operations staff and administrators can then select **Include external libraries**. Staff can search and rerank ima highlights for review only. To use Dify or HTTP in customer replies, configure an independent reranker, permitted sources, minimum score and winning margin in `knowledge-rerank.json`.
 
 ## Metrics and comparisons
 
@@ -183,26 +191,9 @@ Raising concurrency from 16 to 64 increased order lookup throughput by about 2% 
 
 ### Verification
 
-Built from a clean archive of [`7d25ecb`](https://github.com/g5n-dev/ServiceCat/commit/7d25ecbc1e7258d657b2385cfd257becaede1e39) with the locked dependencies. [Environment, commands, build warnings and results](docs/benchmarks/verification.json)
+With dependencies and Chromium installed in a full Git clone, run `PW_CHANNEL=chromium SERVICECAT_DETECT=0 npm run verify:iteration`. The suite checks module boundaries, the production build, performance budgets, Node tests and selected browser flows. Each run writes a report under `artifacts/iteration.*`.
 
-| Check | Measured result | Scope |
-| --- | --- | --- |
-| Build and architecture | Passed, 310 modules, 0 violations, 0 cycles | TypeScript, Vite and module boundaries |
-| Default Node tests | 831 passed, 0 failed, 11 skipped | 9 require the Rust voice service, 2 require Ollama |
-| Training workflows in Chrome | 7 / 7 passed | Turn review, drafts, record deletion during edits, narrow screens, preferences and export. Sampling used a local HTTP fixture. |
-| Chrome workspace and approvals | 27 / 27 UI tests and 9 / 9 action tests passed | Menu permissions, graphs, selectors, dates, session comparison, approval branches and duplicate receipts |
-| Training code coverage | Lines 100%, branches 98.48%, functions 100% | Only [domain logic](training.ts), [API](server/training.ts) and [sampling](server/trainingSampling.ts) |
-
-```sh
-npm run verify:architecture
-npm run build
-npm test
-npm run e2e -- tests/approval-dag.spec.ts tests/ui-operations-chain.spec.ts
-npm run e2e -- tests/graph-style.spec.ts tests/select-fields.spec.ts tests/date-fields.spec.ts tests/session-compare.spec.ts tests/workspace-menu.spec.ts
-npm run e2e -- tests/training.spec.ts tests/training-links.spec.ts
-node docs/benchmarks/summarize.mjs
-node docs/design/diagrams.mjs --check
-```
+[Retrieval quality and latency](docs/knowledge-rag-benchmark.md) · [Interaction and network tests](docs/interaction-performance.md) · [Historical results](docs/benchmarks/verification.json)
 
 Browser tests use Chrome by default. Voice and local model integration tests require the corresponding services. [Verification notes](docs/verification.md) · [Acceptance checklist](docs/acceptance.md) · [Workspace navigation](docs/navigation.md)
 

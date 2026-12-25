@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#快速开始"><b>快速开始</b></a> · <a href="#设计说明">设计说明</a> · <a href="#人工审批">人工审批</a> · <a href="#工作台">工作台</a> · <a href="#指标与对比">指标与对比</a> · <a href="#训练标注">训练标注</a> · <a href="#性能实测">性能实测</a> · <a href="#验证结果">验证结果</a>
-  <br><sub><a href="docs/metrics.md">11 层评测 · 43 项指标</a>　·　<a href="docs/training.md">8 种训练标注 · 2 项附加评测 · 12 种 JSONL 格式</a>　·　<a href="docs/guide.md">完整手册</a></sub>
+  <br><sub><a href="#知识检索与话轮观测">知识检索与话轮观测</a>　·　<a href="docs/metrics.md">11 层评测 · 43 项指标</a>　·　<a href="docs/training.md">8 种训练标注 · 2 项附加评测 · 12 种 JSONL 格式</a>　·　<a href="docs/guide.md">完整手册</a></sub>
 </p>
 
 ![语音查单实录，字幕随说话更新，识别到订单查询后显示订单状态卡片](docs/showcase/voice.gif)
@@ -65,8 +65,9 @@
 | --- | --- | --- |
 | 多个候选同时回复，可能混入共享历史或重复执行工具 | [模型仲裁](server/modelRace.ts)只选择一条交付路径，[轮次运行时](server/runtime.ts)负责状态与业务执行。工具、审批等受限场景保留原路径 | [路由测试](tests/model-race.test.ts)覆盖选择和取消。并行会增加请求与费用，尚未证明回答准确率提升 |
 | 等待整段回复才有声音，打断时旧音频仍在排队 | [语音交付](server/turnVoice.ts)控制可用短语，[SIM 播放](server/simPlayback.ts)维护顺序，[流控 SDK](sdk/media-flow/)按终端消费回执调整在途量。实时线路可增量交付 PCM | [回环实验](docs/streaming-runtime.md)中首次可读 593.141 → 5.269 ms，全部读完 593.150 → 616.503 ms。[渐进窗口](docs/compute-windows.md)在指定弱网下峰值 8192 → 2048 B，快速消费器起步吞吐有代价 |
+| 词法命中掩盖更相关的语义结果，或把关联文章当作确定答案 | [本地检索](server/knowledgeRecall.ts)合并两路候选并重排，[图谱索引](server/knowledgeGraph.ts)最多扩展两跳。[交付检查](server/taskReply.ts)复核发布版本，复用历史时重新核对图谱依据与外部答复有效期 | [检索对照](docs/knowledge-rag-benchmark.md)分别报告前五命中与 P95 延迟。[回归测试](tests/knowledge-rag.test.ts)覆盖型号、暂停、撤回和候选截断 |
 | 打开工作台就加载全部工具结果 | 默认摘要与按需详情分开，预取来源、状态和实际调用可按轮次查看 | [工具负载实验](docs/tool-memory.md)中，100 个 128 KiB 结果及其事件，完整状态 26,281,572 B，摘要 69,572 B。单条详情仍能读回原值 |
-| 路由、搜索、消息流和图表相互触发刷新 | [搜索状态](web/WorkspaceSearch.tsx)独立，菜单只看相关数据。[实时跟随](web/useLiveMotion.ts)复用尺寸观察，性能曲线按样本和时间窗缓存。星图并行读文档和关系，两份到齐才可操作 | [检查](docs/interaction-performance.md#架构复查)覆盖 423 个生产 JS/TS 模块，未见依赖违规或环。仍有 10 个千行以上的 Web 模块，会话、证据导入和模型配置值得继续拆分 |
+| 路由、搜索、消息流和图表相互触发刷新 | [搜索状态](web/WorkspaceSearch.tsx)独立，菜单只看相关数据。[实时跟随](web/useLiveMotion.ts)复用尺寸观察，性能曲线按样本和时间窗缓存。星图并行读文档和关系，两份到齐才可操作 | [依赖检查](scripts/architecture.ts)覆盖静态导入、懒加载、类型引用和 Worker。运行 `npm run verify:architecture` 可查看依赖环和千行以上的模块 |
 
 不同实验使用各自的历史版本和输入条件。无法用局部倍率推算整体提速 100 倍。真实 SIM 线路的首声、打断后残余播放、长通话内存及运营人员的处理效率仍需实测。
 
@@ -151,6 +152,14 @@ SERVICECAT_DETECT=0 npm run dev
 - **复盘与标注**　会话 APM 串起识别、意图、模型和工具调用。将异常轮次收录为 Badcase，分发给员工独立标注，分歧交给人工裁决。[轮次复核](docs/quality.md) · [标注统计](docs/quality.md#标注统计)
 - **评测与发布**　导入录音、CSV、JSON 或日志。有音频可测停顿和重叠，有转写与调用日志可进一步定位错误。运行策略支持离线 A/B 回放、可配置门禁、审批、发布和复验。[评测 SDK](sdk/README.md) · [版本与回滚](docs/strategy-workflow.md)
 - **团队与接入**　租户分别管理账号、模型、会话和知识。按功能、租户和模型核对 Token 用量，区分实报和估算。界面支持简体中文与英文。[角色大盘](docs/dashboard.md) · [SCIM 2.0 用户同步](docs/employee-directory.md) · [HTTP、MCP 与 A2A](docs/connectors.md)
+
+### 知识检索与话轮观测
+
+1. **检查召回。** 在[企业知识](http://127.0.0.1:4318/studio#knowledge)发布文档，用「知识星图」把客户常说的别名通过「同义」或「引用」关联到文档。在「检索测试」输入原话，查看词法与向量两路的名次、图谱路径、重排分和各阶段耗时。[跟做一个别名示例](docs/knowledge-rag.md)
+2. **核对实际答复。** 在[轮次观测](http://127.0.0.1:4318/studio#quality?tab=metrics)选中原话，在「工具与预取」展开 `knowledge.query`，核对实际采用的文档版本。仅凭图谱自动答复时，必须精确匹配人工实体，路径只含引用或同义关系，且没有歧义或截断。
+3. **定位停顿和打断。** 在「[话轮编排](docs/turn-orchestration.md)」按 Interrupt（中断）、No response（无响应）、None（附和，无需新回复）或 Yield（已提交回复或转交人工）筛选。点开轮次可查来源、时点和兜底情况。判断终端是否播放要看设备回执。
+
+**外部知识源默认关闭。** 按租户配置 [腾讯 ima、Dify 或 HTTP](docs/knowledge-providers.md) 后，运营或管理员可勾选「同时查询外部知识库」。ima 高亮片段仅供人工检索和重排。允许 Dify 或 HTTP 参与客户答复，还需在 `knowledge-rerank.json` 中指定允许的来源、独立重排服务、最低分和领先分差。
 
 ## 指标与对比
 
@@ -249,30 +258,9 @@ node --import tsx docs/examples/compare.mjs
 
 ### 验证结果
 
-`PW_CHANNEL=chromium npm run verify:iteration` 串行运行架构检查、生产构建、八组性能对照、停播阻塞测试、Node 测试和指定 Chromium 回归。工作台版本 Node 通过 1,077 项，跳过 11 项可选语音与 Ollama 集成。选测的 145 项 Chromium 用例全部通过。话术分组版 1,082 项 Node 和 148 项 Chromium 用例通过，持续弱网停播一项超限，随后修复并加测了阻塞场景。结果按次写到 `artifacts/iteration.*`。[本轮结果和已知限制](docs/interaction-performance.md#复测)
+在包含完整 Git 历史的仓库中安装依赖和 Chromium，然后运行 `PW_CHANNEL=chromium SERVICECAT_DETECT=0 npm run verify:iteration`。脚本依次检查模块依赖、生产构建、性能预算、Node 测试和指定的浏览器场景，报告保存在 `artifacts/iteration.*`。
 
-#### 早期版本
-
-从 [`7d25ecb`](https://github.com/g5n-dev/ServiceCat/commit/7d25ecbc1e7258d657b2385cfd257becaede1e39) 导出干净副本，安装锁定依赖后验证。[查看环境、命令、构建警告和逐项记录](docs/benchmarks/verification.json)
-
-| 检查 | 实测结果 | 范围 |
-| --- | --- | --- |
-| 构建与架构 | 构建通过，310 个模块，0 项违规，0 个依赖环 | TypeScript、Vite 和模块边界 |
-| 默认 Node 测试 | 831 通过，0 失败，11 跳过 | 9 项需 Rust 语音服务，2 项需 Ollama |
-| Chrome 训练标注 | 7 / 7 通过 | 轮次回看、草稿恢复、修订中删除记录、窄屏、偏好与导出。采样使用本机模拟接口 |
-| Chrome 界面与审批 | 27 / 27 界面用例、9 / 9 业务用例通过 | 菜单权限、图谱、下拉框、日期、会话对比、审批分支与回执去重 |
-| 训练模块覆盖率 | 行 100%，分支 98.48%，函数 100% | 仅 [领域逻辑](training.ts)、[服务接口](server/training.ts)、[采样](server/trainingSampling.ts) 三个文件 |
-
-```sh
-npm run verify:architecture
-npm run build
-npm test
-npm run e2e -- tests/approval-dag.spec.ts tests/ui-operations-chain.spec.ts
-npm run e2e -- tests/graph-style.spec.ts tests/select-fields.spec.ts tests/date-fields.spec.ts tests/session-compare.spec.ts tests/workspace-menu.spec.ts
-npm run e2e -- tests/training.spec.ts tests/training-links.spec.ts
-node docs/benchmarks/summarize.mjs
-node docs/design/diagrams.mjs --check
-```
+[检索质量与延迟](docs/knowledge-rag-benchmark.md) · [交互和弱网复测](docs/interaction-performance.md) · [历史验证记录](docs/benchmarks/verification.json)
 
 浏览器测试默认使用 Chrome。语音和本机模型集成测试另需相应服务。[验证说明](docs/verification.md) · [功能验收](docs/acceptance.md) · [工作台导航](docs/navigation.md)
 
