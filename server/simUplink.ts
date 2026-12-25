@@ -2,12 +2,17 @@ import type { SimDevice } from '../sim.ts'
 import type { Session } from '../shared.ts'
 import { realtimeInput } from './realtimeInput.ts'
 import { realtimeTurn } from './realtime.ts'
-import { voiceHistory } from './voiceRouting.ts'
+import { voiceHistory, type HistoryFilter } from './voiceRouting.ts'
 
 // Only a pre-selected model may see live frames before the speech endpoint.
 // A new onset cancels generation, but a completed response can still receive
 // its own input transcript. Call teardown always cancels both.
-export function simUplinks(device: SimDevice, session: Session, call: AbortSignal) {
+export function simUplinks(
+  device: SimDevice,
+  session: Session,
+  call: AbortSignal,
+  historyFilter?: HistoryFilter,
+) {
   const grace = new Set<() => void>()
   return function open(turn: AbortSignal, early: boolean) {
     const input = realtimeInput()
@@ -25,7 +30,7 @@ export function simUplinks(device: SimDevice, session: Session, call: AbortSigna
       input,
       AbortSignal.any([own.signal, call]),
       device.provider,
-      voiceHistory(session, device),
+      voiceHistory(session, device, historyFilter),
       true,
       (name, n, selected) => {
         voice = selected

@@ -1,7 +1,7 @@
 import { uncertainRecognition, type Transcription } from '../recognition.ts'
 import type { Session, State } from '../shared.ts'
 import { simGreetings, type SimDevice } from '../sim.ts'
-import { voiceHistory, voiceRouting } from './voiceRouting.ts'
+import { voiceHistory, voiceRouting, type HistoryFilter } from './voiceRouting.ts'
 import { speechKey } from '../speech.ts'
 import { planTurn } from './intent.ts'
 import type { RealtimeReply } from './realtime.ts'
@@ -14,6 +14,7 @@ type Request = {
   state: State
   session: Session
   signal: AbortSignal
+  historyFilter?: HistoryFilter | false
   recognize: (model: (name: string) => void) => Promise<string | Transcription>
   realtime: (
     signal: AbortSignal,
@@ -60,7 +61,7 @@ export async function arbitrate(request: Request) {
 }
 
 async function select(
-  { device, state, session, signal, recognize: transcribe, realtime }: Request,
+  { device, state, session, signal, historyFilter, recognize: transcribe, realtime }: Request,
   route: ReturnType<typeof voiceRouting>,
 ): Promise<Decision> {
   async function recognize() {
@@ -81,7 +82,7 @@ async function select(
   if (device.engine === 'parallel' && !eligible(device, state, session))
     return { engine: 'cascade', reason: 'policy', ...(await recognize()) }
   const own = new AbortController()
-  const context = voiceHistory(session, device)
+  const context = historyFilter === false ? [] : voiceHistory(session, device, historyFilter)
   const last = session.messages.at(-1)
   const count = session.messages.length
   const changed = () => session.messages.length !== count || session.messages.at(-1) !== last

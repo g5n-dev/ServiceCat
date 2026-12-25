@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { environment } from './httpFixture.ts'
+import { credential, environment } from './httpFixture.ts'
 import { unconfirmedAnswer } from '../server/knowledgeQuery.ts'
 import type { State } from '../shared.ts'
 
@@ -21,6 +21,7 @@ async function fixture(
 ) {
   const env = await environment(t)
   const calls: string[] = []
+  const prompts: string[] = []
   const data = {
     hits: [other, remote],
     results: [
@@ -40,7 +41,14 @@ async function fixture(
     try {
       const body = JSON.parse(raw)
       res.setHeader('content-type', 'application/json')
-      if (path === '/rank') {
+      if (path === '/v1/chat/completions') {
+        prompts.push(JSON.stringify(body.messages))
+        res.end(
+          JSON.stringify({
+            choices: [{ message: { role: 'assistant', content: '普通答复' }, finish_reason: 'stop' }],
+          }),
+        )
+      } else if (path === '/rank') {
         if (data.holdRank) return
         await data.onRank()
         assert.equal(body.model, 'retrieval-test')
@@ -108,7 +116,7 @@ async function fixture(
       visible,
     }
   }
-  return { env, calls, data, send }
+  return { env, calls, data, send, base, prompts }
 }
 
 async function revoke(env: Env) {
@@ -128,6 +136,69 @@ test('客户真实会话仅检索明确许可源，按独立重排交付，客�
   assert.deepEqual((job.result as { message: string }).message, text)
   assert.match(JSON.stringify(job.result), /permitted/)
   assert.doesNotMatch(JSON.stringify(visible), /permitted|staff-only|relevance|remote-b|音箱保修五年/)
+})
+
+test('外部答案到期后不再送入模型历史，同轮订单答复及原会话不受影响', async (t) => {
+  const { env, send, base, prompts, calls } = await fixture(t)
+  const { id, answer } = await send('查订单SC20260518，' + query)
+  assert.ok(answer?.includes(text) && answer.includes('未发货'))
+  await env.admin.call(
+    '/models',
+    {
+      provider: 'openai',
+      kind: 'chat',
+      model: 'local-fixture',
+      name: '本地回环',
+      baseUrl: base + '/v1',
+      apiKey: credential(),
+      active: true,
+      stream: false,
+    },
+    201,
+  )
+  const ask = (question: string) => env.guest.call('/sessions/' + id + '/messages', { text: question })
+  await ask('帮我推荐一种颜色')
+  assert.ok(prompts[0].includes(text))
+  const now = Date.now
+  const clock = t.mock.method(Date, 'now', () => now() + 30001)
+  await ask('哪种颜色比较低调')
+  clock.mock.restore()
+  await env.reopenWorkspace()
+  await ask('哪种颜色显眼')
+  assert.equal(prompts.length, 3)
+  for (const prompt of prompts.slice(1)) {
+    assert.ok(!prompt.includes(text))
+    assert.match(prompt, /未发货/)
+  }
+  assert.equal(calls.filter((path) => path === '/live').length, 1)
+  assert.ok(env.store.state.sessions[0].messages.some((m) => m.text === answer))
+})
+
+test('更换外部来源后重启，恢复待答复轮次不交付旧来源的有效期内结果', async (t) => {
+  const { env, send, base, calls } = await fixture(t)
+  const { id, answer, job } = await send()
+  assert.equal(answer, text)
+  const session = env.store.state.sessions.find((item) => item.id === id)!
+  // Reconstruct the checkpoint immediately after the knowledge task commits.
+  env.store.commitSession(session, () => {
+    const turnId = session.messages.pop()!.turnId!
+    session.pendingReply = { turnId, startedAt: Date.now(), text: '处理中' }
+  })
+  writeFileSync(
+    join(env.dir, 'knowledge-rerank.json'),
+    JSON.stringify({
+      url: base + '/rank',
+      model: 'retrieval-test',
+      live: { sources: ['staff-only'], minScore: 0.85, margin: 0.1 },
+    }),
+  )
+  await env.reopenWorkspace()
+  const state: State = await env.admin.call('/state')
+  const recovered = state.sessions.find((s) => s.id === id)!.messages.at(-1)!
+  assert.ok(recovered.text.includes(unconfirmedAnswer))
+  assert.ok(!recovered.text.includes(text))
+  assert.deepEqual(state.tasks.find((t) => t.id === job?.id)?.result, job?.result)
+  assert.deepEqual(calls, ['/live', '/rank'])
 })
 
 test('仅预览、未知来源或只返回片段的 ima 均不能进入客户自动答复', async (t) => {

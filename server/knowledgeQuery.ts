@@ -19,11 +19,10 @@ export type ExternalResult = {
     at?: number
   }
 }
-export type ExternalAnswer = (
-  text: string,
-  signal: AbortSignal,
-  current: () => boolean,
-) => Promise<ExternalResult | undefined>
+export type ExternalAnswer = {
+  (text: string, signal: AbortSignal, current: () => boolean): Promise<ExternalResult | undefined>
+  isCurrent: (evidence: { at?: number }) => boolean
+}
 export type KnowledgePrompt = {
   canStream?: boolean
   filterCopies: (text: string) => string

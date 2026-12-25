@@ -214,8 +214,10 @@ export function semanticIndex<T>(data?: unknown) {
       for (; i < value.length; i++) similarity += value[i] * q[i]
       if (similarity + 1e-7 < model.threshold) continue
       const cosine = Math.min(1, similarity)
-      for (const item of items)
-        if ((matches.get(item)?.cosine ?? 0) < cosine) matches.set(item, { model: model.name, cosine })
+      // Identical labels share a score. Keep one immutable value per posting,
+      // even when thousands of documents use the same keyword.
+      const hit = { model: model.name, cosine }
+      for (const item of items) if ((matches.get(item)?.cosine ?? 0) < cosine) matches.set(item, hit)
     }
     return matches
   }

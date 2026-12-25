@@ -189,3 +189,58 @@ test('近邻不同答案在显示前检查，即使正文排在显示范围外',
   assert.ok(hits.every((h) => h.passage === '核对短信。'))
   assert.equal(requiresSemanticReview(hits), true)
 })
+
+test('精确标题保留型号，通用规则不能抢走型号专属的答复', () => {
+  const tenant = makeIndex('tenant')
+  const platform = makeIndex('platform')
+  const publication = { publishedAt: 0, freshnessAt: 0 }
+  tenant.index('specific', { id: 'a', ...doc('X100耳机保修', 'X100 耳机保修两年。') }, publication)
+  platform.index('general', { id: 'b', ...doc('耳机保修', '耳机保修一年。') }, publication)
+  const { hits } = recallKnowledge('X100 耳机保修多久', 1, { found: false }, tenant, platform)
+  assert.equal(hits[0].id, 'a')
+  assert.equal(hits[0].retrieval?.exact, true)
+  assert.ok(!hits[1].retrieval?.exact)
+})
+
+test('强词法候选挤满窗口仍保留精确标题或关键词，撤回后不会残留', () => {
+  const tenant = makeIndex('tenant')
+  const platform = makeIndex('platform')
+  const publication = { publishedAt: 0, freshnessAt: 0 }
+  for (let i = 0; i < 10; i++)
+    tenant.index(
+      'x' + i,
+      { id: 'x' + i, ...doc('耳机保修' + i, '耳机保修一年。'), keywords: ['耳机'] },
+      publication,
+    )
+  for (const article of [
+    doc('耳机保修', '两年。'),
+    { ...doc('质保政策', '两年。'), keywords: ['耳机保修'] },
+  ]) {
+    tenant.index('exact', { id: 'exact', ...article }, publication)
+    const result = recallKnowledge('耳机保修', 1, { found: false }, tenant, platform, undefined, true)
+    assert.equal(result.hits[0].id, 'exact')
+    assert.equal(result.hits[0].retrieval?.exact, true)
+    assert.equal(result.recall?.lexical, 8)
+    tenant.index('exact')
+    assert.notEqual(recallKnowledge('耳机保修', 1, { found: false }, tenant, platform).hits[0].id, 'exact')
+  }
+})
+
+test('第九条语义候选不同仍转核实，纯副本、已暂停或已撤回的候选不制造冲突', () => {
+  const tenant = makeIndex('tenant')
+  const platform = makeIndex('platform')
+  const publication = { publishedAt: 0, freshnessAt: 0 }
+  for (let i = 0; i < 8; i++)
+    tenant.index('x' + i, { id: 'x' + i, ...doc('重置密码', '核对短信。') }, publication)
+  const review = () =>
+    requiresSemanticReview(recallKnowledge('登录口令忘了', 86400001, { found: false }, tenant, platform).hits)
+  tenant.index('x9', { id: 'x9', ...doc('密码找回', '核对短信。') }, publication)
+  assert.equal(review(), false)
+  const other = { id: 'x9', ...doc('密码找回', '不同流程。') }
+  tenant.index('x9', other, publication)
+  assert.equal(review(), true)
+  tenant.index('x9', { ...other, pauseWhenDue: true, reviewAfterDays: 1 }, publication)
+  assert.equal(review(), false)
+  tenant.index('x9')
+  assert.equal(review(), false)
+})

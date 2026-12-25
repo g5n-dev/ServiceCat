@@ -138,12 +138,14 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
     // Legacy callers pass true for exact-label lookup and false for lexical.
     mode: boolean | 'hybrid' | 'lexical' | 'alias' | 'semantic' | { ids: readonly string[] } = 'hybrid',
     limit = 5,
+    omitted?: (cosine: number, passage?: string) => void,
   ): Match[] {
     const best: Match[] = []
+    let labels: Match[] | undefined
     const check = paused ?? (mode === 'hybrid' ? { found: false } : undefined)
     // All recall paths must pass through identical publication, expiry,
     // per-document deduplication, freshness and tenant checks.
-    function admit(item: Segment, score: number, semanticHit?: EmbeddingHit) {
+    function admit(item: Segment, score: number, semanticHit?: EmbeddingHit, target = best) {
       if (item.pauseAt !== undefined && now >= item.pauseAt) {
         // Only count documents that would qualify on relevance. Neither their
         // text nor their score can enter the eligible set or consume a slot.
@@ -171,19 +173,22 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
       const freshnessDays = Math.max(0, Math.floor((now - item.freshnessAt) / 86400000))
       const freshnessPenalty = Math.min(6, 2 * Math.floor(freshnessDays / item.reviewAfterDays))
       const rankScore = score - freshnessPenalty + (scope === 'tenant' ? 12 : 0)
-      const last = best[limit - 1]
-      if (last && rankScore < rank(last)) return
-      const previous = best.findIndex((m) => m.id === item.id)
-      if (previous >= 0 && best[previous].score >= score) return
-      if (previous >= 0) best.splice(previous, 1)
-      let slot = best.length
+      const last = target[limit - 1]
+      // Broad headings often leave thousands of ties. Discard a losing
+      // document before the per-passage duplicate search or insertion walk.
+      if (last && (rank(last) - rankScore || last.score - score || item.id.localeCompare(last.id)) >= 0)
+        return
+      const previous = target.findIndex((m) => m.id === item.id)
+      if (previous >= 0 && target[previous].score >= score) return
+      if (previous >= 0) target.splice(previous, 1)
+      let slot = target.length
       while (slot > 0) {
-        const prior = best[slot - 1]
+        const prior = target[slot - 1]
         if ((rank(prior) - rankScore || prior.score - score || item.id.localeCompare(prior.id)) >= 0) break
         slot--
       }
       if (slot === limit) return
-      best.splice(slot, 0, {
+      target.splice(slot, 0, {
         id: item.id,
         entityId: item.entityId,
         liveRevision: item.liveRevision,
@@ -201,7 +206,7 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
         freshnessPenalty,
         rankScore,
       })
-      if (best.length > limit) best.pop()
+      if (target.length > limit) target.pop()
     }
 
     function recall() {
@@ -210,7 +215,21 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
           const first = chunks.get(id)?.[0]
           if (first) admit(first, 48)
         }
-      } else for (const [first, hit] of semantic.search(raw)) admit(first, Math.round(70 * hit.cosine), hit)
+      } else {
+        const matches = semantic.search(raw)
+        for (const [first, hit] of matches) admit(first, Math.round(70 * hit.cosine), hit)
+        // Keep the candidate list bounded even when one label has many
+        // publications. A discarded neighbour can still block an unsafe guess.
+        if (omitted && matches.size > limit && best.length === limit) {
+          const kept = new Set(best.map((m) => m.entityId))
+          for (const [item, hit] of matches) {
+            if (kept.has(item.entityId) || (item.pauseAt !== undefined && now >= item.pauseAt)) continue
+            // Don't scan extra paragraphs outside the window. Only a single
+            // segment can prove that this answer duplicates the winner.
+            omitted(hit.cosine, chunks.get(item.entityId)!.length === 1 ? item.passage : undefined)
+          }
+        }
+      }
       // The title or keyword selected a document. Resolve its best passage
       // only after ranking, never scanning paused documents or dropped hits.
       let keys: Set<string> | undefined
@@ -236,6 +255,7 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
     const topic = knowledgeTopic(raw)
     const full = normalize(topic)
     const text = exactLabel ? full : terms(topic)
+    const literal = mode === 'lexical' ? terms(topic, true) : undefined
     const keys = words(text)
     const hits: Segment[] = []
     const scan = ++epoch
@@ -259,14 +279,24 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
       if (exactLabel && !item.labels.includes(text)) continue
       let phrase = 0
       for (const k of item.labels)
-        if (k.length >= 2 && k.length > phrase && (full.includes(k) || text.includes(k))) phrase = k.length
+        if (k.length >= 2 && k.length > phrase && (k === literal || full.includes(k) || text.includes(k)))
+          phrase = k.length
       const coverage = overlap / keys.size
-      const subject = item.body.includes(first) || item.labels.some((k) => k.includes(first))
       // A shared suffix such as 保修 in 手机保修 and 耳机保修 is insufficient.
-      if (text.length >= 4 && !subject && phrase < 3 && coverage < 1) continue
-      if (phrase < 3 && text.length > 2 && (overlap < 2 || coverage < 0.42)) continue
+      // A full overlap already proves coverage. Avoid rescanning the body.
+      if (phrase < 3 && text.length > 2) {
+        if (overlap < 2 || coverage < 0.42) continue
+        if (
+          text.length >= 4 &&
+          coverage < 1 &&
+          !item.body.includes(first) &&
+          !item.labels.some((k) => k.includes(first))
+        )
+          continue
+      }
       let title = 0
-      for (const key of keys) if (item.header.includes(key) && ++title === 3) break
+      if (item.header.includes(text)) title = Math.min(keys.size, 3)
+      else for (const key of keys) if (item.header.includes(key) && ++title === 3) break
       if (text.length === 2 && !phrase && !title) continue
       const score = Math.min(
         100,
@@ -274,8 +304,17 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
           (phrase ? 30 : 0) + Math.min(title * 8, 24) + 36 * coverage + (item.body.includes(text) ? 10 : 0),
         ),
       )
-      admit(item, score)
+      // Retain exact labels before trimming the lane. A generic article
+      // repeating the query in its body can otherwise crowd out the policy.
+      if (
+        literal &&
+        (phrase >= literal.length || phrase >= full.length) &&
+        (item.labels.includes(literal) || item.labels.includes(full))
+      )
+        admit(item, score, undefined, (labels ??= []))
+      else admit(item, score)
     }
+    if (labels?.length) return labels.concat(best.slice(0, limit - labels.length))
     if (mode === 'hybrid' && !best.length && check && !('found' in check ? check.found : check.size))
       return recall()
     return best

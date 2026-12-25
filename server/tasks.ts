@@ -82,6 +82,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
   const receipts = new Map<string, Job>()
   const group = new Map<string, Job[]>()
   const intents = new Map<string, Intent>()
+  const externalTurns = new Map<string, Job>()
   const open = new Map<string, Set<Job>>()
   const children = new Map<string, Job[]>()
   const workers = new Map<string, AbortController>()
@@ -160,6 +161,16 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
   }
 
   function syncOpen(job: Job) {
+    // Rebuild the same private lookup on restart without scanning the task
+    // journal for every uncited message in the model's history window.
+    if (
+      job.status === 'completed' &&
+      job.capabilityId === 'knowledge.query' &&
+      (job.result as { external?: unknown })?.external
+    ) {
+      const turnId = intents.get(job.intentId)?.messageId
+      if (turnId) externalTurns.set(turnId, job)
+    }
     if (pending.includes(job.status) || job.status === 'running') {
       const jobs = open.get(job.sessionId) || new Set<Job>()
       jobs.add(job)
@@ -229,7 +240,15 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
   }
 
   function historyText(session: Session, message: Message, prompt: KnowledgePrompt) {
-    return citedHistoryText(session, message, prompt, (intentId) => group.get(intentId)?.at(-1))
+    const external = message.turnId ? externalTurns.get(message.turnId) : undefined
+    return citedHistoryText(
+      session,
+      message,
+      prompt,
+      (intentId) => group.get(intentId)?.at(-1),
+      ctx,
+      external,
+    )
   }
 
   function appendReceipt(session: Session, job: Job) {

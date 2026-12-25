@@ -12,7 +12,7 @@
 | Failed · 编排异常 | 生成、保存、语音通道发生明确故障，或本轮无法使用指定模型 | 竞速中未被采用的候选失败与并行降级单独展示，不能代替最终结果。 |
 | Unknown · 证据不足 | 历史记录未保留足够证据 | 缺少回复本身无法确定是否发生中断或超时。 |
 
-例如客户在回复生成期间附和「嗯嗯」，又提出新问题，原生成轮记录 Interrupt，附和单独记录 None。新问题只有在回复提交后才会显示 Yield。若模型以空文本结束，原轮显示 No response，详情同时标明是否已经提交本地兜底。
+例如客户在回复生成期间附和「嗯嗯」，又提出新问题，原生成轮记录 Interrupt，附和单独记录 None。新问题只有在回复提交后才会显示 Yield。若模型以空文本结束，原轮显示 No response，详情同时标明是否已经提交本地兜底。多模型竞速全部超时或空答时也记为 No response，同时出现这两类原因时优先记录超时。若全部未成功且存在明确的服务故障，记为 Failed。SIM 挂断或重启恢复时，尚未完成的增量回复记为 Interrupt，不覆盖已经提交的答复。
 
 ## 证据和保留范围
 
@@ -28,7 +28,7 @@
 在已安装项目依赖并准备好 Chromium 的环境中运行。
 
 ```sh
-node --import tsx --test --test-concurrency=2 tests/{turn-orchestration,turn-signals,turn-lifecycle,sim-incremental,sim-flow}.test.ts
+node --import tsx --test --test-concurrency=2 tests/{turn-orchestration,turn-signals,turn-lifecycle,model-race,sim-incremental,sim-flow}.test.ts
 npm run build
 PW_CHANNEL=chromium SERVICECAT_DETECT=0 npm run e2e -- tests/turn-orchestration.spec.ts
 ```

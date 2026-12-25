@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { test, type TestContext } from 'node:test'
 import express from 'express'
 import { library } from '../server/knowledge.ts'
+import type { Ontology } from '../ontology.ts'
 import type { FlowNode, Message, State } from '../shared.ts'
 import { credential, environment } from './httpFixture.ts'
 
@@ -136,6 +137,27 @@ test('知识改版与撤回后模型上下文剔除旧引用，保留同轮订�
   const history = data.sessions.find((s) => s.id === id)!.messages
   assert.equal(history.find((m) => m.id === mixed.id)?.text, mixed.text)
   assert.ok(history.some((m) => m.text.includes('PINE-496')))
+})
+
+test('删除唯一的引用边后，未改版的图谱答复也要从后续模型上下文中移除', async (t) => {
+  const { admin, guest } = await environment(t)
+  const { contexts } = await recordPrompts(t, admin)
+  const name = '飞鸟通行卡'
+  const content = '请在服务站出示凭证 BIRD-417。'
+  await admin.call(path, { title: '旧票置换指南', keywords: [], content, publish: true }, 200, 'PUT')
+  const root = '/knowledge/ontology'
+  const graph: Ontology = await admin.call(root + '/nodes', { type: 'concept', name })
+  const from = graph.nodes.find((n) => n.name === name)!.id
+  const to = graph.nodes.find((n) => n.type === 'document')!.id
+  const linked: Ontology = await admin.call(root + '/edges', { type: 'references', from, to })
+  const edge = linked.edges.find((e) => e.from === from && e.to === to)!
+  const { id } = await guest.call('/sessions', {}, 201)
+  assert.equal((await ask(guest, name, id)).text, content)
+  await ask(guest, '帮我推荐一种颜色', id)
+  assert.match(contexts[0], /BIRD-417/)
+  await admin.call(root + '/edges/' + edge.id, { revision: edge.revision }, 200, 'DELETE')
+  await ask(guest, '哪种颜色比较低调', id)
+  assert.doesNotMatch(contexts[1], /BIRD-417/)
 })
 
 test('原先已回答的资料暂停后，未知意图不把同会话旧回答交给模型重复生成，不创建新任务', async (t) => {

@@ -12,6 +12,8 @@ import { pcmWave } from '../server/pcm.ts'
 import { realtimeStream } from '../server/realtimeStream.ts'
 import { createApp } from '../server/app.ts'
 import { mountVoice } from '../server/voice.ts'
+import { buildTurns } from '../turns.ts'
+import { orchestration } from '../turnOrchestration.ts'
 
 async function listen(server: Server) {
   server.listen(0, '127.0.0.1')
@@ -48,6 +50,7 @@ test('媒体队列的高低水位独立于设备确认，取消唤醒等待并�
 for (const scenario of [
   'complete',
   'interrupt',
+  'hangup',
   'failed',
   'parallel',
   'discarded',
@@ -244,6 +247,28 @@ for (const scenario of [
       )
       const ack = (bytes: number) => report('consumed', { clipId: play.clipId, bytes })
       ack(first.length)
+      function hangup() {
+        return new Promise<string[]>((resolve) => {
+          service.store.commitListeners.add((events) => {
+            if (events.some((e) => e.type === 'session.end')) resolve(events.map((e) => e.type))
+          })
+          report('ended')
+        })
+      }
+      if (scenario === 'hangup') {
+        assert.equal(orchestration(buildTurns(state)[0]).kind, 'pending')
+        const committed = await hangup()
+        await cancelled
+        assert.ok(committed.includes('runtime.interrupted'))
+        assert.equal(session.messages.length, 1)
+        assert.equal(session.messages[0].caseInfo?.orchestration?.reason, 'end')
+        assert.equal(orchestration(buildTurns({ ...state, events: [] })[0]).kind, 'interrupt')
+        assert.equal(
+          state.events.filter((e) => e.type === 'runtime.interrupted' && e.data.generation).length,
+          1,
+        )
+        return
+      }
       if (scenario === 'interrupt') {
         report('barge', { clipId: play.clipId, stopMs: 1 })
         assert.equal((await next()).type, 'stop')
@@ -259,6 +284,7 @@ for (const scenario of [
         assert.equal((await next()).type, 'hangup')
         assert.equal(session.messages.length, 1)
         assert.equal(state.events.filter((e) => e.type === 'response.generated').length, 0)
+        assert.equal(orchestration(buildTurns(state)[0]).kind, 'failed')
         return
       }
       delta(Buffer.alloc(2048, 22))
@@ -285,7 +311,8 @@ for (const scenario of [
         1,
       )
       report('played', { clipId: play.clipId })
-      report('ended')
+      await hangup()
+      assert.equal(orchestration(buildTurns(state)[0]).kind, 'yield')
     },
   )
 

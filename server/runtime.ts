@@ -122,6 +122,14 @@ export function createRuntime(
     const matched = turnId
       ? session.intents.filter((i) => i.messageId === turnId && i.status === 'matched')
       : []
+    // A live SIM stream commits its input without a pendingReply. Finalize
+    // it in the end transaction, before the cancelled reader can settle.
+    const liveInputs =
+      session.channel === 'sim' && (reason === 'end' || reason === 'recovered')
+        ? session.messages.filter(
+            (m) => m.role === 'user' && m.caseInfo?.orchestration?.reason === 'realtime_pending',
+          )
+        : []
     const stage = () => {
       if (current && turnId) {
         pendingModels.get(current)?.()
@@ -140,15 +148,21 @@ export function createRuntime(
       if (current) tasks.flushReceipts(session, draft?.text)
       delete session.pendingReply
       stopDraft(session)
-      emit('runtime.interrupted', id, {
-        ...(turnId && { turnId }),
-        generation: !!current,
-        ...(current && turnId && { reason }),
-        backgroundTasks: 'preserved',
-      })
+      if (current || !liveInputs.length)
+        emit('runtime.interrupted', id, {
+          ...(turnId && { turnId }),
+          generation: !!current,
+          ...(current && turnId && { reason }),
+          backgroundTasks: 'preserved',
+        })
+      for (const message of liveInputs) {
+        markInterrupted(message, reason)
+        emit('runtime.interrupted', id, { turnId: message.id, generation: true, incremental: true, reason })
+      }
       transition?.()
     }
     const related: object[] = [...matched]
+    for (const message of liveInputs) related.push(message.caseInfo!)
     if (input) related.push(input)
     if (input?.caseInfo) related.push(input.caseInfo)
     if (draft) related.push(draft)
@@ -912,6 +926,10 @@ export function createRuntime(
     send,
     partial,
     interrupt,
+    historyFilter(session: Session) {
+      const prompt = ctx.promptFilter?.()
+      return (message: Message) => (prompt ? tasks.historyText(session, message, prompt) : message.text)
+    },
     task: tasks.task,
     sessionTasks: tasks.sessionTasks,
     reportReceipt: tasks.reportReceipt,

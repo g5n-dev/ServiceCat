@@ -33,11 +33,15 @@ export function createSim(
   let closed = false
   for (const s of store.state.sessions) {
     if (s.channel !== 'sim' || s.status === 'ended') continue
-    runtime.interrupt(s.id, () => {
-      s.status = 'ended'
-      s.updatedAt = Date.now()
-      store.emit('session.end', s.id, { operator: 'SIM', reason: 'restart' })
-    })
+    runtime.interrupt(
+      s.id,
+      () => {
+        s.status = 'ended'
+        s.updatedAt = Date.now()
+        store.emit('session.end', s.id, { operator: 'SIM', reason: 'restart' })
+      },
+      'recovered',
+    )
   }
   const peers = new Map<string, Peer>()
   const counters = { rxBytes: 0, txBytes: 0, droppedFrames: 0, peakBytes: 0 }
@@ -134,12 +138,16 @@ export function createSim(
       store.save()
       return
     }
-    runtime.interrupt(session.id, () => {
-      session.status = 'ended'
-      session.updatedAt = Date.now()
-      store.emit('sim.ended', session.id, data)
-      store.emit('session.end', session.id, { operator: 'SIM' })
-    })
+    runtime.interrupt(
+      session.id,
+      () => {
+        session.status = 'ended'
+        session.updatedAt = Date.now()
+        store.emit('sim.ended', session.id, data)
+        store.emit('session.end', session.id, { operator: 'SIM' })
+      },
+      reason === 'media' ? 'media' : 'end',
+    )
   }
   function hangup(peer: Peer, reason: string) {
     const d = peer.device

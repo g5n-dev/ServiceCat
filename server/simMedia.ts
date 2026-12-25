@@ -32,7 +32,7 @@ export function simMedia({
 }: Media) {
   const connection = new AbortController()
   const { signal } = connection
-  const openUplink = simUplinks(d, session, signal)
+  const openUplink = simUplinks(d, session, signal, runtime.historyFilter)
   const capture = simCapture(store.state.interruption)
   const endpoints = new Map<string, number>()
   let nextMessage = 0

@@ -49,11 +49,27 @@ export function recallKnowledge(
   const start = explain ? performance.now() : 0
   const topic = knowledgeTopic(text)
   const full = normalize(topic)
-  const subject = terms(topic)
-  const alias = /营业时间|包邮/.test(text) ? knowledgeAlias(terms(topic, true)) : undefined
+  // Product codes can be optional for broad word matching, never for an
+  // exact-label bonus or for deciding between a general and a specific rule.
+  const subject = terms(topic, true)
+  const alias = /营业时间|包邮/.test(text) ? knowledgeAlias(subject) : undefined
   const indexes = [tenant, platform]
+  // Two scores and one reference suffice to test any eventual winner against
+  // the best omitted candidate with different wording, across both libraries.
+  let highest = -1,
+    other = -1,
+    passage: string | undefined
+  function omitted(cosine: number, body?: string) {
+    if (cosine > highest) {
+      if (body !== passage) other = highest
+      highest = cosine
+      passage = body
+    } else if (body !== passage && cosine > other) other = cosine
+  }
   const collect = (q: string, mode: 'lexical' | 'alias' | 'semantic') =>
-    indexes.flatMap((index) => index.search(q, now, paused, mode, 8)).sort(compare)
+    indexes
+      .flatMap((index) => index.search(q, now, paused, mode, 8, mode === 'semantic' ? omitted : undefined))
+      .sort(compare)
   let lexical = collect(text, 'lexical')
   let matchedAlias: string | undefined
   if (alias && !lexical.length && !blocked(paused)) {
@@ -125,12 +141,13 @@ export function recallKnowledge(
   const cosine = first?.match.semantic?.cosine
   if (
     cosine !== undefined &&
-    rows.some(
-      (r) =>
-        r.match.passage !== first.match.passage &&
-        r.info.cosine !== undefined &&
-        cosine - r.info.cosine < 0.03,
-    )
+    (cosine - (passage === first.match.passage ? other : highest) < 0.03 ||
+      rows.some(
+        (r) =>
+          r.match.passage !== first.match.passage &&
+          r.info.cosine !== undefined &&
+          cosine - r.info.cosine < 0.03,
+      ))
   )
     first.info.vectorConflict = true
   if (

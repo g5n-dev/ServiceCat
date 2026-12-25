@@ -86,6 +86,14 @@ export function externalKnowledge(dir: string) {
   const live = settings?.live
   const valid = !live || live.sources.every((name) => providers.liveNames.includes(name))
   const enabled = providers.available && settings !== null && valid
+  // A restarted workspace may have different sources, endpoints or thresholds.
+  // An audit record alone cannot authorize a new delivery under that policy.
+  const issued = new WeakSet<object>()
+  function isCurrent(evidence: { at?: number }) {
+    if (!issued.has(evidence) || !evidence.at) return false
+    const age = Date.now() - evidence.at
+    return age >= 0 && age <= 30000
+  }
   let inFlight = 0
   async function search(
     text: string,
@@ -159,16 +167,20 @@ export function externalKnowledge(dir: string) {
     ) {
       return { message: unconfirmedAnswer, knowledgeNeedsReview: true, external: audit }
     }
-    return {
-      message: first.passage,
-      external: {
-        ...audit,
-        provider: first.provider,
-        title: first.title,
-        relevance: first.relevance,
-        at: Date.now(),
-      },
+    const external = {
+      ...audit,
+      provider: first.provider,
+      title: first.title,
+      relevance: first.relevance,
+      at: Date.now(),
     }
+    issued.add(external)
+    return { message: first.passage, external }
   }
-  return { names: providers.names, available: enabled, search, answer: enabled && live ? answer : undefined }
+  return {
+    names: providers.names,
+    available: enabled,
+    search,
+    answer: enabled && live ? Object.assign(answer, { isCurrent }) : undefined,
+  }
 }

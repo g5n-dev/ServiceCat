@@ -6,9 +6,9 @@ import type { Session } from '../conversation.ts'
 import type { SimDevice } from '../sim.ts'
 import { simResponse } from '../server/simResponse.ts'
 import { simUplinks } from '../server/simUplink.ts'
-import { voiceHistory } from '../server/voiceRouting.ts'
+import { voiceHistory, type HistoryFilter } from '../server/voiceRouting.ts'
 
-async function fixture(t: TestContext) {
+async function fixture(t: TestContext, historyFilter?: HistoryFilter) {
   const server = new WebSocketServer({ host: '127.0.0.1', port: 0 })
   await once(server, 'listening')
   const address = server.address()
@@ -53,7 +53,7 @@ async function fixture(t: TestContext) {
     rxBytes: 0,
     txBytes: 0,
   }
-  const open = simUplinks(device, session, call.signal)
+  const open = simUplinks(device, session, call.signal, historyFilter)
   const events: string[] = []
   const accept = simResponse({
     session,
@@ -124,6 +124,23 @@ async function fixture(t: TestContext) {
   }
   return { answer, session, device, events, call }
 }
+
+test('实时语音 · 流式上行每个历史窗口只复核一次，失效答复不进入模型连接', async (t) => {
+  let snapshots = 0
+  const { answer, session } = await fixture(t, () => {
+    snapshots++
+    return (m) => (m.text === '失效答复' ? '' : m.text)
+  })
+  session.messages.push(
+    { id: 'u1', role: 'user', text: '问题一', createdAt: 1 },
+    { id: 'a1', turnId: 'u1', role: 'assistant', text: '失效答复', createdAt: 2 },
+    { id: 'u2', role: 'user', text: '问题二', createdAt: 3 },
+    { id: 'a2', turnId: 'u2', role: 'assistant', text: '有效答复', createdAt: 4 },
+  )
+  const result = await answer('C', true)
+  assert.deepEqual(result.history, ['问题一', '问题二', '有效答复'])
+  assert.equal(snapshots, 1)
+})
 
 test(
   '实时语音 · 后一轮先完成转写时，历史无孤立回复，迟到原文只回填原轮一次',

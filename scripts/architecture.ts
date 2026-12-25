@@ -188,7 +188,7 @@ const runtimeImports = new Map([
   ['server/turnContext.ts', ['server/intentOrder.ts']],
   ['server/turnVoice.ts', ['server/voiceWindow.ts']],
   ['server/voiceWindow.ts', []],
-  ['server/modelRace.ts', ['server/voiceWindow.ts', 'modelRouteRules.ts']],
+  ['server/modelRace.ts', ['server/voiceWindow.ts', 'modelRouteRules.ts', 'server/modelError.ts']],
   ['server/realtimeStream.ts', []],
   ['server/realtimeInput.ts', []],
   ['server/simResponse.ts', ['node:crypto']],

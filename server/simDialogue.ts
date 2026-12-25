@@ -62,6 +62,8 @@ export function simDialogue({
       state: store.state,
       session,
       signal,
+      // An incremental uplink has already submitted its filtered history.
+      historyFilter: Buffer.isBuffer(wav) ? runtime.historyFilter : false,
       realtime: (requestSignal, context, submitted) =>
         !Buffer.isBuffer(wav)
           ? wav.reply(submitted)
