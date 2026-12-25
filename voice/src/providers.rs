@@ -237,6 +237,15 @@ async fn pipe(
     max_seconds: u64,
     limit: usize,
 ) -> io::Result<Vec<u8>> {
+    pipe_output(command.stderr(Stdio::null()), input, max_seconds, limit).await
+}
+
+async fn pipe_output(
+    command: &mut Command,
+    input: Source<'_>,
+    max_seconds: u64,
+    limit: usize,
+) -> io::Result<Vec<u8>> {
     timeout(Duration::from_secs(max_seconds), async {
         let (stdin, bytes) = match input {
             Source::Buffer(data) => (Stdio::piped(), Some(data)),
@@ -246,14 +255,14 @@ async fn pipe(
             .kill_on_drop(true)
             .stdin(stdin)
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
             .spawn()?;
         let stdin = child.stdin.take();
         let stdout = child
             .stdout
             .take()
             .ok_or_else(|| io::Error::other("missing stdout"))?;
-        let (_, data, status) = tokio::try_join!(
+        let errors = child.stderr.take();
+        let (_, data, _, status) = tokio::try_join!(
             async move {
                 if let Some(input) = bytes {
                     let mut writer = stdin.ok_or_else(|| io::Error::other("missing stdin"))?;
@@ -271,6 +280,12 @@ async fn pipe(
                     ));
                 }
                 Ok(data)
+            },
+            async move {
+                if let Some(errors) = errors {
+                    crate::ffmpeg::check_decode(errors).await?;
+                }
+                Ok(())
             },
             child.wait()
         )?;
@@ -320,42 +335,45 @@ async fn convert_recording(bytes: Bytes, converter: &mut Command) -> Result<Vec<
         Some(file) => (Source::Seekable(file), "fd", "fd:"),
         None => (Source::Buffer(&bytes), "pipe", "pipe:0"),
     };
-    let data = pipe(
-        converter.env_remove("FFREPORT").args([
-            "-nostdin",
-            "-v",
-            "error",
-            // A truncated WAV can otherwise fall through the native reader
-            // and be transcribed as a shorter, apparently valid utterance.
-            "-xerror",
-            // Some demuxers deliver all preceding frames even when the
-            // final frame has a bad checksum. Treat that as decode failure.
-            "-err_detect",
-            "crccheck+explode",
-            "-threads",
-            "1",
-            "-filter_threads",
-            "1",
-            "-max_alloc",
-            "33554432",
-            "-protocol_whitelist",
-            protocol,
-            "-format_whitelist",
-            "wav,aac,mp3,ogg,flac,mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,aiff,amr,caf,asf",
-            "-i",
-            url,
-            "-map",
-            "0:a:0",
-            "-t",
-            "60.01",
-            "-ac",
-            "1",
-            "-ar",
-            "16000",
-            "-f",
-            "f32le",
-            "pipe:1",
-        ]),
+    let data = pipe_output(
+        converter
+            .stderr(Stdio::piped())
+            .env_remove("FFREPORT")
+            .args([
+                "-nostdin",
+                "-v",
+                "error",
+                // A truncated WAV can otherwise fall through the native reader
+                // and be transcribed as a shorter, apparently valid utterance.
+                "-xerror",
+                // Some demuxers deliver all preceding frames even when the
+                // final frame has a bad checksum. Treat that as decode failure.
+                "-err_detect",
+                "crccheck+explode",
+                "-threads",
+                "1",
+                "-filter_threads",
+                "1",
+                "-max_alloc",
+                "33554432",
+                "-protocol_whitelist",
+                protocol,
+                "-format_whitelist",
+                "wav,aac,mp3,ogg,flac,mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,aiff,amr,caf,asf",
+                "-i",
+                url,
+                "-map",
+                "0:a:0",
+                "-t",
+                "60.01",
+                "-ac",
+                "1",
+                "-ar",
+                "16000",
+                "-f",
+                "f32le",
+                "pipe:1",
+            ]),
         source,
         12,
         MAX_SAMPLES * 4,

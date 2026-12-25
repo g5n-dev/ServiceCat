@@ -1,5 +1,6 @@
 mod analyze;
 mod audio;
+mod ffmpeg;
 mod providers;
 #[cfg(test)]
 mod socket_tests;

@@ -961,6 +961,28 @@ async fn unavailable_converter_is_a_retryable_service_error_not_a_corrupt_record
 
 #[cfg(unix)]
 #[tokio::test]
+async fn decoder_error_log_rejects_a_complete_prefix_even_on_successful_exit() {
+    let input = Bytes::from(recording(24_000, 1, [500; 240]));
+    for script in [
+        "cat >/dev/null; printf abcd; printf 'CRC failure' >&2; exit 0",
+        "cat >/dev/null; printf abcd; while :; do printf 'failure' >&2; done",
+    ] {
+        let mut converter = Command::new("sh");
+        converter.args(["-c", script]);
+        let (status, Json(body)) = timeout(
+            Duration::from_secs(3),
+            convert_recording(input.clone(), &mut converter),
+        )
+        .await
+        .expect("a full stderr pipe must not block cancellation")
+        .unwrap_err();
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body, json!({"error":{"message":"音频或请求参数无效"}}));
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
 async fn successful_converter_must_supply_complete_little_endian_samples() {
     // A subprocess may exit successfully after writing only a prefix. Exercise
     // the real process, pipe and result validation with deterministic output.
