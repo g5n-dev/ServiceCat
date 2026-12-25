@@ -8,6 +8,8 @@ export type SimDevice = {
   // Set by the server binding, never by an in-call device message.
   realtimeRouting?: 'direct' | 'intent' | 'guided'
   provider: 'openai' | 'dashscope'
+  // Deployment-only second transcription. Never grants reply rights.
+  observerProvider?: 'openai' | 'dashscope'
   ready: boolean
   autoAnswer?: boolean
   allowedEngines?: SimDevice['engine'][]
@@ -39,6 +41,16 @@ export type SimDevice = {
   }
   rxBytes: number
   txBytes: number
+}
+
+// "parallel" is a legacy wire preset. There are only two primary
+// architectures. Neither the observer nor a detector is a third engine.
+export function voicePlan(device: SimDevice) {
+  return {
+    primary: device.engine === 'realtime' ? 'realtime' : 'cascade',
+    greetingCandidate: device.engine === 'parallel',
+    observer: device.observerProvider,
+  } as const
 }
 
 export function voiceHistoryLimit(device: SimDevice, engine = device.engine) {

@@ -7,6 +7,7 @@ export function simCapture(config: Interruption) {
   let frames: Buffer[] = []
   let started = false
   let writer: ((frame: Buffer) => void) | undefined
+  let tap: typeof writer
   let forwarded = 0
   let received = 0
   let lastFrame = performance.now(),
@@ -21,10 +22,16 @@ export function simCapture(config: Interruption) {
     started = false
     frames = []
     writer = undefined
+    tap = undefined
     forwarded = 0
   }
   // Switch one live segment from buffered WAV collection to a single
   // ordered writer, including the quiet prefix and the onset frames.
+  function observe(write: (frame: Buffer) => void) {
+    if (!started || tap || writer) throw Error('No unclaimed capture')
+    tap = write
+    for (const frame of frames) write(frame)
+  }
   function forward(write: (frame: Buffer) => void) {
     if (!started || writer) throw Error('No unclaimed capture')
     writer = write
@@ -59,6 +66,8 @@ export function simCapture(config: Interruption) {
       return
     }
     const step = gate.sample(rms, received * 20)
+    tap?.(data)
+    if (step === 'submit') tap = undefined
     if (writer) {
       forwarded++
       writer(data)
@@ -84,6 +93,7 @@ export function simCapture(config: Interruption) {
     accept,
     reset,
     forward,
+    observe,
     snapshot,
     live: () => performance.now() - lastFrame < 10000,
     count: () => received,

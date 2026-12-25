@@ -266,6 +266,93 @@ function VoiceTrigger({ routing }: { routing: VoiceRouting }) {
   )
 }
 
+const signalActions = { hold: '暂缓播放', interrupt: '打断', continue: '继续播放', resume: '恢复播放' }
+const signalKinds = {
+  onset: '语音起点',
+  empty: '未识别到语音',
+  pending: '等待语义确认',
+  stop: '停止请求',
+  correct: '用户纠正',
+  backchannel: '短暂附和',
+  normal: '正常语句',
+}
+const signalSources = { asr: 'ASR', realtime: '实时模型转写', vad: 'VAD' }
+const observed = {
+  agreed: '转写一致',
+  disagreed: '识别不一致',
+  timeout: '复核超时',
+  unavailable: '复核不可用',
+  cancelled: '已取消',
+}
+
+function label(labels: Record<string, string>, key: unknown) {
+  return typeof key === 'string' && Object.hasOwn(labels, key) ? labels[key] : undefined
+}
+
+// An observer never competes for playback. A transport receipt is independent
+// from both the model's draft and the voice policy decision.
+function VoiceEvidence({ turn }: { turn: Turn }) {
+  const tr = useT()
+  const rows = []
+  for (const { id, type, data } of turn.events) {
+    if (type === 'audio.speech.started' || type === 'voice.signal') {
+      const source = label(signalSources, data.source)
+      const action = label(signalActions, data.action)
+      const kind = label(signalKinds, data.kind)
+      if (!source || !action) continue
+      rows.push(
+        <li key={id}>
+          <div>
+            <b>{tr(source)}</b>
+            {kind && <> · {tr(kind)}</>}
+          </div>
+          <span>{tr(action)}</span>
+        </li>,
+      )
+    } else if (type === 'voice.observed') {
+      const status = label(observed, data.status)
+      const { provider, durationMs } = data
+      if (!status || (provider !== 'openai' && provider !== 'dashscope')) continue
+      rows.push(
+        <li key={id}>
+          <div>
+            <b>{tr('转写复核')}</b> · {provider === 'openai' ? 'OpenAI' : 'DashScope'}
+          </div>
+          <span>{tr(status)}</span>
+          <small>
+            {typeof durationMs === 'number' && Number.isFinite(durationMs) && durationMs >= 0
+              ? durationMs + ' ms'
+              : '—'}
+          </small>
+        </li>,
+      )
+    } else if (type === 'sim.interrupted') {
+      const { consumedBytes } = data
+      if (typeof consumedBytes !== 'number' || !Number.isSafeInteger(consumedBytes) || consumedBytes < 0)
+        continue
+      rows.push(
+        <li key={id}>
+          <div>{tr('打断时终端确认消耗')}</div>
+          <span>{consumedBytes} B</span>
+        </li>,
+      )
+    }
+  }
+  const draft = turn.input.caseInfo?.interruptedSpeech
+  if (!rows.length && !draft) return null
+  return (
+    <section className="tt-route" aria-label={tr('语音控制记录')}>
+      {!!rows.length && <ul>{rows}</ul>}
+      {draft && (
+        <details>
+          <summary>{tr('打断时的生成片段（实际播出内容未知）')}</summary>
+          <p>{draft}</p>
+        </details>
+      )}
+    </section>
+  )
+}
+
 export function VoicePath({ turn }: { turn: Turn }) {
   const tr = useT()
   // The compact decision survives event rotation. Older traces may only
@@ -277,6 +364,7 @@ export function VoicePath({ turn }: { turn: Turn }) {
   const delivery = (
     <>
       <VoiceDelivery turn={turn} />
+      <VoiceEvidence turn={turn} />
       {!!windows?.length && <SpeechWindows windows={windows} />}
     </>
   )
@@ -297,7 +385,6 @@ export function VoicePath({ turn }: { turn: Turn }) {
         <h3>
           <AudioLines size={16} />
           {tr('语音仲裁')}
-          {decision.mode === 'parallel' && <span>{tr('双路并行')}</span>}
         </h3>
         {routing && (
           <small>
@@ -310,6 +397,7 @@ export function VoicePath({ turn }: { turn: Turn }) {
           {engine(decision.engine)}
           {typeof decision.provider === 'string' && ' · ' + decision.provider}
         </strong>
+        {decision.mode === 'parallel' && <> · {tr('级联 + 问候候选仲裁')}</>}
         {reasonLabel && <> · {reasonLabel}</>}
       </p>
       {routing && <VoiceTrigger routing={routing} />}

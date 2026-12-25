@@ -1,6 +1,8 @@
-#[cfg(target_os = "macos")]
 #[path = "../../tests/support/mod.rs"]
 mod support;
+
+#[path = "cancellation_tests.rs"]
+mod cancellation_tests;
 
 use super::*;
 use axum::{
@@ -570,7 +572,7 @@ async fn quiet_or_short_recordings_bypass_busy_decoder_and_cancelled_waiters_nev
             decoders.clone(),
             slots.clone().try_acquire_owned().unwrap(),
             audio,
-            |counter, _| {
+            |counter, _, _| {
                 *counter += 1;
                 if *counter == 1 {
                     Err(unavailable())
@@ -636,7 +638,7 @@ async fn pooled_decoders_execute_concurrent_inferences_in_parallel() {
             decoders.clone(),
             slots.clone().try_acquire_owned().unwrap(),
             vec![0.25; 3200],
-            |(id, started, gate), _| {
+            |(id, started, gate), _, _| {
                 if let Some(wait) = gate.take() {
                     started.send(*id).unwrap();
                     // A blocking barrier here would hang runtime shutdown on a regression.
@@ -689,7 +691,7 @@ async fn disconnect_after_dispatch_keeps_capacity_reserved_until_native_work_exi
             decoders.clone(),
             slots.clone().try_acquire_owned().unwrap(),
             vec![0.2; 3200],
-            |state, _| {
+            |state, _, _| {
                 if let Some(tx) = state.0.take() {
                     tx.send(()).unwrap();
                     state.1.recv_timeout(Duration::from_secs(5)).unwrap();
@@ -1020,7 +1022,7 @@ async fn neither_empty_nor_overlong_samples_can_bypass_the_inference_boundary_as
             calls.clone(),
             slots.clone().try_acquire_owned().unwrap(),
             samples,
-            |calls, buffer| {
+            |calls, buffer, _| {
                 calls.push(buffer.len());
                 Ok("accepted".into())
             },

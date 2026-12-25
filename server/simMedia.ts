@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto'
-import { simCapture } from './simCapture.ts'
+import { simInput } from './simInput.ts'
 import { simPlayback } from './simPlayback.ts'
 import type { Changes, Observation } from './store.ts'
 import { speechDecision } from './speechDecision.ts'
@@ -31,26 +30,11 @@ export function simMedia({
 }: Media) {
   const connection = new AbortController()
   const { signal } = connection
-  const capture = simCapture(store.state.interruption)
   const endpoints = new Map<string, number>()
   let nextMessage = 0
   // The cursor stops at the first streaming draft. Only that draft may
   // enqueue a prefix, and only its exact suffix may follow at commit.
   let spoken: { id: string; prefix: string } | undefined
-  let recognition = new AbortController()
-  let started: string | undefined
-  let uplink: ReturnType<typeof recognize.open>
-  let preview: ReturnType<typeof recognize.preview>
-  let operator: ReturnType<typeof recognize.operator>
-  let previewAt = 0
-  function resetUplink() {
-    previewAt = 0
-    operator = undefined
-    preview?.close()
-    preview = undefined
-    uplink?.cancel()
-    uplink = undefined
-  }
   const mode = () => speechDecision(store.state, session.agentId, '', true).mode
   if (flow)
     d.flow = {
@@ -83,10 +67,7 @@ export function simMedia({
     const next = settings()
     if (JSON.stringify(next) === JSON.stringify(config)) return
     config = next
-    if (started) playback.resume(started)
-    started = undefined
-    resetUplink()
-    capture.reset(store.state.interruption)
+    input.reset()
     if (flow) send({ type: 'flow', flow: config })
   }
   function event(name: string, data: Record<string, unknown>) {
@@ -147,18 +128,9 @@ export function simMedia({
   function interrupt(stopMs?: number, onset?: Observation) {
     const observations = onset && [onset]
     playback.interrupt(stopMs, observations && ((type, data) => observations.push({ type, data })))
-    if (uplink || preview) {
-      resetUplink()
-      capture.reset(store.state.interruption, true)
-      started = undefined
-    }
-    recognition.abort()
-    recognition = new AbortController()
-    if (started && !onset) operator = recognize.operator(recognition.signal)
+    input.preempt(!!onset)
     skipCommitted()
     if (observations) store.appendEvents(session.id, observations)
-    // A handoff can happen mid-sentence. Keep listening and respect this live onset.
-    if (started && canPause && mode() === 'semantic') playback.hold(started)
     if (session.pendingReply) runtime.interrupt(session.id, undefined, 'media')
   }
   // Subscribe to committed messages, including seat replies after a human takeover.
@@ -268,70 +240,26 @@ export function simMedia({
       if (endpoints.size > 8) endpoints.delete(endpoints.keys().next().value!)
     },
   })
-  let chain = Promise.resolve()
-  let pending = 0
-  function frame(data: Buffer) {
-    const now = performance.now()
-    let step: ReturnType<typeof capture.accept>
-    try {
-      step = capture.accept(data, now)
-    } catch {
-      return failure('capture', started)
-    }
-    d.rxBytes += 640
-    counters.rxBytes += 640
-    if (flow && capture.count() % 4 === 0) send({ type: 'captured', frames: capture.count() })
-    if (!step) {
-      if (previewAt && capture.count() === previewAt && started)
-        preview = recognize.preview(capture.snapshot, started, recognition.signal)
-      return
-    }
-    if (step === 'start') {
-      started = randomUUID()
-      const onset = { type: 'audio.speech.started', data: { speechId: started, engine: 'sim' } }
-      const policy = mode()
-      if (policy === 'immediate') interrupt(undefined, onset)
-      else {
-        if (policy === 'semantic' && canPause) playback.hold(started)
-        event(onset.type, onset.data)
-      }
-      operator = recognize.operator(recognition.signal)
-      if (!pending && !operator) {
-        uplink = recognize.open(recognition.signal, policy !== 'semantic' || !playback.busy())
-        if (uplink) capture.forward(uplink.push)
-        else if (recognize.previewFrames) previewAt = capture.count() + recognize.previewFrames
-      }
-      return
-    }
-    if (!started) return
-    if (pending >= 3) return failure('asr', started)
-    const candidate = preview
-    const pipeline = operator ?? candidate?.pipeline
-    operator = undefined
-    candidate?.finish()
-    preview = undefined
-    previewAt = 0
-    const id = started
-    const input = step === 'streamed' ? uplink : step
-    uplink = undefined
-    if (!input) return failure('capture', id)
-    if (!Buffer.isBuffer(input)) input.finish()
-    started = undefined
-    const current = AbortSignal.any([signal, recognition.signal])
-    pending++
-    chain = chain
-      .then(() => recognize(input, id, now, current, pipeline))
-      .catch(() => {
-        if (!current.aborted)
-          failure(d.engine === 'realtime' && session.status !== 'human' ? 'realtime' : 'asr', id)
-      })
-      .finally(() => {
-        pending--
-        candidate?.close()
-      })
-  }
+  const input = simInput({
+    d,
+    session,
+    signal,
+    settings: () => store.state.interruption,
+    mode,
+    recognize,
+    playback,
+    canPause,
+    interrupt,
+    failure,
+    event,
+    captured(count) {
+      d.rxBytes += 640
+      counters.rxBytes += 640
+      if (flow && count % 4 === 0) send({ type: 'captured', frames: count })
+    },
+  })
   return {
-    frame,
+    frame: input.frame,
     interrupt,
     begin() {
       send({ type: 'stream', ...(flow && { flow: config }) })
@@ -349,22 +277,19 @@ export function simMedia({
       if (!d.flow) return
       d.flow.droppedFrames += dropped
       counters.droppedFrames += dropped
-      if (started) playback.resume(started)
-      started = undefined
-      resetUplink()
-      capture.reset(store.state.interruption, true)
+      input.reset(true)
     },
     barge(id: string, stopMs?: number) {
       if (!playback.current(id)) return playback.lateStop(id, stopMs)
       if (mode() === 'immediate') interrupt(stopMs)
       else playback.stopCurrent(stopMs)
     },
-    live: () => capture.live() && playback.live() && ['active', 'human'].includes(session.status),
+    live: () => input.live() && playback.live() && ['active', 'human'].includes(session.status),
     close() {
       store.listeners.delete(watch)
       store.speechListeners.delete(refresh)
-      resetUplink()
       connection.abort()
+      input.close()
       playback.close()
     },
   }

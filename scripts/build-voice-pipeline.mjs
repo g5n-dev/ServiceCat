@@ -60,6 +60,12 @@ try {
     for (let s = 0; s < 256; s++)
       for (let f = 0; f < 256; f++)
         assert.equal(checked.step(s, f), rebuilt.step(s, f), 'frame mismatch ' + s + '/' + f)
+    for (let mode = 0; mode <= 4; mode++)
+      for (let evidence = 0; evidence < 256; evidence++)
+        assert.equal(checked.resolve_speech(mode, evidence), rebuilt.resolve_speech(mode, evidence))
+    for (const current of [0, 1, 2, 3, 4, 0xffffffff])
+      for (const retiring of [0, 1, 2, 3, 4, 0xffffffff])
+        assert.equal(checked.admit(current, retiring), rebuilt.admit(current, retiring))
     console.log('Rust frame transitions and checked-in module agree')
   } else {
     writeFileSync(output, bytes)

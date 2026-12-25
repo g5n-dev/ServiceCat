@@ -83,6 +83,8 @@ export type TurnCaseInfo = {
   // Cumulative SIM queue handoff, before playback ACKs. durationMs measures the first phrase.
   voicePhrase?: { characters: number; count: number; durationMs: number; windows?: VoiceWindow[] }
   firstToken?: number
+  // Staff-only output fragment. Never project as an answer or imply playback.
+  interruptedSpeech?: string
   interrupted?: true
   backchannel?: true
 }

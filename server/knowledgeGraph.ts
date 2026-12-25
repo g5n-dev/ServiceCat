@@ -3,6 +3,9 @@ import type { GraphCandidate } from '../knowledge.ts'
 import type { manualEdgeTypes } from '../ontology.ts'
 import { knowledgeTopic } from './knowledgeQuery.ts'
 
+const seedLimit = 8
+const edgeBudget = 128
+
 type Relation = (typeof manualEdgeTypes)[number]
 type Arc = { to: string; type: Relation }
 const priority: Record<Relation, number> = {
@@ -56,8 +59,12 @@ function build(
     )
       link(target, origin, type)
   }
-  for (const list of links.values())
+  for (const list of links.values()) {
     list.sort((a, b) => priority[a.type] - priority[b.type] || a.to.localeCompare(b.to))
+    // Keep one extra edge as proof of truncation. No lookup can ever
+    // traverse the remaining tail, even if it starts at this vertex.
+    if (list.length > edgeBudget + 1) list.length = edgeBudget + 1
+  }
   return { names, manual, links }
 }
 
@@ -102,13 +109,13 @@ export function knowledgeGraph(db: DatabaseSync) {
     const { names, manual, links } = current()
     if (!links.size) return []
     const found = new Map<string, GraphCandidate>()
-    let remaining = 128
+    let remaining = edgeBudget
     let truncated = false
     // Only a known manual entity can bridge two edges. A document (even a
     // published one), auto-keyword, tag, or rule cannot contribute a third hop.
     function expand(start: string, via: string, first?: Relation) {
       const anchor = manual.get(start)
-      const bridges = new Map<string, Relation>()
+      let bridges: Map<string, Relation> | undefined
       for (const { to, type } of links.get(via) ?? []) {
         if (!remaining) {
           truncated = true
@@ -117,7 +124,10 @@ export function knowledgeGraph(db: DatabaseSync) {
         remaining--
         if (to === start || found.has(to) || (first === 'synonym' && type === 'synonym')) continue
         if (manual.has(to)) {
-          if (!first && (!anchor || type === 'synonym') && !bridges.has(to)) bridges.set(to, type)
+          if (!first && (!anchor || type === 'synonym')) {
+            bridges ??= new Map()
+            if (!bridges.has(to)) bridges.set(to, type)
+          }
           continue
         }
         if (!isDocument(to)) continue
@@ -131,6 +141,7 @@ export function knowledgeGraph(db: DatabaseSync) {
           relations: first ? [first, type] : [type],
         })
       }
+      if (!bridges) return
       for (const [id, type] of bridges) {
         if (truncated) return
         expand(start, id, type)
@@ -139,12 +150,12 @@ export function knowledgeGraph(db: DatabaseSync) {
     const anchor = anchorId(names, query)
     if (anchor) expand(anchor, anchor)
     // Seeds come exclusively from the caller's authorized, ranked results.
-    for (const id of new Set(seeds.slice(0, 8))) {
+    for (const id of new Set(seeds.slice(0, seedLimit))) {
       if (truncated) break
       if (!manual.has(id) && links.has(id) && isDocument(id)) expand(id, id)
     }
     // A bounded list is useful for inspection but cannot establish uniqueness.
-    if (truncated || seeds.length > 8) for (const item of found.values()) item.truncated = true
+    if (truncated || seeds.length > seedLimit) for (const item of found.values()) item.truncated = true
     return [...found.values()]
   }
   return { version, search }

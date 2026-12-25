@@ -1,7 +1,8 @@
+import { voiceJournal } from './voiceJournal.ts'
 import type { VoicePhrase } from './turnVoice.ts'
 import { voiceEngines } from './voiceEngines.ts'
 import type { CallContext, VoiceEvent } from './voiceContext.ts'
-import { interruptionAction } from '../speech.ts'
+import { speechVerdict } from './voiceSignals.ts'
 export type { CallContext } from './voiceContext.ts'
 import { simResponse, type Delivery } from './simResponse.ts'
 import { speechDecision } from './speechDecision.ts'
@@ -33,20 +34,31 @@ export function simDialogue(options: Dialogue) {
     playLive,
     flush,
   } = options
-  const engines = voiceEngines(options, options.connection, (text) => {
-    const decision = speechDecision(store.state, session.agentId, text, false)
-    // A semantic hold can stop as soon as the provider resolves the input,
-    // without waiting for a model to emit the first byte of its answer.
-    if (
-      decision.mode === 'semantic' &&
-      interruptionAction(decision.mode, decision.kind, true) === 'interrupt'
-    )
-      discardReplies()
-  })
-  const accept = simResponse({ session, store, failure, playLive, flush })
+  const engines = voiceEngines(options, options.connection)
+  const accept = simResponse({ connection: options.connection, session, store, failure, playLive, flush })
   async function recognize(...args: Parameters<typeof engines.run>) {
-    const [, speechId, endpoint, signal] = args
-    const choice = await engines.run(...args)
+    const [, speechId, endpoint, signal, , record] = args
+    const decide = speechVerdict(
+      signal,
+      (text) => speechDecision(store.state, session.agentId, text, false),
+      discardReplies,
+      () => resume(speechId),
+    )
+    let listening = true
+    if (record)
+      void record.result
+        .then((text) => {
+          if (listening && text && session.status === 'active') decide(text)
+        })
+        .catch(() => {
+          if (!signal.aborted) failure('dispatch', speechId)
+        })
+    let choice: Awaited<ReturnType<typeof engines.run>>
+    try {
+      choice = await engines.run(...args)
+    } finally {
+      listening = false
+    }
     const live = choice.engine === 'realtime' && 'stream' in choice.reply ? choice.reply.stream : undefined
     let handedOff = false
     try {
@@ -55,7 +67,8 @@ export function simDialogue(options: Dialogue) {
       // A provider can finish in the same tick as a takeover. Never relabel
       // an unplayed realtime reply as a successful workspace recognition.
       if (session.status === 'human' && choice.engine === 'realtime') return resume(speechId)
-      if (!text && !live) return resume(speechId)
+      const verdict = decide(text)
+      if (!text && !live) return
       const human = session.status === 'human' || choice.reason === 'human'
       const engine = human ? 'cascade' : choice.engine
       const route = {
@@ -69,7 +82,21 @@ export function simDialogue(options: Dialogue) {
         choice.routing.playback = 'operator'
       }
       const voiceRouting = { ...route, ...choice.routing }
-      event('voice.arbitrated', { turnId: speechId, speechId, ...route, routing: choice.routing })
+      const data = { turnId: speechId, speechId, ...route, routing: choice.routing }
+      if (verdict && record) {
+        store.appendEvents(session.id, [
+          {
+            type: 'voice.signal',
+            data: {
+              turnId: speechId,
+              speechId,
+              source: d.engine === 'parallel' ? 'asr' : choice.routing.input,
+              ...verdict,
+            },
+          },
+          { type: 'voice.arbitrated', data },
+        ])
+      } else event('voice.arbitrated', data)
       if (choice.reason === 'timeout' || choice.reason === 'unavailable') {
         event('voice.failed', {
           turnId: speechId,
@@ -80,9 +107,7 @@ export function simDialogue(options: Dialogue) {
           reason: choice.reason,
         })
       }
-      const decision = speechDecision(store.state, session.agentId, text, false)
-      if (interruptionAction(decision.mode, decision.kind, true) === 'interrupt') discardReplies()
-      resume(speechId)
+      const decision = speechDecision(store.state, session.agentId, '', false)
       remember(speechId, endpoint)
       if (human || choice.engine === 'realtime') {
         const reply = !human && choice.engine === 'realtime' ? choice.reply : undefined
@@ -94,6 +119,7 @@ export function simDialogue(options: Dialogue) {
           signal,
           reply,
           human ? undefined : choice.dispatch,
+          record?.call,
         )
         handedOff = true
         if (decision.mode === 'off' && completion) await completion
@@ -119,6 +145,8 @@ export function simDialogue(options: Dialogue) {
     }
   }
   return Object.assign(recognize, {
+    receipt: engines.receipt,
+    interrupted: voiceJournal(session, store, failure).interrupted,
     open: engines.open,
     operator: engines.operator,
     preview: engines.preview,

@@ -36,3 +36,26 @@ export enum Stage {
   Prepare = 15,
   Speculate = 16,
 }
+export enum Admission {
+  Start = 1,
+  Queue = 2,
+  Full = 3,
+}
+export enum InterruptMode {
+  Off = 0,
+  Immediate = 1,
+  Semantic = 2,
+}
+export enum Evidence {
+  Onset = 1,
+  Backchannel = 2,
+  Speech = 3,
+  Empty = 4,
+  Pending = 5,
+}
+export enum Action {
+  Continue = 0,
+  Hold = 1,
+  Interrupt = 2,
+  Resume = 3,
+}

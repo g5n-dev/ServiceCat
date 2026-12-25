@@ -1,5 +1,5 @@
-// Frames can arrive before session.updated. Keep raw views only for this
-// handshake window. On a ready socket every new frame is submitted directly.
+// Frames can arrive before session.updated. On a ready socket every
+// frame passes directly to the encoder, without a copy or handshake queue.
 type Sink = { push: (frame: Buffer) => void; finish: () => void }
 export function realtimeInput() {
   const queued: Buffer[] = []
@@ -12,13 +12,20 @@ export function realtimeInput() {
       sink = target
       for (const frame of queued) target.push(frame)
       queued.length = 0
-      if (ended) target.finish()
+      if (ended && !closed) target.finish()
     },
     push(frame: Buffer) {
       if (closed) return
       if (ended || frame.length !== 640 || queued.length >= 1100) throw Error('Invalid capture input')
       if (sink) sink.push(frame)
-      else queued.push(frame)
+      else if (frame.buffer.byteLength <= 2 * frame.length) queued.push(frame)
+      else {
+        // During handshake a tiny view can pin an entire network slab.
+        // Store these frames outside the Buffer pool to bound retained bytes.
+        const copy = Buffer.allocUnsafeSlow(frame.length)
+        copy.set(frame)
+        queued.push(copy)
+      }
     },
     finish() {
       if (closed || ended) return

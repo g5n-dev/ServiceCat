@@ -42,6 +42,7 @@ function history(session: Session, filter: (message: Message) => string, mask: (
     considered++
     if (
       m.guided ||
+      (m.caseInfo?.interrupted && !m.caseInfo.voiceRouting && m.caseInfo.orchestration?.reason === 'media') ||
       m.caseInfo?.safety?.injection ||
       m.caseInfo?.safety?.memory === 'saved' ||
       m.caseInfo?.safety?.memory === 'forgotten'

@@ -1,3 +1,4 @@
+import { voiceJournal } from './voiceJournal.ts'
 import { randomUUID } from 'node:crypto'
 import type { Message, Session } from '../shared.ts'
 import type { VoiceDecision } from '../sim.ts'
@@ -11,6 +12,7 @@ export type Delivery = {
 }
 
 type Channel = Delivery & {
+  connection?: AbortSignal
   session: Session
   store: Pick<ReturnType<typeof openStore>, 'commitSession' | 'emit'>
 }
@@ -18,7 +20,8 @@ type Channel = Delivery & {
 // An operator receives a transcript. A buffered model commits both messages
 // together. An incremental model must commit the input before any playback,
 // and can publish exactly one answer only after the provider's final status.
-export function simResponse({ session, store, failure, playLive, flush }: Channel) {
+export function simResponse({ session, store, connection, failure, playLive, flush }: Channel) {
+  const { fill } = voiceJournal(session, store, failure)
   return function accept(
     turnId: string,
     text: string,
@@ -27,6 +30,7 @@ export function simResponse({ session, store, failure, playLive, flush }: Channe
     signal: AbortSignal,
     reply?: RealtimeReply,
     dispatch?: import('../conversation.ts').TurnCaseInfo['dispatch'],
+    lifetime = connection,
   ) {
     const input: Message = {
       id: turnId,
@@ -82,14 +86,16 @@ export function simResponse({ session, store, failure, playLive, flush }: Channe
     let published = false
     const completion = stream.result
       .then((result) => {
-        if (session.status === 'ended') return
+        if (session.status === 'ended' || session.messages[inputIndex] !== input) return
         if (result.status === 'failed' && !signal.aborted) return failure('realtime', turnId)
         const interrupted = signal.aborted || session.status !== 'active'
         store.commitSession(
           session,
           () => {
             if (interrupted || result.status !== 'completed') {
+              const draft = reply.partial?.()
               input.caseInfo = {
+                ...(draft && { interruptedSpeech: draft }),
                 ...input.caseInfo,
                 interrupted: true,
                 orchestration: { reason: 'realtime_cancelled', at: Date.now() },
@@ -119,30 +125,9 @@ export function simResponse({ session, store, failure, playLive, flush }: Channe
     if (lateTranscript)
       void lateTranscript
         .then(async (transcript) => {
-          // An empty result may be a cancelled stream, not a missing ASR.
-          // Only a committed answer outlives cancellation by the next onset.
-          if (!transcript && !published) await completion
-          if (
-            (!published && (!transcript || signal.aborted)) ||
-            session.status !== 'active' ||
-            session.messages[inputIndex] !== input ||
-            input.text
-          )
-            return
-          store.commitSession(
-            session,
-            () => {
-              if (transcript) input.text = transcript
-              store.emit(transcript ? 'asr.completed' : 'asr.failed', session.id, {
-                turnId,
-                speechId: turnId,
-                realtime: true,
-              })
-            },
-            turnId,
-            undefined,
-            [input],
-          )
+          if (!transcript && !published && !input.caseInfo?.interrupted) await completion
+          if (lifetime?.aborted || (!transcript && !published && !input.caseInfo?.interrupted)) return
+          fill(input, inputIndex, transcript, true)
         })
         .catch(() => {
           if (!signal.aborted) failure('dispatch', turnId)

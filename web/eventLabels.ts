@@ -1,6 +1,8 @@
 export const eventLabels: Record<string, string> = {
   'planning.ready': '轮次规划完成',
   'voice.arbitrated': '语音仲裁',
+  'voice.signal': '语音控制决策',
+  'voice.observed': '转写复核',
   'voice.phrase_ready': '短语已保存',
   'voice.phrase_declined': '短语未入队',
   'voice.phrase_accepted': '短语已入队',
@@ -27,6 +29,7 @@ export const eventLabels: Record<string, string> = {
   'audio.speech.started': '检测到语音',
   'asr.clarification': '转写待确认',
   'asr.completed': '转写完成',
+  'asr.restored': '已补录打断轮次的转写',
   'asr.preview': '预转写',
   'asr.preview.completed': '预转写完成',
   'asr.preview.failed': '预转写失败',

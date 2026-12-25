@@ -1,16 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { step } from './voiceControl.ts'
 import type { Session, State } from '../shared.ts'
-import type { SimDevice, VoiceGuidance } from '../sim.ts'
+import { voicePlan, type SimDevice, type VoiceGuidance } from '../sim.ts'
 import type { RealtimeGate, RealtimeGuidance } from './realtimeGate.ts'
 import type { Guidance } from './voiceGuidance.ts'
 import { transcriptKey } from '../speech.ts'
 import { Frame, Stage } from './voiceFrames.ts'
 import { canUseRealtime, eligible } from './voicePolicy.ts'
-
-// One stateless Rust processor shared by all calls. Only integer control
-// frames cross this boundary. PCM, authorization and data stay with the host.
-const wasm = new WebAssembly.Module(readFileSync(new URL('../voice/pipeline.wasm', import.meta.url)))
-const step = new WebAssembly.Instance(wasm).exports.step as (stage: Stage, frame: Frame) => Stage
 
 export type Processors = {
   guide?: (session: Session, text: string, early: boolean) => Guidance | undefined
@@ -19,8 +14,9 @@ export type Processors = {
 
 function start(device: SimDevice, state: State, session: Session) {
   if (session.status === 'human') return Frame.Human
-  if (device.engine === 'parallel') return eligible(device, state, session) ? Frame.Parallel : Frame.Cascade
-  if (device.engine === 'cascade') return Frame.Cascade
+  const plan = voicePlan(device)
+  if (plan.primary === 'cascade')
+    return plan.greetingCandidate && eligible(device, state, session) ? Frame.Parallel : Frame.Cascade
   if (device.realtimeRouting === 'guided') return Frame.Guided
   if (device.realtimeRouting === 'intent') return Frame.Intent
   return Frame.Direct

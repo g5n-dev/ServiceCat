@@ -110,7 +110,9 @@ export function recallKnowledge(
   }
   let expanded = 0
   if (graph && !restricted && !blocked(paused)) {
-    const seeds = [...pool.keys()].slice(0, 8)
+    // The graph owns its traversal limit. It must see overflow in the
+    // merged lanes so it can mark incomplete paths before display trimming.
+    const seeds = [...pool.keys()]
     const paths = graph.search(text, seeds, (id) => tenant.has(id) || platform.has(id))
     if (paths.length) {
       const byId = new Map(paths.map((path) => [path.entityId, path]))

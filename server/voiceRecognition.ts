@@ -1,3 +1,4 @@
+import type { VoiceReceipt } from './voiceReceipt.ts'
 import type { Intent } from '../shared.ts'
 import type { Transcription } from '../recognition.ts'
 import type { CallContext, VoiceEvent } from './voiceContext.ts'
@@ -20,6 +21,7 @@ export function voiceRecognition(
     endpoint: number,
     signal: AbortSignal,
     selected?: (model: string) => void,
+    receipt?: VoiceReceipt,
   ) {
     signal.throwIfAborted()
     const model = gateway.resolve('asr')
@@ -32,10 +34,26 @@ export function voiceRecognition(
     await schedule(local ? url.protocol + '//' + url.port : '', early, signal, async () => {
       const start = performance.now()
       const wav = early ? input() : input
-      result = await transcribeWithEvidence(model, wav, 'audio/wav', signal)
+      // Keep the turn signal for queue admission. Only a final ASR that
+      // has actually started may briefly finish after output is stopped.
+      const own = receipt && new AbortController()
+      const reading = own && receipt ? AbortSignal.any([own.signal, receipt.call]) : signal
+      let release: (() => void) | undefined
+      const retire = () => {
+        release = receipt?.grace(() => own?.abort())
+      }
       signal.throwIfAborted()
+      if (own) signal.addEventListener('abort', retire, { once: true })
+      try {
+        result = await transcribeWithEvidence(model, wav, 'audio/wav', reading)
+        reading.throwIfAborted()
+      } finally {
+        signal.removeEventListener('abort', retire)
+        release?.()
+      }
       result.text = result.text.trim()
       if (result.text.length > 12000) throw Error('transcript too long')
+      receipt?.finish(result.text)
       event(early ? 'asr.preview.completed' : 'asr.completed', {
         speechId,
         model: model.config.model,

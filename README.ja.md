@@ -68,7 +68,7 @@ Apple Silicon 搭載の Mac に Rust、CMake、Clang、FFmpeg と、macOS の中
 | --- | --- |
 | 役割ごとに表示を分ける | お客様は自分の会話、オペレーターは待ち行列、運用担当は意図とタスク、管理者は接続設定や使用量、承認を確認します。[ダッシュボード](docs/dashboard.md) |
 | 音声と発話の意味を併用する | Rust が発話の開始と区間を検出します。相づち、停止の依頼、新しい質問を区別して再生を中断するか決めます。[割り込み設定](docs/agent-evolution.md) |
-| 音声の応答経路をターンごとに決める | [Rust の音声制御](docs/voice-pipeline.md)で回答の準備と再生を分けます。カスケード方式では途中の文字起こしから注文照会の回答を準備できます。OpenAI と Qwen Realtime では直接応答、文字起こしの引き渡し、確認済みの読み取り結果を使う応答を選べます。言い直しがあれば候補を破棄し、業務処理と承認はワークスペースで行います。 |
+| 音声の応答経路をターンごとに決める | ASR → 対話 → TTS のカスケード方式と音声モデルによるエンドツーエンド方式から選べます。どちらも [Rust のターン制御](docs/voice-pipeline.md)を使い、任意で別のモデルによる文字起こしの照合を追加できます。割り込み時は再生を止め、遅れて届いた文字起こしは元のターンだけに反映します。生成途中の文と端末からの再生確認は別々に表示します。 |
 | 実行前に依存関係を確認する | 承認の影響を事前に確認できます。端末で実行済みの操作は結果の通知を審査し、会話の閲覧や評価で再実行されることはありません。[承認フロー](docs/human-review.md) |
 | 同じ入力で変更を比較する | オフラインで両方のポリシーを検証し、公開条件、承認、履歴を確認します。本番での効果は公開後に追跡します。[リリース手順](docs/strategy-workflow.md) |
 
@@ -194,7 +194,7 @@ node --import tsx docs/examples/compare.mjs
 
 Git の全履歴を取得し、依存パッケージと Chromium をインストールしてから `PW_CHANNEL=chromium SERVICECAT_DETECT=0 npm run verify:iteration` を実行します。モジュールの依存関係、本番ビルド、性能の許容範囲、Node テスト、主要なブラウザー操作を順に検証し、結果を `artifacts/iteration.*` に保存します。
 
-[検索品質と遅延](docs/knowledge-rag-benchmark.md) · [画面操作と低速回線の検証](docs/interaction-performance.md) · [過去の検証記録](docs/benchmarks/verification.json)
+[割り込み制御とインメモリのベクトル検索](docs/voice-control-benchmark.md) · [検索品質と遅延](docs/knowledge-rag-benchmark.md) · [画面操作と低速回線の検証](docs/interaction-performance.md) · [過去の検証記録](docs/benchmarks/verification.json)
 
 ブラウザーテストには既定で Chrome を使用します。音声およびローカルモデルの結合テストには、対応するサービスも必要です。[検証ガイド](docs/verification.md) · [機能の受け入れテスト](docs/acceptance.md) · [管理画面のナビゲーション](docs/navigation.md)
 

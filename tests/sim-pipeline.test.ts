@@ -418,7 +418,10 @@ test('SIM · 终稿前新一轮起音打断，候选不能落库、播报或启�
   await s.cancel()
   await s.closed
   await s.frames(true)
-  assert.equal(s.session.messages.length, 0)
+  assert.deepEqual(
+    s.session.messages.map((m) => [m.role, m.text, m.caseInfo?.interrupted]),
+    [['user', '', true]],
+  )
   assert.equal(s.state.tasks.length, 0)
   assert.deepEqual(s.requests, [])
   assert.ok(

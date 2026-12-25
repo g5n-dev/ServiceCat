@@ -35,6 +35,41 @@ wire!(Stage {
     Taken = 13, Stopped = 14, Prepare = 15, Speculate = 16,
 });
 
+// Per call. Superseded requests still count towards the resource limit,
+// but cannot hold the ordered lane or delay the next live uplink.
+wire!(Admission { Start = 1, Queue = 2, Full = 3 });
+
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn admit(current: u32, retiring: u32) -> Admission {
+    if current.saturating_add(retiring) >= 3 {
+        Admission::Full
+    } else if current == 0 {
+        Admission::Start
+    } else {
+        Admission::Queue
+    }
+}
+
+wire!(InterruptMode { Off = 0, Immediate = 1, Semantic = 2 });
+wire!(Evidence { Onset = 1, Backchannel = 2, Speech = 3, Empty = 4, Pending = 5 });
+wire!(Action { Continue = 0, Hold = 1, Interrupt = 2, Resume = 3 });
+
+/// Control authority is independent of the generator. Only the selected
+/// recognizer can settle a semantic hold; a shadow comparison has no vote.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn resolve_speech(mode: u32, evidence: u32) -> Action {
+    use Action::*;
+    use Evidence as E;
+    use InterruptMode as M;
+    match (M::try_from(mode), E::try_from(evidence)) {
+        (Ok(M::Immediate), Ok(E::Onset | E::Backchannel | E::Speech | E::Pending)) => Interrupt,
+        (Ok(M::Semantic), Ok(E::Onset | E::Pending)) => Hold,
+        (Ok(M::Semantic), Ok(E::Backchannel | E::Empty)) => Resume,
+        (Ok(M::Semantic), Ok(E::Speech)) => Interrupt,
+        _ => Continue,
+    }
+}
+
 /// Stage order follows evidence, not wall time. A provisional reply may be
 /// generated while an input is incomplete, but cannot acquire playback.
 pub fn advance(stage: Stage, frame: Frame) -> Stage {
@@ -83,6 +118,31 @@ pub extern "C" fn step(state: u32, frame: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::{Frame as F, Stage as S, advance};
+    #[test]
+    fn retiring_work_uses_capacity_but_never_orders_a_new_turn() {
+        use super::{Admission::*, admit};
+        for retired in 0..3 {
+            assert_eq!(admit(0, retired), Start);
+            assert_eq!(admit(3 - retired, retired), Full);
+        }
+        assert_eq!(admit(1, 1), Queue);
+        assert_eq!(admit(0, 3), Full);
+        assert_eq!(admit(u32::MAX, 2), Full);
+    }
+    #[test]
+    fn acoustic_and_final_evidence_have_different_authority() {
+        use super::{Action::*, resolve_speech};
+        for evidence in 0..=6 {
+            assert_eq!(resolve_speech(0, evidence), Continue);
+            assert_eq!(resolve_speech(99, evidence), Continue);
+        }
+        assert_eq!(resolve_speech(1, 1), Interrupt);
+        assert_eq!(resolve_speech(2, 1), Hold);
+        assert_eq!(resolve_speech(2, 2), Resume);
+        assert_eq!(resolve_speech(2, 3), Interrupt);
+        assert_eq!(resolve_speech(2, 5), Hold);
+        assert_eq!(resolve_speech(1, 99), Continue);
+    }
     fn run(path: &[F]) -> S {
         path.iter().copied().fold(S::Idle, advance)
     }
