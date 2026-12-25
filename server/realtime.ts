@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { WebSocket } from 'ws'
 import { highWater, realtimeStream, type RealtimeReader } from './realtimeStream.ts'
+import { realtimeGate, type RealtimeGate } from './realtimeGate.ts'
 import type { RealtimeInput } from './realtimeInput.ts'
 import { appendPcm, pcm24Mime, pcmWave, pcmAppender } from './pcm.ts'
 
 export type RealtimeProvider = 'openai' | 'dashscope'
+export type { RealtimeGate, RealtimeGuidance } from './realtimeGate.ts'
+export type RealtimeRedirect = { redirect: true; transcript: string }
+type Submitted = (model: string, messages: number, voice?: string) => void
 type Exchange = { role: 'user' | 'assistant'; text: string }
 type Answer = { audio: Buffer; mime: string; text: string; transcript: string }
 export type LiveReply = {
@@ -92,18 +96,29 @@ export function realtimeTurn(
   provider: RealtimeProvider,
   context: Exchange[],
   pcm24: boolean,
-  submittedContext?: (model: string, messages: number, voice?: string) => void,
+  submittedContext?: Submitted,
   incremental?: boolean | 'early',
 ): Promise<RealtimeReply>
+export function realtimeTurn(
+  wav: Buffer | RealtimeInput,
+  signal: AbortSignal,
+  provider: RealtimeProvider,
+  context: Exchange[],
+  pcm24: boolean,
+  submittedContext: Submitted | undefined,
+  incremental: boolean | 'early' | undefined,
+  gate: RealtimeGate | undefined,
+): Promise<RealtimeReply | RealtimeRedirect>
 export async function realtimeTurn(
   wav: Buffer | RealtimeInput,
   signal: AbortSignal,
   provider: RealtimeProvider = 'openai',
   context: Exchange[] = [],
   pcm24 = false,
-  submittedContext?: (model: string, messages: number, voice?: string) => void,
+  submittedContext?: Submitted,
   incremental: boolean | 'early' = false,
-): Promise<RealtimeReply> {
+  gate?: RealtimeGate,
+): Promise<RealtimeReply | RealtimeRedirect> {
   signal.throwIfAborted()
   const cfg = settings(provider)
   if (
@@ -120,8 +135,10 @@ export async function realtimeTurn(
       perMessageDeflate: false,
       maxPayload: 1024 * 1024,
     })
+    let submitted = false,
+      requested = false
+    let inputId: string | undefined
     let configured = false,
-      submitted = false,
       transcriptionFailed = false,
       done = false,
       closed = false
@@ -131,7 +148,26 @@ export async function realtimeTurn(
       frames = 0
     const parts: Buffer[] = []
     let live: ReturnType<typeof realtimeStream> | undefined
-    const timeout = setTimeout(fail, 30000).unref()
+    const route =
+      gate &&
+      realtimeGate(gate, instructions, {
+        update: (instructions) => send('session.update', { session: { instructions } }),
+        create: respond,
+        discard() {
+          parts.length = bytes = 0
+          text = ''
+          if (transcript) {
+            close(true)
+            resolve({ redirect: true, transcript })
+          } else {
+            // Keep only the socket for the final input. Discard all remaining
+            // frames for this generation, including a delayed response.done.
+            if (requested && !done) send('response.cancel')
+            requested = false
+          }
+        },
+      })
+    const timeout = setTimeout(unavailable, 30000).unref()
     let late: ((text: string) => void) | undefined
     let grace: NodeJS.Timeout | undefined
     function close(cancel = false) {
@@ -139,10 +175,11 @@ export async function realtimeTurn(
       closed = true
       if (!Buffer.isBuffer(wav)) wav.close()
       late?.(transcript)
+      route?.close()
       clearTimeout(grace)
       clearTimeout(timeout)
       signal.removeEventListener('abort', fail)
-      if (cancel && submitted && !done && ws.readyState === WebSocket.OPEN) {
+      if (cancel && requested && !done && ws.readyState === WebSocket.OPEN) {
         // Do not block local stop on the model. Keep the socket only for a
         // bounded acknowledgement and ignore all remaining candidate data.
         const deadline = setTimeout(() => ws.terminate(), 250).unref()
@@ -165,12 +202,29 @@ export async function realtimeTurn(
       close(signal.aborted)
       reject(signal.aborted ? signal.reason : Error('实时语音服务未返回有效回复'))
     }
+    function unavailable() {
+      if (!closed && transcript && !signal.aborted && route?.decline()) return
+      fail()
+    }
     function send(type: string, data: object = {}) {
       ws.send(JSON.stringify({ type, event_id: 'event_' + randomUUID(), ...data }))
     }
+    function respond() {
+      if (closed || requested || !submitted) return
+      requested = true
+      send('response.create')
+    }
+    // Some compatible transports omit item IDs. Once supplied, the same
+    // item must own the commit, any previews and the final transcript.
+    function sameInput(id: unknown, required = false) {
+      if (id == null) return !required || !inputId
+      if (typeof id !== 'string' || !id || id.length > 256 || (inputId && inputId !== id)) return false
+      inputId = id
+      return true
+    }
     signal.addEventListener('abort', fail, { once: true })
-    ws.on('error', fail)
-    ws.on('close', fail)
+    ws.on('error', unavailable)
+    ws.on('close', unavailable)
     ws.once('open', () => {
       if (!closed) send('session.update', { session: session(provider, cfg.model, cfg.voice) })
     })
@@ -179,16 +233,18 @@ export async function realtimeTurn(
       if (binary || ++frames > 4096) return fail()
       try {
         const e = JSON.parse(String(raw))
-        if (e.type === 'error') return fail()
+        if (e.type === 'error' || (!requested && gate && e.type.startsWith('response.'))) {
+          if (!route?.decline()) fail()
+          return
+        }
         if (e.type === 'conversation.item.input_audio_transcription.failed') {
-          if (!submitted || incremental !== 'early' || !pcm24 || transcript) return fail()
-          // The elected model may still deliver a valid audio response.
-          // Speculative candidates never use this path.
+          if (gate || !requested || incremental !== 'early' || !pcm24 || transcript) return fail()
           transcriptionFailed = true
           late?.('')
           if (done) close()
           return
         }
+        if (configured && e.type === 'session.updated') return route?.updated(e.session?.instructions)
         if (e.type === 'session.updated' && !configured) {
           configured = true
           if (provider === 'openai')
@@ -218,7 +274,8 @@ export async function realtimeTurn(
             submitted = true
             timeout.refresh()
             send('input_audio_buffer.commit')
-            send('response.create')
+            if (route) route.commit()
+            else respond()
           }
           if (Buffer.isBuffer(wav)) {
             appendPcm(wav.subarray(44), rate, append)
@@ -235,20 +292,37 @@ export async function realtimeTurn(
           }
           return
         }
+        if (
+          configured &&
+          !transcript &&
+          gate?.preview &&
+          e.type === 'conversation.item.input_audio_transcription.delta'
+        ) {
+          if (!sameInput(e.item_id)) return fail()
+          return route?.delta(e.delta)
+        }
         if (!submitted) return
         switch (e.type) {
-          case 'conversation.item.input_audio_transcription.completed':
+          case 'input_audio_buffer.committed':
+            if (gate && !sameInput(e.item_id)) return fail()
+            break
+          case 'conversation.item.input_audio_transcription.completed': {
             if (
               transcriptionFailed ||
+              (gate && !sameInput(e.item_id, true)) ||
               typeof e.transcript !== 'string' ||
-              !e.transcript.trim() ||
               e.transcript.length > 12000
             )
               return fail()
-            if (transcript && transcript !== e.transcript.trim()) return fail()
-            transcript = e.transcript.trim()
+            const final = e.transcript.trim()
+            if (!final || (transcript && transcript !== final)) return fail()
+            if (transcript) return
+            transcript = final
+            route?.final(transcript)
+            if (closed) return
             late?.(transcript)
             break
+          }
           case 'response.output_audio.delta':
           case 'response.audio.delta': {
             if (
@@ -261,10 +335,13 @@ export async function realtimeTurn(
               return fail()
             // Until we have an eligible transcript, pausing the socket
             // could also block the transcript. Reject excess speculation.
-            if (incremental && pcm24) {
+            if ((incremental && pcm24) || (gate && !transcript)) {
               const length =
                 (e.delta.length / 4) * 3 - (e.delta.endsWith('==') ? 2 : e.delta.endsWith('=') ? 1 : 0)
-              if (length > highWater || (!live && bytes + length > highWater)) return fail()
+              if (length > highWater || (!live && bytes + length > highWater)) {
+                if (!route?.decline()) fail()
+                return
+              }
             }
             const data = Buffer.from(e.delta, 'base64')
             bytes += data.length
@@ -283,15 +360,24 @@ export async function realtimeTurn(
             text = e.transcript.trim()
             break
           case 'response.done':
-            if (e.response?.status && e.response.status !== 'completed') return fail()
             done = true
-            if (!text.trim() || !bytes || bytes % 2) return fail()
+            if (
+              (e.response?.status && e.response.status !== 'completed') ||
+              !text.trim() ||
+              !bytes ||
+              bytes % 2
+            ) {
+              if (!route?.decline()) fail()
+              return
+            }
             break
         }
         if (text.length > 12000) return fail()
+        if (gate && !transcript) return
         if (incremental && pcm24 && !live && !done && (transcript || incremental === 'early') && bytes >= 2) {
           // Admission and playback are distinct. Even a ready stream stays
           // private until its transcript wins arbitration and the input commits.
+          if (route && !route.admit()) return
           live = realtimeStream({
             pause: () => ws.pause(),
             resume: () => ws.resume(),
@@ -316,6 +402,7 @@ export async function realtimeTurn(
           return
         }
         if (done && transcript) {
+          if (route && !route.admit()) return
           // Keep speculative audio private until arbitration. Compatible SIM
           // clients can consume the existing parts without an extra WAV copy.
           if (pcm24) {
@@ -330,7 +417,7 @@ export async function realtimeTurn(
           resolve({ audio, mime: 'audio/wav', text: text.trim(), transcript })
         }
       } catch {
-        fail()
+        unavailable()
       }
     })
   })

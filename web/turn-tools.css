@@ -31,6 +31,12 @@
 .tt-job {
   border-top: 1px solid var(--line);
 }
+.tt-reads b > span {
+  display: block;
+  color: var(--secondary);
+  font-size: 11px;
+  font-weight: 500;
+}
 .tt-reads b,
 .tt-route strong,
 .tt-route [data-status='selected'] span {
@@ -187,6 +193,7 @@
   }
 }
 
+.tt-trigger,
 .tt-delivery {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
@@ -194,9 +201,25 @@
   margin: 12px 0;
   overflow-wrap: anywhere;
 }
+.tt-trigger dd,
 .tt-delivery dd {
   color: var(--text);
   font-size: 14px;
   font-weight: 600;
   margin: 3px 0 0;
+}
+
+.tt-trigger {
+  grid-template-columns: repeat(auto-fit, minmax(min(104px, 100%), 1fr));
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--soft);
+}
+.tt-trigger dd {
+  font-size: 12px;
+}
+.tt-guidance {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
 }

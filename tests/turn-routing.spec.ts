@@ -29,6 +29,9 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
     engine: 'cascade',
     provider: 'workspace',
     reason: 'changed',
+    trigger: 'workspace',
+    input: 'asr',
+    playback: 'tts',
     durationMs: 94,
     historyMessages: 6,
     candidates: [
@@ -105,6 +108,102 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
                     candidates: [
                       choice.candidates[0],
                       { engine: 'realtime', provider: 'dashscope', status: 'skipped' },
+                    ],
+                  },
+                },
+              },
+              {
+                role: 'user',
+                id: 'redirect',
+                text: '终稿交由工作区',
+                createdAt: time - 5,
+                caseInfo: {
+                  voiceRouting: {
+                    mode: 'realtime',
+                    engine: 'cascade',
+                    provider: 'workspace',
+                    reason: 'intent',
+                    guidance: { status: 'fallback', durationMs: 3, steps: ['intent'] },
+                    trigger: 'transcript',
+                    input: 'realtime',
+                    playback: 'tts',
+                    durationMs: 67,
+                    historyMessages: 2,
+                    candidates: [
+                      { engine: 'cascade', provider: 'workspace', status: 'selected' },
+                      {
+                        engine: 'realtime',
+                        provider: 'dashscope',
+                        status: 'transcribed',
+                        model: 'qwen-omni-realtime',
+                        voice: 'unplayed',
+                        durationMs: 67,
+                      },
+                    ],
+                  },
+                },
+              },
+              {
+                role: 'user',
+                id: 'native',
+                text: '直接回复问候',
+                createdAt: time - 6,
+                caseInfo: {
+                  voiceRouting: {
+                    mode: 'realtime',
+                    engine: 'realtime',
+                    provider: 'openai',
+                    reason: 'greeting',
+                    trigger: 'realtime',
+                    input: 'realtime',
+                    playback: 'audio',
+                    durationMs: 52,
+                    historyMessages: 0,
+                    candidates: [
+                      { engine: 'cascade', provider: 'workspace', status: 'skipped' },
+                      {
+                        engine: 'realtime',
+                        provider: 'openai',
+                        status: 'selected',
+                        model: 'realtime-native',
+                        voice: 'marin',
+                        durationMs: 52,
+                      },
+                    ],
+                  },
+                },
+              },
+              {
+                role: 'user',
+                id: 'guided',
+                text: '订单子流程',
+                createdAt: time - 7,
+                caseInfo: {
+                  voiceRouting: {
+                    mode: 'realtime',
+                    engine: 'realtime',
+                    provider: 'openai',
+                    reason: 'guided',
+                    trigger: 'realtime',
+                    input: 'realtime',
+                    playback: 'audio',
+                    durationMs: 75,
+                    historyMessages: 0,
+                    guidance: {
+                      status: 'applied',
+                      early: true,
+                      durationMs: 4,
+                      steps: ['intent', 'order', 'logistics'],
+                    },
+                    candidates: [
+                      { engine: 'cascade', provider: 'workspace', status: 'skipped' },
+                      {
+                        engine: 'realtime',
+                        provider: 'openai',
+                        status: 'selected',
+                        model: 'realtime-native',
+                        durationMs: 75,
+                      },
                     ],
                   },
                 },
@@ -204,6 +303,8 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
   const route = dialog.getByRole('region', { name: /语音仲裁|Voice routing decision/ })
   const models = dialog.getByRole('region', { name: /模型仲裁|Model routing decision/ })
   const windows = route.locator('.tt-windows')
+  const path = route.locator('.tt-trigger > div:not(.tt-guidance) dd')
+  const guide = route.locator('.tt-guidance')
   const noOverflow = async () => {
     expect(
       await dialog
@@ -215,6 +316,7 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
   }
   await open('状态变化')
   await expect(route).toContainText('双路并行')
+  await expect(path).toHaveText(['工作区 ASR', '工作区对话', '工作区 TTS', '按工作区策略'])
   await expect(route.locator('.tt-delivery')).toContainText('首段入队72 ms')
   await expect(route.locator('.tt-delivery')).toContainText('增量入队段数3')
   await expect(windows).toContainText('目标 / 实际字符数')
@@ -250,10 +352,33 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
   await expect(models).toHaveCount(0)
   await expect(windows).toHaveCount(0)
   await expect(route).toContainText('端到端 · openai · 按设备配置')
+  await expect(path).toHaveCount(0)
   await expect(route.getByRole('listitem')).toHaveCount(0)
   await expect(route).not.toContainText('历史消息')
   await expect(route.locator('.tt-delivery')).toContainText('模型音频队列峰值3.0 KiB')
   await expect(route.locator('.tt-delivery')).toContainText('Tvoice0 ms')
+  await noOverflow()
+  await page.keyboard.press('Escape')
+  await open('终稿交由工作区')
+  await expect(path).toHaveText(['实时模型转写', '实时转写分流', '工作区 TTS', '按工作区策略'])
+  await expect(route.locator('[data-status=transcribed]')).toContainText('仅使用转写')
+  await expect(route).not.toContainText('unplayed')
+  await expect(route).toContainText('转写终稿交给工作区')
+  await expect(guide).toContainText('已转工作区 · 3 ms')
+  await expect(guide).not.toContainText('终稿前已生成候选')
+  await noOverflow()
+  await page.keyboard.press('Escape')
+  await open('直接回复问候')
+  await expect(path).toHaveText(['实时模型转写', '实时模型回复', '原生语音', '此路径不触发'])
+  await expect(route).toContainText('marin')
+  await expect(guide).toHaveCount(0)
+  await noOverflow()
+  await page.keyboard.press('Escape')
+  await open('订单子流程')
+  await expect(path).toHaveText(['实时模型转写', '实时模型回复', '原生语音', '只读子流程'])
+  await expect(guide).toContainText('已注入 · 4 ms')
+  await expect(guide).toContainText('终稿前已生成候选')
+  await expect(guide).toContainText('意图判断 → 订单状态 → 物流状态')
   await noOverflow()
   await page.keyboard.press('Escape')
   await open('事件已轮转')
@@ -282,5 +407,22 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
   await expect(models.locator('[data-status=selected]')).toContainText(
     /Alternative 1.*Selected.*Ready at 31 ms/s,
   )
+  await noOverflow()
+  await page.keyboard.press('Escape')
+  await open('终稿交由工作区')
+  await expect(path).toHaveText([
+    'Real-time transcript',
+    'Transcript routing',
+    'Workspace TTS',
+    'Workspace policy',
+  ])
+  await expect(route.locator('[data-status=transcribed]')).toContainText('Transcript only')
+  await expect(guide).toContainText('Sent to workspace · 3 ms')
+  await noOverflow()
+  await page.keyboard.press('Escape')
+  await open('订单子流程')
+  await expect(guide).toContainText('Context applied · 4 ms')
+  await expect(guide).toContainText('Draft ready before final transcript')
+  await expect(guide).toContainText('Intent check → Order status → Shipment status')
   await noOverflow()
 })

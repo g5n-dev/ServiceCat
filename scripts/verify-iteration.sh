@@ -34,6 +34,7 @@ measure() {
     failed=1
   fi
 }
+measure voice-engines node --import tsx scripts/bench-voice-engines.ts
 measure realtime node --import tsx scripts/bench-realtime-delivery.ts "$reference"
 measure media node --import tsx scripts/bench-media-flow.ts --full-start --runs 3
 measure media-blocked node --import tsx scripts/bench-media-flow.ts --full-start --runs 3 --scenario sustained --onset-delay-ms 80

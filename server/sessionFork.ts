@@ -188,6 +188,7 @@ export function forkSession(state: State, source: Branch, body: unknown, tasks: 
       id,
       role: m.role,
       inherited: true,
+      ...(m.guided && { guided: true }),
       ...(m.caseInfo?.recognition && { caseInfo: { recognition: { ...m.caseInfo.recognition } } }),
       text: m.text,
       createdAt: m.createdAt,

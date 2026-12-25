@@ -2,6 +2,8 @@ import { isWrite } from '../capabilityRules.ts'
 import type { Session, State } from '../shared.ts'
 import { agentAnswer, resolveAnswer, unconfirmedAnswer } from './knowledgeQuery.ts'
 import { orderAction } from './taskPlan.ts'
+import { ToolError } from './connections.ts'
+import { handoffIssue } from './voicePolicy.ts'
 import type { KnowledgeContext } from './taskReply.ts'
 import type { Job } from './taskState.ts'
 import type { Preparation } from './turnPrefetch.ts'
@@ -22,6 +24,8 @@ export function builtin(
 ) {
   const id = job.capabilityId
   if (id === 'human.transfer') {
+    const issue = handoffIssue(state, session)
+    if (issue) throw new ToolError(issue)
     if (session.status === 'active') session.status = 'human'
     return { message: session.status === 'human' ? '已转交人工客服。' : '会话已关闭或暂停，未能转接。' }
   }

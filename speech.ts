@@ -104,28 +104,50 @@ export const defaultInterruption: Interruption = {
     'stop',
   ],
 }
+// ASR can append sentence punctuation when committing an utterance.
+// Keep identifiers and all punctuation inside the sentence byte-for-byte.
+export function transcriptKey(text: string) {
+  const value = text.trim()
+  let end = value.length
+  while (end && '。！？，,.!?'.includes(value[end - 1])) end--
+  return end === value.length ? value : value.slice(0, end).trimEnd()
+}
+
 export const speechKey = (s: string) =>
   s
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[\s,.，。!！?？、…]+/g, '')
-export function classifySpeech(text: string, cfg: Interruption = defaultInterruption) {
-  const value = speechKey(text)
+// Precompute only the built-in spellings. Read the live profile on every
+// match so replacements and in-place edits need no invalidation or user cache.
+const builtInKeys = new Map(
+  [...defaultInterruption.stops, ...defaultInterruption.corrections, ...defaultInterruption.backchannels].map(
+    (word) => [word, speechKey(word)],
+  ),
+)
+// Basic Han characters and lowercase ASCII letters/digits are already speech keys.
+const needsNormalization = /[^a-z0-9\u4e00-\u9fff]/
+const ruleKey = (word: string) =>
+  builtInKeys.get(word) ?? (needsNormalization.test(word) ? speechKey(word) : word)
+
+function classifyKey(value: string, cfg: Interruption) {
   if (!value) return 'normal'
-  if (cfg.stops.some((w) => value === speechKey(w))) return 'stop'
-  if (cfg.corrections.some((w) => value.startsWith(speechKey(w)))) return 'correct'
-  if (cfg.backchannels.some((w) => value === speechKey(w))) return 'backchannel'
+  if (cfg.stops.some((word) => value === ruleKey(word))) return 'stop'
+  if (cfg.corrections.some((word) => value.startsWith(ruleKey(word)))) return 'correct'
+  if (cfg.backchannels.some((word) => value === ruleKey(word))) return 'backchannel'
   return 'normal'
+}
+export function classifySpeech(text: string, cfg: Interruption = defaultInterruption) {
+  return classifyKey(speechKey(text), cfg)
 }
 
 // Partial acknowledgements must not cancel speech while ASR is still completing the phrase.
 export type SpeechKind = ReturnType<typeof classifySpeech> | 'pending'
 export function speechEvidence(text: string, cfg: Interruption, partial = false): SpeechKind {
-  const kind = classifySpeech(text, cfg)
-  if (partial && kind === 'normal') {
-    const key = speechKey(text)
-    if (key && cfg.backchannels.some((word) => speechKey(word).startsWith(key))) return 'pending'
-  }
+  const key = speechKey(text)
+  const kind = classifyKey(key, cfg)
+  if (partial && kind === 'normal' && key && cfg.backchannels.some((word) => ruleKey(word).startsWith(key)))
+    return 'pending'
   return kind
 }
 

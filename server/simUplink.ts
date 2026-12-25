@@ -1,7 +1,7 @@
 import type { SimDevice } from '../sim.ts'
 import type { Session } from '../shared.ts'
 import { realtimeInput } from './realtimeInput.ts'
-import { realtimeTurn } from './realtime.ts'
+import { realtimeTurn, type RealtimeGate } from './realtime.ts'
 import { voiceHistory, type HistoryFilter } from './voiceRouting.ts'
 
 // Only a pre-selected model may see live frames before the speech endpoint.
@@ -14,7 +14,7 @@ export function simUplinks(
   historyFilter?: HistoryFilter,
 ) {
   const grace = new Set<() => void>()
-  return function open(turn: AbortSignal, early: boolean) {
+  return function open(turn: AbortSignal, early: boolean, gate?: RealtimeGate) {
     const input = realtimeInput()
     const own = new AbortController()
     function cancel() {
@@ -38,6 +38,7 @@ export function simUplinks(
         messages = n
       },
       early ? 'early' : true,
+      gate,
     )
 
     async function track() {

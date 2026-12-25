@@ -41,6 +41,7 @@ function history(session: Session, filter: (message: Message) => string, mask: (
     if (m.role === 'system' || !(m.text || m.attachments?.length)) continue
     considered++
     if (
+      m.guided ||
       m.caseInfo?.safety?.injection ||
       m.caseInfo?.safety?.memory === 'saved' ||
       m.caseInfo?.safety?.memory === 'forgotten'

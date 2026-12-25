@@ -107,6 +107,10 @@ test('轮次详情展开工具与预取，注入沙盒订单后继续对话并�
       data: { text: '查订单 SC20260519' },
     })
     expect(draft.ok()).toBeTruthy()
+    expect((await draft.json()).intent.preloads.calls.at(-1)).toMatchObject({
+      replyCandidate: true,
+      outcome: 'prepared',
+    })
   }
   for (const text of ['查订单 SC20260519', '第二轮营业时间'])
     expect(
@@ -115,7 +119,8 @@ test('轮次详情展开工具与预取，注入沙盒订单后继续对话并�
   await page.goto(prefix + '/studio#quality?tab=metrics')
   await page.locator('.tm-item').filter({ hasText: '查订单' }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.locator('.tt-reads')).toContainText('已复用')
+  await expect(dialog.locator('.tt-reads [data-state=reused] b')).toContainText('预生成答复已复用')
+  await expect(dialog.locator('.tt-reads [data-state=discarded] b')).toContainText('预生成答复已丢弃')
   await expect(dialog.locator('.tt-reads')).toContainText('沿用预取 v1')
   await dialog.locator('.tt-row').click()
   await expect(dialog.locator('.tt-data')).toContainText('SC20260519')

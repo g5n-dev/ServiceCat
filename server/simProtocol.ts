@@ -29,6 +29,8 @@ const bindings = z
       historyLimit: z.int().min(0).max(6).optional(),
       greetings: z.array(z.enum(simGreetings)).max(simGreetings.length).optional(),
       engine: engine.default('cascade'),
+      // Permission to pass final realtime input to the workspace is deployment-only.
+      realtimeRouting: z.enum(['direct', 'intent', 'guided']).default('direct'),
       allowedEngines: z.array(engine).min(1).max(3).optional(),
       provider: z.enum(['openai', 'dashscope']).default('openai'),
       allowDial: z.array(number).max(100).default([]),

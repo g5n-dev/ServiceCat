@@ -1,106 +1,52 @@
 import type { VoicePhrase } from './turnVoice.ts'
-import type { Uplink } from './simUplink.ts'
+import { voiceEngines } from './voiceEngines.ts'
+import type { CallContext, VoiceEvent } from './voiceContext.ts'
+import { interruptionAction } from '../speech.ts'
+export type { CallContext } from './voiceContext.ts'
 import { simResponse, type Delivery } from './simResponse.ts'
-import type { SimDevice } from '../sim.ts'
-import type { Session } from '../shared.ts'
-import type { openStore } from './store.ts'
-import type { createGateway } from './gateway.ts'
-import type { createRuntime } from './runtime.ts'
-import type { voiceQueue } from './voiceQueue.ts'
 import { speechDecision } from './speechDecision.ts'
-import { realtimeTurn } from './realtime.ts'
-import { arbitrate } from './simArbitration.ts'
-import type { Transcription } from '../recognition.ts'
-import { transcribeWithEvidence } from './model-transport.ts'
-
-export type CallContext = {
-  d: SimDevice
-  session: Session
-  store: ReturnType<typeof openStore>
-  gateway: ReturnType<typeof createGateway>
-  runtime: ReturnType<typeof createRuntime>
-  schedule: ReturnType<typeof voiceQueue>
-}
 type Dialogue = CallContext &
   Delivery & {
     voicePhrase?: VoicePhrase
     pcm24: boolean
+    connection?: AbortSignal
     remember: (speechId: string, endpoint: number) => void
     discardReplies: () => void
     resume: (speechId: string) => void
-    event: (name: string, data: Record<string, unknown>) => void
+    event: VoiceEvent
   }
 
 // Convert one completed speech segment into one committed conversation turn.
 // Media queues, ACKs and wire formats live outside this boundary.
-export function simDialogue({
-  d,
-  pcm24,
-  session,
-  store,
-  gateway,
-  runtime,
-  schedule,
-  voicePhrase,
-  remember,
-  discardReplies,
-  resume,
-  event,
-  failure,
-  playLive,
-  flush,
-}: Dialogue) {
+export function simDialogue(options: Dialogue) {
+  const {
+    d,
+    session,
+    store,
+    runtime,
+    voicePhrase,
+    remember,
+    discardReplies,
+    resume,
+    event,
+    failure,
+    playLive,
+    flush,
+  } = options
+  const engines = voiceEngines(options, options.connection, (text) => {
+    const decision = speechDecision(store.state, session.agentId, text, false)
+    // A semantic hold can stop as soon as the provider resolves the input,
+    // without waiting for a model to emit the first byte of its answer.
+    if (
+      decision.mode === 'semantic' &&
+      interruptionAction(decision.mode, decision.kind, true) === 'interrupt'
+    )
+      discardReplies()
+  })
   const accept = simResponse({ session, store, failure, playLive, flush })
-  return async function recognize(
-    wav: Buffer<ArrayBuffer> | Uplink,
-    speechId: string,
-    endpoint: number,
-    signal: AbortSignal,
-  ) {
-    const choice = await arbitrate({
-      device: d,
-      state: store.state,
-      session,
-      signal,
-      // An incremental uplink has already submitted its filtered history.
-      historyFilter: Buffer.isBuffer(wav) ? runtime.historyFilter : false,
-      realtime: (requestSignal, context, submitted) =>
-        !Buffer.isBuffer(wav)
-          ? wav.reply(submitted)
-          : realtimeTurn(
-              wav,
-              requestSignal,
-              d.provider,
-              context,
-              pcm24,
-              submitted,
-              pcm24 && process.env.SERVICECAT_REALTIME_INCREMENTAL !== '0',
-            ),
-      recognize: async (selected) => {
-        signal.throwIfAborted()
-        if (!Buffer.isBuffer(wav)) throw Error('Capture no longer current')
-        const model = gateway.resolve('asr')
-        selected(model.config.model)
-        const url = new URL(model.config.baseUrl)
-        const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
-        let result: Transcription = { text: '' }
-        await schedule(local ? url.protocol + '//' + url.port : '', false, signal, async () => {
-          const start = performance.now()
-          result = await transcribeWithEvidence(model, wav, 'audio/wav', signal)
-          result.text = result.text.trim()
-          signal.throwIfAborted()
-          if (result.text.length > 12000) throw new Error('transcript too long')
-          event('asr.completed', {
-            speechId,
-            model: model.config.model,
-            bytes: wav.length,
-            queueMs: Math.round(start - endpoint),
-            latencyMs: Math.round(performance.now() - start),
-          })
-        })
-        return result
-      },
-    })
+  async function recognize(...args: Parameters<typeof engines.run>) {
+    const [, speechId, endpoint, signal] = args
+    const choice = await engines.run(...args)
     const live = choice.engine === 'realtime' && 'stream' in choice.reply ? choice.reply.stream : undefined
     let handedOff = false
     try {
@@ -110,13 +56,17 @@ export function simDialogue({
       // an unplayed realtime reply as a successful workspace recognition.
       if (session.status === 'human' && choice.engine === 'realtime') return resume(speechId)
       if (!text && !live) return resume(speechId)
-      const human = session.status === 'human'
+      const human = session.status === 'human' || choice.reason === 'human'
       const engine = human ? 'cascade' : choice.engine
       const route = {
         engine,
         mode: d.engine,
         provider: engine === 'realtime' ? d.provider : 'workspace',
         reason: human ? 'human' : choice.reason,
+      }
+      if (human) {
+        choice.routing.trigger = 'operator'
+        choice.routing.playback = 'operator'
       }
       const voiceRouting = { ...route, ...choice.routing }
       event('voice.arbitrated', { turnId: speechId, speechId, ...route, routing: choice.routing })
@@ -131,12 +81,20 @@ export function simDialogue({
         })
       }
       const decision = speechDecision(store.state, session.agentId, text, false)
-      if (decision.mode !== 'off' && decision.kind !== 'backchannel') discardReplies()
+      if (interruptionAction(decision.mode, decision.kind, true) === 'interrupt') discardReplies()
       resume(speechId)
       remember(speechId, endpoint)
       if (human || choice.engine === 'realtime') {
         const reply = !human && choice.engine === 'realtime' ? choice.reply : undefined
-        const completion = accept(speechId, text, voiceRouting, endpoint, signal, reply)
+        const completion = accept(
+          speechId,
+          text,
+          voiceRouting,
+          endpoint,
+          signal,
+          reply,
+          human ? undefined : choice.dispatch,
+        )
         handedOff = true
         if (decision.mode === 'off' && completion) await completion
       } else {
@@ -160,4 +118,10 @@ export function simDialogue({
       if (!handedOff) live?.cancel()
     }
   }
+  return Object.assign(recognize, {
+    open: engines.open,
+    operator: engines.operator,
+    preview: engines.preview,
+    previewFrames: engines.previewFrames,
+  })
 }

@@ -13,6 +13,7 @@ import type { voiceQueue } from './voiceQueue.ts'
 import { realtimeConfigured } from './realtime.ts'
 import { defaultWindows } from './voiceWindow.ts'
 import { simMedia } from './simMedia.ts'
+import { activeVoiceModel, canSimTakeover } from './voicePolicy.ts'
 
 type Peer = ControlPeer & {
   config: Binding
@@ -75,6 +76,7 @@ export function createSim(
         agentId,
         autoAnswer: config.autoAnswer,
         engine: config.engine,
+        realtimeRouting: config.realtimeRouting,
         allowedEngines: config.allowedEngines ?? [config.engine],
         arbitrationMs: config.arbitrationMs,
         initialBytes: progressive ? (config.initialBytes ?? 2048) : 8192,
@@ -93,10 +95,11 @@ export function createSim(
       },
     })
   }
-  const ready = () =>
-    ['asr', 'tts'].every((kind) => store.state.models.some((m) => m.kind === kind && m.active))
+  const ready = () => canSimTakeover(store.state)
   const available = (d: SimDevice) =>
-    (d.engine === 'realtime' || ready()) &&
+    (d.engine === 'realtime'
+      ? (d.realtimeRouting ?? 'direct') === 'direct' || activeVoiceModel(store.state, 'tts')
+      : ready()) &&
     (d.engine === 'cascade' || realtimeConfigured(d.provider)) &&
     store.state.agents.some((a) => a.id === d.agentId && a.enabled)
   const execute = simCommands<Peer>(

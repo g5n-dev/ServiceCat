@@ -5,6 +5,8 @@ export type SimDevice = {
   status: 'offline' | 'idle' | 'ringing' | 'dialing' | 'answering' | 'connected' | 'ending'
   canDial: boolean
   engine: 'cascade' | 'realtime' | 'parallel'
+  // Set by the server binding, never by an in-call device message.
+  realtimeRouting?: 'direct' | 'intent' | 'guided'
   provider: 'openai' | 'dashscope'
   ready: boolean
   autoAnswer?: boolean
@@ -39,6 +41,12 @@ export type SimDevice = {
   txBytes: number
 }
 
+export function voiceHistoryLimit(device: SimDevice, engine = device.engine) {
+  if (engine === 'cascade' || device.provider !== 'openai') return 0
+  const direct = engine === 'realtime' && (device.realtimeRouting ?? 'direct') === 'direct'
+  return device.historyLimit ?? (direct ? 6 : 0)
+}
+
 // Deployments may narrow this list but cannot add a business utterance.
 export const simGreetings = [
   '你好',
@@ -65,10 +73,29 @@ export type VoiceCandidate = {
   engine: 'cascade' | 'realtime'
   provider: string
   model?: string
-  status: 'selected' | 'discarded' | 'skipped' | 'failed' | 'timeout' | 'cancelled'
+  status: 'selected' | 'transcribed' | 'discarded' | 'skipped' | 'failed' | 'timeout' | 'cancelled'
   durationMs?: number
 }
+// The input source and the owner of the response may differ. Older turn
+// records lack this evidence, so readers must not infer it from the device.
+export type VoicePath =
+  | { trigger: 'workspace'; input: 'asr'; playback: 'tts' }
+  | { trigger: 'transcript'; input: 'realtime'; playback: 'tts' }
+  | { trigger: 'realtime'; input: 'realtime'; playback: 'audio' }
+  | { trigger: 'operator'; input: 'asr' | 'realtime'; playback: 'operator' }
+
+export type VoiceGuidance = {
+  early?: boolean
+  steps: ('intent' | 'order' | 'logistics' | 'knowledge' | 'clarify' | 'guidance')[]
+  status: 'applied' | 'fallback'
+  durationMs: number
+}
+
 export type VoiceRouting = {
+  guidance?: VoiceGuidance
+  trigger?: VoicePath['trigger']
+  input?: VoicePath['input']
+  playback?: VoicePath['playback']
   durationMs: number
   historyMessages: number
   candidates: VoiceCandidate[]

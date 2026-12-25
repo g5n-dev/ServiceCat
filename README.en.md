@@ -68,6 +68,7 @@ Administrators can connect Ollama, an OpenAI-compatible endpoint, or Anthropic. 
 | --- | --- |
 | Separate views by role | Customers see their own chat. Agents manage the queue. Operations staff review intents and tasks. Administrators manage access, usage and approvals. [Dashboards](docs/dashboard.md) |
 | Combine acoustic and semantic signals | Rust detects speech and segments audio. The workspace distinguishes a brief acknowledgment from a stop request or a new question before interrupting playback. [Voice policy](docs/agent-evolution.md) |
+| Route each voice turn once | The [Rust frame controller](docs/voice-pipeline.md) separates preparing a reply from playing it. Cascaded speech can prepare an order lookup from an interim transcript. OpenAI and Qwen Realtime can speak directly, pass a transcript to the workspace, or use verified read-only context. A correction invalidates the draft. The workspace controls business actions and approvals. |
 | Check dependencies before acting | Preview the effect of approval. If a client already acted, review its receipt. Reading or labeling the conversation never replays the action. [Human review](docs/human-review.md) |
 | Compare changes on the same inputs | Replay both policies offline, then check release gates, reviews and version history. Measure live effects separately. [Release workflow](docs/strategy-workflow.md) |
 
