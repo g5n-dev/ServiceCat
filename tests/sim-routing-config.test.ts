@@ -77,3 +77,39 @@ test('实时转写分流仅可部署时授权，直通不依赖工作区语音�
     [false, false, false],
   )
 })
+
+test('主路与候选独立配置，兼容历史授权且不允许混用或越权', async (t) => {
+  const saved = process.env.SERVICECAT_SIM_DEVICES
+  t.after(() => {
+    if (saved === undefined) delete process.env.SERVICECAT_SIM_DEVICES
+    else process.env.SERVICECAT_SIM_DEVICES = saved
+  })
+  const read = (route: Record<string, unknown>) => {
+    process.env.SERVICECAT_SIM_DEVICES = JSON.stringify([
+      { tenant: 'default', id: 'phone', agentId: 'mia', token: 'c'.repeat(40), ...route },
+    ])
+    return loadBindings('default')[0]
+  }
+  assert.equal(read({}).engine, 'cascade')
+  assert.equal(read({ primary: 'cascade' }).engine, 'cascade')
+  assert.equal(read({ primary: 'realtime', greetingCandidate: false }).engine, 'realtime')
+  assert.deepEqual(read({ primary: 'cascade', greetingCandidate: true }), read({ engine: 'parallel' }))
+  for (const invalid of [
+    { primary: 'realtime', greetingCandidate: true },
+    { primary: 'parallel' },
+    { greetingCandidate: true },
+    { primary: 'cascade', engine: 'realtime' },
+    { engine: 'cascade', greetingCandidate: true },
+    { primary: 'cascade', greetingCandidate: true, allowedEngines: ['cascade'] },
+  ])
+    assert.throws(() => read(invalid), /配置无效/)
+  read({ primary: 'cascade', allowedEngines: ['cascade', 'realtime'] })
+  const { admin } = await environment(t)
+  const apply = { action: 'configure', primary: 'cascade', arbitrationMs: 120 }
+  await admin.call('/sim/phone', { ...apply, greetingCandidate: true }, 403)
+  await admin.call('/sim/phone', { ...apply, engine: 'parallel' }, 400)
+  await admin.call('/sim/phone', { ...apply, primary: 'realtime', greetingCandidate: true }, 400)
+  await admin.call('/sim/phone', { action: 'configure', arbitrationMs: 120 }, 400)
+  const updated = await admin.call('/sim/phone', { ...apply, primary: 'realtime', greetingCandidate: false })
+  assert.equal(updated.engine, 'realtime')
+})

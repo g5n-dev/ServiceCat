@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { Router } from 'express'
-import type { SimDevice } from '../sim.ts'
+import { voicePlan, type SimDevice } from '../sim.ts'
 import type { State } from '../shared.ts'
 import { checkBrief } from './brief.ts'
 import { command, configure, type Action } from './simProtocol.ts'
@@ -72,7 +72,9 @@ export function simControl<P extends { device: SimDevice }>({
     if (action.action !== 'hangup' && !available(d))
       return res.status(409).json({ error: '请启用绑定的智能体并检查设备的语音模型配置' })
     if (action.action !== 'hangup' && action.brief) {
-      if (d.engine !== 'cascade') return res.status(409).json({ error: '请切换到级联模式后再设置通话背景' })
+      const { primary, greetingCandidate } = voicePlan(d)
+      if (primary !== 'cascade' || greetingCandidate)
+        return res.status(409).json({ error: '请使用级联并关闭实时问候候选后再设置通话背景' })
       checkBrief(state, action.brief)
     }
     const callId = action.action === 'dial' ? randomUUID() : action.callId

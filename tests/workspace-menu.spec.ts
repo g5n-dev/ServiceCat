@@ -279,9 +279,15 @@ test('数据管理收拢会话，策略中的打断和虚拟形象设置可直�
   await expect(menu(page).locator('#menu-voice button')).toHaveText([
     '实时语音',
     '电话仿真',
-    'SIM 终端',
+    '语音终端',
     '虚拟形象体验',
   ])
+  await page.keyboard.press('Control+k')
+  await page.locator('.command input').fill('SIM 终端')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/#voice\?tab=devices$/)
+  await active(page, '语音交互', '语音终端')
+  await expect(page.locator('.sd-page h1')).toHaveText('语音终端')
 })
 
 test('虚拟形象按智能体保存并同步两端，预览不触发收音、建会或播报请求，过期草稿不可覆盖', async ({

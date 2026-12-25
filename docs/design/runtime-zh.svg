@@ -1,64 +1,75 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="467" viewBox="0 0 1120 467" role="img" aria-label="一轮对话经过哪些组件">
-<title>一轮对话经过哪些组件</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="1016" viewBox="0 0 600 1016" xml:lang="zh" role="img" aria-labelledby="title description">
+<title id="title">一轮对话的运行时</title>
+<desc id="description">Node.js 承载租户会话和业务编排，进程内的 Rust 话轮引擎控制终端语音。独立 Rust 进程按需处理本机音频。工作区连接数据、知识、模型和工具。</desc>
 <defs>
-  <linearGradient id="base" x2="1" y2="0.25"><stop stop-color="#f5fbfa"/><stop offset="1" stop-color="#eef6fc"/></linearGradient>
-  <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#588591" opacity=".16"/></pattern>
-  <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto-start-reverse"><path d="M0 0L6 3L0 6Z" fill="#417484"/></marker>
+<linearGradient id="sky" x2="1" y2=".35"><stop offset="0" stop-color="#f3fafa"/><stop offset="0.5" stop-color="#f8fbff"/><stop offset="1" stop-color="#ecf3fa"/></linearGradient>
+<linearGradient id="night" x2="1" y2=".35"><stop offset="0" stop-color="#102c47"/><stop offset="1" stop-color="#194c64"/></linearGradient>
+<linearGradient id="sea" x2="1" y2=".35"><stop offset="0" stop-color="#dbfff3"/><stop offset="1" stop-color="#65d9bc"/></linearGradient>
+<linearGradient id="ice" x2="1" y2=".35"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#acd9ee"/></linearGradient>
+<linearGradient id="steel" x2="1" y2=".35"><stop offset="0" stop-color="#1e3957"/><stop offset="0.3333333333333333" stop-color="#285479"/><stop offset="0.6666666666666666" stop-color="#6596ad"/><stop offset="1" stop-color="#325476"/></linearGradient>
+<marker id="tip007565" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0 11 6 0 12 2 6Z" fill="#007565"/></marker><marker id="tip4057b7" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0 11 6 0 12 2 6Z" fill="#4057b7"/></marker><marker id="tip46617a" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0 11 6 0 12 2 6Z" fill="#46617a"/></marker><marker id="tip99510e" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0 11 6 0 12 2 6Z" fill="#99510e"/></marker>
+<pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.1" fill="#bfd6e4"/></pattern>
 </defs>
-<rect width="1120" height="467" rx="18" fill="url(#base)"/>
-<rect width="1120" height="467" rx="18" fill="url(#dots)"/>
-<g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans', sans-serif" fill="#132f40">
-<text x="32" y="40" font-size="23" font-weight="700" fill="#132f40" text-anchor="start">一轮对话经过哪些组件</text>
-<g stroke="#417484" stroke-width="2.4" fill="none">
-  <path d="M351 136H396" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-  <path d="M724 136H769" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
-  <path d="M560 207V286" marker-end="url(#arrow)"/>
-  <path d="M560 244H204Q188 244 188 260V286" marker-end="url(#arrow)"/>
-  <path d="M560 244H916Q932 244 932 260V286" marker-end="url(#arrow)"/>
-</g>
-<circle cx="560" cy="244" r="4" fill="#417484"/>
-<text x="578" y="275" font-size="16" font-weight="600" fill="#416176" text-anchor="start">调用与存储</text>
-<g transform="translate(32 64)">
-<rect width="312" height="143" rx="14" fill="white" stroke="#c9dfe4"/>
-<g transform="translate(21 23)" fill="none" stroke="#08776c" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v13H9l-6 5z M7 8h10 M7 12h6"/></g>
-<text x="57" y="43" font-size="22" font-weight="700" fill="#102f41" text-anchor="start">对话入口</text>
-<text x="21" y="81" font-size="18" font-weight="500" fill="#345462" text-anchor="start">客户聊天 · 坐席接待</text>
-<text x="21" y="119" font-size="16" font-weight="600" fill="#08776c" text-anchor="start">React   /   HTTP + SSE + WS</text>
-</g>
-<g transform="translate(404 64)">
-<rect width="312" height="143" rx="14" fill="#086e65" stroke="#086e65"/>
-<g transform="translate(21 23)" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v5H9z M12 9v4 M5 16v-3h14v3 M2 16h6v5H2z M16 16h6v5h-6z"/></g>
-<text x="57" y="43" font-size="22" font-weight="700" fill="#fff" text-anchor="start">租户运行时</text>
-<text x="21" y="81" font-size="18" font-weight="500" fill="#e2fffa" text-anchor="start">权限校验 · 轮次 · 意图规划</text>
-<text x="21" y="119" font-size="16" font-weight="600" fill="#b1f3e5" text-anchor="start">Node.js   /   TypeScript</text>
-</g>
-<g transform="translate(776 64)">
-<rect width="312" height="143" rx="14" fill="white" stroke="#c9dfe4"/>
-<g transform="translate(21 23)" fill="none" stroke="#995916" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5H4v16h16V5h-3 M8 3h8v4H8z M8 14l3 3 5-6"/></g>
-<text x="57" y="43" font-size="22" font-weight="700" fill="#102f41" text-anchor="start">业务操作</text>
-<text x="21" y="81" font-size="18" font-weight="500" fill="#345462" text-anchor="start">任务依赖 · 审批 · 回执</text>
-<text x="21" y="119" font-size="16" font-weight="600" fill="#995916" text-anchor="start">HTTP   /   MCP   /   A2A</text>
-</g>
-<g transform="translate(32 295)">
-<rect width="312" height="143" rx="14" fill="white" stroke="#c9dfe4"/>
-<g transform="translate(21 23)" fill="none" stroke="#226498" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v4 M7 6v12 M12 2v20 M17 5v14 M22 10v4"/></g>
-<text x="57" y="43" font-size="22" font-weight="700" fill="#102f41" text-anchor="start">语音服务</text>
-<text x="21" y="81" font-size="18" font-weight="500" fill="#345462" text-anchor="start">声学检测 · 分段 · 转写</text>
-<text x="21" y="119" font-size="16" font-weight="600" fill="#226498" text-anchor="start">Rust   /   Whisper</text>
-</g>
-<g transform="translate(404 295)">
-<rect width="312" height="143" rx="14" fill="white" stroke="#c9dfe4"/>
-<g transform="translate(21 23)" fill="none" stroke="#226498" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6 M3 12a9 3 0 0 0 18 0"/></g>
-<text x="57" y="43" font-size="22" font-weight="700" fill="#102f41" text-anchor="start">工作区数据</text>
-<text x="21" y="81" font-size="18" font-weight="500" fill="#345462" text-anchor="start">会话 · 任务 · 事件 · 评测</text>
-<text x="21" y="119" font-size="16" font-weight="600" fill="#226498" text-anchor="start">SQLite   /   WAL</text>
-</g>
-<g transform="translate(776 295)">
-<rect width="312" height="143" rx="14" fill="white" stroke="#c9dfe4"/>
-<g transform="translate(21 23)" fill="none" stroke="#226498" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14a1 1 0 0 1 1 1v13H6a3 3 0 0 0 0 5h14 M4 4v15 M9 8h7 M9 12h4"/></g>
-<text x="57" y="43" font-size="22" font-weight="700" fill="#102f41" text-anchor="start">知识与模型</text>
-<text x="21" y="81" font-size="18" font-weight="500" fill="#345462" text-anchor="start">租户检索 · 模型网关</text>
-<text x="21" y="119" font-size="16" font-weight="600" fill="#226498" text-anchor="start">Ollama   /   OpenAI   /   Anthropic</text>
-</g>
+<rect x="0" y="0" width="600" height="1016" rx="22" fill="url(#sky)" stroke="none" stroke-width="1.5"/>
+<rect x="392" y="10" width="195" height="100" rx="22" fill="url(#grid)" stroke="none" stroke-width="1.5"/>
+<g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<g transform="translate(33.5 27.5) scale(1.2916666666666667)"><path d="M2 10v4 M6 6v12 M10 3v18 M14 8v8 M18 5v14 M22 10v4" fill="none" stroke="#007565" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g>
+<text x="74" y="49" font-size="21" font-weight="700" fill="#007565" text-anchor="start">ServiceCat</text>
+<text x="201" y="49" font-size="19" font-weight="600" fill="#46617a" text-anchor="start">/   RUNTIME</text>
+<text x="32" y="95" font-size="32" font-weight="700" fill="#132c48" text-anchor="start">一轮对话的运行时</text>
+<g transform="translate(-40 8) scale(0.59)"><g transform="translate(856 90) scale(1)"><path d="M-121 -35v22M-117 -40v32M-113 -33v18M-109 -48v48M-105 -38v28M-101 -42v36M-97 -48v48M-93 -34v20M-89 -47v46M-85 -36v24M-81 -36v24M-77 -37v26M-73 -29v10M-69 -32v16M-65 -28v8M-61 -27v6M-57 -27v6M-53 -27v6M-49 -28v8M-45 -29v10M-41 -31v14M-37 -36v24M-33 -31v14M-29 -42v36M-25 -38v28M-21 -39v30M-17 -49v50M-13 -34v20M-9 -49v50M-5 -40v32M-1 -37v26M3 -43v38M7 -31v14M11 -36v24M15 -31v14M19 -29v10M23 -29v10M27 -27v6M31 -27v6M35 -27v6M39 -28v8M43 -31v14M47 -29v10M51 -36v24M55 -36v24M59 -35v22M63 -47v46M67 -34v20M71 -47v46M75 -43v38M79 -37v26M83 -48v48M87 -33v18M91 -40v32M95 -36v24M99 -31v14M103 -33v18M107 -28v8M111 -28v8M115 -27v6M119 -27v6M123 -28v8M127 -28v8M131 -31v14M135 -33v18M139 -32v16M143 -42v36M147 -34v20M151 -43v38M155 -44v40M159 -36v24M163 -51v54M167 -35v22M171 -43v38M175 -41v34M179 -32v16M183 -38v28" stroke="#c9e4ec" stroke-width="2.32" stroke-linecap="round"/><g transform="translate(125 -6) scale(0.92)"><g transform="translate(0 0) scale(1)">
+<path fill="#173753" d="M-60 0 0 25 60 0v13L0 39-60 13z"/>
+<path fill="#275e82" d="M-60 0 0 25v14L-60 13z"/>
+<path fill="#75b4ca" stroke="#efffff" stroke-width="1.6" d="M-60 0 0-25 60 0 0 25z"/>
+<g transform="skewY(23)"><circle cx="-50" cy="8" r="2.5" fill="#8effdc"/><circle cx="-42" cy="8" r="2.5" fill="#8effdc"/><rect x="-30" y="6" width="20" height="3" rx="1" fill="#fbffff" stroke="none" stroke-width="1.5"/></g></g><g transform="translate(0 -20) scale(1)">
+<path fill="#36648a" d="M-60 0 0 25 60 0v13L0 39-60 13z"/>
+<path fill="#6499c2" d="M-60 0 0 25v14L-60 13z"/>
+<path fill="#d2e8f7" stroke="#efffff" stroke-width="1.6" d="M-60 0 0-25 60 0 0 25z"/>
+<g transform="skewY(23)"><circle cx="-50" cy="8" r="2.5" fill="#8effdc"/><circle cx="-42" cy="8" r="2.5" fill="#8effdc"/><rect x="-30" y="6" width="20" height="3" rx="1" fill="#fbffff" stroke="none" stroke-width="1.5"/></g></g><g transform="translate(0 -40) scale(1)">
+<path fill="#649cc9" d="M-60 0 0 25 60 0v13L0 39-60 13z"/>
+<path fill="#91c3de" d="M-60 0 0 25v14L-60 13z"/>
+<path fill="url(#ice)" stroke="#efffff" stroke-width="1.6" d="M-60 0 0-25 60 0 0 25z"/>
+<g transform="skewY(23)"><circle cx="-50" cy="8" r="2.5" fill="#8effdc"/><circle cx="-42" cy="8" r="2.5" fill="#8effdc"/><rect x="-30" y="6" width="20" height="3" rx="1" fill="#fbffff" stroke="none" stroke-width="1.5"/></g></g></g><g transform="translate(125 -45) scale(0.85)"><g transform="translate(-15.5 -15.5) scale(1.2916666666666667)"><path d="M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3" fill="none" stroke="#4057b7" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g></g><g transform="translate(0 0) scale(1)">
+<path fill="#00786d" d="M-60 0 0 25 60 0v13L0 39-60 13z"/>
+<path fill="#19aa98" d="M-60 0 0 25v14L-60 13z"/>
+<path fill="url(#sea)" stroke="#efffff" stroke-width="1.6" d="M-60 0 0-25 60 0 0 25z"/>
+<g transform="skewY(23)"><circle cx="-50" cy="8" r="2.5" fill="#8effdc"/><circle cx="-42" cy="8" r="2.5" fill="#8effdc"/><rect x="-30" y="6" width="20" height="3" rx="1" fill="#fbffff" stroke="none" stroke-width="1.5"/></g></g><g transform="skewY(15)"><rect x="-40" y="-66" width="81" height="63" rx="7" fill="#5289ac" stroke="none" stroke-width="1.5"/>
+    <rect x="-44" y="-63" width="81" height="63" rx="7" fill="#ffffff" stroke="#99bed4" stroke-width="1.5"/>
+    <rect x="-38" y="-56" width="69" height="49" rx="4" fill="url(#night)" stroke="none" stroke-width="1.5"/>
+    <circle cx="-32" cy="-48" r="2" fill="#85f9d7"/><circle cx="-25" cy="-48" r="2" fill="#87afd7"/>
+    <path d="M-31 -36v16M-27 -39v22M-23 -35v14M-19 -43v30M-15 -37v18M-11 -40v24M-7 -44v32M-3 -35v14M1 -43v30M5 -36v16M9 -36v16M13 -37v18M17 -32v8M21 -34v12M25 -32v8" stroke="#70efcb" stroke-width="2.32" stroke-linecap="round"/></g><g transform="translate(58 -4) scale(1)"><path d="M-19 -12v14M-15 -15v20M-11 -11v12M-7 -19v28M-3 -14v18M1 -16v22M5 -19v28M9 -12v14M13 -19v28M17 -13v16" stroke="#007e77" stroke-width="2.32" stroke-linecap="round"/></g><circle cx="51" cy="-62" r="4" fill="#3dbfae"/><circle cx="-66" cy="15" r="4" fill="#93a6eb"/></g></g>
+<rect x="20" y="121" width="560" height="104" rx="16" fill="white" stroke="#bfdae2" stroke-width="1.5"/>
+<circle cx="65" cy="173" r="23" fill="#d9f6ee"/><g transform="translate(52 160) scale(1.0833333333333333)"><path d="M4 4h16q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 1-2 M7 9h10M7 13h6" fill="none" stroke="#007565" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g>
+<text x="108" y="163" font-size="27" font-weight="700" fill="#007565" text-anchor="start">对话入口</text>
+<text x="108" y="200" font-size="23" font-weight="500" fill="#46617a" text-anchor="start">客户与坐席页面、语音终端</text>
+<path d="M278 227v36" stroke="#007565" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip007565)"/>
+<path d="M322 263v-36" stroke="#007565" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip007565)"/>
+<rect x="20" y="266" width="560" height="383" rx="22" fill="url(#night)" stroke="none" stroke-width="1.5"/>
+<g transform="translate(42.5 296.5) scale(1.4583333333333333)"><path d="M10 2h4v4h-4z M12 6v6M4 16v-4h16v4M2 16h5v5H2zM17 16h5v5h-5z" fill="none" stroke="#85f7d9" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g>
+<text x="96" y="323" font-size="29" font-weight="700" fill="#fff" text-anchor="start">租户运行时</text>
+<text x="551" y="322" font-size="24" font-weight="650" fill="#a5f3e6" text-anchor="end">Node.js</text>
+<text x="52" y="370" font-size="24" font-weight="500" fill="#eef9ff" text-anchor="start">会话、鉴权、意图与任务调度</text>
+<text x="52" y="408" font-size="24" font-weight="500" fill="#eef9ff" text-anchor="start">模型连接、工具调用与播放队列</text>
+<rect x="41" y="438" width="518" height="188" rx="15" fill="#d7f9ed" stroke="#95dbc7" stroke-width="1.5"/>
+<g transform="translate(61 463) scale(1.3333333333333333)"><path d="M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3" fill="none" stroke="#007565" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g>
+<text x="108" y="488" font-size="27" font-weight="700" fill="#007565" text-anchor="start">Rust 话轮控制引擎</text>
+<text x="533" y="487" font-size="22" font-weight="700" fill="#007565" text-anchor="end">WASM</text>
+<text x="64" y="535" font-size="23" font-weight="500" fill="#132c48" text-anchor="start">在 Node.js 进程内处理终端控制帧</text>
+<text x="64" y="573" font-size="23" font-weight="500" fill="#132c48" text-anchor="start">话段状态迁移、请求准入与打断决策</text>
+<path d="M65 598h466" stroke="#9ad3c4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M300 651v39" stroke="#007565" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip007565)"/>
+<text x="410" y="678" font-size="22" font-weight="600" fill="#007565" text-anchor="middle">按需调用</text>
+<rect x="20" y="693" width="560" height="300" rx="16" fill="white" stroke="#c7dbe8" stroke-width="1.5"/>
+<circle cx="65" cy="755" r="23" fill="#e8edff"/><g transform="translate(52 742) scale(1.0833333333333333)"><path d="M2 10v4 M6 6v12 M10 3v18 M14 8v8 M18 5v14 M22 10v4" fill="none" stroke="#4057b7" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g>
+<text x="108" y="745" font-size="25" font-weight="700" fill="#4057b7" text-anchor="start">本机 Rust 音频服务</text>
+<text x="108" y="782" font-size="23" font-weight="500" fill="#46617a" text-anchor="start">独立进程 · 分段、识别与合成</text>
+<path d="M42 805H558" stroke="#d5e3ed" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="65" cy="851" r="23" fill="#e8edff"/><g transform="translate(52 838) scale(1.0833333333333333)"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15" fill="none" stroke="#4057b7" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g>
+<text x="108" y="842" font-size="25" font-weight="700" fill="#4057b7" text-anchor="start">知识、模型与业务工具</text>
+<text x="108" y="878" font-size="23" font-weight="500" fill="#46617a" text-anchor="start">检索与推理 · HTTP、MCP、A2A</text>
+<path d="M42 903H558" stroke="#d5e3ed" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="65" cy="947" r="23" fill="#e8edff"/><g transform="translate(52 934) scale(1.0833333333333333)"><path d="M3 6a9 3 0 1018 0a9 3 0 10-18 0v12a9 3 0 0018 0V6M3 12a9 3 0 0018 0" fill="none" stroke="#4057b7" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g>
+<text x="108" y="958" font-size="25" font-weight="700" fill="#4057b7" text-anchor="start">工作区数据</text>
+<text x="551" y="957" font-size="23" font-weight="650" fill="#46617a" text-anchor="end">SQLite</text>
 </g>
 </svg>

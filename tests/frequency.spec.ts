@@ -67,6 +67,8 @@ test('问题排行合并不同订单号，工具按真实调用排序，反查�
   await detail.locator('.fq-relation[data-kind="question"]').filter({ hasText: '物流' }).click()
   await expect(rows).toHaveCount(4)
   await expect(rows.filter({ hasText: '物流' })).toHaveAttribute('aria-pressed', 'true')
+  await tab('模型').click()
+  await expect(view).toContainText('不含落选候选、独立转写复核和 TTS')
   await tab('预取').click()
   await expect(rows).toHaveCount(2)
   await expect(rows.first()).toContainText('订单查询')

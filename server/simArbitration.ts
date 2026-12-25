@@ -9,8 +9,8 @@ import { voicePipeline, type Processors, type VoicePipeline } from './voicePipel
 import type { RealtimeReply, RealtimeRedirect, RealtimeGate } from './realtime.ts'
 
 type Decision =
-  | ({ engine: 'cascade'; reason: string } & Transcription)
-  | { engine: 'realtime'; text: string; reason: string; reply: RealtimeReply }
+  | ({ output: 'workspace' | 'operator'; input: 'asr' | 'realtime'; reason: string } & Transcription)
+  | { output: 'native'; input: 'asr' | 'realtime'; text: string; reason: string; reply: RealtimeReply }
 type Request = Processors & {
   pipeline?: VoicePipeline
   device: SimDevice
@@ -50,8 +50,9 @@ async function recognize(request: Request, route: Route): Promise<Transcription>
   return transcript
 }
 
-// Only a parallel turn needs an independent cancellation scope and a timer.
-async function race(
+// A cascade-only opt-in. The recognizer owns the text even if the greeting
+// wins playback. Audio can leave the service before we know it is a greeting.
+async function withGreetingCandidate(
   request: Request,
   route: Route,
   pipeline: VoicePipeline,
@@ -85,7 +86,7 @@ async function race(
     const transcript = await recognize(request, route)
     const { text, recognition } = transcript
     signal.throwIfAborted()
-    if (changed()) return { engine: 'cascade', ...transcript, reason: 'changed' }
+    if (changed()) return { output: 'workspace', input: 'asr', ...transcript, reason: 'changed' }
     const uncertain = () =>
       recognition &&
       uncertainRecognition(
@@ -93,7 +94,7 @@ async function race(
         state.agents.find((a) => a.id === session.agentId)?.clarification?.minConfidence,
       )
     if (!text || uncertain() || !canUseRealtime(device, state, session, text))
-      return { engine: 'cascade', ...transcript, reason: 'policy' }
+      return { output: 'workspace', input: 'asr', ...transcript, reason: 'policy' }
     pipeline.push(Frame.Eligible)
     let timeout = false
     const reply = await Promise.race([
@@ -107,13 +108,13 @@ async function race(
     ])
     signal.throwIfAborted()
     if (!reply || ('stream' in reply && reply.stream.invalid()))
-      return { engine: 'cascade', ...transcript, reason: timeout ? 'timeout' : 'unavailable' }
+      return { output: 'workspace', input: 'asr', ...transcript, reason: timeout ? 'timeout' : 'unavailable' }
     if (changed() || uncertain() || !canUseRealtime(device, state, session, text))
-      return { engine: 'cascade', ...transcript, reason: 'changed' }
+      return { output: 'workspace', input: 'asr', ...transcript, reason: 'changed' }
     if (speechKey(text) !== speechKey(reply.transcript))
-      return { engine: 'cascade', ...transcript, reason: 'disagreement' }
+      return { output: 'workspace', input: 'asr', ...transcript, reason: 'disagreement' }
     streaming = 'stream' in reply
-    return { engine: 'realtime', text, reply, reason: 'greeting' }
+    return { output: 'native', input: 'asr', text, reply, reason: 'greeting' }
   } finally {
     clearTimeout(timer)
     if (!streaming) own.abort()
@@ -127,11 +128,32 @@ async function select(request: Request, route: Route, pipeline: VoicePipeline): 
     const transcript = await recognize(request, route)
     pipeline.push(Frame.Final)
     const reason =
-      initial === Stage.Transcribe ? 'human' : device.engine === 'parallel' ? 'policy' : 'configured'
-    return { engine: 'cascade', reason, ...transcript }
+      initial === Stage.Transcribe ? 'human' : route.plan.greetingCandidate ? 'policy' : 'configured'
+    return {
+      output: initial === Stage.Transcribe ? 'operator' : 'workspace',
+      input: 'asr',
+      reason,
+      ...transcript,
+    }
   }
   const context = historyFilter === false ? [] : voiceHistory(session, device, historyFilter)
-  if (initial === Stage.Race) return race(request, route, pipeline, context)
+  if (initial === Stage.CheckGreeting) {
+    const decision = await withGreetingCandidate(request, route, pipeline, context)
+    signal.throwIfAborted()
+    pipeline.push(decision.output === 'native' ? Frame.Native : Frame.Workspace)
+    return decision
+  }
+  return realtimePrimary(request, route, pipeline, context)
+}
+
+async function realtimePrimary(
+  request: Pick<Request, 'signal' | 'realtime'>,
+  route: Route,
+  pipeline: VoicePipeline,
+  context: ReturnType<typeof voiceHistory>,
+): Promise<Decision> {
+  const { signal } = request
+  const { initial } = pipeline
   route.realtime.begin()
   const reply = await request.realtime(signal, context, route.realtime.submitted, pipeline.gate)
   signal.throwIfAborted()
@@ -139,16 +161,16 @@ async function select(request: Request, route: Route, pipeline: VoicePipeline): 
   const text = reply.transcript
   if ('redirect' in reply) {
     pipeline.redirect(text)
-    return { engine: 'cascade', text, reason: 'intent' }
+    return { output: 'workspace', input: 'realtime', text, reason: 'intent' }
   }
   if (!valid(reply)) throw Error('端到端语音服务不可用')
   if (!pipeline.admit(text)) {
     if ('stream' in reply) reply.stream.cancel()
     pipeline.redirect(text)
-    return { engine: 'cascade', text, reason: 'intent' }
+    return { output: 'workspace', input: 'realtime', text, reason: 'intent' }
   }
   const reason = initial === Stage.Direct ? 'configured' : initial === Stage.Inspect ? 'greeting' : 'guided'
-  return { engine: 'realtime', text, reply, reason }
+  return { output: 'native', input: 'realtime', text, reply, reason }
 }
 
 // Both adapters must acquire the same single-use right to dispatch. A
@@ -160,10 +182,10 @@ export async function arbitrate(request: Request) {
   const route = voiceRouting(device)
   const choice = await select(request, route, pipeline)
   signal.throwIfAborted()
-  if (pipeline.initial === Stage.Race)
-    pipeline.push(choice.engine === 'realtime' ? Frame.Native : Frame.Workspace)
   const guidance = pipeline.take()
-  const routing = route.snapshot(choice.engine, choice.reason)
+  const routing = route.snapshot(choice.output, choice.input, choice.reason)
   if (guidance) routing.guidance = guidance
-  return { ...choice, routing, dispatch: pipeline.dispatch() }
+  // Historical consumers use this key for the renderer, not for routing.
+  const engine = choice.output === 'native' ? ('realtime' as const) : ('cascade' as const)
+  return { ...choice, engine, routing, dispatch: pipeline.dispatch() }
 }

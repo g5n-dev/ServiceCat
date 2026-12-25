@@ -49,7 +49,7 @@ export function TurnOrchestration({ turn }: { turn: Turn }) {
       {fallback && <small>{tr('本地规则已提交兜底回复')}</small>}
       {automated && (
         <small>
-          {tr(stopped ? 'SIM 播报中断' : played ? '收到片段播放回执' : '暂无片段播放回执')}
+          {tr(stopped ? '终端播放被打断' : played ? '收到片段播放回执' : '暂无片段播放回执')}
           {typeof stop === 'number' &&
             Number.isFinite(stop) &&
             stop >= 0 &&

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Session } from '../shared.ts'
-import type { SimDevice } from '../sim.ts'
+import { voicePlan, type SimDevice } from '../sim.ts'
 import { seed } from '../server/seed.ts'
 import { voicePipeline } from '../server/voicePipeline.ts'
 import { Frame, Stage } from '../server/voiceFrames.ts'
@@ -134,7 +134,12 @@ test('授权在最后一次准入前变化，转为工作区处理且不承接�
   assert.equal(result.routing.trigger, 'transcript')
   assert.equal(result.routing.guidance?.status, 'fallback')
   assert.equal(result.dispatch, undefined)
-  assert.equal(result.engine, 'cascade')
+  assert.equal(result.output, 'workspace')
+  assert.equal(result.routing.primary, 'realtime')
+  assert.deepEqual(
+    result.routing.candidates.map((c) => c.status),
+    ['skipped', 'transcribed'],
+  )
   assert.ok(!('reply' in result))
   f.gate.close()
 })
@@ -174,6 +179,7 @@ test('级联预览 · 远程 ASR、忙碌的本机 ASR、预测禁用均不构�
     if (baseUrl.includes('localhost')) f.state.policy.allowPredict = false
     const ctx = {
       d: f.device,
+      plan: voicePlan(f.device),
       store: { state: f.state },
       session: f.session,
       runtime: {},

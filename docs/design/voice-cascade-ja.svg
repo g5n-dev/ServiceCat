@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="1008" viewBox="0 0 600 1008" xml:lang="ja" role="img" aria-labelledby="title description">
+<title id="title">カスケード方式</title>
+<desc id="description">主経路は音声認識、意図判定と業務処理、音声合成の順。初期設定ではリアルタイムモデルに音声を送信しない。</desc>
+<defs>
+<linearGradient id="sky" x2="1" y2=".35"><stop offset="0" stop-color="#f3fafa"/><stop offset="0.5" stop-color="#f8fbff"/><stop offset="1" stop-color="#ecf3fa"/></linearGradient>
+<linearGradient id="night" x2="1" y2=".35"><stop offset="0" stop-color="#102c47"/><stop offset="1" stop-color="#194c64"/></linearGradient>
+<linearGradient id="sea" x2="1" y2=".35"><stop offset="0" stop-color="#dbfff3"/><stop offset="1" stop-color="#65d9bc"/></linearGradient>
+<linearGradient id="ice" x2="1" y2=".35"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#acd9ee"/></linearGradient>
+<linearGradient id="steel" x2="1" y2=".35"><stop offset="0" stop-color="#1e3957"/><stop offset="0.3333333333333333" stop-color="#285479"/><stop offset="0.6666666666666666" stop-color="#6596ad"/><stop offset="1" stop-color="#325476"/></linearGradient>
+<marker id="tip007565" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0 11 6 0 12 2 6Z" fill="#007565"/></marker><marker id="tip4057b7" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0 11 6 0 12 2 6Z" fill="#4057b7"/></marker><marker id="tip46617a" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0 11 6 0 12 2 6Z" fill="#46617a"/></marker><marker id="tip99510e" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0 11 6 0 12 2 6Z" fill="#99510e"/></marker>
+<pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.1" fill="#bfd6e4"/></pattern>
+</defs>
+<rect x="0" y="0" width="600" height="1008" rx="22" fill="url(#sky)" stroke="none" stroke-width="1.5"/>
+<rect x="392" y="10" width="195" height="100" rx="22" fill="url(#grid)" stroke="none" stroke-width="1.5"/>
+<g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', 'Noto Sans CJK JP', sans-serif">
+<g transform="translate(33.5 27.5) scale(1.2916666666666667)"><path d="M2 10v4 M6 6v12 M10 3v18 M14 8v8 M18 5v14 M22 10v4" fill="none" stroke="#007565" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g>
+<text x="74" y="49" font-size="21" font-weight="700" fill="#007565" text-anchor="start">ServiceCat</text>
+<text x="201" y="49" font-size="19" font-weight="600" fill="#46617a" text-anchor="start">/   CASCADE</text>
+<text x="32" y="95" font-size="32" font-weight="700" fill="#132c48" text-anchor="start">カスケード方式</text>
+<g transform="translate(-40 8) scale(0.59)"><g transform="translate(856 90) scale(1)"><path d="M-121 -35v22M-117 -40v32M-113 -33v18M-109 -48v48M-105 -38v28M-101 -42v36M-97 -48v48M-93 -34v20M-89 -47v46M-85 -36v24M-81 -36v24M-77 -37v26M-73 -29v10M-69 -32v16M-65 -28v8M-61 -27v6M-57 -27v6M-53 -27v6M-49 -28v8M-45 -29v10M-41 -31v14M-37 -36v24M-33 -31v14M-29 -42v36M-25 -38v28M-21 -39v30M-17 -49v50M-13 -34v20M-9 -49v50M-5 -40v32M-1 -37v26M3 -43v38M7 -31v14M11 -36v24M15 -31v14M19 -29v10M23 -29v10M27 -27v6M31 -27v6M35 -27v6M39 -28v8M43 -31v14M47 -29v10M51 -36v24M55 -36v24M59 -35v22M63 -47v46M67 -34v20M71 -47v46M75 -43v38M79 -37v26M83 -48v48M87 -33v18M91 -40v32M95 -36v24M99 -31v14M103 -33v18M107 -28v8M111 -28v8M115 -27v6M119 -27v6M123 -28v8M127 -28v8M131 -31v14M135 -33v18M139 -32v16M143 -42v36M147 -34v20M151 -43v38M155 -44v40M159 -36v24M163 -51v54M167 -35v22M171 -43v38M175 -41v34M179 -32v16M183 -38v28" stroke="#c9e4ec" stroke-width="2.32" stroke-linecap="round"/><g transform="translate(125 -6) scale(0.92)"><g transform="translate(0 0) scale(1)">
+<path fill="#173753" d="M-60 0 0 25 60 0v13L0 39-60 13z"/>
+<path fill="#275e82" d="M-60 0 0 25v14L-60 13z"/>
+<path fill="#75b4ca" stroke="#efffff" stroke-width="1.6" d="M-60 0 0-25 60 0 0 25z"/>
+<g transform="skewY(23)"><circle cx="-50" cy="8" r="2.5" fill="#8effdc"/><circle cx="-42" cy="8" r="2.5" fill="#8effdc"/><rect x="-30" y="6" width="20" height="3" rx="1" fill="#fbffff" stroke="none" stroke-width="1.5"/></g></g><g transform="translate(0 -20) scale(1)">
+<path fill="#36648a" d="M-60 0 0 25 60 0v13L0 39-60 13z"/>
+<path fill="#6499c2" d="M-60 0 0 25v14L-60 13z"/>
+<path fill="#d2e8f7" stroke="#efffff" stroke-width="1.6" d="M-60 0 0-25 60 0 0 25z"/>
+<g transform="skewY(23)"><circle cx="-50" cy="8" r="2.5" fill="#8effdc"/><circle cx="-42" cy="8" r="2.5" fill="#8effdc"/><rect x="-30" y="6" width="20" height="3" rx="1" fill="#fbffff" stroke="none" stroke-width="1.5"/></g></g><g transform="translate(0 -40) scale(1)">
+<path fill="#649cc9" d="M-60 0 0 25 60 0v13L0 39-60 13z"/>
+<path fill="#91c3de" d="M-60 0 0 25v14L-60 13z"/>
+<path fill="url(#ice)" stroke="#efffff" stroke-width="1.6" d="M-60 0 0-25 60 0 0 25z"/>
+<g transform="skewY(23)"><circle cx="-50" cy="8" r="2.5" fill="#8effdc"/><circle cx="-42" cy="8" r="2.5" fill="#8effdc"/><rect x="-30" y="6" width="20" height="3" rx="1" fill="#fbffff" stroke="none" stroke-width="1.5"/></g></g></g><g transform="translate(125 -45) scale(0.85)"><g transform="translate(-15.5 -15.5) scale(1.2916666666666667)"><path d="M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3" fill="none" stroke="#4057b7" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g></g><g transform="translate(0 0) scale(1)">
+<path fill="#00786d" d="M-60 0 0 25 60 0v13L0 39-60 13z"/>
+<path fill="#19aa98" d="M-60 0 0 25v14L-60 13z"/>
+<path fill="url(#sea)" stroke="#efffff" stroke-width="1.6" d="M-60 0 0-25 60 0 0 25z"/>
+<g transform="skewY(23)"><circle cx="-50" cy="8" r="2.5" fill="#8effdc"/><circle cx="-42" cy="8" r="2.5" fill="#8effdc"/><rect x="-30" y="6" width="20" height="3" rx="1" fill="#fbffff" stroke="none" stroke-width="1.5"/></g></g><ellipse cy="17" rx="25" ry="7" fill="#163554"/>
+    <rect x="-4" y="-9" width="8" height="26" rx="3" fill="#1e5071" stroke="none" stroke-width="1.5"/>
+    <path d="M-24-39v10a24 24 0 0048 0v-10" fill="none" stroke="#153d60" stroke-width="6" stroke-linecap="round"/>
+    <rect x="-16" y="-77" width="32" height="63" rx="16" fill="url(#steel)" stroke="#325475" stroke-width="1.5"/>
+    <path d="M-13 -63h13" stroke="#78e8d1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M-13 -57h13" stroke="#78e8d1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M-13 -51h13" stroke="#78e8d1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M-13 -45h13" stroke="#78e8d1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M-13 -39h13" stroke="#78e8d1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M-13 -33h13" stroke="#78e8d1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <circle cx="7" cy="-29" r="3" fill="#affde5"/><g transform="translate(58 -4) scale(1)"><path d="M-19 -12v14M-15 -15v20M-11 -11v12M-7 -19v28M-3 -14v18M1 -16v22M5 -19v28M9 -12v14M13 -19v28M17 -13v16" stroke="#007e77" stroke-width="2.32" stroke-linecap="round"/></g><circle cx="51" cy="-62" r="4" fill="#3dbfae"/><circle cx="-66" cy="15" r="4" fill="#93a6eb"/></g></g>
+<rect x="20" y="119" width="560" height="76" rx="16" fill="url(#night)" stroke="none" stroke-width="1.5"/>
+<g transform="translate(46 142) scale(1.25)"><path d="M2 9l4-5h12l4 5v10H2z M2 10h20 M6 15h.2m4 0h.2M15 15h4" fill="none" stroke="#83f6d7" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g>
+<text x="91" y="166" font-size="24" font-weight="700" fill="white" text-anchor="start">音声端末</text>
+<text x="550" y="166" font-size="23" font-weight="500" fill="#d5edf9" text-anchor="end">PCM 入力と区間検出</text>
+<path d="M278 195v33" stroke="#007565" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip007565)"/><rect x="20" y="231" width="519" height="108" rx="16" fill="white" stroke="#abd9d0" stroke-width="1.5"/><circle cx="62" cy="285" r="24" fill="#dbf7ee"/><g transform="translate(48.5 271.5) scale(1.125)"><path d="M8 6a4 4 0 018 0v6a4 4 0 01-8 0z M4 10v2a8 8 0 0016 0v-2M12 20v2" fill="none" stroke="#007565" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g><text x="102" y="275" font-size="26" font-weight="700" fill="#007565" text-anchor="start">音声認識（ASR）</text><text x="102" y="313" font-size="22" font-weight="500" fill="#46617a" text-anchor="start">発話区間をテキストに変換</text>
+<path d="M278 340v33" stroke="#007565" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip007565)"/><rect x="20" y="376" width="519" height="108" rx="16" fill="white" stroke="#abd9d0" stroke-width="1.5"/><circle cx="62" cy="430" r="24" fill="#dbf7ee"/><g transform="translate(48.5 416.5) scale(1.125)"><path d="M4 4h16q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 1-2 M7 9h10M7 13h6" fill="none" stroke="#007565" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g><text x="102" y="420" font-size="26" font-weight="700" fill="#007565" text-anchor="start">意図判定と業務処理</text><text x="102" y="458" font-size="22" font-weight="500" fill="#46617a" text-anchor="start">先読み後に権限と引数を再確認</text>
+<path d="M278 485v33" stroke="#007565" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip007565)"/><rect x="20" y="521" width="519" height="108" rx="16" fill="white" stroke="#abd9d0" stroke-width="1.5"/><circle cx="62" cy="575" r="24" fill="#dbf7ee"/><g transform="translate(48.5 561.5) scale(1.125)"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" fill="none" stroke="#007565" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g><text x="102" y="565" font-size="26" font-weight="700" fill="#007565" text-anchor="start">テキストを再生キューへ</text><text x="102" y="603" font-size="22" font-weight="500" fill="#46617a" text-anchor="start">取り出し時に音声合成（TTS）</text>
+<path d="M540 285h18q12 0 12 12v355q0 12-12 12H359q-12 0-12 12v9" stroke="#46617a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-dasharray="6 7" marker-end="url(#tip46617a)"/>
+<path d="M278 631v54" stroke="#007565" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip007565)"/>
+<rect x="20" y="688" width="560" height="138" rx="16" fill="url(#night)" stroke="none" stroke-width="1.5"/>
+<g transform="translate(45 713) scale(1.25)"><path d="M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3" fill="none" stroke="#95f9db" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g>
+<text x="93" y="737" font-size="26" font-weight="700" fill="#9ef4df" text-anchor="start">全区間の制御 · Rust / WASM</text>
+<text x="47" y="774" font-size="22" font-weight="500" fill="white" text-anchor="start">発話開始と主認識結果から再生を制御</text>
+<text x="47" y="807" font-size="22" font-weight="500" fill="white" text-anchor="start">再生完了と制御判断をターンごとに記録</text>
+<rect x="20" y="850" width="560" height="136" rx="16" fill="#fff3e0" stroke="#ecd7b0" stroke-width="1.5"/>
+<g transform="translate(44.5 874.5) scale(1.125)"><path d="M5 10h14v11H5z M8 10V7a4 4 0 018 0v3 M12 14v3" fill="none" stroke="#99510e" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"/></g>
+<text x="88" y="897" font-size="25" font-weight="700" fill="#99510e" text-anchor="start">既定ではリアルタイム処理なし</text>
+<text x="44" y="936" font-size="22" font-weight="500" fill="#132c48" text-anchor="start">任意の挨拶候補は音声を先に送信。</text>
+<text x="44" y="968" font-size="22" font-weight="500" fill="#132c48" text-anchor="start">不採用でも課金される場合がある。</text>
+</g>
+</svg>

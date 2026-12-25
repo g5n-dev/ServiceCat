@@ -27,7 +27,7 @@ export default {
   端到端响应中途取消: 'The realtime response was cancelled',
   附和策略: 'Acknowledgement policy',
   '仅记录附和，未发起新回复': 'Acknowledgement recorded without starting a new reply',
-  'SIM 下行': 'SIM downlink',
+  终端下行: 'Endpoint downlink',
   终端播报链路被中断: 'Playback on the downlink was interrupted',
   回复生成被中断: 'Reply generation was interrupted',
   回复保存失败: 'The reply could not be saved',
@@ -50,7 +50,6 @@ export default {
   历史记录: 'History',
   缺少可验证的终态记录: 'The outcome could not be verified',
   本地规则已提交兜底回复: 'Local rules supplied a fallback reply',
-  'SIM 播报中断': 'SIM playback interrupted',
   收到片段播放回执: 'Received a clip playback receipt',
   暂无片段播放回执: 'No clip playback receipt yet',
   本地停播: 'Local stop',
@@ -72,12 +71,12 @@ export default {
   连接断开: 'Disconnected',
   上次通话: 'Last call',
   // Device connections and live calls
-  'SIM 终端': 'SIM devices',
-  'SIM 通话': 'SIM call',
-  '管理蜂窝通话，查看网关与云端的双向音频。':
-    'Manage cellular calls and monitor audio traffic between the gateway and the cloud.',
-  '查看 SIM 通话、实时语音、电话仿真和数字人的交互事件。':
-    'Review events from SIM calls, live voice sessions, simulated calls and avatars.',
+  语音终端: 'Voice endpoints',
+  终端通话: 'Endpoint call',
+  '管理通过设备协议接入的终端，查看通话状态和双向音频。使用浏览器麦克风请前往「实时语音」。':
+    'Monitor calls and two-way audio on endpoints connected via the device protocol. For a browser microphone, open Live voice.',
+  '查看终端通话、实时语音、电话仿真和数字人的交互事件。':
+    'Review events from endpoint calls, live voice sessions, simulated calls and avatars.',
   离线: 'Offline',
   空闲: 'Idle',
   来电: 'Incoming call',
@@ -89,8 +88,8 @@ export default {
   正在加载: 'Loading…',
   待配置语音模型: 'Voice setup required',
   语音模型已配置: 'Voice models configured',
-  网关: 'gateway',
-  蜂窝网络: 'Cellular network',
+  已绑定终端: 'Registered endpoints',
+  双向音频: 'Two-way audio',
   '接打电话前请配置语音识别和语音合成。':
     'Set up speech recognition and synthesis before making or receiving calls.',
   设备列表: 'Devices',
@@ -102,7 +101,7 @@ export default {
   '请先核对设备状态再重试。': 'Check the device status before trying again.',
   本机通话: 'Current call',
   查看通话会话: 'Open conversation',
-  '接入 Linux 网关': 'Connect a Linux gateway',
+  '接入示例 · Linux SIM 网关': 'Setup example · Linux SIM gateway',
   注册设备: 'Register the device',
   '在服务端通过 SERVICECAT_SIM_DEVICES 绑定租户、设备、智能体和独立令牌，按需设置可拨号码。':
     'Set SERVICECAT_SIM_DEVICES on the server with the tenant, device, agent and a unique token. Add allowed numbers for outbound calls.',
@@ -112,7 +111,7 @@ export default {
   核对连接: 'Verify the connection',
   '网关通过 WSS 连接云端。请替换为设备可达的 TLS 域名，空闲后用已授权的号码测试。':
     'The gateway connects over WSS. Use a TLS hostname the device can reach. Once idle, test with an authorized number.',
-  等待网关连接: 'Waiting for gateway',
+  等待终端连接: 'Waiting for endpoint',
   接听: 'Answer',
   挂断: 'Hang up',
   拒接: 'Decline',
@@ -120,8 +119,8 @@ export default {
   被叫号码: 'Destination number',
   '已授权的号码（+国家码）': 'Allowed number (+country code)',
   拨号: 'Dial',
-  '将使用该设备的 SIM 卡呼出，可能产生运营商费用。':
-    'This call will use the device’s SIM card. Carrier charges may apply.',
+  '将通过所选终端呼出，可能产生通话费用。使用 SIM 网关时请核对运营商资费。':
+    'The selected endpoint will place this call. Charges may apply. For a SIM gateway, check your carrier’s rates.',
   确认拨号: 'Place call',
   确认拨打真实电话: 'Place a live call?',
   '通话中，接管后可向此终端发送语音回复。':
@@ -136,12 +135,21 @@ export default {
 
   // Voice routing
   级联: 'Cascade',
-  '级联 + 问候候选仲裁': 'Cascade + greeting arbitration',
-  转写复核: 'Transcript cross-check',
+  语音路径: 'Voice routing',
+  主引擎: 'Primary engine',
+  实时问候候选: 'Real-time greeting candidate',
+  实时问候音频: 'Real-time greeting audio',
+  实时模型: 'Real-time model',
+  回复方: 'Reply by',
+  已发起请求: 'Request started',
+  '请求记录不代表服务商已计费。': 'Request logs do not confirm billing.',
+  未发起请求: 'No request',
+  本地语义判定: 'Local semantic check',
+  独立转写复核: 'Independent transcript cross-check',
   语音控制决策: 'Voice control decision',
   已补录打断轮次的转写: 'Transcript restored for interrupted turn',
-  '部署配置。额外发送音频，仅比对转写，不生成回复。':
-    'Set at deployment. An extra model request sends audio for a transcript comparison only. It cannot reply.',
+  '由部署配置。额外发送音频，仅比对转写，不参与回复或打断，可能单独计费。':
+    'Set at deployment. An extra audio request compares transcripts only and may incur separate charges. It cannot reply or interrupt.',
   转写一致: 'Transcripts match',
   复核超时: 'Cross-check timed out',
   复核不可用: 'Cross-check unavailable',
@@ -158,21 +166,21 @@ export default {
   '打断时的生成片段（实际播出内容未知）': 'Generated fragment at interruption (playback unconfirmed)',
   对话引擎: 'Conversation engine',
   仲裁等待: 'Decision timeout',
-  对话模型上限: 'Max chat models',
+  工作区文本模型上限: 'Max workspace text models',
   合成目标字数: 'TTS target characters',
   流控起始窗口: 'Initial flow window',
-  '请核对端到端引擎的服务地址和密钥。': 'Check the end-to-end service URL and API key.',
+  '请核对实时模型的服务地址和密钥。': 'Check the real-time model URL and API key.',
   调整语音路径: 'Change voice routing',
   应用到此终端: 'Apply to device',
   '实时模型直接回复，不触发工作区预取或工具。':
     'The real-time model replies directly. Workspace prefetch and tools stay off.',
-  '等待转写终稿。只有规则允许的清单内问候使用原生语音，其他输入交给工作区按策略处理并使用 TTS 回复。':
-    'After the final transcript, only approved greetings on the device list use native audio. The workspace handles other inputs under its policies and replies via TTS.',
+  '等待转写终稿。只有规则允许的清单内问候使用原生语音，其他有效终稿交给工作区按策略处理并使用 TTS 回复。':
+    'After the final transcript, only approved greetings on the device list use native audio. The workspace handles other valid final transcripts under its policies and replies via TTS.',
   '问候清单为空。实时模型只提供转写终稿，工作区按策略处理并使用 TTS 回复。':
     'The greeting list is empty. The real-time model only transcribes. The workspace applies its policies and replies via TTS.',
   '转写分流还需启用工作区语音合成。': 'Transcript routing also requires workspace TTS.',
-  '工作区可按策略向模型发送本地知识或订单状态。单号明确时可提前拟答，终稿核实后才播报。敏感请求由工作区处理并使用 TTS 回复。':
-    'The workspace can share local knowledge or order status with the model when policy allows. A clear order ID allows early drafting. Playback waits for final verification. The workspace handles sensitive requests and replies via TTS.',
+  '工作区可按策略向模型发送本地知识或订单状态。单号明确时可提前拟答，终稿核实后才播报。转交工作区时沿用有效终稿，使用 TTS 回复。':
+    'The workspace can share local knowledge or order status with the model when policy allows. A clear order ID allows early drafting. Playback waits for final verification. On handoff, the workspace reuses the valid final transcript and replies via TTS.',
   实时模型历史消息上限: 'Real-time model history limit',
   只读结果注入: 'Read-only context',
   只读子流程: 'Read-only steps',
@@ -205,9 +213,17 @@ export default {
   此路径不触发: 'Off for this path',
   转写终稿交给工作区: 'Final transcript sent to the workspace',
   仅使用转写: 'Transcript only',
-  '未授权并行问候，回复由工作区处理。': 'Parallel greetings are disabled. The workspace handles replies.',
-  '符合条件时，工作区 ASR 与实时模型并行。仅当两者识别出相同的授权问候语时，才采用实时回复。':
-    'When eligible, workspace ASR runs alongside the real-time model. A real-time reply requires both to identify the same approved greeting.',
+  '问候清单为空。不会请求问候候选，回复由工作区处理。':
+    'The greeting list is empty. No greeting candidate will be requested. The workspace handles replies.',
+  '普通自动接待中，问候清单非空且无待办、通话背景、话题限制、指定流程或严格事实校验时，分段结束即可向实时模型发送整段音频。此时尚未判明意图，非问候或未采用也可能计费。仅当工作区 ASR 和候选转写命中同一授权问候且策略允许时，才播放候选。':
+    'In a regular automated call with a nonempty greeting list and no pending work, call context, topic limits, assigned flow or strict fact checks, each full speech segment may be sent to the real-time model before intent is known. Even non-greetings and discarded candidates may incur charges. Playback requires policy approval and both transcripts to match the same approved greeting.',
+  '此终端未授权问候候选。': 'Greeting candidates are not authorized for this endpoint.',
+  '部署仅允许开启问候候选的级联。': 'This deployment only allows cascade with greeting candidates enabled.',
+  '工作区识别出合规问候后才开始计时。设置通话背景需先关闭候选。':
+    'The timer starts when workspace ASR recognizes an eligible greeting. Turn off greeting candidates to set call context.',
+  '仲裁等待须为 0 至 2000 毫秒的整数。': 'Enter a whole number from 0 to 2000 ms for the decision timeout.',
+  请使用级联并关闭实时问候候选后再设置通话背景:
+    'To set call context, choose cascade and turn off real-time greeting candidates.',
   '使用工作区语音识别、对话和语音合成。':
     'Use the workspace settings for speech recognition, conversation and speech synthesis.',
   '重启后恢复部署配置。': 'Restarting restores the deployment settings.',
@@ -231,7 +247,7 @@ export default {
   业务规则优先: 'Business rules take priority',
   问候语一致: 'Greeting matched',
   识别不一致: 'Transcripts differ',
-  端到端不可用: 'End-to-end service unavailable',
+  实时模型不可用: 'Real-time model unavailable',
   仲裁超时: 'Decision timed out',
   仲裁耗时: 'Decision time',
   等待期间会话或策略发生变化: 'Conversation or policy changed while waiting',
@@ -241,7 +257,7 @@ export default {
   已跳过: 'Skipped',
 
   // Parallel model decisions
-  模型仲裁: 'Model routing decision',
+  文本模型仲裁: 'Text model routing decision',
   主模型: 'Primary',
   备选模型: 'Alternative',
   候选未选中: 'Not selected',
@@ -263,8 +279,8 @@ export default {
   终端拨号: 'Device dialing',
   终端接听: 'Device answering',
   终端挂断: 'Device hanging up',
-  蜂窝通话已接通: 'Cellular call connected',
-  蜂窝通话已结束: 'Cellular call ended',
+  终端通话已接通: 'Endpoint call connected',
+  终端通话已结束: 'Endpoint call ended',
   云端下发首帧: 'Cloud sent first audio frame',
   终端播放被打断: 'Device playback interrupted',
   临时预取: 'Partial input prefetch',
@@ -321,8 +337,8 @@ export default {
   '首帧从语音分段结束算起，不含终端播放':
     'Time from the end of a speech segment to the first audio frame, excluding device playback',
   轮次质量: 'Turn quality',
-  'SIM 语音分段结束到云端发出首帧，不含终端播放。识别和合成按各渠道每轮首个完成事件统计。':
-    'Time from the end of a SIM speech segment to the first audio frame sent by the cloud, excluding device playback. ASR and TTS use the first completion per turn on each channel.',
+  '终端通话从话段结束到服务端发出首帧，不含终端播放。识别和合成按各渠道每轮首个完成事件统计。':
+    'For endpoint calls, time from the end of a speech segment to the first audio frame sent by the server, excluding playback. ASR and TTS use the first completion per turn on each channel.',
   预取与执行: 'Prefetch and execution',
   '按轮统计。预取复用率以有本地预取的轮次为分母，外部参数预绑定不计入。':
     'Reuse rate counts turns that reused a result among all turns with a local prefetch. External parameter binding is excluded.',

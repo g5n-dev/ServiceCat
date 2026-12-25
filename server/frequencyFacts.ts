@@ -228,7 +228,7 @@ export function frequencyFacts(state: Corpus, query: FrequencyQuery, from: numbe
           : info?.model
         if (selected) add('chat/' + selected.id, selected.name || selected.id)
         for (const c of info?.voiceRouting?.candidates ?? []) {
-          if (c.status !== 'selected' || !c.model) continue
+          if ((c.status !== 'selected' && c.status !== 'transcribed') || !c.model) continue
           const type = c.engine === 'cascade' ? 'ASR' : c.provider
           add(type + '/' + c.model, type + ' · ' + c.model)
         }

@@ -12,7 +12,7 @@ type Input = Buffer<ArrayBuffer> | (() => Buffer<ArrayBuffer>)
 // A partial is optional, never queues behind finals and cannot be sent to
 // an external ASR. Materialize its WAV only after the local pool admits it.
 export function voiceRecognition(
-  { d, store, session, runtime, gateway, schedule }: CallContext,
+  { d, plan, store, session, runtime, gateway, schedule }: CallContext,
   event: VoiceEvent,
 ) {
   async function read(
@@ -66,8 +66,11 @@ export function voiceRecognition(
   }
 
   const ms = Number(process.env.SERVICECAT_SIM_PREVIEW_MS)
+  const { primary, greetingCandidate } = plan
   const previewFrames =
-    d.engine === 'cascade' && Number.isInteger(ms) && ms >= 600 && ms <= 6000 ? Math.ceil(ms / 20) : 0
+    primary === 'cascade' && !greetingCandidate && Number.isInteger(ms) && ms >= 600 && ms <= 6000
+      ? Math.ceil(ms / 20)
+      : 0
   function preview(snapshot: () => Buffer<ArrayBuffer>, speechId: string, turn: AbortSignal) {
     if (!previewFrames || session.status !== 'active' || session.pendingReply || turn.aborted) return
     const allowed = () => effectivePolicy(store.state, session.agentId, session.brief).allowPredict

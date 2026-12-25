@@ -38,9 +38,9 @@
 | 听错、同音或意图冲突 | 智能体 → 配置 → [消歧话术](docs/showcase/clarification.png) | 管理员可调 ASR 阈值（默认 0.70）、只读候选合并与六类追问。说「取消订单还是申请退款」，确认先追问、无任务。低置信度也不会撤销原审批 |
 | 偏题后接着办理 | 智能体 → 配置 → [主题约束](docs/showcase/guidance.png) | 指定受理主题和引导轮次。[边界和引导](docs/clarification.md#两组话术如何编排)各可独立添加、排序和预览 1–8 条话术。用 `{topic}` 和 `{next}` 接回待补问题。改址缺单号时偏题，回来应继续核实单号 |
 | 复用上下文 | 轮次详情 → 分支调试 | 覆盖沙盒状态，继续提问或再分叉。按父会话和原消息 ID 归属，重复原话、继承历史和隔代分支不重复计数 |
-| 核对音色 | 模型接入 → 语音合成，训练标注 → TTS 拟人度听评 | 级联采用所选 TTS 模型的音色，MiniMax 使用 `voice_setting.voice_id`。端到端看实时模型配置。听评可从「本轮合成」选取历史快照，修改评语和音色标签不会改变通话 |
+| 核对音色 | 模型接入 → 语音合成，训练标注 → TTS 拟人度听评 | 工作区合成使用所选 TTS 模型的音色，MiniMax 使用 `voice_setting.voice_id`。直接播放的模型原声看实时模型配置。听评可从「本轮合成」选取历史快照，修改评语和音色标签不会改变通话 |
 
-以上逐字追问和工具拦截适用于服务端级联链路。纯 OpenAI / 千问 Realtime 由模型依据提示直接出声，没有服务端业务工具执行权，无法逐字保证话术。
+以上逐字追问和工具拦截适用于工作区处理的回复。OpenAI 或千问 Realtime 直接生成语音时，模型按提示组织措辞，没有业务工具执行权，无法逐字保证话术。
 
 ## 交互与架构实测
 
@@ -63,29 +63,51 @@
 
 | 过去容易重复或互相阻塞的工作 | 现在由谁负责 | 已有证据与限制 |
 | --- | --- | --- |
-| 多个候选同时回复，可能混入共享历史或重复执行工具 | [模型仲裁](server/modelRace.ts)只选择一条交付路径，[轮次运行时](server/runtime.ts)负责状态与业务执行。工具、审批等受限场景保留原路径 | [路由测试](tests/model-race.test.ts)覆盖选择和取消。并行会增加请求与费用，尚未证明回答准确率提升 |
-| 等待整段回复才有声音，打断时旧音频仍在排队 | [语音交付](server/turnVoice.ts)控制可用短语，[SIM 播放](server/simPlayback.ts)维护顺序，[流控 SDK](sdk/media-flow/)按终端消费回执调整在途量。实时线路可增量交付 PCM | [回环实验](docs/streaming-runtime.md)中首次可读 593.141 → 5.269 ms，全部读完 593.150 → 616.503 ms。[渐进窗口](docs/compute-windows.md)在指定弱网下峰值 8192 → 2048 B，快速消费器起步吞吐有代价 |
+| 多个候选同时回复，可能混入共享历史或重复执行工具 | [文本模型仲裁](server/modelRace.ts)只选择一条交付路径，[轮次运行时](server/runtime.ts)负责状态与业务执行。工具、审批等受限场景保留原路径 | [路由测试](tests/model-race.test.ts)覆盖选择和取消。并行会增加请求与费用，尚未证明回答准确率提升 |
+| 等待整段回复才有声音，打断时旧音频仍在排队 | [语音交付](server/turnVoice.ts)控制可用短语，[终端播放队列](server/simPlayback.ts)维护顺序，[流控 SDK](sdk/media-flow/)按终端消费回执调整在途量。实时线路可增量交付 PCM | [回环实验](docs/streaming-runtime.md)中首次可读 593.141 → 5.269 ms，全部读完 593.150 → 616.503 ms。[渐进窗口](docs/compute-windows.md)在指定弱网下峰值 8192 → 2048 B，快速消费器起步吞吐有代价 |
 | 词法命中掩盖更相关的语义结果，或把关联文章当作确定答案 | [本地检索](server/knowledgeRecall.ts)合并词法与向量候选并重排。[内存向量索引](server/vectorIndex.ts)按稀疏度选择倒排或直接打分，[图谱索引](server/knowledgeGraph.ts)最多扩展两跳。[交付检查](server/taskReply.ts)复核发布版本，复用历史时重新核对图谱依据与外部答复有效期 | [检索对照](docs/knowledge-rag-benchmark.md)分别报告前五命中与 P95 延迟。[回归测试](tests/knowledge-rag.test.ts)覆盖型号、暂停、撤回和候选截断 |
 | 打开工作台就加载全部工具结果 | 默认摘要与按需详情分开，预取来源、状态和实际调用可按轮次查看 | [工具负载实验](docs/tool-memory.md)中，100 个 128 KiB 结果及其事件，完整状态 26,281,572 B，摘要 69,572 B。单条详情仍能读回原值 |
 | 路由、搜索、消息流和图表相互触发刷新 | [搜索状态](web/WorkspaceSearch.tsx)独立，菜单只看相关数据。[实时跟随](web/useLiveMotion.ts)复用尺寸观察，性能曲线按样本和时间窗缓存。星图并行读文档和关系，两份到齐才可操作 | [依赖检查](scripts/architecture.ts)覆盖静态导入、懒加载、类型引用和 Worker。运行 `npm run verify:architecture` 可查看依赖环和千行以上的模块 |
 
-不同实验使用各自的历史版本和输入条件。无法用局部倍率推算整体提速 100 倍。真实 SIM 线路的首声、打断后残余播放、长通话内存及运营人员的处理效率仍需实测。
+不同实验使用各自的历史版本和输入条件。无法用局部倍率推算整体提速 100 倍。实际终端的首声延迟、打断后残余播放、长通话内存及运营人员的处理效率仍需实测。
 
-## 轮次调试和 SIM 接入
+## 语音接入与轮次调试
 
-[并行模型、计算窗口与语音下行](docs/compute-windows.md) · [高频问题与反向统计](docs/frequency.md)
+- **浏览器**　在「语音交互」中用麦克风对话或进行电话仿真。浏览器负责录音和播放，无需 SIM 卡。
+- **外接语音终端**　设备按[网关协议](docs/sim.md#协议与排查)接入，云端按租户、设备和通话定向回复。自有终端需实现鉴权、呼叫控制、双向音频和播放回执。
+- **蜂窝电话**　[Linux 参考网关](sdk/sim/)通过 AT 串口控制带 SIM 卡的语音模块，通过 USB/ALSA 传输通话音频。管理员在「语音交互 → 语音终端」选择设备，接听来电或拨打云端和网关均已授权的号码。
 
-SIM 终端可选 **ASR → 对话模型 → TTS 级联** 或 **端到端实时语音**。两种主链路都接入 [Rust 话轮控制](docs/voice-pipeline.md)，可独立启用第二路转写复核。打断先停旧音频，新话段可立即上传。迟到的转写只补原轮，轮次详情分开展示控制信号、被打断的生成片段和终端回执。千问与 OpenAI Realtime 可接收只读引导，业务执行和审批留在工作区。
+**每台外接终端只选一个主引擎。** 在「语音终端 → 调整语音路径」选择级联或端到端，部署时用 `primary` 指定。两种方式都使用 Node.js 内嵌的 [Rust/WASM 话轮引擎](docs/voice-pipeline.md)，每通电话只有一个播放队列。
 
-在「智能体」指定主模型，可再选一至两个备选。主模型优先窗口填 0 就采用首个可用回复。支持流控的级联线路可分别配置合成字数与起始发送额度。
+### 级联 · 由工作区组织回复
+
+ASR 识别语音，工作区处理意图、工具与审批。回复文本先进入播放队列，出队时才调用 TTS。各阶段可独立配置，符合条件的回复能按短语分段交付。
+
+![终端语音经 ASR 转写，工作区处理意图与工具调用。回复文本进入播放队列，出队后由 TTS 合成并发往终端](docs/design/voice-cascade-zh.svg)
+
+### 端到端 · 由实时语音模型直接处理音频
+
+千问或 OpenAI Realtime 可以直接返回语音。开启受控路由后，工作区可注入已核实的只读结果，或接收模型的转写终稿，接手本轮业务处理并用 TTS 回复。交接复用转写，免去第二次 ASR。
+
+![端到端模型直接接收终端音频，获准的原声进入播放队列。受控模式下可注入只读结果或将转写终稿交给工作区](docs/design/voice-realtime-zh.svg)
+
+### 可选处理与轮次调试
+
+- **转写复核**　任一主引擎都可单独指定 `observerProvider` 接收音频并转写。需额外授权，结果只用于比较，服务商可能计费。
+- **文本模型候选**　在「智能体」给主模型增加一至两个备选，只在符合条件的工作区对话中选一份回复。主模型优先窗口填 0 即采用首个可用结果。
+- **实时问候候选**　仅在级联中按需开启 `greetingCandidate`，兼容旧值 `parallel`。工作区 ASR 判明意图前，实时服务就可能收到整段音频。即便是查单等非问候请求，也可能产生额外费用。只有通过校验的问候才可采用候选语音。
+
+打断先停旧音频，已提交的历史保留，新话段可立即上传。迟到的转写只补原轮，轮次详情分开展示控制信号、被打断的生成片段和终端回执。
+
+[文本模型选择、计算窗口与语音下行](docs/compute-windows.md) · [高频问题与反向统计](docs/frequency.md)
 
 [增量语音与性能实测](docs/streaming-runtime.md) · [路由加载对照](docs/route-loading.md) · [代码审查与轮次编排](docs/quality-review.md) · [会话背景与候选策略](docs/session-brief.md) · [自适应推拉流与 OpenTelemetry](docs/streaming-performance.md) · [弱网对照](docs/media-benchmark.md)
 
 新建会话可以带入开场背景，限定受理意图。在「实时会话 → 候选策略」预演下一句，再用隔离分支继续联调。「系统 APM」按周期显示首帧、工具、积压和停播，可从曲线定位同期轮次。
 
-[架构与操作手册](docs/architecture-loop.md) · [历史分支与状态注入](docs/turn-runtime.md) · [Linux SIM 网关](docs/sim.md) · [千问与 OpenAI Realtime](docs/realtime.md) · [MiniMax 与级联语音](docs/models.md) · [HTTP 与只读 SQL](docs/connectors.md) · [工具内存实测](docs/tool-memory.md)
+[架构与操作手册](docs/architecture-loop.md) · [历史分支与状态注入](docs/turn-runtime.md) · [终端协议与 Linux 蜂窝网关](docs/sim.md) · [千问与 OpenAI Realtime](docs/realtime.md) · [MiniMax 与级联语音](docs/models.md) · [HTTP 与只读 SQL](docs/connectors.md) · [工具内存实测](docs/tool-memory.md)
 
-先从「链路追踪 → 轮次观测」打开一条原话，查看预取和实际工具调用，点「分支调试」覆盖沙盒状态，继续提问。已有分支也能再次分叉。需要接听和拨号时，在「语音交互 → SIM 终端」选择已授权的实体网关。个人大盘可添加 Tvoice P95 和预取复用率，点击回到对应样本。
+先从「链路追踪 → 轮次观测」打开一条原话，查看预取和实际工具调用，点「分支调试」覆盖沙盒状态，继续提问。已有分支也能再次分叉。个人大盘可添加 Tvoice P95 和预取复用率，点击回到对应样本。
 
 ## 快速开始
 
@@ -121,12 +143,16 @@ SERVICECAT_DETECT=0 npm run dev
 
 **复盘一轮对话时，可以对照三类记录。** 客户原话说明需求，任务依赖图说明哪些操作可以继续，人工标注说明哪里需要改进。回看时能从指标追到原轮次，改写建议也不会覆盖原回复。
 
-![一轮对话从 React 入口经租户运行时到业务操作，下方是语音、存储和知识模型服务](docs/design/runtime-zh.svg)
+![客户、坐席与语音终端接入 Node.js 运行时。内嵌的 Rust/WASM 引擎控制终端话轮，独立的本机 Rust 服务处理音频，业务流程由工具、模型、知识与数据服务支持](docs/design/runtime-zh.svg)
+
+[高清 PNG](docs/design/runtime-zh.png)
+
+[TypeScript 服务](server/simCapture.ts)对终端上传的音频检测起话并分段。Node.js 通过 [voiceControl.ts](server/voiceControl.ts) 加载 `voice/pipeline.wasm`，把状态、事件和计数以整数传给话轮引擎。浏览器接入工作区 ASR 时，麦克风音频由独立的[本机 Rust 音频服务](voice/src/audio.rs)分段。
 
 | 设计决策 | 在工作台中如何体现 |
 | --- | --- |
 | 客户、坐席、运营、管理员分开 | 客户只看自己的咨询，坐席看等待队列，运营看意图和任务，管理员看接入、用量及审批。[角色大盘](docs/dashboard.md) |
-| 声学信号与语义联合判断 | Rust 检测起话和分段，工作台结合短附和、停止和新诉求决定是否中断播放。[打断策略](docs/agent-evolution.md) |
+| 声学信号与语义联合判断 | 终端起话时可先暂停。主转写确认是附和时恢复，确认停止或新诉求时打断。[打断策略](docs/agent-evolution.md) |
 | 先核对依赖，再执行业务 | 待审分支可以预览，已执行的端侧动作走回执复核。查看或标注会话不会重放操作。[审批流程](docs/human-review.md) |
 | 先用同一批样本验证改动 | 回放对比后检查门禁、审批和发布记录。这里的 A/B 是离线比较，线上效果另行观测。[策略上线](docs/strategy-workflow.md) |
 
@@ -216,7 +242,7 @@ node --import tsx docs/examples/compare.mjs
 | [附加任务评测](docs/showcase/task-review.png) | 目标、预期与实际工具序列、终态和逐轮 Tvoice | 参考 τ-bench / τ²-bench 的任务判定思路。人工核实终态，证据不足保留未知 |
 | [附加 TTS 听评](docs/showcase/tts-review.png) | 录音指纹或编号、音色、合成文本、五维评分、缺陷和混音条件 | 原声与八种环境切换试听，音频留在本机，按条件保留不同评审记录 |
 
-标准答案、单条评分、偏好、排序和多维评分可以按需生成 1–3 条 AI 候选，点选采用，再单独保存。生成会向所选模型发送原话，生成理由还会发送待评回复。任务评测按实际派发顺序核对工具，未执行的预取单列。Tvoice 从 SIM 语音段结束计到云端首块下行音频写完，缺测导出 `null`。
+标准答案、单条评分、偏好、排序和多维评分可以按需生成 1–3 条 AI 候选，点选采用，再单独保存。生成会向所选模型发送原话，生成理由还会发送待评回复。任务评测按实际派发顺序核对工具，未执行的预取单列。外接终端的 Tvoice 从服务端确认话段结束计到写完首块下行音频，不含终端播放延迟，缺测导出 `null`。
 
 管理员可预览并下载 JSONL。工作台负责采样、标注和导出，模型权重训练由外部训练器完成。[标注指南](docs/training.md) · [查看这条 JSONL](docs/examples/trajectory.jsonl) · [标注详情](docs/screenshots/trajectory-summary.png)
 
@@ -230,7 +256,7 @@ node --import tsx docs/examples/compare.mjs
 
 每个场景独立运行三轮，下表取各项指标的三轮中位数。HTTP 客户端与服务端分进程运行，每轮 400 个会话，使用本机 SQLite、规则和模拟订单。表中只计正式消息请求，不含大模型推理或语音处理。
 
-![查单并发从 1 到 64 的吞吐和 P95 延迟](docs/design/order-load.svg)
+![查单并发从 1 到 64 的吞吐和 P95 延迟](docs/design/order-load-zh.svg)
 
 <sub>首版公开基准，本次从原始记录复算。</sub>
 
@@ -256,8 +282,9 @@ node --import tsx docs/examples/compare.mjs
 | 模块 | 职责 |
 | --- | --- |
 | [React 工作台](web/) | 客户入口、坐席收件箱、运营配置、评测和链路图 |
-| [TypeScript 服务](server/) | 身份与租户、语义打断、意图路由、知识召回、模型调用、审批、SQLite 与 SSE |
-| [Rust 语音服务](voice/) | 语音帧控制、PCM 重采样、语音活动检测、分段、Whisper 转写、系统语音合成和录音分析 |
+| [TypeScript 服务](server/) | 身份与租户、终端音频分段、语义分类、播放队列、意图路由、知识召回、模型调用、审批、SQLite 与 SSE |
+| [Rust/WASM 话轮引擎](voice/src/pipeline.rs) | `step` 推进终端话轮状态，`admit` 判定新请求能否启动或排队，`resolve_speech` 根据策略和语音信号决定继续、暂停、恢复或打断 |
+| [本机 Rust 音频服务](voice/) | 独立进程。处理浏览器 PCM 重采样、语音活动检测与分段，按需提供 Whisper 转写、系统语音合成和录音分析 |
 | [接入工具](sdk/) | 评测数据采集、目录同步、操作回执和运营助手 |
 
 ### 验证结果
@@ -268,4 +295,4 @@ node --import tsx docs/examples/compare.mjs
 
 浏览器测试默认使用 Chrome。语音和本机模型集成测试另需相应服务。[验证说明](docs/verification.md) · [功能验收](docs/acceptance.md) · [工作台导航](docs/navigation.md)
 
-> 服务默认仅监听本机。订单、物流和电话场景使用演示数据或仿真。对接真实业务前请先在沙盒验证工具权限、审批条件和失败处理。请勿提交 `.data/`、模型密钥或真实客户资料。
+> 服务默认仅监听本机。演示使用示例订单、模拟物流和电话仿真。接入蜂窝网关后，实际通话可能产生费用。对接真实业务前请先在沙盒验证工具权限、审批条件和失败处理。请勿提交 `.data/`、模型密钥或真实客户资料。

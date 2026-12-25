@@ -59,17 +59,17 @@ export function simDialogue(options: Dialogue) {
     } finally {
       listening = false
     }
-    const live = choice.engine === 'realtime' && 'stream' in choice.reply ? choice.reply.stream : undefined
+    const live = choice.output === 'native' && 'stream' in choice.reply ? choice.reply.stream : undefined
     let handedOff = false
     try {
       const { text } = choice
       if (signal.aborted || !['active', 'human'].includes(session.status)) return
       // A provider can finish in the same tick as a takeover. Never relabel
       // an unplayed realtime reply as a successful workspace recognition.
-      if (session.status === 'human' && choice.engine === 'realtime') return resume(speechId)
+      if (session.status === 'human' && choice.output === 'native') return resume(speechId)
       const verdict = decide(text)
       if (!text && !live) return
-      const human = session.status === 'human' || choice.reason === 'human'
+      const human = session.status === 'human' || choice.output === 'operator'
       const engine = human ? 'cascade' : choice.engine
       const route = {
         engine,
@@ -78,6 +78,8 @@ export function simDialogue(options: Dialogue) {
         reason: human ? 'human' : choice.reason,
       }
       if (human) {
+        choice.routing.output = 'operator'
+        for (const c of choice.routing.candidates) if (c.status === 'selected') c.status = 'transcribed'
         choice.routing.trigger = 'operator'
         choice.routing.playback = 'operator'
       }
@@ -90,7 +92,7 @@ export function simDialogue(options: Dialogue) {
             data: {
               turnId: speechId,
               speechId,
-              source: d.engine === 'parallel' ? 'asr' : choice.routing.input,
+              source: choice.input,
               ...verdict,
             },
           },
@@ -103,14 +105,15 @@ export function simDialogue(options: Dialogue) {
           speechId,
           stage: 'realtime',
           engine: d.engine,
+          primary: choice.routing.primary,
           provider: d.provider,
           reason: choice.reason,
         })
       }
       const decision = speechDecision(store.state, session.agentId, '', false)
       remember(speechId, endpoint)
-      if (human || choice.engine === 'realtime') {
-        const reply = !human && choice.engine === 'realtime' ? choice.reply : undefined
+      if (human || choice.output === 'native') {
+        const reply = !human && choice.output === 'native' ? choice.reply : undefined
         const completion = accept(
           speechId,
           text,

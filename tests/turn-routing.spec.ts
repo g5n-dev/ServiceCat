@@ -4,7 +4,7 @@ import type { ModelDecision } from '../conversation'
 import type { VoiceDecision } from '../sim'
 import type { State } from '../shared'
 
-test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', async ({ page }) => {
+test('轮次区分主引擎、回复方、问候候选及文本模型，兼容旧事件且中英窄屏可读', async ({ page }) => {
   const { prefix } = await newWorkspace(page)
   const longModel = 'gpt-realtime-' + 'a'.repeat(80)
   const model: ModelDecision = {
@@ -26,6 +26,8 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
   }
   const choice: VoiceDecision = {
     mode: 'parallel',
+    primary: 'cascade',
+    output: 'workspace',
     engine: 'cascade',
     provider: 'workspace',
     reason: 'changed',
@@ -39,10 +41,18 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
         engine: 'cascade',
         provider: 'workspace',
         model: 'whisper-fixture',
+        requested: true,
         status: 'selected',
         durationMs: 20,
       },
-      { engine: 'realtime', provider: 'openai', model: longModel, status: 'discarded', durationMs: 91 },
+      {
+        engine: 'realtime',
+        provider: 'openai',
+        model: longModel,
+        requested: true,
+        status: 'discarded',
+        durationMs: 91,
+      },
     ],
   }
   // Enrich the real workspace snapshot without dialing or invoking providers.
@@ -121,6 +131,8 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
                 caseInfo: {
                   voiceRouting: {
                     mode: 'realtime',
+                    primary: 'realtime',
+                    output: 'workspace',
                     engine: 'cascade',
                     provider: 'workspace',
                     reason: 'intent',
@@ -131,15 +143,61 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
                     durationMs: 67,
                     historyMessages: 2,
                     candidates: [
-                      { engine: 'cascade', provider: 'workspace', status: 'selected' },
+                      { engine: 'cascade', provider: 'workspace', status: 'skipped', requested: false },
                       {
                         engine: 'realtime',
                         provider: 'dashscope',
                         status: 'transcribed',
+                        requested: true,
                         model: 'qwen-omni-realtime',
                         voice: 'unplayed',
                         durationMs: 67,
                       },
+                    ],
+                  },
+                },
+              },
+              {
+                role: 'user',
+                id: 'greeting',
+                text: '采用问候候选',
+                createdAt: time - 8,
+                caseInfo: {
+                  voiceRouting: {
+                    ...choice,
+                    output: 'native',
+                    engine: 'realtime',
+                    provider: 'openai',
+                    reason: 'greeting',
+                    trigger: 'greeting',
+                    input: 'asr',
+                    playback: 'audio',
+                    candidates: [
+                      { ...choice.candidates[0], status: 'transcribed' },
+                      { ...choice.candidates[1], status: 'selected' },
+                    ],
+                  },
+                },
+              },
+              {
+                role: 'user',
+                id: 'old-redirect',
+                text: '旧版终稿转交',
+                createdAt: time - 9,
+                caseInfo: {
+                  voiceRouting: {
+                    mode: 'realtime',
+                    engine: 'cascade',
+                    provider: 'workspace',
+                    reason: 'intent',
+                    trigger: 'transcript',
+                    input: 'realtime',
+                    playback: 'tts',
+                    durationMs: 61,
+                    historyMessages: 0,
+                    candidates: [
+                      { engine: 'cascade', provider: 'workspace', status: 'selected' },
+                      { engine: 'realtime', provider: 'openai', status: 'transcribed' },
                     ],
                   },
                 },
@@ -322,7 +380,7 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
   const open = (text: string) => page.locator('.tm-item').filter({ hasText: text }).click()
   const dialog = page.getByRole('dialog')
   const route = dialog.getByRole('region', { name: /语音仲裁|Voice routing decision/ })
-  const models = dialog.getByRole('region', { name: /模型仲裁|Model routing decision/ })
+  const models = dialog.getByRole('region', { name: /文本模型仲裁|Text model routing decision/ })
   const windows = route.locator('.tt-windows')
   const path = route.locator('.tt-trigger > div:not(.tt-guidance) dd')
   const guide = route.locator('.tt-guidance')
@@ -336,7 +394,9 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
     ).toBeTruthy()
   }
   await open('状态变化')
-  await expect(route).toContainText('级联 + 问候候选仲裁')
+  await expect(route).toContainText('主引擎 · 级联 · 回复方 · 工作区对话')
+  await expect(route).toContainText('请求记录不代表服务商已计费')
+  await expect(route.locator('[data-status=discarded]')).toContainText('实时问候候选 · openai · 已发起请求')
   const controls = dialog.getByRole('region', { name: /语音控制记录|Voice control log/ })
   await expect(controls.getByRole('listitem')).toHaveCount(4)
   const timeline = dialog.locator('.tm-timeline')
@@ -346,8 +406,8 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
   await expect(timeline).toContainText('转写复核')
   await expect(timeline).toContainText('已补录打断轮次的转写')
   await expect(controls).toContainText(/VAD · 语音起点.*暂缓播放/)
-  await expect(controls).toContainText(/ASR · 用户纠正.*打断/)
-  await expect(controls).toContainText(/转写复核 · DashScope.*识别不一致.*126 ms/)
+  await expect(controls).toContainText(/本地语义判定 · 工作区 ASR · 用户纠正.*打断/)
+  await expect(controls).toContainText(/独立转写复核 · DashScope.*识别不一致.*126 ms/)
   await expect(controls).toContainText(/打断时终端确认消耗.*2560 B/)
   await expect(controls.getByText('系统刚刚检索到…')).toBeHidden()
   await controls.getByText('打断时的生成片段（实际播出内容未知）').click()
@@ -395,7 +455,25 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
   await expect(route.locator('.tt-delivery')).toContainText('Tvoice0 ms')
   await noOverflow()
   await page.keyboard.press('Escape')
+  await open('采用问候候选')
+  await expect(route).toContainText('主引擎 · 级联 · 回复方 · 实时模型')
+  await expect(route.locator('[data-status=selected]')).toContainText('实时问候候选 · openai · 已发起请求')
+  await expect(route.locator('[data-status=transcribed]')).toContainText('工作区 ASR')
+  await expect(path).toHaveText(['工作区 ASR', '实时问候候选', '原生语音', '此路径不触发'])
+  await noOverflow()
+  await page.keyboard.press('Escape')
+  await open('旧版终稿转交')
+  await expect(route).toContainText('主引擎 · 端到端')
+  await expect(route).not.toContainText('级联')
+  await expect(route).not.toContainText('已发起请求')
+  await expect(route).not.toContainText('请求记录不代表服务商已计费')
+  await expect(dialog).not.toContainText('ASR')
+  await expect(route.locator('[data-status=selected]')).toHaveCount(0)
+  await page.keyboard.press('Escape')
   await open('终稿交由工作区')
+  await expect(route).toContainText('主引擎 · 端到端 · 回复方 · 工作区对话')
+  await expect(route.locator('[data-status=skipped]')).toContainText('工作区 ASR · 未发起请求')
+  await expect(dialog).not.toContainText('未提供识别分数')
   await expect(path).toHaveText(['实时模型转写', '实时转写分流', '工作区 TTS', '按工作区策略'])
   await expect(route.locator('[data-status=transcribed]')).toContainText('仅使用转写')
   await expect(route).not.toContainText('unplayed')
@@ -434,11 +512,12 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
   await page.keyboard.press('Escape')
   await open('状态变化')
   await expect(route).toContainText('Conversation or policy changed while waiting')
-  await expect(route).toContainText('Cascade + greeting arbitration')
-  await expect(controls).toContainText('Transcript cross-check · DashScope')
+  await expect(route).toContainText('Primary engine · Cascade · Reply by · Workspace dialog')
+  await expect(route).toContainText('Real-time greeting candidate · openai · Request started')
+  await expect(controls).toContainText('Independent transcript cross-check · DashScope')
   if (await allEvents.isVisible()) await allEvents.click()
   await expect(timeline).toContainText('Voice control decision')
-  await expect(timeline).toContainText('Transcript cross-check')
+  await expect(timeline).toContainText('Independent transcript cross-check')
   await expect(timeline).toContainText('Transcript restored for interrupted turn')
   await expect(controls).toContainText('Transcripts differ')
   await expect(controls).toContainText('Hold playback')
@@ -463,6 +542,7 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
     'Workspace policy',
   ])
   await expect(route.locator('[data-status=transcribed]')).toContainText('Transcript only')
+  await expect(route.locator('[data-status=skipped]')).toContainText('Workspace ASR · No request')
   await expect(guide).toContainText('Sent to workspace · 3 ms')
   await noOverflow()
   await page.keyboard.press('Escape')

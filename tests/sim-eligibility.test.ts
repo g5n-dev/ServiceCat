@@ -50,7 +50,7 @@ function fixture() {
   return { run, session, device, state, counts: () => ({ connections, reads }) }
 }
 
-test('并行仲裁 · 能在提交音频前排除的候选不建立模型连接', async () => {
+test('级联问候候选 · 能在提交音频前排除的候选不建立模型连接', async () => {
   for (const reason of ['empty', 'missing', 'pending', 'topic'] as const) {
     const f = fixture()
     if (reason === 'empty') f.device.greetings = []
@@ -74,7 +74,7 @@ test('并行仲裁 · 能在提交音频前排除的候选不建立模型连接'
   }
 })
 
-test('并行仲裁 · 已关闭的追问不会禁止后续问候，纯端到端不触发工作区识别', async () => {
+test('级联问候候选 · 已关闭的追问不会禁止后续问候，纯端到端不触发工作区识别', async () => {
   const f = fixture()
   f.session.intents.push({
     id: 'i',
@@ -141,7 +141,7 @@ test('路由上下文只包含明确授权的已提交对话，未选音频与�
   await run([])
 })
 
-test('并行仲裁只在启用历史时复核已发布的图谱答复，删除引用后不再发送原文', async (t) => {
+test('级联问候候选只在启用历史时复核已发布的图谱答复，删除引用后不再发送原文', async (t) => {
   const { state, session, device } = fixture()
   state.sessions = [session]
   let linked = true,
@@ -206,7 +206,7 @@ test('并行仲裁只在启用历史时复核已发布的图谱答复，删除�
   assert.equal(session.messages.at(-1)?.text, passage)
 })
 
-test('ASR 结束后等待仲裁期间会话变化，迟到的问候即使转写一致也不能覆盖较新消息', async () => {
+test('ASR 结束后等待问候候选期间会话变化，迟到的问候即使转写一致也不能覆盖较新消息', async () => {
   const { state, session, device } = fixture()
   let release!: () => void
   const pending = new Promise<void>((resolve) => {
@@ -284,4 +284,48 @@ test('每台 SIM 设备的计算窗口与发送起始额度独立校验，拒绝
   for (const windows of [[], [0], [3, 8], [5, 4], [5.2], [5, 50], [4, 5, 6, 7, 8, 9]])
     assert.throws(() => read(windows), /配置无效/)
   for (const initial of [0, 1024, 2048.5, 8193]) assert.throws(() => read([4], initial), /配置无效/)
+})
+
+test('主路、转写和输出分别计证，受控业务交接不发起工作区 ASR', async () => {
+  for (const [engine, routing, expected, owner] of [
+    ['cascade', 'direct', [1, 0], 'workspace'],
+    ['realtime', 'direct', [0, 1], 'native'],
+    ['realtime', 'intent', [0, 1], 'workspace'],
+    ['realtime', 'guided', [0, 1], 'workspace'],
+    ['parallel', 'direct', [1, 1], 'workspace'],
+  ] as const) {
+    const f = fixture()
+    const text = '我要查询订单 SC20260519'
+    let asr = 0,
+      remote = 0
+    const result = await arbitrate({
+      ...f,
+      device: { ...f.device, engine, realtimeRouting: routing },
+      signal: AbortSignal.timeout(2000),
+      recognize: async (selected) => {
+        asr++
+        selected('asr')
+        return text
+      },
+      realtime: async (_signal, _context, submitted, gate) => {
+        remote++
+        submitted('rt', 0)
+        if (gate && !gate(text)) return { redirect: true, transcript: text }
+        return { audio: Buffer.alloc(2), mime: 'audio/wav', transcript: text, text: '回复' }
+      },
+    })
+    assert.deepEqual([asr, remote], expected)
+    assert.equal(result.routing.primary, engine === 'realtime' ? 'realtime' : 'cascade')
+    assert.equal(result.routing.output, owner)
+    assert.equal(result.routing.input, asr ? 'asr' : 'realtime')
+    assert.deepEqual(
+      result.routing.candidates.map((c) => Number(c.requested)),
+      expected,
+    )
+    if (!asr && owner === 'workspace')
+      assert.deepEqual(
+        result.routing.candidates.map((c) => c.status),
+        ['skipped', 'transcribed'],
+      )
+  }
 })

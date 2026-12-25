@@ -15,6 +15,7 @@ export function voiceEngines(
   connection: AbortSignal | undefined,
 ) {
   const { d, store, session, runtime, pcm24, event } = options
+  const { primary } = options.plan
   const receipt = voiceReceipts(connection ?? new AbortController().signal)
   const asr = voiceRecognition(options, event)
   const processors = { guide: runtime.guideVoice }
@@ -26,7 +27,7 @@ export function voiceEngines(
     if (session.status === 'human') return voicePipeline(d, store.state, session, turn, processors)
   }
   function open(turn: AbortSignal, early: boolean) {
-    if (!uplinks || !incremental() || d.engine !== 'realtime' || session.status !== 'active') return
+    if (!uplinks || !incremental() || primary !== 'realtime' || session.status !== 'active') return
     const pipeline = voicePipeline(d, store.state, session, turn, processors)
     return { ...uplinks(turn, early, pipeline.gate, receipt()), pipeline }
   }
@@ -59,7 +60,7 @@ export function voiceEngines(
               submitted,
               incremental(),
               gate,
-              d.engine === 'realtime' ? record : undefined,
+              primary === 'realtime' ? record : undefined,
             ),
       recognize: async (selected) => {
         if (!Buffer.isBuffer(wav)) throw Error('Capture no longer current')

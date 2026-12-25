@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { simGreetings } from '../sim.ts'
+import { enginePreset, simGreetings } from '../sim.ts'
 import { maxPhrases } from './voiceWindow.ts'
 import { briefSchema } from './brief.ts'
 
@@ -8,34 +8,61 @@ import { briefSchema } from './brief.ts'
 const number = z.string().regex(/^\+[1-9]\d{6,14}$/)
 const engine = z.enum(['cascade', 'realtime', 'parallel'])
 const arbitrationMs = z.number().int().min(0).max(2000)
-export const configure = z.strictObject({ action: z.literal('configure'), engine, arbitrationMs })
+// The device wire format is stable. Normalize only at the configuration
+// boundary and check authorization against the exact resulting preset.
+const primary = z.enum(['cascade', 'realtime'])
+const routeFields = {
+  engine: engine.optional(),
+  primary: primary.optional(),
+  greetingCandidate: z.boolean().optional(),
+}
+type RouteFields = {
+  engine?: z.infer<typeof engine>
+  primary?: z.infer<typeof primary>
+  greetingCandidate?: boolean
+}
+function routeValid(v: RouteFields) {
+  if (v.engine !== undefined) return v.primary === undefined && v.greetingCandidate === undefined
+  if (v.primary === undefined) return v.greetingCandidate === undefined
+  return v.primary === 'cascade' || !v.greetingCandidate
+}
+function normalize<T extends RouteFields>({ engine, primary, greetingCandidate, ...other }: T) {
+  return { ...other, engine: engine ?? enginePreset(primary ?? 'cascade', greetingCandidate ?? false) }
+}
+export const configure = z
+  .strictObject({ action: z.literal('configure'), ...routeFields, arbitrationMs })
+  .refine((v) => routeValid(v) && !!(v.engine || v.primary))
+  .transform(normalize)
 const bindings = z
   .array(
-    z.strictObject({
-      tenant: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
-      id: z.string().regex(/^[a-z0-9-]{1,40}$/),
-      agentId: z.string().min(1).max(128),
-      token: z.string().regex(/^[a-zA-Z0-9_-]{32,128}$/),
-      autoAnswer: z.boolean().default(false),
-      handoff: z.boolean().default(false),
-      arbitrationMs: arbitrationMs.default(350),
-      initialBytes: z.int().min(2048).max(8192).optional(),
-      computeWindows: z
-        .array(z.int().min(4).max(48))
-        .min(1)
-        .max(maxPhrases)
-        .refine((sizes) => sizes.every((size, i) => i === 0 || size >= sizes[i - 1]))
-        .optional(),
-      historyLimit: z.int().min(0).max(6).optional(),
-      greetings: z.array(z.enum(simGreetings)).max(simGreetings.length).optional(),
-      engine: engine.default('cascade'),
-      // Permission to pass final realtime input to the workspace is deployment-only.
-      realtimeRouting: z.enum(['direct', 'intent', 'guided']).default('direct'),
-      allowedEngines: z.array(engine).min(1).max(3).optional(),
-      observerProvider: z.enum(['openai', 'dashscope']).optional(),
-      provider: z.enum(['openai', 'dashscope']).default('openai'),
-      allowDial: z.array(number).max(100).default([]),
-    }),
+    z
+      .strictObject({
+        tenant: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
+        id: z.string().regex(/^[a-z0-9-]{1,40}$/),
+        agentId: z.string().min(1).max(128),
+        token: z.string().regex(/^[a-zA-Z0-9_-]{32,128}$/),
+        autoAnswer: z.boolean().default(false),
+        handoff: z.boolean().default(false),
+        arbitrationMs: arbitrationMs.default(350),
+        initialBytes: z.int().min(2048).max(8192).optional(),
+        computeWindows: z
+          .array(z.int().min(4).max(48))
+          .min(1)
+          .max(maxPhrases)
+          .refine((sizes) => sizes.every((size, i) => i === 0 || size >= sizes[i - 1]))
+          .optional(),
+        historyLimit: z.int().min(0).max(6).optional(),
+        greetings: z.array(z.enum(simGreetings)).max(simGreetings.length).optional(),
+        ...routeFields,
+        // Permission to pass final realtime input to the workspace is deployment-only.
+        realtimeRouting: z.enum(['direct', 'intent', 'guided']).default('direct'),
+        allowedEngines: z.array(engine).min(1).max(3).optional(),
+        observerProvider: z.enum(['openai', 'dashscope']).optional(),
+        provider: z.enum(['openai', 'dashscope']).default('openai'),
+        allowDial: z.array(number).max(100).default([]),
+      })
+      .refine(routeValid)
+      .transform(normalize),
   )
   .max(64)
 export const command = z.discriminatedUnion('action', [

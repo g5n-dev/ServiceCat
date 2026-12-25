@@ -1,6 +1,6 @@
 # ServiceCat 模型与语音接入
 
-[SIM 终端实时模型](realtime.md)支持千问 Omni Realtime 与 OpenAI Realtime WebSocket，按设备选择语音路径。以下工作区模型用于级联和人工接管。管理员可在智能体上配置[一路到三路对话模型及优先窗口](compute-windows.md)。
+[外接终端的实时语音模型](realtime.md)支持千问 Omni Realtime 与 OpenAI Realtime WebSocket，按设备选择语音路径。工作区模型用于级联和人工接管。端到端受控路由也可将转写终稿交给工作区处理，再用工作区 TTS 回复。管理员可在智能体上配置[一至三个文本模型及优先窗口](compute-windows.md)，仅对符合条件的工作区文本生成生效。
 
 ## 从工作台开始
 
@@ -32,7 +32,7 @@
 3. 点击「测试连接」会提交静音 WAV，云端可能计费。测试通过后保存并设为默认识别模型。到「语音交互」导入有权使用的中文录音，检查字幕、意图和响应。切换前请确认录音可以发送给该云服务。
 4. 可随时将默认识别切回 Whisper。切换显示语言不会改变录音处理路径。
 
-根据[千问语音识别 HTTP API](https://help.aliyun.com/zh/model-studio/qwen-audio-asr-http-api)，此预设使用 `qwen-audio-3.0-asr-flash`。应用按完整话段提交，提供中文识别提示，单段限制 5 分钟与 10 MB。实时麦克风仍由 Rust 检测起话和停顿，等待云端返回最终文本后再做语义判断。云端模式不提供本机 Whisper 的增量预览。
+根据[千问语音识别 HTTP API](https://help.aliyun.com/zh/model-studio/qwen-audio-asr-http-api)，此预设使用 `qwen-audio-3.0-asr-flash`。应用按完整话段提交，提供中文识别提示，单段限制 5 分钟与 10 MB。浏览器麦克风由本机 Rust 音频服务分段，外接终端由服务端 TypeScript 分段。两者都等待云端返回最终文本后再做语义判断。云端模式不提供本机 Whisper 的增量预览。
 
 [Token Plan 语音识别](https://help.aliyun.com/zh/model-studio/token-plan-speech-recognition)列出同一款模型。[套餐权限](https://help.aliyun.com/zh/model-studio/token-plan-permissions-and-usage)将调用限定在交互式工具场景，自建服务后端使用标准接口。测试使用本地协议服务验证请求格式、返回解析、地址变更、密钥保留和录音链路，不代表真实云端授权、识别精度或延迟已经验收。
 
@@ -40,19 +40,22 @@
 
 1. 在[模型接入 → 语音合成](http://127.0.0.1:4318/studio#models?tab=tts)选择「MiniMax 语音合成」。预设使用 `speech-2.8-turbo` 和系统音色 `Chinese (Mandarin)_Lyrical_Voice`，也可切换到 HD 或其他支持的型号并填写有权使用的音色 ID。
 2. 使用和账号、密钥对应的服务地址。中国大陆默认 `https://api.minimax.cn/v1`，华北可用 `https://api-bj.minimaxi.com/v1`。国际站默认 `https://api.minimax.io/v1`，美国西部可用 `https://api-uw.minimax.io/v1`。填写 API Key 后测试连接，这会向所选地区发送短句，可能计费。
-3. 设为本租户默认语音合成并保存。级联模式继续由当前 ASR 转写，ServiceCat 处理意图和回复，再将回复文字交给 MiniMax。SIM 设备复用同一网关，收到音频块即可下发。浏览器朗读接口继续返回完整音频。实时端到端模型自行产生的语音无需再次合成。
+3. 设为本租户默认语音合成并保存。级联模式由当前 ASR 转写，工作区处理意图并生成回复文本。外接终端的回复文本先进入播放队列，出队时调用 MiniMax，服务端收到音频块即可下发。浏览器朗读接口继续返回完整音频。实时模型原声使用服务商的音色设置，无需再次合成。
 
-支持流控的 SIM 线路可设置 `SERVICECAT_SIM_PHRASES=1`。低风险的流式纯对话可以先送最多五段连续短语，每段独立发起一次 TTS。队列按终端播放回执推进，余文在终稿验证后补齐。可能增加请求次数、费用和段间停顿。需要整句审核时保持关闭。详见[适用条件与验收](streaming-runtime.md)。
+使用支持流控的语音终端时，可在服务端设置 `SERVICECAT_SIM_PHRASES=1`。低风险的流式纯对话可以提前入队最多五段连续短语，每段出队时独立发起一次 TTS。队列按终端播放回执推进，余文在终稿验证后补齐。可能增加请求次数、费用和段间停顿。需要整句审核时保持关闭。详见[适用条件与验收](streaming-runtime.md)。
 
 服务端根据[同步语音合成接口](https://platform.minimaxi.com/docs/api-reference/speech-t2a-http)向 `POST /v1/t2a_v2` 提交本次合成的文字，接收 SSE 流式返回的单声道 MP3，逐帧解码十六进制音频。已播放的音频块不会因结束帧包含汇总音频被重复下发。连接取消、响应超时或流中断时停止读取。密钥仅由后台网关向模型服务发送。测试仅使用本地协议夹具，不验证真实账号权限、音质或云端首包时延。
 
 ## Rust 本机语音
 
-ServiceCat 的[语音活动检测](../voice/src/audio.rs)借鉴了 Pipecat 的四状态设计，在 Rust 中实现静音、起话确认、稳定讲话和结束确认。服务独立运行，不依赖 Pipecat。调整打断时先看问题发生在哪一层。
+**本机音频服务**独立运行。浏览器接入工作区 ASR 时，[语音活动检测](../voice/src/audio.rs)借鉴 Pipecat 的四状态设计，在 Rust 中实现静音、起话确认、稳定讲话和结束确认。若使用浏览器自带的 Web Speech API，则由[浏览器端代码](../web/useVoice.ts)检测起话。
+
+**终端话轮控制**运行在 Node.js 进程内。[voiceControl.ts](../server/voiceControl.ts) 加载由 [Rust 控制模块](../voice/src/pipeline.rs)编译的 `voice/pipeline.wasm`。`step` 处理状态迁移，`admit` 判定新请求启动、排队或容量已满，`resolve_speech` 根据策略和语音信号决定播放动作。外接终端的原始 PCM 由 [TypeScript](../server/simCapture.ts) 分段，WASM 接口只收发整数。
 
 | 现象 | 排查位置 | 处理内容 |
 | --- | --- | --- |
-| 漏掉开头、结尾或长句中断 | [Rust 实时音频](../voice/src/audio.rs) | 重采样、20 毫秒分帧、底噪估计、起话与续话阈值、预览及最终 WAV 分段 |
+| 浏览器工作区 ASR 漏掉开头、结尾或长句中断 | [Rust 实时音频](../voice/src/audio.rs) | 重采样、20 毫秒分帧、底噪估计、起话与续话阈值、预览及最终 WAV 分段 |
+| 外接终端分段异常或打断未生效 | [终端采集](../server/simCapture.ts)、[语音信号](../server/voiceSignals.ts)、[播放队列](../server/simPlayback.ts) | 先查上行缺帧和起话，再核对主转写、播放动作及终端回执 |
 | 识别错误、合成失败或录音指标异常 | [Rust 语音服务](../voice/src/providers.rs)、[离线声学分析](../voice/src/analyze.rs) | 本机转写、调用系统音色合成，以及按指定声道角色分析录音 |
 | 「嗯」「知道了」等附和词打断了客服 | [Node 语音桥接](../server/voice.ts)、[播放控制](../web/useVoice.ts) | 服务端下发打断配置和识别判断，浏览器据此暂停或停止播放。语义模式会等待未说完整的附和词 |
 | 知识过时、意图路由或审批错误 | [知识检索](knowledge.md)、[验收记录](verification.md) | 由 Node 业务层处理。修改声学参数不会改变知识有效期或审批规则 |
@@ -61,7 +64,7 @@ ServiceCat 的[语音活动检测](../voice/src/audio.rs)借鉴了 Pipecat 的�
 
 FFmpeg 6.1.1 遇到 FLAC 尾帧校验失败时，可能输出部分音频并以成功状态退出。录音分析和语音识别都会同时检查解码错误和退出状态。只要 FFmpeg 报错，就拒绝整段录音，避免把残缺语音当作完整发言。该行为已用 FFmpeg 6.1.1 和 7.1.5 验证。
 
-实时语音流另有 20 秒的分段上限。连续讲话跨过上限时，Rust 仍按续话阈值判断较轻的尾音。只有确认续话才发出下一段的起话事件，剩余静音不会单独送去识别。通话中调短结束等待时间，若已有停顿达到新阈值，服务会在处理下一包语音前先结束上一段。调低续话阈值可保留较轻的声音，在嘈杂环境中也可能延后断句。
+本机音频服务的实时语音流另有 20 秒的分段上限。连续讲话跨过上限时，Rust 仍按续话阈值判断较轻的尾音。只有确认续话才发出下一段的起话事件，剩余静音不会单独送去识别。通话中调短结束等待时间，若已有停顿达到新阈值，服务会在处理下一包语音前先结束上一段。调低续话阈值可保留较轻的声音，在嘈杂环境中也可能延后断句。
 
 48 kHz 等输入重采样时，上一段的滤波余波可能延续到下一段。Rust 在分段后单独核对受影响的采样点，避免纯静音触发第二次起话，保留真实的轻声续话。见[分段测试与 CPU 对照](verification.md#12-月-16-日过期知识拦截与实时语音续播)。
 
@@ -83,7 +86,7 @@ voice/target/release/servicecat-voice .data/models/ggml-base.bin 4321
 
 点击「语音交互」中的「测试语音链路」，用合成样本核对识别、意图、回复和朗读。「开始对话」需要浏览器麦克风权限，建议佩戴耳机。取消语音默认值后，工作区恢复浏览器语音服务。浏览器原生识别的可用性及网络处理方式取决于浏览器和系统。
 
-实时录音使用浏览器 AudioWorklet 采集 PCM，经 Studio 已登录的 WebSocket 连接交给本机 Rust 服务重采样、检测语音活动并分段。本机 Whisper 可以在说话过程中返回预览。云端兼容识别服务只收到完整的话段，避免对中途预览重复计费。若使用外部识别与合成模型，可用 `voice/target/release/servicecat-voice - 4321` 仅启动音频流处理。使用其他 Rust 端口时，同步设置 Studio 的 `SERVICECAT_VOICE_PORT`。
+配置工作区 ASR 时，浏览器通过 AudioWorklet 采集 PCM，经 Studio 已登录的 WebSocket 连接交给本机 Rust 服务重采样、检测语音活动并分段。本机 Whisper 可以在说话过程中返回预览。云端兼容识别服务只收到完整的话段，避免对中途预览重复计费。若使用外部识别与合成模型，可用 `voice/target/release/servicecat-voice - 4321` 仅启动音频流处理。使用其他 Rust 端口时，同步设置 Studio 的 `SERVICECAT_VOICE_PORT`。
 
 其他语音服务可按 [OpenAI 转写](https://platform.openai.com/docs/api-reference/audio/createTranscription) 和 [语音合成](https://platform.openai.com/docs/api-reference/audio/createSpeech) 协议配置，分别追加 `/audio/transcriptions` 和 `/audio/speech`。录音上限为 10 MB，单次朗读请求最多 4096 字符。
 
