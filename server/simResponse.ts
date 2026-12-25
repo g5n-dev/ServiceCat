@@ -125,7 +125,7 @@ export function simResponse({ session, store, connection, failure, playLive, flu
     if (lateTranscript)
       void lateTranscript
         .then(async (transcript) => {
-          if (!transcript && !published) await completion
+          if (!transcript && !published && !input.caseInfo?.interrupted) await completion
           if (lifetime?.aborted || (!transcript && !published && !input.caseInfo?.interrupted)) return
           fill(input, inputIndex, transcript, true)
         })

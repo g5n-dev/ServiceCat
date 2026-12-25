@@ -87,7 +87,12 @@ export function simDialogue(options: Dialogue) {
         store.appendEvents(session.id, [
           {
             type: 'voice.signal',
-            data: { turnId: speechId, speechId, source: choice.routing.input, ...verdict },
+            data: {
+              turnId: speechId,
+              speechId,
+              source: d.engine === 'parallel' ? 'asr' : choice.routing.input,
+              ...verdict,
+            },
           },
           { type: 'voice.arbitrated', data },
         ])

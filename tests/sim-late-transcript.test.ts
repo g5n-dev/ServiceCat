@@ -261,7 +261,7 @@ test(
     )
     assert.deepEqual(
       voiceHistory(session, device).map((m) => m.text),
-      ['问B', '答B'],
+      ['问A', '问B', '答B'],
     )
     assert.equal(session.messages[0].caseInfo?.interruptedSpeech, '已生成片段')
     assert.equal(events.filter((e) => e === 'asr.completed:A').length, 1)

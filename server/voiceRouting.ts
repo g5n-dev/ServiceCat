@@ -28,7 +28,9 @@ export function voiceHistory(session: Session, device: SimDevice, historyFilter?
     // the conversation or disclose a new input outside the granted window.
     if (
       m.guided ||
-      m.caseInfo?.interrupted ||
+      (m.caseInfo?.interrupted &&
+        (m.caseInfo.voiceRouting?.engine !== 'realtime' ||
+          m.caseInfo.voiceRouting.provider !== device.provider)) ||
       decision === 'conflict' ||
       decision === 'low' ||
       safety?.injection ||
@@ -36,8 +38,11 @@ export function voiceHistory(session: Session, device: SimDevice, historyFilter?
       safety?.memory === 'forgotten'
     )
       return []
-    if (m.role === 'user') inputs.add(m.turnId ?? m.id)
-    else if (m.role !== 'assistant' || (m.turnId && !inputs.has(m.turnId))) return []
+    if (m.role === 'user') {
+      // Keep admitted user speech within the same provider's authorized
+      // window, but never pair it with an interrupted assistant draft.
+      if (!m.caseInfo?.interrupted) inputs.add(m.turnId ?? m.id)
+    } else if (m.role !== 'assistant' || (m.turnId && !inputs.has(m.turnId))) return []
     let text = m.text
     if (m.role === 'assistant' && historyFilter) {
       filter ??= historyFilter(session)
