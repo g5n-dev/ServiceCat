@@ -208,3 +208,17 @@ test('租户自有业务名称可拆分两问，逐项核验不能把标题、�
     ),
   )
 })
+
+test('主动和被动运费条款互斥，文档内多型号不能把另一型号的保修期移给本机', async (t) => {
+  const { explain, ask, publish, addFreight } = await setup(t)
+  await addFreight()
+  await publish('paid', '退货运费', '买家承担退货运费。', ['退货运费谁承担'])
+  assert.equal((await explain(query)).evidence?.verdict, 'conflict')
+  assert.equal((await ask(query)).text, unconfirmedAnswer)
+  await publish('phone', '耳机保修', 'X12 已经停售。X13 保修一年。', ['X12 保修多久'])
+  await publish('shipping', '发货安排', 'X12 下单后两天内发货。', ['X12 发货多久'])
+  for (const q of ['X12 保修多久', 'X12 保修多久，X12 发货多久？']) {
+    assert.equal((await explain(q)).evidence?.verdict, 'review')
+    assert.equal((await ask(q)).text, unconfirmedAnswer)
+  }
+})

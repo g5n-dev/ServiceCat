@@ -70,13 +70,27 @@ function inScope(meaning: Meaning, hit: Match) {
   const requested = meaning.query.toLowerCase().match(tier)
   if (!requested) return true
   const candidates = source.match(tier)
-  return !!candidates && requested.every((code) => candidates.includes(code))
+  if (candidates)
+    return (
+      requested.every((code) => candidates.includes(code)) &&
+      candidates.every((code) => requested.includes(code))
+    )
+  // A generic membership noun can be an article name (e.g. 会员积分).
+  // Never fall back to a title for a tier or against a stated restriction.
+  const title = hit.title.normalize('NFKC').trim()
+  return (
+    requested.every((code) => code === '会员') &&
+    title.startsWith('会员') &&
+    title.length > 2 &&
+    meaning.query.includes(title)
+  )
 }
 // Conditions and values have to occur in the same sentence as their
 // subject. A shipping estimate must not fill a missing refund deadline.
-function addresses(topic: Topic, passage: string) {
+function addresses(topic: Topic, passage: string, meaning: Meaning) {
   for (const part of passage.split(/[。！？；;\n]/)) {
     if (!topic.pattern.test(part)) continue
+    if (meaning.products.length && !productApplies(meaning.products, part.normalize('NFKC'))) continue
     if (time.test(topic.text) && !duration.test(part)) continue
     if (
       /原路|退到哪|退回哪|退款方式/.test(topic.text) &&
@@ -155,7 +169,7 @@ export function customerContext(
       const hit = first && add(first)
       const ambiguous = requiresSemanticReview(part.hits)
       const unsuitable = hit && !inScope(meaning, hit)
-      const complete = hit && addresses(topic, hit.passage)
+      const complete = hit && addresses(topic, hit.passage, meaning)
       const status: Row['status'] =
         part.paused || ambiguous || unsuitable || hit?.location?.partial
           ? 'review'
@@ -180,6 +194,13 @@ export function customerContext(
   if (!multiple && first) selected.push(first)
   if (!multiple && requiresSemanticReview(primary)) reason = 'ambiguous'
   if (!multiple && first && !inScope(meaning, first)) reason = 'scope'
+  if (
+    !multiple &&
+    first &&
+    meaning.products.length &&
+    topics.some((t) => !addresses(t, first.passage, meaning))
+  )
+    reason = 'scope'
   if (first?.location?.partial) reason = 'partial'
   // Distinct model IDs or membership tiers cannot be implicitly merged.
   if (meaning.ambiguous) reason = 'ambiguous'
@@ -197,7 +218,7 @@ export function customerContext(
   for (const [i, topic] of topics.slice(0, maxTopics).entries()) {
     const row = rows[i] ?? { label: topic.label, hits: [], status: 'missing' }
     for (const [k, h] of hits.entries()) {
-      if (!excluded.has(h) && !h.location?.partial && addresses(topic, h.passage)) row.hits.push(k)
+      if (!excluded.has(h) && !h.location?.partial && addresses(topic, h.passage, meaning)) row.hits.push(k)
     }
     if (!multiple) row.status = reason ? 'review' : row.hits.length ? 'covered' : 'missing'
     if (row.status === 'missing' && row.hits.length) row.status = 'review'
@@ -221,7 +242,11 @@ export function customerContext(
     (covered !== rows.length || selected.some((h) => h.scope !== first?.scope) || proposal.length > 2000)
   )
     reason ??= 'coverage'
-  if (answer && rows.length && (covered !== rows.length || topics.some((t) => !addresses(t, answer))))
+  if (
+    answer &&
+    rows.length &&
+    (covered !== rows.length || topics.some((t) => !addresses(t, answer, meaning)))
+  )
     reason ??= 'coverage'
   if (reason && evidence.verdict !== 'conflict') {
     evidence.reason = reason

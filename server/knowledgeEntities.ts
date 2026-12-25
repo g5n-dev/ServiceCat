@@ -79,5 +79,9 @@ export function hasCodes(text: string) {
 export function productApplies(products: readonly string[], source: string) {
   if (!products.length) return true
   const codes = source.toUpperCase().match(codePattern)
-  return !!codes && products.every((p) => codes.includes(p))
+  return (
+    !!codes &&
+    products.every((p) => codes.includes(p)) &&
+    codes.every((c) => !/\d/.test(c) || products.includes(c))
+  )
 }
