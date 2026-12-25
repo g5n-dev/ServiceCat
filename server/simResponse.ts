@@ -36,10 +36,13 @@ export function simResponse({ session, store, failure, playLive, flush }: Channe
       text,
       caseInfo: { voiceRouting },
     }
+    if (reply && 'stream' in reply)
+      input.caseInfo!.orchestration = { reason: 'realtime_pending', at: input.createdAt }
     const answerId = randomUUID()
     function publish(content: string, stats?: { bytes: number; peakModelBytes: number; incremental: true }) {
       const latency = Math.round(performance.now() - endpoint)
       input.caseInfo = { ...input.caseInfo, latency }
+      delete input.caseInfo.orchestration
       if (stats) input.caseInfo.modelQueuePeakBytes = stats.peakModelBytes
       session.updatedAt = Date.now()
       session.latencyMs = latency
@@ -84,7 +87,11 @@ export function simResponse({ session, store, failure, playLive, flush }: Channe
           session,
           () => {
             if (interrupted || result.status !== 'completed') {
-              input.caseInfo = { ...input.caseInfo, interrupted: true }
+              input.caseInfo = {
+                ...input.caseInfo,
+                interrupted: true,
+                orchestration: { reason: 'realtime_cancelled', at: Date.now() },
+              }
               store.emit('runtime.interrupted', session.id, { turnId, generation: true, incremental: true })
               return
             }

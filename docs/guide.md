@@ -1,5 +1,7 @@
 # ServiceCat 使用手册
 
+[知识图谱、双路召回与重排](knowledge-rag.md) · [腾讯 ima、Dify 和 HTTP 接入](knowledge-providers.md) · [话轮编排与中断观测](turn-orchestration.md)
+
 [返回项目首页](../README.md) · [English](../README.en.md) · [日本語](../README.ja.md)
 
 [智能体辅助策略、权限与公开任务验证](agent-runtime.md)

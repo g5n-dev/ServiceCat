@@ -484,6 +484,11 @@ export function library(dir: string, scope: KnowledgeScope) {
       return snapshotRead((sequence) => ({ sequence, items: list(editable) }))
     },
     semanticRevision,
+    // Refresh once for the two recall lanes and all graph lookups in this synchronous request.
+    snapshot() {
+      refreshIndex()
+      return index
+    },
     semanticStatus: index.semanticStatus,
     hasVectors: index.hasVectors,
     search(...args: Parameters<typeof index.search>) {

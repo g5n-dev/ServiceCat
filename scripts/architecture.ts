@@ -104,7 +104,27 @@ export function sources(root: string) {
 const runtimeImports = new Map([
   // Task evidence and branch comparison read the same in-memory turn data.
   ['turns.ts', []],
-  ['turnSignals.ts', ['turns.ts']],
+  ['turnSignals.ts', ['turns.ts', 'turnOrchestration.ts']],
+  ['turnOrchestration.ts', []],
+  ['server/knowledgeEndpoint.ts', ['zod', 'server/connections.ts']],
+  [
+    'server/knowledgeProviders.ts',
+    ['node:crypto', 'node:fs', 'node:path', 'zod', 'server/knowledgeEndpoint.ts', 'server/promptSafety.ts'],
+  ],
+  [
+    'server/knowledgeExternal.ts',
+    [
+      'node:fs',
+      'node:path',
+      'zod',
+      'server/knowledgeProviders.ts',
+      'server/knowledgeEndpoint.ts',
+      'server/knowledgeQuery.ts',
+      'server/turnSafety.ts',
+    ],
+  ],
+  ['server/knowledgeGraph.ts', ['server/knowledgeQuery.ts']],
+  ['server/knowledgeRecall.ts', ['server/knowledgeQuery.ts', 'server/knowledgeIndex.ts']],
   ['sessionComparison.ts', ['turns.ts']],
   ['trainingTask.ts', ['turnSignals.ts']],
   ['trainingTts.ts', ['zod']],
@@ -168,7 +188,7 @@ const runtimeImports = new Map([
   ['server/turnContext.ts', ['server/intentOrder.ts']],
   ['server/turnVoice.ts', ['server/voiceWindow.ts']],
   ['server/voiceWindow.ts', []],
-  ['server/modelRace.ts', ['server/voiceWindow.ts', 'modelRouteRules.ts']],
+  ['server/modelRace.ts', ['server/voiceWindow.ts', 'modelRouteRules.ts', 'server/modelError.ts']],
   ['server/realtimeStream.ts', []],
   ['server/realtimeInput.ts', []],
   ['server/simResponse.ts', ['node:crypto']],

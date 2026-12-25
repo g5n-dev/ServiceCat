@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#クイックスタート"><b>クイックスタート</b></a> · <a href="#設計方針">設計方針</a> · <a href="#担当者による承認">担当者による承認</a> · <a href="#管理画面">管理画面</a> · <a href="#指標と比較">指標と比較</a> · <a href="#学習用アノテーション">学習用アノテーション</a> · <a href="#ベンチマーク">ベンチマーク</a> · <a href="#検証結果">検証結果</a>
-  <br><sub><a href="docs/metrics.md">11 層の評価 · 43 指標</a>　·　<a href="docs/training.md">8 種類の評価方法 · 2 種類の追加評価 · 12 種類の JSONL 形式</a>　·　<a href="docs/guide.md">詳細ガイド（中国語）</a></sub>
+  <br><sub><a href="#ナレッジ検索とターン分析">ナレッジ検索とターン分析</a>　·　<a href="docs/metrics.md">11 層の評価 · 43 指標</a>　·　<a href="docs/training.md">8 種類の評価方法 · 2 種類の追加評価 · 12 種類の JSONL 形式</a>　·　<a href="docs/guide.md">詳細ガイド（中国語）</a></sub>
 </p>
 
 ![音声による注文照会のデモ。発話に合わせて字幕が更新され、注文照会の意図を認識すると注文状況のカードが表示されます](docs/showcase/voice.gif)
@@ -93,6 +93,14 @@ Apple Silicon 搭載の Mac に Rust、CMake、Clang、FFmpeg と、macOS の中
 - **振り返りとアノテーション**　会話単位の APM で、音声認識、意図判定、モデルやツールの呼び出しを順に追跡します。問題のあるターンは Badcase として登録し、複数の担当者に配布して個別にラベルを付けられます。判断が分かれた場合は担当者が最終判定を行います。[ターンごとのレビュー](docs/quality.md) · [アノテーション統計](docs/quality.md#标注统计)
 - **評価とリリース**　録音、CSV、JSON、ログを取り込めます。音声からは無音区間や発話の重なりを測定でき、文字起こしや呼び出しログがあれば原因をさらに絞り込めます。対応方針の変更時には、記録した会話を使ったオフライン A/B 比較、リリース条件の設定、承認、公開、再検証が可能です。[評価 SDK](sdk/README.md) · [バージョン管理とロールバック](docs/strategy-workflow.md)
 - **チームと外部連携**　テナントごとにアカウント、モデル、会話、ナレッジを管理します。トークン使用量は機能別、テナント別、モデル別に集計し、プロバイダーの報告値と推定値を区別します。画面は簡体字中国語と英語に対応しています。[ロール別ダッシュボード](docs/dashboard.md) · [SCIM 2.0 ユーザー同期](docs/employee-directory.md) · [HTTP、MCP、A2A](docs/connectors.md)
+
+### ナレッジ検索とターン分析
+
+1. **検索結果を確認する。** [企業ナレッジ](http://127.0.0.1:4318/studio#knowledge)で記事を公開し、「知识星图」でお客様が使う別名と記事を同義語や参照の関係で結びます。「检索测试」に実際の質問を入力すると、キーワード検索とベクトル検索の順位、グラフ上の経路、再ランキングのスコア、各段階の処理時間を確認できます。[別名の設定例](docs/knowledge-rag.md)
+2. **回答の根拠を調べる。** [ターン分析](http://127.0.0.1:4318/studio#quality?tab=metrics)で発話を選び、「工具与预取」で `knowledge.query` を開くと、回答に使った記事の版を確認できます。グラフだけを根拠に自動回答するには、手動で登録したエンティティに完全一致し、参照または同義語だけで経路をたどれ、曖昧さや探索の打ち切りがないことが条件です。
+3. **応答が途切れた原因を調べる。** [「话轮编排」](docs/turn-orchestration.md)で割り込み（Interrupt）、無応答（No response）、返信が不要な相づち（None）、返信の確定または有人対応への引き継ぎ（Yield）を絞り込み、判定の根拠、時点、代替応答の有無を確認します。実際に再生されたかどうかは端末の再生通知で確認します。
+
+**外部検索は既定で無効です。** テナントごとに [Tencent ima、Dify、HTTP](docs/knowledge-providers.md) を設定すると、運用担当者と管理者は「同时查询外部知识库」を選択できます。ima の抜粋は担当者による検索と再ランキングに限って利用できます。Dify や HTTP の結果で自動回答するには、`knowledge-rerank.json` に独立した再ランキングサービス、許可する情報源、最低スコア、次点とのスコア差を設定します。
 
 ## 指標と比較
 
@@ -183,26 +191,9 @@ node --import tsx docs/examples/compare.mjs
 
 ### 検証結果
 
-[`7d25ecb`](https://github.com/g5n-dev/ServiceCat/commit/7d25ecbc1e7258d657b2385cfd257becaede1e39) のクリーンなコピーにロックファイルの依存関係をインストールして検証しました。[環境、コマンド、ビルド警告、結果の詳細](docs/benchmarks/verification.json)
+Git の全履歴を取得し、依存パッケージと Chromium をインストールしてから `PW_CHANNEL=chromium SERVICECAT_DETECT=0 npm run verify:iteration` を実行します。モジュールの依存関係、本番ビルド、性能の許容範囲、Node テスト、主要なブラウザー操作を順に検証し、結果を `artifacts/iteration.*` に保存します。
 
-| 確認項目 | 実測結果 | 対象 |
-| --- | --- | --- |
-| ビルドと構成 | 成功。310 モジュール、違反 0 件、循環依存 0 件 | TypeScript、Vite、モジュール間の依存 |
-| 標準の Node テスト | 成功 831 件、失敗 0 件、スキップ 11 件 | 9 件は Rust 音声サービス、2 件は Ollama が必要 |
-| Chrome でのアノテーション | 7 / 7 件成功 | ターンの確認、下書き、編集中の削除、小画面、選好、出力。サンプリングにはローカルの模擬 API を使用 |
-| Chrome での画面と承認 | 画面 27 / 27 件、業務操作 9 / 9 件成功 | メニュー権限、グラフ、選択欄、日付、会話比較、承認分岐、結果の重複防止 |
-| 学習用コードのカバレッジ | 行 100%、分岐 98.48%、関数 100% | [データ処理](training.ts)、[API](server/training.ts)、[サンプリング](server/trainingSampling.ts)の 3 ファイルのみ |
-
-```sh
-npm run verify:architecture
-npm run build
-npm test
-npm run e2e -- tests/approval-dag.spec.ts tests/ui-operations-chain.spec.ts
-npm run e2e -- tests/graph-style.spec.ts tests/select-fields.spec.ts tests/date-fields.spec.ts tests/session-compare.spec.ts tests/workspace-menu.spec.ts
-npm run e2e -- tests/training.spec.ts tests/training-links.spec.ts
-node docs/benchmarks/summarize.mjs
-node docs/design/diagrams.mjs --check
-```
+[検索品質と遅延](docs/knowledge-rag-benchmark.md) · [画面操作と低速回線の検証](docs/interaction-performance.md) · [過去の検証記録](docs/benchmarks/verification.json)
 
 ブラウザーテストには既定で Chrome を使用します。音声およびローカルモデルの結合テストには、対応するサービスも必要です。[検証ガイド](docs/verification.md) · [機能の受け入れテスト](docs/acceptance.md) · [管理画面のナビゲーション](docs/navigation.md)
 

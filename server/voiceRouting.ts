@@ -1,9 +1,11 @@
 import type { SimDevice, VoiceCandidate, VoiceRouting } from '../sim.ts'
-import type { Session } from '../shared.ts'
+import type { Message, Session } from '../shared.ts'
+
+export type HistoryFilter = (session: Session) => (message: Message) => string
 
 // Project only committed dialogue. The DashScope socket uses a single turn.
 // Never send system instructions, tool records or pending assistant fragments.
-export function voiceHistory(session: Session, device: SimDevice) {
+export function voiceHistory(session: Session, device: SimDevice, historyFilter?: HistoryFilter) {
   // Parallel candidates only answer greetings. Sending prior business context
   // to the speculative provider requires an explicit device-level opt-in.
   const limit =
@@ -16,12 +18,21 @@ export function voiceHistory(session: Session, device: SimDevice) {
   // A completed answer can precede its input transcript. Do not send a
   // linked answer without the matching input in this authorized window.
   const inputs = new Set<string>()
+  // Take at most one current knowledge snapshot per submitted window, only
+  // if a committed assistant message actually passes the routing checks.
+  let filter: ReturnType<HistoryFilter> | undefined
   return window.flatMap((m) => {
     const decision = m.caseInfo?.recognition?.decision
     if (decision === 'conflict' || decision === 'low') return []
     if (m.role === 'user') inputs.add(m.turnId ?? m.id)
     else if (m.role !== 'assistant' || (m.turnId && !inputs.has(m.turnId))) return []
-    return [{ role: m.role, text: m.text.slice(0, 600) }]
+    let text = m.text
+    if (m.role === 'assistant' && historyFilter) {
+      filter ??= historyFilter(session)
+      text = filter(m)
+      if (!text.trim()) return []
+    }
+    return [{ role: m.role, text: text.slice(0, 600) }]
   })
 }
 

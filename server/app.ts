@@ -191,6 +191,7 @@ export function createWorkspace({
     ...store,
     onTaskCommitted: exploration.committed,
     search: knowledge.search,
+    externalAnswer: knowledge.externalAnswer,
     promptFilter: knowledge.promptFilter,
     decrypt: gateway.decrypt,
     generate,
@@ -602,12 +603,16 @@ export function createWorkspace({
       store.commitSession(
         s,
         () => {
+          const received = Date.now()
           s.messages.push({
             ...receipt,
             id: sentId,
             turnId,
             role,
-            createdAt: Date.now(),
+            ...(role === 'user' && {
+              caseInfo: { orchestration: { reason: 'human' as const, at: received } },
+            }),
+            createdAt: received,
             text,
             attachments,
           })
@@ -661,7 +666,12 @@ export function createWorkspace({
         emit('session.' + act, s.id, { operator: res.locals.user.name })
       }
       if (act === 'resume') store.commitSession(s, transition)
-      else runtime.interrupt(s.id, transition)
+      else
+        runtime.interrupt(
+          s.id,
+          transition,
+          act === 'takeover' ? 'takeover' : act === 'pause' ? 'pause' : 'end',
+        )
     }
     // Stop only after commit. A failed or repeated takeover must not silence the current speaker.
     if (stopMedia) sim.interrupt(s.id)

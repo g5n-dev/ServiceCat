@@ -28,7 +28,37 @@ export type SpeechAssessment = {
   alternatives: number
   decision: 'accepted' | 'equivalent' | 'low' | 'conflict'
 }
+export type InterruptCause =
+  | 'asr_partial'
+  | 'new_input'
+  | 'correct'
+  | 'stop'
+  | 'topic'
+  | 'request'
+  | 'transition'
+  | 'takeover'
+  | 'pause'
+  | 'end'
+  | 'media'
+  | 'recovered'
+  | 'realtime_cancelled'
+
 export type TurnCaseInfo = {
+  // Persist only decisions that cannot be reconstructed from the committed
+  // transcript. Acknowledgements and normal replies already have timestamps.
+  orchestration?: {
+    reason:
+      | InterruptCause
+      | 'timeout'
+      | 'empty'
+      | 'model_failed'
+      | 'model_unavailable'
+      | 'realtime_pending'
+      | 'save_failed'
+      | 'handoff'
+      | 'human'
+    at: number
+  }
   safety?: import('./agentPolicy.ts').TurnSafety
   recognition?: SpeechAssessment
   modelDecision?: ModelDecision

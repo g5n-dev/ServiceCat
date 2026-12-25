@@ -8,6 +8,7 @@ import {
   Send,
   Tags,
   AudioLines,
+  Waypoints,
   Layers,
   ListChecks,
   PenLine,
@@ -28,6 +29,7 @@ import { duration, intentName, ordered, phases, stage, messageText, unreviewed }
 import { channels, format, Modal, navigateHash, type PageProps } from './ui'
 import { seedVisitState, useVisitState, visit } from './navigation'
 import { turnSignals, signalPanels, diagnosticFilters, settled, downlink, type Panel } from '../turnSignals'
+import { controlLabels, orchestration } from '../turnOrchestration'
 import { sourceOf } from './trainingDraft'
 import './turns.css'
 
@@ -102,6 +104,7 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
   const selected = [...signals, ...diagnostics].find((s) => s.label === filter.metric)
   const scope = selected?.rows ?? filtered
   const timing = selected && 'measure' in selected ? selected.measure : undefined
+  const control = filter.panel === 'orchestration'
   const column = timing
     ? selected!.label.split(' P')[0]
     : filter.panel === 'voice'
@@ -239,8 +242,8 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
       <section className="panel tm-board">
         <div className="tm-board-top">
           <div>
-            {(['overview', 'voice', 'execution'] as const).map((key, i) => {
-              const Icon = [ListChecks, AudioLines, Layers][i]
+            {(['overview', 'voice', 'execution', 'orchestration'] as const).map((key, i) => {
+              const Icon = [ListChecks, AudioLines, Layers, Waypoints][i]
               return (
                 <button
                   key={key}
@@ -255,7 +258,7 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
           </div>
           <small>{tr('点击指标筛选轮次，耗时按降序排列')}</small>
         </div>
-        <div className="tm-summary">
+        <div className="tm-summary" data-control={control || undefined}>
           {signals.map(({ label, value, range, rows }) => (
             <button
               key={label}
@@ -311,9 +314,11 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
           ))}
         </div>
         <div className="tm-grid tm-head">
-          {['客户与轮序', '用户原话', '意图判定', '处理状态', '阶段记录', column].map((c) => (
-            <span key={c}>{tr(c)}</span>
-          ))}
+          {['客户与轮序', '用户原话', '意图判定', control ? '话轮编排' : '处理状态', '阶段记录', column].map(
+            (c) => (
+              <span key={c}>{tr(c)}</span>
+            ),
+          )}
         </div>
         {rows.slice(0, count).map((t) => {
           const branches = forkCount(t)
@@ -363,7 +368,9 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
                 {names.length > 1 && <small>+{names.length - 1}</small>}
                 {nested(t) && <GitBranch size={13} aria-label={tr('嵌套意图')} />}
               </span>
-              <span className={'tm-tone ' + (problemTurn(t) ? 'warn' : '')}>{tr(turnStatus(t))}</span>
+              <span className={'tm-tone ' + (problemTurn(t) ? 'warn' : '')}>
+                {tr(control ? controlLabels[orchestration(t).kind] : turnStatus(t))}
+              </span>
               <span
                 className="tm-phases"
                 title={phases

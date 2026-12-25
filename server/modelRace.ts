@@ -2,6 +2,7 @@ import type { Agent } from '../shared.ts'
 import type { Generate, Generation, ModelConfig } from '../models.ts'
 import type { ModelDecision } from '../conversation.ts'
 import { modelRouteIssue } from '../modelRouteRules.ts'
+import { ModelError } from './modelError.ts'
 import { voiceWindow } from './voiceWindow.ts'
 
 type Route = { models: ModelConfig[]; preferMs: number }
@@ -40,6 +41,7 @@ type Lane = {
   ended?: boolean
   finishedMs?: number
   failed?: boolean
+  noResponse?: ModelError['noResponse']
   // A provider can finish while a local tokenizer is still counting.
   receipt?: Generation
   result?: Generation
@@ -129,7 +131,14 @@ export function raceModels(route: Route, generate: Generate, hooks: Hooks): Gene
           if (!first) {
             if (lanes.every((lane) => lane.failed)) {
               report('failed')
-              fail(Error('候选模型均未返回可用回复'))
+              // Keep provider messages private. A hard failure in any lane
+              // rules out no-response, even if the other lanes timed out.
+              const reason = lanes.every((lane) => lane.noResponse)
+                ? lanes.some((lane) => lane.noResponse === 'timeout')
+                  ? 'timeout'
+                  : 'empty'
+                : undefined
+              fail(new ModelError('候选模型均未返回可用回复', 502, reason))
             }
             return
           }
@@ -199,7 +208,7 @@ export function raceModels(route: Route, generate: Generate, hooks: Hooks): Gene
           })
           if (closed || (winner && winner !== lane)) return
           end(result)
-          if (!result.text.trim()) throw Error('模型返回为空')
+          if (!result.text.trim()) throw new ModelError('模型返回为空', 502, 'empty')
           lane.receipt = { ...result, text: '' }
           lane.result = result
           lane.finishedMs ??= elapsed()
@@ -209,6 +218,7 @@ export function raceModels(route: Route, generate: Generate, hooks: Hooks): Gene
           if (closed || (winner && winner !== lane)) return
           if (winner) return fail(error)
           lane.failed = true
+          if (error instanceof ModelError) lane.noResponse = error.noResponse
           lane.prefix = ''
           lane.finishedMs = elapsed()
           queueMicrotask(elect)

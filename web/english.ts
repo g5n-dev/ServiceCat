@@ -55,6 +55,7 @@ import studio from './locales/studio'
 import support from './locales/support'
 import common from './locales/common'
 import clarification from './locales/clarification'
+import ragLabels from './locales/ragLabels'
 import agentAssistance from './locales/agentAssistance'
 
 // Localize only interface copy. Customer text, prompts, uploaded files and
@@ -66,6 +67,7 @@ const english: Record<string, string> = {
   ...common,
   ...clarification,
   ...agentAssistance,
+  ...ragLabels,
   ...badcases,
   ...prompts,
   ...comparison,

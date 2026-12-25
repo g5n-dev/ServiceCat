@@ -1,0 +1,209 @@
+{
+  "node": "v24.22.3",
+  "control": "independent archive",
+  "repetitions": 5,
+  "synthetic": {
+    "documents": 1000,
+    "nodes": 500,
+    "edges": 2000,
+    "hub": {
+      "links": 999,
+      "emitted": 16,
+      "missProbes": 128,
+      "buildAndFirstSearchMs": 3.587355
+    },
+    "exact": {
+      "n": 1000,
+      "fallback": {
+        "first": 1000,
+        "fifth": 1000,
+        "mrr5": 1,
+        "p50Us": 280.275,
+        "p95Us": 325.128,
+        "timings": [
+          {
+            "p50Us": 278.579,
+            "p95Us": 318.82
+          },
+          {
+            "p50Us": 281.894,
+            "p95Us": 400.812
+          },
+          {
+            "p50Us": 279.72,
+            "p95Us": 325.128
+          },
+          {
+            "p50Us": 280.275,
+            "p95Us": 322.708
+          },
+          {
+            "p50Us": 283.57,
+            "p95Us": 330.871
+          }
+        ]
+      },
+      "combined": {
+        "first": 1000,
+        "fifth": 1000,
+        "mrr5": 1,
+        "p50Us": 276.045,
+        "p95Us": 324.498,
+        "timings": [
+          {
+            "p50Us": 278.919,
+            "p95Us": 339.35
+          },
+          {
+            "p50Us": 276.045,
+            "p95Us": 320.161
+          },
+          {
+            "p50Us": 277.908,
+            "p95Us": 338.289
+          },
+          {
+            "p50Us": 275.585,
+            "p95Us": 324.498
+          },
+          {
+            "p50Us": 275.166,
+            "p95Us": 321.026
+          }
+        ]
+      },
+      "gainedAt5": 0,
+      "lostAt5": 0
+    },
+    "anchors": {
+      "n": 500,
+      "fallback": {
+        "first": 0,
+        "fifth": 0,
+        "mrr5": 0,
+        "p50Us": 10.606,
+        "p95Us": 22.293,
+        "timings": [
+          {
+            "p50Us": 10.977,
+            "p95Us": 33.591
+          },
+          {
+            "p50Us": 10.696,
+            "p95Us": 23.015
+          },
+          {
+            "p50Us": 10.526,
+            "p95Us": 21.833
+          },
+          {
+            "p50Us": 10.606,
+            "p95Us": 22.293
+          },
+          {
+            "p50Us": 10.475,
+            "p95Us": 21.853
+          }
+        ]
+      },
+      "combined": {
+        "first": 500,
+        "fifth": 500,
+        "mrr5": 1,
+        "p50Us": 25.068,
+        "p95Us": 31.768,
+        "timings": [
+          {
+            "p50Us": 25.949,
+            "p95Us": 53.02
+          },
+          {
+            "p50Us": 25.068,
+            "p95Us": 36.215
+          },
+          {
+            "p50Us": 24.908,
+            "p95Us": 31.768
+          },
+          {
+            "p50Us": 24.848,
+            "p95Us": 30.155
+          },
+          {
+            "p50Us": 25.168,
+            "p95Us": 31.037
+          }
+        ]
+      },
+      "gainedAt5": 500,
+      "lostAt5": 0
+    },
+    "unmatchedQualifiers": 500
+  },
+  "bq": {
+    "source": "https://huggingface.co/datasets/mteb/BQ/tree/3b4fd209dbf361fa5be8344772729b93ca6af5b7",
+    "threshold": 0.88,
+    "scope": "Recorded positive partner only, same private pack, empty platform and no manual links",
+    "n": 914,
+    "fallback": {
+      "first": 81,
+      "fifth": 143,
+      "mrr5": 0.114788,
+      "p50Us": 98.089,
+      "p95Us": 160.904,
+      "timings": [
+        {
+          "p50Us": 97.778,
+          "p95Us": 162.927
+        },
+        {
+          "p50Us": 98.459,
+          "p95Us": 163.467
+        },
+        {
+          "p50Us": 97.898,
+          "p95Us": 160.113
+        },
+        {
+          "p50Us": 99,
+          "p95Us": 160.904
+        },
+        {
+          "p50Us": 98.089,
+          "p95Us": 157.338
+        }
+      ]
+    },
+    "combined": {
+      "first": 87,
+      "fifth": 174,
+      "mrr5": 0.130015,
+      "p50Us": 127.513,
+      "p95Us": 193.093,
+      "timings": [
+        {
+          "p50Us": 125.71,
+          "p95Us": 181.074
+        },
+        {
+          "p50Us": 127.092,
+          "p95Us": 193.093
+        },
+        {
+          "p50Us": 127.594,
+          "p95Us": 197.95
+        },
+        {
+          "p50Us": 128.054,
+          "p95Us": 230.138
+        },
+        {
+          "p50Us": 127.513,
+          "p95Us": 187.414
+        }
+      ]
+    },
+    "gainedAt5": 54,
+    "lostAt5": 23
+  }
+}

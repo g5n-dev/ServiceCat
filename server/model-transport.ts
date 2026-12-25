@@ -53,7 +53,7 @@ type ModelResponse = {
 // Bind the reader itself to the request deadline. After headers arrive,
 // aborting fetch alone may leave a locked body waiting for the next frame.
 async function* responseBytes(body: Response['body'], signal: AbortSignal) {
-  if (!body) throw new ModelError('模型服务没有返回内容', 502)
+  if (!body) throw new ModelError('模型服务没有返回内容', 502, 'empty')
   const reader = body.getReader()
   let finished = false
   const stop = () => {
@@ -160,7 +160,8 @@ async function request<T>(
     return result
   } catch (error) {
     signal.throwIfAborted()
-    if (controller.signal.aborted) throw new ModelError('模型请求超时，请检查服务状态或增加超时时间', 504)
+    if (controller.signal.aborted)
+      throw new ModelError('模型请求超时，请检查服务状态或增加超时时间', 504, 'timeout')
     // A header check can fail before the body has a reader (e.g. HTML instead of TTS).
     // Stop the producer before removing the deadline and the caller's abort listener.
     controller.abort()
@@ -481,7 +482,8 @@ export async function chat(connection: Connection, input: Input) {
     if (calls) {
       output.toolCalls = calls
       output.text = ''
-    } else if (!output.text.trim()) throw new ModelError('模型未返回文本，请检查输出上限和模型类型', 502)
+    } else if (!output.text.trim())
+      throw new ModelError('模型未返回文本，请检查输出上限和模型类型', 502, 'empty')
     const inputCount = prompt === null ? null : tokenCount(prompt + cacheRead + cacheWrite)
     output.inputTokens = inputCount ?? 0
     output.outputTokens = completion ?? 0

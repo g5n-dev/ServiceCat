@@ -8,6 +8,7 @@ import {
 } from './knowledgeQuery.ts'
 
 export type KnowledgeContext = {
+  externalAnswer?: import('./knowledgeQuery.ts').ExternalAnswer
   search?: KnowledgeSearch
   promptFilter?: () => KnowledgePrompt
 }
@@ -20,9 +21,13 @@ export function knowledgeSource(job: Job) {
     : undefined
 }
 
+function withhold(job: Job): Job {
+  return { ...job, result: { message: unconfirmedAnswer, knowledgeNeedsReview: true } }
+}
+
 // A flow can wait after lookup, or publish a receipt after a sibling job.
 // Check the selected version again without rewriting the execution record.
-export function deliveryJob(job: Job, { search, promptFilter }: KnowledgeContext): Job {
+export function deliveryJob(job: Job, { search, promptFilter, externalAnswer }: KnowledgeContext): Job {
   if (job.status !== 'completed') return job
   if (job.capabilityId !== 'knowledge.query') {
     // A knowledge flow can finish with a connector. Check both the rendered
@@ -39,22 +44,23 @@ export function deliveryJob(job: Job, { search, promptFilter }: KnowledgeContext
     }
     return paused ? { ...plain, result: { message: unconfirmedAnswer } } : plain
   }
-  // Sandboxes use the same local knowledge index as live conversations.
-  if (!search) return job
   const result = job.result as {
     message?: string
     documentEntityId?: string
     documentRevision?: string
     knowledgeNeedsReview?: boolean
+    external?: { at?: number }
   }
   if (result?.knowledgeNeedsReview) return job
+  if (result?.external && (!search || !externalAnswer?.isCurrent(result.external))) return withhold(job)
+  if (!search) return job
   const { hit, needsReview } = resolveAnswer(search, String(job.input.text))
   if (
     needsReview ||
     result?.documentEntityId !== hit?.entityId ||
     result?.documentRevision !== hit?.liveRevision
   )
-    return { ...job, result: { message: unconfirmedAnswer, knowledgeNeedsReview: true } }
+    return withhold(job)
   // A fixed reply copied from a suspended article could otherwise be
   // attributed to a different, eligible article selected by the lookup.
   const note = !hit && typeof result?.message === 'string' && result.message
@@ -65,7 +71,7 @@ export function deliveryJob(job: Job, { search, promptFilter }: KnowledgeContext
       (job.template && filter.filterCopies(job.template) !== job.template))
   ) {
     if (hit) return { ...job, template: undefined }
-    return { ...job, result: { message: unconfirmedAnswer, knowledgeNeedsReview: true } }
+    return withhold(job)
   }
   return job
 }
@@ -116,8 +122,20 @@ export function citedHistoryText(
   message: Message,
   prompt: KnowledgePrompt,
   lastJob: (intentId: string) => Job | undefined,
+  ctx: KnowledgeContext,
+  external?: Job,
 ) {
-  const { source, turnId, text } = message
+  const { source, turnId } = message
+  function current(job: Job) {
+    const { search, externalAnswer } = ctx
+    return search && deliveryJob(job, { search, externalAnswer, promptFilter: () => prompt }) === job
+  }
+  // External answers have no public source field. Preserve unrelated receipts
+  // in a mixed turn when the external evidence expires or is superseded.
+  const text =
+    external && external.sessionId === session.id && !current(external)
+      ? message.text.replaceAll(toolAnswer(external), '').trim()
+      : message.text
   if (!source) return prompt.filterCopies(text)
   if (!turnId) return ''
   const intent = session.intents.findLast((item) => {
@@ -134,7 +152,10 @@ export function citedHistoryText(
   if (
     documentEntityId &&
     documentRevision &&
-    prompt.isCurrent(source.scope, documentEntityId, documentRevision)
+    prompt.isCurrent(source.scope, documentEntityId, documentRevision) &&
+    // An operator can remove a reference or introduce ambiguity without
+    // republishing the cited article.
+    (!job.knowledgeRank?.graph || current(job))
   )
     return text
   // Keep independently verified results, such as the order in a mixed turn.

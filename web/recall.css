@@ -1,0 +1,120 @@
+.kr-lanes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+  font-variant-numeric: tabular-nums;
+}
+.kr-lane {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2px 9px;
+  min-width: 130px;
+  flex: 1;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.kr-lane svg,
+.kr-path svg {
+  color: var(--accent);
+}
+.kr-lane small {
+  grid-column: 2 / -1;
+}
+.kr-lane strong {
+  font-size: 15px;
+  color: var(--accent);
+}
+.kr-lane:last-of-type {
+  background: var(--tint);
+  border-color: transparent;
+}
+.kr-total {
+  font-size: 12px;
+  padding-inline: 6px;
+}
+.kr-rank,
+.kr-rank span,
+.kr-toggle,
+.kr-external h3 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.kr-rank {
+  margin: 10px 0;
+  gap: 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.kr-rank > span {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--soft);
+}
+.kr-rank > strong {
+  margin-inline-start: auto;
+  color: var(--accent);
+}
+.kr-rank em {
+  color: var(--orange);
+  font-style: normal;
+}
+.kr-toggle {
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px 0 12px;
+  overflow-wrap: anywhere;
+}
+.kr-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.kr-toggle small,
+.kr-external small {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.kr-external {
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+.kr-external article {
+  margin-top: 8px;
+  background: var(--soft);
+  padding: 14px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.kr-external p {
+  margin: 8px 0 0;
+  white-space: pre-line;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kr-lane {
+    animation: kr-fade 0.16s ease-out both;
+  }
+  .kr-lane:nth-child(3) {
+    animation-delay: 0.03s;
+  }
+  .kr-lane:nth-child(4) {
+    animation-delay: 0.06s;
+  }
+}
+@keyframes kr-fade {
+  from {
+    opacity: 0.5;
+    transform: translateY(3px);
+  }
+}

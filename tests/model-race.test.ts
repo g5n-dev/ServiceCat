@@ -10,7 +10,10 @@ import type { Session } from '../conversation.ts'
 import { createRuntime } from '../server/runtime.ts'
 import { openStore } from '../server/store.ts'
 import { modelRoute } from '../server/modelRace.ts'
+import { ModelError } from '../server/modelError.ts'
 import { defaultWindows, voiceWindow } from '../server/voiceWindow.ts'
+import { buildTurns } from '../turns.ts'
+import { orchestration } from '../turnOrchestration.ts'
 
 type Input = Parameters<Generate>[0]
 function pending(input: Input) {
@@ -26,9 +29,9 @@ function pending(input: Input) {
       input.onGenerationEnd?.()
       finish({ text, inputTokens: 3, outputTokens: 4 })
     },
-    fail() {
+    fail(error = Error('provider private failure')) {
       input.onGenerationEnd?.()
-      reject(Error('provider private failure'))
+      reject(error)
     },
     stream(text: string) {
       input.onToken(text, 'stream')
@@ -237,8 +240,34 @@ test('全部无效时只回退一次，内部错误不出现在客户的回复�
   await sent
   const saved = f.saved()
   assert.equal(saved.messages[0].caseInfo?.modelDecision?.reason, 'failed')
+  assert.equal(orchestration(buildTurns(f.state)[0]).kind, 'failed')
   assert.equal(saved.messages.filter((m) => m.role === 'assistant').length, 1)
   assert.doesNotMatch(JSON.stringify(saved), /private failure/)
+})
+
+test('竞速全部超时或空答才计无响应，其他故障和成功候选各自保留结果', async (t) => {
+  for (const [primary, fallback, reason, kind] of [
+    ['timeout', 'timeout', 'timeout', 'no_response'],
+    ['empty', 'empty', 'empty', 'no_response'],
+    ['timeout', 'empty', 'timeout', 'no_response'],
+    ['empty', 'error', 'model_failed', 'failed'],
+    ['timeout', 'success', undefined, 'yield'],
+  ] as const) {
+    const f = setup(t)
+    const sent = f.send()
+    await tick()
+    f.calls.big.fail(new ModelError('private failure', 502, primary))
+    if (fallback === 'success') f.calls.small.done('正常回复')
+    else if (fallback === 'error') f.calls.small.fail()
+    else f.calls.small.fail(new ModelError('private failure', 502, fallback))
+    await sent
+    const saved = f.saved()
+    assert.equal(saved.messages[0].caseInfo?.orchestration?.reason, reason)
+    const [turn] = buildTurns({ sessions: [saved], events: [], tasks: [] })
+    assert.equal(orchestration(turn).kind, kind)
+    assert.equal(saved.messages.filter((m) => m.role === 'assistant').length, 1)
+    assert.doesNotMatch(JSON.stringify([saved, f.state.events]), /private failure/)
+  }
 })
 
 test('播出后胜者断流，保留已落库前缀，禁止补入另一模型或本地回复', async (t) => {

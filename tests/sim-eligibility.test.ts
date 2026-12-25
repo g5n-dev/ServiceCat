@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { seed } from '../server/seed.ts'
+import { createRuntime } from '../server/runtime.ts'
 import { arbitrate } from '../server/simArbitration.ts'
 import type { Session } from '../conversation.ts'
 import type { SimDevice } from '../sim.ts'
@@ -138,6 +139,71 @@ test('路由上下文只包含明确授权的已提交对话，未选音频与�
   await run(['历史原文', '已提交'])
   device.provider = 'dashscope'
   await run([])
+})
+
+test('并行仲裁只在启用历史时复核已发布的图谱答复，删除引用后不再发送原文', async (t) => {
+  const { state, session, device } = fixture()
+  state.sessions = [session]
+  let linked = true,
+    snapshots = 0
+  const anchor = '飞鸟通行卡'
+  const passage = '携带凭证到服务站换领。'
+  const graph = { entityId: 'doc', anchor, relations: ['references'] }
+  const runtime = createRuntime({
+    state,
+    save() {},
+    emit() {},
+    decrypt: () => assert.fail(),
+    generate: async () => assert.fail(),
+    promptFilter() {
+      snapshots++
+      return { isCurrent: () => true, filterCopies: (text) => text }
+    },
+    search: () =>
+      linked
+        ? [
+            {
+              id: 'guide',
+              entityId: 'doc',
+              liveRevision: 'v1',
+              scope: 'tenant',
+              title: '指南',
+              passage,
+              score: 48,
+              retrieval: { graph, fusion: 0, final: 7 },
+            },
+          ]
+        : [],
+  })
+  t.after(() => runtime.close())
+  await runtime.send(session.id, anchor)
+  assert.equal(session.messages.at(-1)?.text, passage)
+  const run = async (expected: string[]) => {
+    const decision = await arbitrate({
+      device,
+      session,
+      state,
+      historyFilter: runtime.historyFilter,
+      signal: AbortSignal.timeout(2000),
+      recognize: async () => '您好',
+      realtime: async (_signal, context) => {
+        assert.deepEqual(
+          context.map((m) => m.text),
+          expected,
+        )
+        return { audio: Buffer.alloc(2), mime: 'audio/wav', transcript: '您好', text: '回复' }
+      },
+    })
+    assert.equal(decision.engine, 'realtime')
+  }
+  await run([])
+  assert.equal(snapshots, 0)
+  device.historyLimit = 6
+  await run([anchor, passage])
+  linked = false
+  await run([anchor])
+  assert.equal(snapshots, 2)
+  assert.equal(session.messages.at(-1)?.text, passage)
 })
 
 test('ASR 结束后等待仲裁期间会话变化，迟到的问候即使转写一致也不能覆盖较新消息', async () => {
