@@ -6,10 +6,11 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import type { SearchExplanation } from '../knowledge.ts'
 import type { Ontology } from '../ontology.ts'
+import type { State } from '../shared.ts'
 import { environment } from './httpFixture.ts'
 import { makeIndex } from '../server/knowledgeIndex.ts'
 import { recallKnowledge } from '../server/knowledgeRecall.ts'
-import { requiresSemanticReview } from '../server/knowledgeQuery.ts'
+import { requiresSemanticReview, unconfirmedAnswer } from '../server/knowledgeQuery.ts'
 
 const path = '/knowledge/tenant/documents/'
 const service = '/knowledge/search'
@@ -243,4 +244,93 @@ test('第九条语义候选不同仍转核实，纯副本、已暂停或已撤�
   assert.equal(review(), false)
   tenant.index('x9')
   assert.equal(review(), false)
+})
+
+test('外部召回与重排只收到允许的单问，候选回复、企业订单、冲突编号和多问留在本地', async (t) => {
+  const env = await environment(t)
+  const query = '音箱保修多久'
+  const candidate = '内部候选回复 CANDIDATE_PRIVATE。'
+  const remote = { id: 'warranty', title: '音箱保修', passage: '音箱保修两年。' }
+  const calls: { path: string; body: unknown }[] = []
+  const server = createServer(async (req, res) => {
+    let raw = ''
+    for await (const chunk of req) raw += chunk
+    calls.push({ path: req.url!, body: JSON.parse(raw) })
+    res.setHeader('Content-Type', 'application/json')
+    res.end(
+      JSON.stringify(
+        req.url === '/rank' ? { results: [{ index: 0, relevance_score: 0.98 }] } : { hits: [remote] },
+      ),
+    )
+  }).listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+  const addr = server.address()
+  assert.ok(addr && typeof addr !== 'string')
+  const base = 'http://127.0.0.1:' + addr.port
+  writeFileSync(
+    join(env.dir, 'knowledge-providers.json'),
+    JSON.stringify({
+      providers: [{ kind: 'http', name: 'permitted', url: base + '/search', limit: 2 }],
+    }),
+  )
+  writeFileSync(
+    join(env.dir, 'knowledge-rerank.json'),
+    JSON.stringify({
+      model: 'rank',
+      url: base + '/rank',
+      timeoutMs: 2500,
+      live: { sources: ['permitted'], minScore: 0.8, margin: 0.1 },
+    }),
+  )
+  await env.reopenWorkspace()
+  const explain = (text: string): Promise<SearchExplanation> =>
+    env.admin.call(service, { query: text, answer: candidate, explain: true, external: true })
+  async function ask(text: string) {
+    const { id } = await env.guest.call('/sessions', {}, 201)
+    await env.guest.call('/sessions/' + id + '/messages', { text })
+    const state: State = await env.admin.call('/state')
+    const job = state.tasks.find((t) => t.sessionId === id && t.capabilityId === 'knowledge.query')
+    assert.equal(job?.status, 'completed')
+    assert.equal(job?.input.text, text)
+    return state.sessions.find((s) => s.id === id)?.messages.at(-1)?.text
+  }
+  // Prove both preview and delivery can reach the real adapters first.
+  const allowed = [
+    { path: '/search', body: { query, limit: 2 } },
+    {
+      path: '/rank',
+      body: { model: 'rank', query, top_n: 1, documents: [remote.title + '\n' + remote.passage] },
+    },
+  ]
+  assert.equal((await explain(query)).external?.rerank, 'remote')
+  assert.deepEqual(calls.splice(0), allowed)
+  assert.equal(await ask(query), remote.passage)
+  assert.deepEqual(calls.splice(0), allowed)
+  const add = (kind: string, name: string) =>
+    env.admin.call(ontology + '/nodes', {
+      type: 'concept',
+      name,
+      identifier: { kind, prefix: 'BN-', digits: 4 },
+    })
+  const privateQuery = 'BN-2050 ' + query
+  await add('order', '商城编号')
+  const order = await explain(privateQuery)
+  assert.equal(order.context?.entities?.[0]?.kind, 'order')
+  assert.equal(order.external, undefined)
+  assert.equal(await ask(privateQuery), unconfirmedAnswer)
+  assert.deepEqual(calls, [])
+  await add('product', '设备编号')
+  const ambiguous = await explain(privateQuery)
+  assert.equal(ambiguous.context?.entities?.length, 2)
+  assert.ok(ambiguous.context?.entities?.every((e) => e.ambiguous))
+  assert.equal(ambiguous.external, undefined)
+  assert.equal(await ask(privateQuery), unconfirmedAnswer)
+  const multiple = await explain(query + '，退款几天到账？')
+  assert.equal(multiple.context?.total, 2)
+  assert.equal(multiple.external, undefined)
+  assert.deepEqual(calls, [])
 })

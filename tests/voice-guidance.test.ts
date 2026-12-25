@@ -402,3 +402,22 @@ test('候选复核读取带标点的终稿原文，不能越过新命中的转�
   assert.equal(result.current(checkOrder + '？'), false)
   assert.equal(result.current('查订单 SC20260518'), false)
 })
+
+test('语音只复用同一次检查的命中，拒绝同版本不同段和被判为不可靠的答复', () => {
+  const { guide } = fixture()
+  const { knowledge, rows, config, hit } = publication()
+  let current = { ...hit },
+    review = false
+  knowledge.search!.resolve = (_q, observe) => {
+    observe?.(rows, false)
+    return { semanticReview: false, needsReview: review, hit: current }
+  }
+  const advice = guide('耳机保修多久', knowledge)!
+  assert.ok(advice)
+  assert.equal(config.searches, 0)
+  current = { ...hit, passage: '耳机保修两年。' }
+  assert.equal(advice.current(), false)
+  current = hit
+  review = true
+  assert.equal(guide('耳机保修多久', knowledge), undefined)
+})

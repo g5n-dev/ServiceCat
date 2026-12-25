@@ -163,9 +163,13 @@ export function recallKnowledge(
   const counts = { tenant: 0, platform: 0 }
   const hits: Match[] = []
   for (const row of rows) {
-    if (++counts[row.match.scope] > 5) continue
+    if (++counts[row.match.scope] > 5 || hits.length === 8) {
+      // A competing exact rule may fall just beyond the staff display cap.
+      // It cannot be silently treated as agreement with the winner.
+      if (first?.info.exact && row.info.exact) first.info.exactOverflow = true
+      continue
+    }
     hits.push(row.match)
-    if (hits.length === 8) break
   }
   const recall: RecallTrace | undefined = explain
     ? {

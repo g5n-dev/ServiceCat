@@ -3,7 +3,17 @@ import type { KnowledgeScope, Match, PausedMatch } from '../knowledge.ts'
 // Only the operator's explanation needs individual document metadata.
 // Runtime fallback checks retain one bit, even for a very broad query.
 export type PauseCheck = { found: boolean } | Map<string, PausedMatch>
-export type KnowledgeSearch = (text: string, now?: number, paused?: PauseCheck) => Match[]
+export type ResolvedKnowledge = {
+  hit?: Match
+  semanticReview: boolean
+  needsReview: boolean
+  evidenceReview?: boolean
+  localOnly?: boolean
+  sources?: Match[]
+}
+export type KnowledgeSearch = ((text: string, now?: number, paused?: PauseCheck) => Match[]) & {
+  resolve?: (text: string, observe?: (hits: Match[], paused: boolean) => void) => ResolvedKnowledge
+}
 // Keep provider details and credentials outside the task scheduler.
 export type ExternalResult = {
   message: string
@@ -30,7 +40,8 @@ export type KnowledgePrompt = {
 }
 export const unconfirmedAnswer = '暂时无法确认这项信息，请联系人工客服核实。'
 
-export function resolveAnswer(search: KnowledgeSearch | undefined, text: string) {
+export function resolveAnswer(search: KnowledgeSearch | undefined, text: string): ResolvedKnowledge {
+  if (search?.resolve) return search.resolve(text)
   const check = { found: false }
   const hits = search?.(text, Date.now(), check) ?? []
   const semanticReview = requiresSemanticReview(hits)
@@ -94,7 +105,7 @@ export function isPolicyQuestion(raw: string) {
     )
   )
     return false
-  return /(?:政策|规则|条件|流程|规定|步骤|教程|手续费|有效期|时限|费用标准|需要(?:什么|哪些|提供)|多久(?:能|可以|才会)?(?:到账|到帐|退回)|(?:怎么|如何)(?:才能|可以|办理|申请|操作|提交|发起|进行|自己)*(?:退货|退款|取消|修改|更换|改地址)|(?:能否|可以|能不能)(?:申请|办理)?(?:退款|退货|取消订单|修改地址)[吗呢]?$)/.test(
+  return /(?:政策|规则|条件|流程|规定|步骤|教程|手续费|有效期|时限|费用标准|退款(?:会|是|能|可以)?原路(?:退回|返回|退还)(?:吗|么|嘛|呢)$|需要(?:什么|哪些|提供)|多久(?:能|可以|才会)?(?:到账|到帐|退回)|(?:怎么|如何)(?:才能|可以|办理|申请|操作|提交|发起|进行|自己)*(?:退货|退款|取消|修改|更换|改地址)|(?:能否|可以|能不能)(?:申请|办理)?(?:退款|退货|取消订单|修改地址)[吗呢]?$)/.test(
     text,
   )
 }

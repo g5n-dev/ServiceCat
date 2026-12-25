@@ -62,8 +62,83 @@ type Segment = Publication & {
   header: string
   labels: string[]
   passage: string
+  location: NonNullable<Match['location']>
   body: string
 }
+const noHeadings: string[] = []
+type Section = { from: number; until: number; headings: string[]; clipped: boolean }
+// Stream heading changes in source order. The indexer only needs its current
+// path and one lookahead, even for an article containing thousands of titles.
+function* outline(content: string): Generator<Section, undefined> {
+  let cursor = 0,
+    fence = ''
+  const levels: string[] = []
+  let section: Section | undefined
+  while (cursor < content.length) {
+    const offset = cursor
+    const end = content.indexOf('\n', cursor)
+    const line = content.slice(cursor, end < 0 ? content.length : end).trimEnd()
+    cursor = end < 0 ? content.length : end + 1
+    if (!line) continue
+    const mark = /^ {0,3}(\x60{3,}|~{3,})/.exec(line)
+    if (fence) {
+      if (mark?.[1].startsWith(fence) && mark[0].length === line.length) fence = ''
+      continue
+    }
+    if (mark) {
+      fence = mark[1]
+      continue
+    }
+    const hash = /^ {0,3}(#{1,6})[ \t]+/.exec(line)
+    let level = hash?.[1].length
+    let title = hash ? line.slice(hash[0].length, hash[0].length + 97) : line.trim()
+    if (hash && title.length <= 96) title = title.replace(/[ \t]+#+$/, '')
+    if (!level && title.length <= 96) {
+      const chapter = /^第[一二三四五六七八九十百零〇\d]{1,8}([章节篇])/.exec(title)
+      if (chapter) level = chapter[1] === '节' ? 2 : 1
+      else if (/^【[^【】]+】$/.test(title)) {
+        level = 1
+        title = title.slice(1, -1).trim()
+      } else if (content[cursor] === '=' || content[cursor] === '-') {
+        const next = content.indexOf('\n', cursor)
+        const underline = content.slice(cursor, next < 0 ? content.length : next).trimEnd()
+        if (/^(=+|-+)$/.test(underline)) {
+          level = underline[0] === '=' ? 1 : 2
+          cursor = next < 0 ? content.length : next + 1
+        }
+      }
+    }
+    if (!level || !title) continue
+    if (section && section.until !== offset) {
+      yield section
+      section = undefined
+    }
+    levels.length = level - 1
+    levels.push(title)
+    section = {
+      from: section?.from ?? offset,
+      until: cursor,
+      headings: levels.filter(Boolean).map((name) => name.slice(0, 96).replace(/[\uD800-\uDBFF]$/, '')),
+      clipped: levels.some((name) => name.length > 96),
+    }
+  }
+  if (section) yield section
+}
+
+// An overlap does not prove that an individual passage is safe to cite.
+// Spaces and numeric decimal points alone cannot close a sentence.
+function completeBefore(content: string, at: number) {
+  const left = content.slice(Math.max(0, at - 64), at).trimEnd()
+  return (
+    /[。！？!?；;][”’」』"')）]*$/.test(left) ||
+    (left.endsWith('.') && /\s/.test(content[at - 1] + content[at]))
+  )
+}
+function location(item: Segment): NonNullable<Match['location']> {
+  const { start, end, paragraph, partial, headings } = item.location
+  return { start, end, paragraph, partial, headings: headings.slice() }
+}
+
 export function rank(match: Match) {
   return match.rankScore ?? match.score
 }
@@ -100,10 +175,43 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
     const header = normalize(doc.title)
     const labels = [header, ...doc.keywords.map(normalize)]
     const parts: Segment[] = []
-    for (const para of doc.content.split(/\n\s*\n/)) {
+    const { content } = doc
+    const path = content.includes('\n') ? outline(content) : undefined
+    let section: Section | undefined
+    let following = path?.next().value
+    const breaks = /\n\s*\n/g
+    let from = 0,
+      paragraph = 0
+    while (from < content.length) {
+      const next = breaks.exec(content)
+      const base = from
+      const para = content.slice(base, next?.index)
+      from = next ? breaks.lastIndex : content.length
+      if (!para.trim()) continue
+      paragraph++
+      const first = base + para.length - para.trimStart().length
+      const last = base + para.trimEnd().length
+      // Preserve the original 680/620 passage windows, including overlap.
+      // Do not separate the UTF-16 halves of a Unicode code point.
       for (let at = 0; at < para.length; at += 620) {
-        const passage = para.slice(at, at + 680).trim()
+        const lo = at && /[\uDC00-\uDFFF]/.test(para[at]) ? at + 1 : at
+        const hi = /[\uDC00-\uDFFF]/.test(para[at + 680]) ? at + 679 : at + 680
+        const raw = para.slice(lo, hi)
+        const passage = raw.trim()
         if (!passage) continue
+        const start = base + lo + raw.length - raw.trimStart().length
+        const end = start + passage.length
+        while (following && following.from <= start) {
+          section = following
+          following = path?.next().value
+        }
+        // Preserve lexical passage selection. A mixed or shortened heading
+        // scope cannot support a claim about just one policy on its own.
+        const partial =
+          !!section?.clipped ||
+          !!(following && following.from < end) ||
+          (start > first && !completeBefore(content, start)) ||
+          (end < last && !completeBefore(content, end))
         const item = {
           ...publication,
           epoch: 0,
@@ -117,6 +225,7 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
           header,
           labels,
           passage,
+          location: { start, end, paragraph, partial, headings: section?.headings ?? noHeadings },
           body: normalize(passage),
         }
         parts.push(item)
@@ -195,6 +304,7 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
         scope,
         title: item.title,
         passage: item.passage,
+        location: location(item),
         score,
         ...(semanticHit && { semantic: semanticHit }),
         publishedAt: item.publishedAt,
@@ -244,6 +354,7 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
           if (overlap > bestOverlap) {
             bestOverlap = overlap
             match.passage = part.passage
+            match.location = location(part)
           }
         }
       }

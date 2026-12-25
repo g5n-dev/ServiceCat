@@ -1,5 +1,7 @@
 import type { NodeType, EdgeType } from '../ontology'
 
+export const identifierLabels = { order: '订单号', product: '产品型号' }
+
 export const ontologyLabels: Record<NodeType, string> = {
   document: '知识文档',
   category: '知识分类',

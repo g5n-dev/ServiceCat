@@ -1,3 +1,4 @@
+import type { KnowledgeReference } from './knowledge.ts'
 import type { CaseTag, Ontology, OntologyNode } from './ontology.ts'
 import type { Turn } from './turns.ts'
 import { matchesTerm } from './intentTerms.ts'
@@ -40,6 +41,56 @@ export function citedTurns(index: ReturnType<typeof indexCases>, { kind, key, ci
 }
 export const caseKey = (sessionId: string, messageId: string) => JSON.stringify([sessionId, messageId])
 export const turnKey = (turn: Turn) => caseKey(turn.session.id, turn.input.id)
+
+// Modern tasks also carry the legacy first-document fields for old readers.
+// The explicit list is authoritative, including an empty or malformed list.
+export function citedSources(value: unknown): readonly Partial<KnowledgeReference>[] {
+  const result = value as
+    | {
+        documentId?: string
+        documentEntityId?: string
+        documentRevision?: string
+        source?: { scope?: KnowledgeReference['scope']; title?: string }
+        references?: KnowledgeReference[]
+        message?: unknown
+      }
+    | undefined
+  if (!result) return []
+  if (result.references !== undefined) return Array.isArray(result.references) ? result.references : []
+  if (!result.documentEntityId) return []
+  return [
+    {
+      id: result.documentId,
+      entityId: result.documentEntityId,
+      scope: result.source?.scope,
+      title: result.source?.title,
+      liveRevision: result.documentRevision,
+      answerStart: 0,
+      answerEnd: typeof result.message === 'string' ? result.message.length : undefined,
+    },
+  ]
+}
+
+// A valid identity can still count when an older record lacks an answer
+// range. Never assign the entire merged answer to each of its contributors.
+export function excerpt(
+  message: unknown,
+  { answerStart: start, answerEnd: end }: Partial<KnowledgeReference>,
+) {
+  if (
+    typeof message !== 'string' ||
+    typeof start !== 'number' ||
+    typeof end !== 'number' ||
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < 0 ||
+    start >= end ||
+    end > message.length
+  )
+    return
+  const text = message.slice(start, end)
+  if (text.trim() && !/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/.test(text)) return text
+}
 
 // Build only when the case browser is open. A many-to-many association counts
 // a turn once even when several sibling intents invoked the same capability.
@@ -105,22 +156,10 @@ export function indexCases(turns: Turn[], graph?: Ontology) {
         task.sessionId !== turn.session.id
       )
         continue
-      const result = task.result as
-        | {
-            documentId?: string
-            documentEntityId?: string
-            documentRevision?: unknown
-            message?: unknown
-            source?: { scope?: string }
-          }
-        | undefined
-      const doc = result?.documentEntityId && nodes.get(result.documentEntityId)
-      if (
-        doc &&
-        doc.type === 'document' &&
-        doc.ref === result.documentId &&
-        doc.source === result.source?.scope
-      ) {
+      const message = (task.result as { message?: unknown } | undefined)?.message
+      for (const ref of citedSources(task.result)) {
+        const doc = ref?.entityId && nodes.get(ref.entityId)
+        if (!doc || doc.type !== 'document' || doc.ref !== ref.id || doc.source !== ref.scope) continue
         direct.add(doc.id)
         if (
           !liveCitation(doc) ||
@@ -131,12 +170,13 @@ export function indexCases(turns: Turn[], graph?: Ontology) {
           turn.input.streaming
         )
           continue
-        const recorded = result.documentRevision
+        const recorded = ref.liveRevision
         if (recorded !== undefined && (typeof recorded !== 'string' || !revision.test(recorded))) continue
         const rows = citations.get(doc.id) ?? new Map<Turn, Map<string, Set<string>>>()
         const versions = rows.get(turn) ?? new Map<string, Set<string>>()
         const snippets = versions.get(recorded ?? '') ?? new Set<string>()
-        if (typeof result.message === 'string' && result.message.trim()) snippets.add(result.message)
+        const text = excerpt(message, ref)
+        if (text) snippets.add(text)
         versions.set(recorded ?? '', snippets)
         rows.set(turn, versions)
         citations.set(doc.id, rows)

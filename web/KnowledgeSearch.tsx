@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useId } from 'react'
 import { Search, PauseCircle, Library, CalendarClock, PencilLine, BookOpen, Network } from 'lucide-react'
 import { useT } from './i18n'
 import { useVisitState } from './navigation'
@@ -7,7 +7,9 @@ import type { LibraryView, Match, PausedMatch, SearchExplanation } from '../know
 import { knowledgeDate, liveAge } from './KnowledgeReview'
 import { KnowledgeCasesLink } from './KnowledgeConflicts'
 import { openKnowledgeHit, resolveKnowledgeHit } from './KnowledgeHit'
-import { RecallRankDetails, RecallSummary } from './RecallRankDetails'
+import { QuestionCoverage } from './QuestionCoverage'
+import { AnswerEvidence } from './AnswerEvidence'
+import { PassageLocation, RecallRankDetails, RecallSummary } from './RecallRankDetails'
 const scopeName = (scope: string) => (scope === 'platform' ? '平台知识' : '租户知识')
 function SearchActions({
   item,
@@ -45,7 +47,10 @@ export function SearchTest({
 }) {
   const tr = useT()
 
+  const form = useId()
+  const prefix = form + '-hit-'
   const [text, write] = useVisitState('knowledge.test', ''),
+    [answer, edit] = useVisitState('knowledge.answer', ''),
     [result, list] = useVisitState<SearchExplanation | Match[] | undefined>('knowledge.hits', undefined),
     [receivedAt, mark] = useVisitState('knowledge.receivedAt', 0)
   const [external, includeExternal] = useState(false)
@@ -57,6 +62,14 @@ export function SearchTest({
   const pausedList = useRef<HTMLElement>(null)
   const details = Array.isArray(result) ? undefined : result
   const hits = Array.isArray(result) ? result : result?.hits
+  // Multiple questions can have different leading documents. A match
+  // involved in a contradiction must not appear to be a verified answer.
+  const singleLeader =
+    !details?.semanticReview &&
+    (details?.context?.total ?? 0) <= 1 &&
+    !details?.context?.entities?.some((entry) => entry.ambiguous) &&
+    details?.evidence?.verdict !== 'conflict' &&
+    !details?.evidence?.claims.some((c) => c.status === 'conflict')
   // Advance the server's clock, rather than comparing raw timestamps
   // between machines. This also catches a review interval expiring in place.
   const now = details && receivedAt ? details.evaluatedAt + Math.max(0, Date.now() - receivedAt) : Date.now()
@@ -91,6 +104,13 @@ export function SearchTest({
       if (!signal.aborted) check(false)
     }
   }
+  function invalidate() {
+    active.current?.abort()
+    set(false)
+    check(false)
+    setSyncError(false)
+    list(undefined)
+  }
   function begin() {
     active.current?.abort()
     active.current = new AbortController()
@@ -117,8 +137,8 @@ export function SearchTest({
             checked={external}
             disabled={pending}
             onChange={(e) => {
+              invalidate()
               includeExternal(e.target.checked)
-              list(undefined)
             }}
           />
           {tr('同时查询外部知识库')} · {library.providers.join(' / ')}
@@ -126,6 +146,7 @@ export function SearchTest({
         </label>
       )}
       <form
+        id={form}
         onSubmit={async (e) => {
           e.preventDefault()
           if (pending || !text.trim()) return
@@ -134,7 +155,12 @@ export function SearchTest({
           try {
             const snapshot = await api<SearchExplanation | Match[]>(
               '/knowledge/search',
-              { query: text, explain: true, ...(external && { external }) },
+              {
+                query: text,
+                explain: true,
+                ...(answer.trim() && { answer: answer.trim() }),
+                ...(external && { external }),
+              },
               'POST',
               AbortSignal.any([signal, AbortSignal.timeout(20000)]),
             )
@@ -145,7 +171,10 @@ export function SearchTest({
             // Reconcile once per explicit query; never resubmit its text.
             if (!Array.isArray(snapshot) && versionMismatch(snapshot)) void sync(signal)
           } catch (e) {
-            if (!signal.aborted) failed(e)
+            if (!signal.aborted) {
+              list(undefined)
+              failed(e)
+            }
           } finally {
             if (!signal.aborted) set(false)
           }
@@ -158,10 +187,7 @@ export function SearchTest({
           maxLength={500}
           disabled={pending}
           onChange={(e) => {
-            active.current?.abort()
-            check(false)
-            setSyncError(false)
-            list(undefined)
+            invalidate()
             write(e.target.value)
           }}
           placeholder={tr('例如，耳机保修期有多久？')}
@@ -171,6 +197,33 @@ export function SearchTest({
           {tr('检索')}
         </button>
       </form>
+      <div className="ke-draft">
+        <label htmlFor={form + '-answer'}>{tr('候选回复')}</label>
+        <span id={form + '-hint'}>{tr('可选。仅在工作区核验，留空时检查命中片段。')}</span>
+        <small>{answer.length} / 2000</small>
+        <textarea
+          id={form + '-answer'}
+          form={form}
+          aria-describedby={form + '-hint'}
+          aria-keyshortcuts="Control+Enter Meta+Enter"
+          autoComplete="off"
+          spellCheck={false}
+          rows={2}
+          value={answer}
+          maxLength={2000}
+          placeholder={tr('粘贴回复，按 Ctrl / ⌘ + Enter 逐句核对依据')}
+          onChange={(e) => {
+            invalidate()
+            edit(e.target.value)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              e.currentTarget.form?.requestSubmit()
+            }
+          }}
+        />
+      </div>
       {details && (
         <div className="kb-search-summary" role="status">
           <span>
@@ -228,6 +281,17 @@ export function SearchTest({
           </p>
         )
       )}
+      {!pending && !stale && !checking && details?.context && (
+        <QuestionCoverage context={details.context} hits={details.hits} prefix={prefix} />
+      )}
+      {!pending && !stale && !checking && details?.evidence && (
+        <AnswerEvidence
+          key={receivedAt}
+          result={details}
+          check={details.evidence}
+          candidate={!!answer.trim()}
+        />
+      )}
       {hits === undefined ? (
         <div className="empty">
           <Library size={34} />
@@ -243,8 +307,9 @@ export function SearchTest({
         <div className="empty">{tr('没有命中已发布的知识。请检查发布状态或补充关键词。')}</div>
       ) : (
         hits.map((hit, i) => (
-          <div className="kb-hit" key={hit.scope + hit.id}>
+          <div className="kb-hit" id={prefix + i} tabIndex={-1} key={hit.scope + '/' + hit.id + '/' + i}>
             <div className="row">
+              {details?.context && <small className="muted">#{i + 1}</small>}
               <span className="tag">{tr(scopeName(hit.scope))}</span>
               <h3>{hit.title}</h3>
               {hit.semantic && (
@@ -253,7 +318,7 @@ export function SearchTest({
                   {hit.semantic.cosine.toFixed(3)}
                 </span>
               )}
-              {!i && !details?.semanticReview && (
+              {!i && singleLeader && (
                 <span className={'tag ' + (stale || checking ? '' : 'green')}>
                   {tr(stale || checking ? '检索时首选' : '首选')}
                 </span>
@@ -262,6 +327,7 @@ export function SearchTest({
                 {tr('匹配分')} {hit.score}
               </small>
             </div>
+            <PassageLocation location={hit.location} />
             {hit.retrieval && <RecallRankDetails rank={hit.retrieval} hits={hits} />}
             {hit.freshnessDays != null && (
               <div className="kb-hit-fresh">

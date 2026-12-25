@@ -1,5 +1,5 @@
 import { parseNumber } from './knowledgeNumber.ts'
-import { indexCases } from './ruleCases.ts'
+import { citedSources, indexCases } from './ruleCases.ts'
 import { buildTurns } from './turns.ts'
 import type { State } from './shared.ts'
 import type { OntologyNode } from './ontology.ts'
@@ -250,7 +250,7 @@ export function countCitations(groups: Difference[], state: Pick<State, 'session
     (t) =>
       t.capabilityId === 'knowledge.query' &&
       t.status === 'completed' &&
-      documents.has((t.result as { documentEntityId?: string } | undefined)?.documentEntityId ?? ''),
+      citedSources(t.result).some((ref) => ref?.entityId && documents.has(ref.entityId)),
   )
   const ids = new Set(tasks.map((t) => t.sessionId))
   const sessions = state.sessions.filter((s) => ids.has(s.id))

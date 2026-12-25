@@ -1,5 +1,5 @@
-import { edgeLabels as rel } from './ontologyLabels'
-import { ontologyLabels as names } from './ontologyLabels'
+import { edgeLabels as rel, identifierLabels, ontologyLabels as names } from './ontologyLabels'
+import { IdentifierRule, identifierPattern, validRule } from './IdentifierRule'
 import { LinkedEvidence } from './LinkedEvidence'
 import { openKnowledgeHit } from './KnowledgeHit'
 import { GraphZoom } from './GraphZoom'
@@ -382,7 +382,9 @@ function Edit({
   const { entity, current, remove } = action
   const edge = entity === 'edges'
   const item = current && 'to' in current ? current : undefined
-  const [title, set] = useState(current && 'name' in current ? current.name : '')
+  const node = current && 'name' in current ? current : undefined
+  const [title, set] = useState(node?.name ?? '')
+  const [identifier, identify] = useState(node?.identifier)
   const [type, change] = useState<string>(current?.type ?? (edge ? 'related' : 'concept'))
   const [text, describe] = useState(current?.description ?? '')
   const [a, first] = useState(item?.from ?? from),
@@ -397,7 +399,13 @@ function Edit({
     const body = remove
       ? { revision }
       : {
-          ...(edge ? { from: a, to: b } : { name: title.trim() }),
+          ...(edge
+            ? { from: a, to: b }
+            : {
+                name: title.trim(),
+                // PUT omits unchanged rules and uses null for an explicit removal.
+                identifier: identifier === node?.identifier ? undefined : (identifier ?? null),
+              }),
           type,
           description: text.trim() || undefined,
           revision,
@@ -489,7 +497,11 @@ function Edit({
                     ))}
               </select>
             </label>
-            {edge && select(b, second, '终点实体')}
+            {edge ? (
+              select(b, second, '终点实体')
+            ) : (
+              <IdentifierRule rule={identifier} previous={node?.identifier} change={identify} />
+            )}
             <label className="field">
               {tr('说明')}
               <textarea maxLength={500} value={text} onChange={(e) => describe(e.target.value)} />
@@ -503,7 +515,11 @@ function Edit({
           </button>
           <button
             className={'btn ' + (remove ? 'danger' : 'primary')}
-            disabled={busy || (!remove && (edge ? !a || !b || a === b : !title.trim()))}
+            disabled={
+              busy ||
+              (!remove &&
+                (edge ? !a || !b || a === b : !title.trim() || (identifier && !validRule(identifier))))
+            }
             onClick={submit}
           >
             {tr(remove ? '确认删除' : '保存')}
@@ -553,7 +569,11 @@ export function KnowledgeStars({ library }: { library: LibraryView | undefined }
   const needle = query.trim().toLowerCase()
   const results =
     type || needle
-      ? sorted.filter((n) => (!type || type === n.type) && n.name.toLowerCase().includes(needle))
+      ? sorted.filter(
+          (n) =>
+            (!type || type === n.type) &&
+            (n.name.toLowerCase().includes(needle) || n.identifier?.prefix.toLowerCase().includes(needle)),
+        )
       : sorted
   const scope = focus?.source === 'platform' ? 'platform' : 'tenant'
   const doc =
@@ -621,7 +641,7 @@ export function KnowledgeStars({ library }: { library: LibraryView | undefined }
           <Search size={15} />
           <input
             type="search"
-            placeholder={tr('搜索实体')}
+            placeholder={tr('搜索实体或编号前缀')}
             aria-label={tr('搜索实体')}
             value={query}
             onChange={(e) => filter(e.target.value)}
@@ -678,6 +698,7 @@ export function KnowledgeStars({ library }: { library: LibraryView | undefined }
                     {n.name}
                     <small>
                       {tr(names[n.type])} · {tr(origins[n.source])}
+                      {n.identifier && <> · {n.identifier.prefix}</>}
                     </small>
                   </span>
                   <ArrowRight size={14} />
@@ -712,6 +733,12 @@ export function KnowledgeStars({ library }: { library: LibraryView | undefined }
               </div>
               {focus.status && <p>{tr(statuses[focus.status])}</p>}
               {focus.description && <p>{focus.description}</p>}
+              {focus.identifier && (
+                <p className="ks-pattern">
+                  {tr(identifierLabels[focus.identifier.kind])} ·{' '}
+                  <code>{identifierPattern(focus.identifier)}</code>
+                </p>
+              )}
               {focus.type === 'document' && focus.liveRevision && focus.ref && (
                 <button
                   className="ks-doc"

@@ -36,9 +36,9 @@ const assertion =
 const numbered = /[￥¥$]\s*\d|\d{1,2}:\d\d/
 const query =
   /(?:吗|么|能否|可否|有没有|已否)[?？,，。]?$|^(?:请问|您是否|您有没有|是否|能否|可否|是不是|有没有|怎么|如何|when |is |are |will |can |how |did ).*[?？]$/
-const lineBreak = /[^。！？!?;；\n]+[。！？!?;；]?/g
+export const lineBreak = /[^。！？!?;；\n]+[。！？!?;；]?/g
 
-function claim(line: string) {
+export function claim(line: string) {
   const normalized = line
     .normalize('NFKC')
     .toLowerCase()
@@ -75,14 +75,17 @@ function claim(line: string) {
     .replace(/[。.,]$/, '')
     .replace(/(?:哦|呢|的|呀)$/, '')
   if (!measurable && !(businessTopic && assertion.test(wording))) return
+  return { key, shape: claimShape(key) }
+}
+
+export function claimShape(key: string) {
   // Exact qualifiers, product codes, negation and units stay in the key.
   // Replace only values, never e.g. the 10 in X10.
-  const shape = key
+  return key
     .replace(/\d{1,2}:\d\d/g, '#:##')
     .replace(/([￥¥$])\d+(?:\.\d+)?/g, '$1#')
     .replace(measure, '#$2')
     .replace(/(?:不支持|支持|不允许|允许|无需|需要|不可以|可以)/g, '?')
-  return { key, shape }
 }
 
 // A bounded index is created only when the reply makes a checkable claim,

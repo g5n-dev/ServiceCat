@@ -1,4 +1,16 @@
 export default {
+  编号识别: 'Identifier matching',
+  编号前缀: 'Prefix',
+  产品型号: 'Product model',
+  数字位数: 'Digit count',
+  无编号规则: 'No identifier rule',
+  搜索实体或编号前缀: 'Find an entity or prefix',
+  '每个 # 表示一位数字。': 'Each # represents one digit.',
+  '前缀须以英文字母开头，可含字母、数字、下划线或短横线，最多 16 位。':
+    'Start with a letter (A–Z). Use up to 16 letters, digits, underscores or hyphens.',
+  '保存后将清除编号规则，保留实体及其关系。':
+    'Saving removes the identifier rule and keeps the entity and its links.',
+  '编号含义存在冲突，请先核对用途。': 'The identifier has conflicting meanings. Confirm how it is used.',
   关系两端不能是同一实体: 'Choose two different entities.',
   该关系已存在: 'Relation already exists.',
   包含或依赖关系不能形成循环: 'Containment and dependency relations cannot form cycles.',

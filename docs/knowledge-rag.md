@@ -1,6 +1,6 @@
 # 从知识星图到客服答复
 
-[连接腾讯 ima、Dify 和 HTTP 知识库](knowledge-providers.md) · [检索复测](knowledge-rag-benchmark.md) · [话轮编排](turn-orchestration.md)
+[跨文档问答与证据核验](customer-rag.md) · [连接腾讯 ima、Dify 和 HTTP 知识库](knowledge-providers.md) · [检索复测](knowledge-rag-benchmark.md) · [话轮编排](turn-orchestration.md)
 
 ## 从一条别名开始
 

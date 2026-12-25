@@ -101,6 +101,8 @@ When a customer asks to cancel an order, an administrator can check the original
 2. **Check the answer.** Select the original turn in [Turn analytics](http://127.0.0.1:4318/studio#quality?tab=metrics) and open `knowledge.query` under **Tools and prefetch** to check the article revision used. A graph-only answer requires an exact match to a manually defined entity and an unambiguous, untruncated path consisting of references or synonyms.
 3. **Investigate a pause.** Filter [Turn control](docs/turn-orchestration.md) by Interrupt, No response, None (an acknowledgment requiring no new reply) or Yield (a committed reply or human handoff). Inspect the source, timing and any fallback. Check the device receipt to confirm playback.
 
+**Verify answers across articles.** When a customer asks about refund timing and return shipping, enter a draft in **Test retrieval**. Inspect each question, supporting quotes, conflicting terms, and the path back to the published section. Define tenant-specific order numbers and model codes in the knowledge map. [Customer support example and acceptance tests](docs/customer-rag.md)
+
 **External retrieval is off by default.** Configure [Tencent ima, Dify or HTTP](docs/knowledge-providers.md) per tenant. Operations staff and administrators can then select **Include external libraries**. Staff can search and rerank ima highlights for review only. To use Dify or HTTP in customer replies, configure an independent reranker, permitted sources, minimum score and winning margin in `knowledge-rerank.json`.
 
 ## Metrics and comparisons

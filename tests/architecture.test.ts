@@ -82,6 +82,9 @@ test('知识、轮次状态和增量流的核心模块不能绕过适配器直�
   const result = await audit(
     new Map([
       ['server/knowledgeIndex.ts', "import 'node:sqlite'"],
+      ['server/knowledgeEntities.ts', "import 'node:sqlite'"],
+      ['server/customerContext.ts', "import 'express'"],
+      ['server/knowledgeEvidence.ts', "import 'ws'"],
       ['server/knowledgeLibrary.ts', "import 'node:sqlite'; import 'express'"],
       ['server/knowledgeRevision.ts', "import 'node:crypto'; import 'express'"],
       ['server/taskState.ts', "import 'node:fs'"],
@@ -92,7 +95,7 @@ test('知识、轮次状态和增量流的核心模块不能绕过适配器直�
       ['server/simResponse.ts', "import 'node:crypto'; import 'node:sqlite'"],
     ]),
   )
-  assert.equal(result.violations.length, 9)
+  assert.equal(result.violations.length, 12)
   assert.ok(result.violations.every((v) => v.includes('unexpected runtime dependency')))
 })
 

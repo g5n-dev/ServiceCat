@@ -1,5 +1,5 @@
-import { ArrowRight, GitMerge, Network, Search, Waves } from 'lucide-react'
-import type { Match, RecallRank, SearchExplanation } from '../knowledge'
+import { ArrowLeft, ArrowRight, GitMerge, Network, Search, Waves } from 'lucide-react'
+import type { GraphCandidate, Match, RecallRank, SearchExplanation } from '../knowledge'
 import { edgeLabels } from './ontologyLabels'
 import { useT } from './i18n'
 import './recall.css'
@@ -37,10 +37,65 @@ export function RecallSummary({ details }: { details: SearchExplanation }) {
   )
 }
 
+export function PassageLocation({ location }: { location?: Partial<NonNullable<Match['location']>> }) {
+  const tr = useT()
+  if (!Number.isInteger(location?.paragraph) || !location?.paragraph) return null
+  const { headings, paragraph, partial, start, end } = location
+  const offset =
+    Number.isInteger(start) && Number.isInteger(end)
+      ? tr('原文偏移') + ' · UTF-16 [' + start + ', ' + end + ')'
+      : undefined
+  return (
+    <span className="ke-location" title={offset}>
+      {Array.isArray(headings) && headings.length > 0 && <>{headings.join(' › ')} · </>}
+      {tr('第 {n} 段').replace('{n}', String(paragraph))}
+      {partial && <> · {tr('部分段落')}</>}
+    </span>
+  )
+}
+
+export function GraphPath({
+  path,
+  hits,
+  compact,
+}: {
+  path: GraphCandidate
+  hits?: Pick<Match, 'title' | 'entityId'>[]
+  compact?: boolean
+}) {
+  const tr = useT()
+  const from = path.anchor || (path.seed && hits?.find((x) => x.entityId === path.seed)?.title)
+  const target = hits?.find((x) => x.entityId === path.entityId)?.title
+  return (
+    <span className={compact ? 'ke-graph' : 'kr-path'}>
+      <Network size={13} aria-hidden />
+      {from || tr('关联文档')}
+      {path.relations.map((type, i) => {
+        const reverse = path.reverse?.[i]
+        const Arrow = reverse ? ArrowLeft : ArrowRight
+        const next = i === path.relations.length - 1 ? target : path.via
+        return (
+          <span key={i} title={tr(reverse ? '反向关系' : '正向关系')}>
+            <Arrow size={12} aria-label={tr(reverse ? '反向关系' : '正向关系')} />
+            {tr(edgeLabels[type as keyof typeof edgeLabels] ?? type)}
+            {next && (
+              <>
+                <Arrow size={12} aria-hidden />
+                {next}
+              </>
+            )}
+          </span>
+        )
+      })}
+      {path.truncated && <em>{tr('已限制扩展')}</em>}
+      {path.ambiguous && <em>{tr('存在歧义')}</em>}
+    </span>
+  )
+}
+
 export function RecallRankDetails({ rank: r, hits }: { rank: RecallRank; hits?: Match[] }) {
   const tr = useT()
   const path = r.graph
-  const from = path?.anchor || (path?.seed && hits?.find((x) => x.entityId === path.seed)?.title)
   return (
     <div className="kr-rank">
       {r.lexical && (
@@ -53,20 +108,7 @@ export function RecallRankDetails({ rank: r, hits }: { rank: RecallRank; hits?: 
           {tr('向量召回')} #{r.vector} · {r.cosine?.toFixed(3)}
         </span>
       )}
-      {path && (
-        <span className="kr-path">
-          <Network size={13} />
-          {from || tr('关联文档')}
-          {path.relations.map((type, i) => (
-            <span key={i}>
-              <ArrowRight size={12} />
-              {tr(edgeLabels[type as keyof typeof edgeLabels] ?? type)}
-            </span>
-          ))}
-          {path.truncated && <em>{tr('已限制扩展')}</em>}
-          {path.ambiguous && <em>{tr('存在歧义')}</em>}
-        </span>
-      )}
+      {path && <GraphPath path={path} hits={hits} />}
       {r.exact && <span>{tr('精确匹配')}</span>}
       <strong>
         {tr('重排分')} {r.final.toFixed(2)}

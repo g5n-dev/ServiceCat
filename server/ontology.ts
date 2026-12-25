@@ -4,6 +4,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import {
   ontologyLimits as limits,
+  identifierPrefix,
   manualNodeTypes,
   manualEdgeTypes,
   type Ontology,
@@ -29,6 +30,14 @@ const description = z
   .max(limits.description)
   .regex(/^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f]*$/)
   .default('')
+// Store a bounded literal prefix and digit count, never a caller's regex.
+const identifier = z
+  .object({
+    kind: z.enum(['order', 'product']),
+    prefix: z.string().regex(identifierPrefix).toUpperCase(),
+    digits: z.number().int().min(1).max(16),
+  })
+  .strict()
 const node = z
   .object({
     type: z.enum(manualNodeTypes),
@@ -39,6 +48,7 @@ const node = z
       .max(limits.name)
       .regex(/^[^\x00-\x1f\x7f]+$/),
     description,
+    identifier: identifier.nullish(),
   })
   .strict()
 const edge = z.object({ from: id, to: id, type: z.enum(manualEdgeTypes), description }).strict()
@@ -247,7 +257,28 @@ export function ontology(
       DELETE FROM ontology_case_tags WHERE nodeId=OLD.entityId;
     END;
   `)
-  const nodes = db.prepare('SELECT id,type,name,description,revision FROM ontology_nodes ORDER BY rowid')
+  // Existing nodes keep their IDs, revisions, edges and case bindings. Storing
+  // the rule on its owner also lets the normal graph clock invalidate lookups.
+  if (
+    !db
+      .prepare('PRAGMA table_info(ontology_nodes)')
+      .all()
+      .some((c) => c.name === 'identifier')
+  ) {
+    db.exec(`ALTER TABLE ontology_nodes ADD COLUMN identifier TEXT CHECK(identifier IS NULL OR (
+      length(identifier)<=128 AND json_valid(identifier) AND
+      json_extract(identifier,'$.kind') IN ('order','product') AND
+      json_type(identifier,'$.prefix') IS 'text' AND
+      length(json_extract(identifier,'$.prefix')) BETWEEN 1 AND 16 AND
+      json_extract(identifier,'$.prefix') GLOB '[A-Z]*' AND
+      json_extract(identifier,'$.prefix') NOT GLOB '*[^A-Z0-9_-]*' AND
+      json_type(identifier,'$.digits') IS 'integer' AND
+      json_extract(identifier,'$.digits') BETWEEN 1 AND 16
+    ) IS TRUE)`)
+  }
+  const nodes = db.prepare(
+    'SELECT id,type,name,description,revision,identifier FROM ontology_nodes ORDER BY rowid',
+  )
   const edges = db.prepare(
     'SELECT id,type,origin AS "from",target AS "to",description,revision FROM ontology_edges ORDER BY rowid',
   )
@@ -265,7 +296,14 @@ export function ontology(
   }
   const allNodes = (auto: Ontology) => [
     ...auto.nodes,
-    ...nodes.all().map((n) => ({ ...n, source: 'manual' }) as OntologyNode),
+    ...nodes.all().map(
+      ({ identifier: raw, ...n }) =>
+        ({
+          ...n,
+          source: 'manual',
+          ...(typeof raw === 'string' && { identifier: identifier.parse(JSON.parse(raw)) }),
+        }) as OntologyNode,
+    ),
   ]
   // A review needs the entity directory, never the private turn bindings.
   function directory() {
@@ -344,7 +382,7 @@ export function ontology(
   for (const group of ['nodes', 'edges'] as const) {
     const table = group === 'nodes' ? 'ontology_nodes' : 'ontology_edges'
     const lookup = db.prepare('SELECT revision FROM ' + table + ' WHERE id=?')
-    const del = db.prepare('DELETE FROM ' + table + ' WHERE id=?')
+    const del = db.prepare('DELETE FROM ' + table + ' WHERE id=? AND revision=?')
     const count = db.prepare('SELECT count(*) AS n FROM ' + table)
     const mutate: import('express').RequestHandler = (req, res) => {
       const creating = req.method === 'POST'
@@ -353,15 +391,14 @@ export function ontology(
       const auto = project(state, tenant, platform)
       // Resolve removed dependencies before checking an edit's revision.
       const current = graph(auto)
-      if (!creating) {
-        const body = req.method === 'DELETE' ? revision.parse(req.body) : revision.strip().parse(req.body)
-        if (lookup.get(key)?.revision !== body.revision) {
-          res.status(409).json({ error: '实体或关系已变更，请刷新后重试' })
-          return
-        }
-      }
-      if (req.method === 'DELETE') del.run(key)
-      else if (group === 'nodes') {
+      const conflict = () => res.status(409).json({ error: '实体或关系已变更，请刷新后重试' })
+      const expected = creating
+        ? null
+        : (req.method === 'DELETE' ? revision : revision.strip()).parse(req.body).revision
+      if (!creating && lookup.get(key)?.revision !== expected) return conflict()
+      if (req.method === 'DELETE') {
+        if (!del.run(key, expected).changes) return conflict()
+      } else if (group === 'nodes') {
         const input = creating ? node.parse(req.body) : node.extend({ revision: id }).parse(req.body)
         const { type, name, description } = input
         const nameKey = canonical(name)
@@ -371,15 +408,32 @@ export function ontology(
             .get(type, nameKey, key),
           '同类型实体名称重复',
         )
+        const encoded = input.identifier == null ? null : JSON.stringify(input.identifier)
         if (creating) {
           check(Number(count.get()!.n) < limits.nodes, '手动实体数量已达上限')
           db.prepare(
-            'INSERT INTO ontology_nodes(id,revision,type,name,nameKey,description) VALUES(?,?,?,?,?,?)',
-          ).run(key, next, type, name, nameKey, description)
-        } else
-          db.prepare(
-            'UPDATE ontology_nodes SET revision=?,type=?,name=?,nameKey=?,description=? WHERE id=?',
-          ).run(next, type, name, nameKey, description, key)
+            'INSERT INTO ontology_nodes(id,revision,type,name,nameKey,description,identifier) VALUES(?,?,?,?,?,?,?)',
+          ).run(key, next, type, name, nameKey, description, encoded)
+        } else {
+          // Older clients omit the field. Only explicit null clears a rule.
+          const changed = db
+            .prepare(
+              `UPDATE ontology_nodes SET revision=?,type=?,name=?,nameKey=?,description=?,
+            identifier=CASE WHEN ? THEN ? ELSE identifier END WHERE id=? AND revision=?`,
+            )
+            .run(
+              next,
+              type,
+              name,
+              nameKey,
+              description,
+              Number(input.identifier !== undefined),
+              encoded,
+              key,
+              expected,
+            )
+          if (!changed.changes) return conflict()
+        }
       } else {
         const input = creating ? edge.parse(req.body) : edge.extend({ revision: id }).parse(req.body)
         const { type, from, to, description } = input
@@ -396,10 +450,14 @@ export function ontology(
           db.prepare(
             'INSERT INTO ontology_edges(id,revision,type,origin,target,description) VALUES(?,?,?,?,?,?)',
           ).run(key, next, type, from, to, description)
-        } else
-          db.prepare(
-            'UPDATE ontology_edges SET revision=?,type=?,origin=?,target=?,description=? WHERE id=?',
-          ).run(next, type, from, to, description, key)
+        } else {
+          const changed = db
+            .prepare(
+              'UPDATE ontology_edges SET revision=?,type=?,origin=?,target=?,description=? WHERE id=? AND revision=?',
+            )
+            .run(next, type, from, to, description, key, expected)
+          if (!changed.changes) return conflict()
+        }
       }
       audit(res.locals.user.name, key)
       res.json(graph(auto))

@@ -1,0 +1,230 @@
+.ke-draft {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.ke-draft label {
+  color: var(--text);
+  font-weight: 650;
+}
+.ke-draft small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.ke-draft textarea {
+  width: 100%;
+  min-height: 3.5em;
+  max-height: 15em;
+  font-size: 13px;
+}
+.ke-audit {
+  --check: var(--orange);
+  margin-block: 14px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.ke-audit[data-verdict='supported'] {
+  --check: var(--accent);
+}
+.ke-audit[data-verdict='conflict'] {
+  --check: var(--red);
+}
+.ke-audit summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  cursor: pointer;
+  gap: 6px 12px;
+  list-style: none;
+  border-radius: 10px;
+  background: var(--soft);
+  padding: 12px 14px;
+}
+.ke-audit summary::-webkit-details-marker {
+  display: none;
+}
+.ke-audit summary b,
+.ke-audit [role='status'] {
+  color: var(--check);
+}
+.ke-audit summary span {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.ke-audit [open] summary svg {
+  transform: rotate(180deg);
+}
+.ke-audit details > p {
+  margin: 10px 14px;
+  font-size: 12px;
+}
+.ke-audit ol {
+  padding: 0;
+  margin: 0 14px;
+  list-style: none;
+}
+.ke-audit li {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  white-space: pre-wrap;
+}
+.ke-audit li b {
+  display: inline-block;
+  padding: 2px 7px;
+  background: var(--soft);
+  color: var(--orange);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.ke-audit li > div b {
+  margin-right: 9px;
+}
+.ke-audit [data-status='conflict'] > div b,
+.ke-audit [data-relation='contradicts'] b {
+  color: var(--red);
+}
+.ke-audit [data-status='supported'] > div b,
+.ke-audit [data-relation='supports'] b {
+  color: var(--accent);
+}
+.ke-source {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px 9px 9px 4px;
+  color: var(--text);
+  background: var(--soft);
+  margin-top: 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.ke-source[data-relation='contradicts'] {
+  border-color: var(--red);
+}
+.ke-source:hover,
+.ke-source:focus-visible {
+  background: var(--tint);
+}
+.ke-source[data-relation='contradicts']:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--red) 8%, var(--panel));
+}
+.ke-source > span:first-child {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 7px;
+  align-items: center;
+  font-weight: 650;
+}
+.ke-source > span:first-child b {
+  background: var(--panel);
+}
+.ke-source svg {
+  color: var(--accent);
+}
+.ke-location,
+.ke-graph {
+  display: block;
+  color: var(--secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.ke-graph svg {
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.kb-hit > .ke-location {
+  margin-top: 6px;
+}
+.ke-graph,
+.ke-graph span,
+.ke-context header,
+.ke-context li,
+.ke-context button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.ke-graph em {
+  color: var(--orange);
+  font-style: normal;
+}
+.ke-context {
+  border-block: 1px solid var(--line);
+  margin: 16px 0;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.ke-context header,
+.ke-context li {
+  gap: 6px 10px;
+}
+.ke-context h3 {
+  font-size: 14px;
+  margin: 0;
+}
+.ke-context header b {
+  font-variant-numeric: tabular-nums;
+}
+.ke-context small {
+  margin-left: auto;
+  color: var(--secondary);
+}
+.ke-context ul,
+.ke-context ol {
+  padding: 0;
+  margin: 0;
+}
+.ke-context li {
+  margin-top: 9px;
+  font-size: 12px;
+}
+.ke-context li b {
+  min-width: 5em;
+}
+.ke-context li strong {
+  min-width: 6em;
+}
+.ke-context li b,
+.ke-context [role='status'] {
+  color: var(--orange);
+}
+.ke-context [data-status='covered'] b {
+  color: var(--accent);
+}
+.ke-context [data-status='conflict'] b {
+  color: var(--red);
+}
+.ke-context button {
+  max-width: 100%;
+  flex-wrap: nowrap;
+  font-size: 12px;
+  padding: 4px 8px;
+  text-align: left;
+  color: var(--secondary);
+  border-radius: 7px;
+  background: var(--soft);
+}
+.ke-context button svg {
+  flex: none;
+  color: var(--accent);
+}
+.ke-context button:hover {
+  background: var(--tint);
+  color: var(--accent);
+}
+.kb-hit:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 9px;
+}

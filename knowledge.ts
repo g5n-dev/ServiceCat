@@ -27,6 +27,8 @@ export type Match = {
   title: string
   scope: KnowledgeScope
   passage: string
+  // One-based paragraph, [start, end) UTF-16 offsets in the live article.
+  location?: { headings: string[]; paragraph: number; start: number; end: number; partial: boolean }
   score: number
   publishedAt?: number
   freshnessAt?: number
@@ -54,7 +56,44 @@ export type PausedMatch = Pick<Match, 'id' | 'entityId' | 'liveRevision' | 'titl
   reviewAfterDays: number
   freshnessDays: number
 }
+export type EvidenceCheck = {
+  verdict: 'supported' | 'conflict' | 'insufficient' | 'review'
+  reason?: 'scope' | 'ambiguous' | 'paused' | 'partial' | 'coverage'
+  supported: number
+  total: number
+  claims: {
+    text: string
+    status: 'supported' | 'conflict' | 'insufficient' | 'action' | 'sensitive'
+    evidence: { hit: number; quote: string; relation: 'supports' | 'contradicts' }[]
+  }[]
+  truncated: boolean
+}
+export type KnowledgeReference = {
+  // [answerStart, answerEnd) selects this document's text in the task answer.
+  answerStart?: number
+  answerEnd?: number
+  scope: KnowledgeScope
+  id: string
+  entityId?: string
+  liveRevision?: string
+  title: string
+  paragraph?: number
+  headings?: string[]
+  start?: number
+  end?: number
+  graph?: GraphCandidate
+}
+export type CustomerContext = {
+  entities?: { name: string; kind: 'order' | 'product'; ambiguous: boolean }[]
+  topics: { label: string; hits: number[]; status: 'covered' | 'missing' | 'conflict' | 'review' }[]
+  covered: number
+  total: number
+  expanded: number
+  truncated: boolean
+}
 export type SearchExplanation = {
+  context?: CustomerContext
+  evidence?: EvidenceCheck
   recall?: RecallTrace
   external?: ExternalRecall
   semanticReview?: boolean
@@ -67,11 +106,14 @@ export type SearchExplanation = {
   evaluatedAt: number
 }
 
-// Paths carry IDs, never article text. Only a live publication can supply a passage.
+// Only manually authored node names and IDs. No article text or descriptions.
 export type GraphCandidate = {
   entityId: string
   seed?: string
   anchor?: string
+  via?: string
+  // One flag per relation, true when traversing target to origin.
+  reverse?: boolean[]
   relations: string[]
   truncated?: boolean
   ambiguous?: boolean
@@ -81,6 +123,7 @@ export type RecallRank = {
   vector?: number
   cosine?: number
   vectorConflict?: boolean
+  exactOverflow?: boolean
   graph?: GraphCandidate
   exact?: boolean
   fusion: number

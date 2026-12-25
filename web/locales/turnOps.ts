@@ -1,4 +1,6 @@
 export default {
+  检索时来源: 'Sources at retrieval',
+  '打开原文时核对线上版本。': 'The published version is checked when opened.',
   话轮编排: 'Turn control',
   人工接管停止生成: 'A human takeover stopped generation',
   会话暂停停止生成: 'Pausing the session stopped generation',
