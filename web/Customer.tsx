@@ -5,6 +5,8 @@ import { useT } from './i18n'
 import { PreferenceButton } from './Preferences'
 import { ResultCard } from './ResultCard'
 import { AttachmentDraft, AttachmentPicker, MessageAttachments, encodeFiles } from './Attachments'
+import { streamingText } from './streamingDrafts'
+import { StreamingText } from './streamingTokens'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowUp,
@@ -255,10 +257,11 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   useLayoutEffect(() => {
     if (echoed) positions.current.delete(key)
   }, [key, echoed])
-  useLayoutEffect(() => {
+  function follow() {
     const el = view.current
     if (el && !voice) el.scrollTop = positions.current.get(key) ?? el.scrollHeight
-  }, [key, voice, recent?.id, recent?.text, recent?.streaming, s?.status])
+  }
+  useLayoutEffect(follow, [key, voice, recent?.id, recent?.text, recent?.streaming, s?.status])
   useEffect(() => {
     if ((!active || s.status === 'paused') && voice && s) stop()
     if (!reply || reply.streaming || reply.id === played.current) return
@@ -349,10 +352,11 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
             </h1>
             <p>
               {mic.interim ||
-                (reply?.streaming && reply.text) ||
-                waitingText ||
-                reply?.text ||
-                tr('您可以直接说出问题')}
+                (reply?.streaming ? (
+                  <StreamingText message={reply} fallback={waitingText || tr('您可以直接说出问题')} />
+                ) : (
+                  waitingText || reply?.text || tr('您可以直接说出问题')
+                ))}
             </p>
             {mic.error && <p className="danger">{mic.error}</p>}
             <div className="row">
@@ -411,7 +415,19 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
               <div className={'portal-turn ' + m.role} key={m.id}>
                 {m.role !== 'user' && <Avatar size={32} />}
                 <div>
-                  {(m.text || m.streaming) && <p>{m.text || waitingText || tr('正在输入…')}</p>}
+                  {(m.text || m.streaming) && (
+                    <p>
+                      {m.streaming ? (
+                        <StreamingText
+                          message={m}
+                          follow={follow}
+                          fallback={waitingText || tr('正在输入…')}
+                        />
+                      ) : (
+                        m.text
+                      )}
+                    </p>
+                  )}
                   <MessageAttachments files={m.attachments} />
                   {m.card && (
                     <ResultCard
@@ -436,7 +452,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
                         title={tr('朗读')}
                         disabled={leaving}
                         onClick={() =>
-                          mic.speaking ? mic.silence() : void mic.speak(m.text, m.id, 'manual')
+                          mic.speaking ? mic.silence() : void mic.speak(streamingText(m), m.id, 'manual')
                         }
                       >
                         <Volume2 size={13} />

@@ -1,3 +1,4 @@
+import { useHasStreamingText } from './streamingTokens'
 import { useEffect, useState, useLayoutEffect, useRef } from 'react'
 import type { RecognitionEvidence } from '../recognition'
 import type { Session } from '../shared'
@@ -56,9 +57,13 @@ export function useDelivery(sessions: Session[]) {
 export function useWaitingReply(session?: Session) {
   const pending = session?.pendingReply
   const [shown, show] = useState<string>()
+  const draft =
+    pending &&
+    session?.messages.findLast((m) => m.streaming && m.role === 'assistant' && m.turnId === pending.turnId)
   const hasOutput =
-    !!pending &&
-    session?.messages.some((m) => m.role === 'assistant' && m.turnId === pending.turnId && !!m.text)
+    useHasStreamingText(draft) ||
+    (!!pending &&
+      session?.messages.some((m) => m.role === 'assistant' && m.turnId === pending.turnId && !!m.text))
   useEffect(() => {
     if (!pending || hasOutput) return
     const timer = window.setTimeout(

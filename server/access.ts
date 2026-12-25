@@ -186,6 +186,7 @@ export function project(
     const edits = new Set(events.filter((e) => !e.sessionId).map((e) => e.type))
     const discovery = [...edits].some((type) => type.startsWith('config.discovery.'))
     if (
+      !changes.fullConfig &&
       [...edits].every(
         (type) =>
           type === 'config.interruption.saved' ||

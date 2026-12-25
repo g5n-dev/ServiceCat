@@ -44,6 +44,8 @@
 
 ## 交互与架构实测
 
+[整合 PR #2 后的验证与复测命令](docs/interaction-performance.md#局部保存与实时订阅)覆盖 SQLite 局部提交、SSE 投递和流式显示。32 个同角色连接下，状态帧和文字帧每批分别从 32 次编码降至 1 次，合计仍送达 64 帧。100 个会话、100 个任务的测试库中，无事件局部提交每次写入从 201 行降至 1–2 行。客户数据继续逐人过滤。中文入口 JS 和 CSS 压缩后合计 119,014 B，运营助手在首次使用时加载。本机 Whisper 默认复用一份模型权重和两路独立解码状态。
+
 [话术轮换的新增实测](docs/interaction-performance.md#多条边界与引导话术)覆盖 1,024 条历史意图。下表的入口、检索与切换在追加话术分组后复测，滚动和受限链路按各行所列的条件测量。
 
 从顶栏可直接打开**标注、评测、星图、轮次**。窄屏点搜索，或按 `Ctrl / ⌘ + K` 输入「标注」「评测」「本体」「轮次」后回车。多维标注聚焦一个分值按钮后，连续按 `4`、`5`、`3` 即可填三行。标注表单里的 `Ctrl / ⌘ + Enter` 保存标注，评估编辑框里同一组合键只试跑。回到原访问记录可继续编辑草稿。
@@ -249,7 +251,7 @@ node --import tsx docs/examples/compare.mjs
 
 ### 验证结果
 
-`PW_CHANNEL=chromium npm run verify:iteration` 串行运行架构检查、生产构建、七组性能对照、停播阻塞测试、Node 测试和指定 Chromium 回归。工作台版本 Node 通过 1,077 项，跳过 11 项可选语音与 Ollama 集成。选测的 145 项 Chromium 用例全部通过。话术分组版 1,082 项 Node 和 148 项 Chromium 用例通过，持续弱网停播一项超限，随后修复并加测了阻塞场景。结果按次写到 `artifacts/iteration.*`。[本轮结果和已知限制](docs/interaction-performance.md#复测)
+`PW_CHANNEL=chromium npm run verify:iteration` 串行运行架构检查、生产构建、八组性能对照、停播阻塞测试、Node 测试和指定 Chromium 回归。工作台版本 Node 通过 1,077 项，跳过 11 项可选语音与 Ollama 集成。选测的 145 项 Chromium 用例全部通过。话术分组版 1,082 项 Node 和 148 项 Chromium 用例通过，持续弱网停播一项超限，随后修复并加测了阻塞场景。结果按次写到 `artifacts/iteration.*`。[本轮结果和已知限制](docs/interaction-performance.md#复测)
 
 #### 早期版本
 

@@ -1,3 +1,5 @@
+import { streamingText } from './streamingDrafts'
+import { StreamingText } from './streamingTokens'
 import { BranchButton } from './BranchButton'
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
@@ -60,7 +62,7 @@ function matches(row: CompareRow, q: string, state: State) {
       t &&
       ([t.input, ...t.responses].some(
         (m) =>
-          hasText(m.text, q) ||
+          hasText(streamingText(m), q) ||
           hasText(m.source?.title, q) ||
           m.attachments?.some((a) => hasText(a.name, q)) ||
           m.card?.blocks.some(
@@ -171,7 +173,13 @@ function Content({ m, reveal }: { m: Message; reveal?: boolean }) {
   const tr = useT()
   return (
     <>
-      {m.text && <p>{m.text}</p>}
+      {m.streaming ? (
+        <p>
+          <StreamingText message={m} />
+        </p>
+      ) : (
+        m.text && <p>{m.text}</p>
+      )}
       {m.streaming && <small>{tr('生成中')}</small>}
       {m.attachments?.map((a, i) => (
         <a key={i} href={a.url} download={a.name} className="scmp-file">
@@ -292,7 +300,11 @@ function Cell({
         <div className="scmp-snippet">
           <CornerDownRight size={13} />
           <span className="ellipsis">
-            {reply?.text || reply?.attachments?.[0]?.name || tr(pending ? '生成中' : '暂无回复')}
+            {reply?.streaming ? (
+              <StreamingText message={reply} fallback={tr('生成中')} />
+            ) : (
+              reply?.text || reply?.attachments?.[0]?.name || tr(pending ? '生成中' : '暂无回复')
+            )}
           </span>
         </div>
       )}

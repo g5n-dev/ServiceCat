@@ -1,3 +1,4 @@
+import { StreamingText } from './streamingTokens'
 import { useLiveTail, useLiveSignal } from './useLiveMotion'
 import { useWaitingReply } from './delivery'
 import { postWithDeadline, useDelivery } from './delivery'
@@ -498,11 +499,20 @@ export function Voice(props: PageProps) {
         ? tr('连接就绪后即可说话')
         : tr('请允许浏览器使用麦克风，也可以取消并输入文字'))) ||
     (mic.captureError && !mic.listening && tr('可以重试开启麦克风，或直接输入文字')) ||
-    (opened
-      ? latest?.text || (mic.listening ? tr('可以开始说话了') : tr('打开麦克风或输入文字继续对话'))
-      : session
-        ? tr('本次交互已保存到实时会话')
-        : tr('点击下方按钮，开始与智能体对话'))
+    (opened ? (
+      latest?.streaming ? (
+        <StreamingText
+          message={latest}
+          fallback={mic.listening ? tr('可以开始说话了') : tr('打开麦克风或输入文字继续对话')}
+        />
+      ) : (
+        latest?.text || (mic.listening ? tr('可以开始说话了') : tr('打开麦克风或输入文字继续对话'))
+      )
+    ) : session ? (
+      tr('本次交互已保存到实时会话')
+    ) : (
+      tr('点击下方按钮，开始与智能体对话')
+    ))
   return (
     <div className="voice-page" inert={leaving}>
       <section className="voice-stage">
@@ -788,7 +798,7 @@ export function Voice(props: PageProps) {
                       </button>
                     )}
                     <p>
-                      {m.text || '…'}
+                      {m.streaming ? <StreamingText message={m} fallback="…" /> : m.text || '…'}
                       {m.streaming && <i className="cursor" aria-hidden="true" />}
                     </p>
                     {m.card && (

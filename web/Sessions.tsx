@@ -1,3 +1,5 @@
+import { streamingText } from './streamingDrafts'
+import { StreamingText } from './streamingTokens'
 import { BranchButton } from './BranchButton'
 import { branchIndex } from './branchIndex'
 import { useLiveTail, useLiveSignal } from './useLiveMotion'
@@ -684,7 +686,11 @@ function Conversation({
                       )}
                     </div>
                     <div className="bubble" data-streaming={m.streaming || undefined} title={m.model}>
-                      {m.text || (m.streaming ? waitingText || tr('正在生成…') : '')}
+                      {m.streaming ? (
+                        <StreamingText message={m} fallback={waitingText || tr('正在生成…')} />
+                      ) : (
+                        m.text
+                      )}
                       {m.streaming && <i className="cursor" aria-hidden="true" />}
                       {m.attachments?.map((f, i) => (
                         <a key={i} download={f.name} href={f.url}>
@@ -961,7 +967,7 @@ export function Sessions(props: PageProps) {
         s.id.toLowerCase().includes(term) ||
         s.messages.some(
           (m) =>
-            m.text.toLowerCase().includes(term) ||
+            streamingText(m).toLowerCase().includes(term) ||
             m.attachments?.some((f) => f.name.toLowerCase().includes(term)),
         )),
   )
@@ -1117,7 +1123,13 @@ export function Sessions(props: PageProps) {
                   )}
                   <time>{stamp(item.updatedAt)}</time>
                 </span>
-                <span className="preview ellipsis">{item.messages.at(-1)?.text || tr('等待输入…')}</span>
+                <span className="preview ellipsis">
+                  {item.messages.at(-1)?.streaming ? (
+                    <StreamingText message={item.messages.at(-1)!} fallback={tr('等待输入…')} />
+                  ) : (
+                    item.messages.at(-1)?.text || tr('等待输入…')
+                  )}
+                </span>
                 <span className="source">
                   <ChannelIcon channel={item.channel} />
                   {tr(channels[item.channel])}

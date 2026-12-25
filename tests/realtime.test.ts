@@ -159,10 +159,16 @@ test(
       throw new Error('Rust did not acknowledge configuration ' + count)
     }
     assert.equal((await packet('ready')).mode, 'immediate')
-    // RMS about 0.043, below the first threshold. The next Rust configuration
-    // acknowledgment is a barrier after all previously submitted frames.
+    // RMS about 0.043, below the first threshold.
     frames(socket, 20, 2000)
     frames(socket, 12, 0)
+    // The independent HTTP connection can overtake buffered WebSocket frames.
+    // A pong orders all preceding client frames before the configuration write.
+    // Rust's configuration acknowledgment then fences its own processing.
+    const forwarded = once(socket, 'pong', { signal: AbortSignal.timeout(4000) })
+    socket.ping('quiet')
+    const [marker] = await forwarded
+    assert.equal(String(marker), 'quiet')
     const semantic: Interruption = { ...first, mode: 'semantic', threshold: 0.02, backchannels: ['看到了'] }
     await manager.call('/interruption', semantic)
     const quiet = await configured(2)

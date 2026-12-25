@@ -1,3 +1,4 @@
+import { streamingText } from './streamingDrafts.ts'
 import type { Session } from '../shared'
 
 export type SessionMatch = { session: Session; messageId?: string; snippet?: string }
@@ -21,14 +22,17 @@ export function searchConversations(sessions: Session[], term: string, limit = 2
     let count = 0
     for (let i = session.messages.length - 1; i >= 0 && count < 3 && results.length < limit; i--) {
       const message = session.messages[i]
-      const offset = message.text.toLowerCase().indexOf(term)
+      // Sample in-progress text when searching. Never rescan the workspace
+      // merely because another answer emitted a token.
+      const text = streamingText(message)
+      const offset = text.toLowerCase().indexOf(term)
       const filename =
         offset < 0 ? message.attachments?.find((f) => f.name.toLowerCase().includes(term))?.name : undefined
       if (offset < 0 && !filename) continue
       results.push({
         session,
         messageId: message.id,
-        snippet: filename || snippet(message.text, offset, term.length),
+        snippet: filename || snippet(text, offset, term.length),
       })
       count++
     }

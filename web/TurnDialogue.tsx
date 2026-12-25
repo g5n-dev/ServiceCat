@@ -1,3 +1,4 @@
+import { StreamingText } from './streamingTokens'
 import { lazy, Suspense, useState } from 'react'
 import { settled } from '../turnSignals'
 import { GitFork } from 'lucide-react'
@@ -113,7 +114,11 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
               <time>{stamp(m.createdAt, true)}</time>
             </div>
             <div className="td-bubble">
-              {messageText(m) || tr('生成中')}
+              {m.streaming ? (
+                <StreamingText message={m} fallback={tr('生成中')} />
+              ) : (
+                messageText(m) || tr('生成中')
+              )}
               {m.source && (
                 <small>
                   {tr('知识来源')} · {m.source.title}

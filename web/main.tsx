@@ -8,7 +8,7 @@ import {
   type MenuPage,
   type MenuLink,
 } from './workspaceMenu'
-import { OpsAssistant } from './OpsAssistant'
+import { AssistantEntry } from './AssistantEntry'
 import { useChallengeHub } from './challengeHub'
 import { WorkspaceSearch, WorkflowLinks, workflowLinks } from './WorkspaceSearch'
 import { useT } from './i18n'
@@ -311,12 +311,18 @@ function App({ user, state, logout, online, leaving }: Identity) {
       navigateHash(destination({ ...link, id: target }))
     } else navigateHash(destination(link))
   }
-  const count = state.sessions.filter((s) => s.status !== 'ended').length
-  const pending = state.tasks.filter((t) => t.status === 'waiting_approval' || t.status === 'uncertain')
-  const alerts = state.events
-    .filter((e) => e.type.endsWith('.failed'))
-    .slice(-6)
-    .reverse()
+  const count = useMemo(() => state.sessions.filter((s) => s.status !== 'ended').length, [state.sessions])
+  const pending = useMemo(
+    () => state.tasks.filter((t) => t.status === 'waiting_approval' || t.status === 'uncertain'),
+    [state.tasks],
+  )
+  const alerts = useMemo(() => {
+    const recent = []
+    for (let i = state.events.length - 1; i >= 0 && recent.length < 6; i--) {
+      if (state.events[i].type.endsWith('.failed')) recent.push(state.events[i])
+    }
+    return recent
+  }, [state.events])
   const Body = resolveBody(page, sub)
   function nav(
     key: MenuPage,
@@ -454,7 +460,9 @@ function App({ user, state, logout, online, leaving }: Identity) {
           <Bell size={18} />
           {pending.length + reviews + alerts.length > 0 && <i />}
         </button>
-        {(admin || user.role === 'operator') && <OpsAssistant key={user.id} {...props} suspended={mobile} />}
+        {(admin || user.role === 'operator') && (
+          <AssistantEntry key={user.id} {...props} suspended={mobile} />
+        )}
         <button className="profile" title={user.name} onClick={() => show('workspace')}>
           <img className="avatar" src="/avatars/26.jpg" width={30} height={30} alt={tr('账户')} />
         </button>

@@ -174,6 +174,10 @@ export function createWorkspace({
   const store = openStore(dataDir, demos, tenantId)
   auth.flushAudit()
   const streams = new Set<() => void>()
+  // Each store emits a fresh Changes instance per tick. Share only projections
+  // whose visibility is identical. Customers need their own session and voice filters.
+  type Frames = { state?: string; tokens?: string }
+  const staffFrames = new WeakMap<Changes, Map<string, Frames>>()
   const { state, emit } = store
   const gateway = createGateway({ ...store, dataDir })
   const knowledge = knowledgeService(dataDir, shared, !!platform, store)
@@ -333,20 +337,27 @@ export function createWorkspace({
     const root =
       (tenantId === 'default' ? '' : '/t/' + tenantId) + (clientRoute(req) ? '/api/client' : '/api')
     res.set({ 'Content-Type': 'text/event-stream', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' })
-    function write(type: string, data: unknown) {
+    function formatFrame(type: string, data: unknown) {
+      return 'event: ' + type + '\ndata: ' + JSON.stringify(data) + '\n\n'
+    }
+    function writeRaw(frame: string) {
       if (res.writableEnded || res.destroyed) return
       if (res.writableLength > 2048000) return res.end()
-      res.write('event: ' + type + '\ndata: ' + JSON.stringify(data) + '\n\n')
+      res.write(frame)
+    }
+    function write(type: string, data: unknown) {
+      writeRaw(formatFrame(type, data))
     }
     function connected() {
       if (res.writableEnded) return false
-      if (auth.identify(req)?.id === user.id) return true
+      const current = auth.identify(req)
+      if (current?.id === user.id && current.role === user.role) return true
       write('expired', {})
       res.end()
       return false
     }
     let voice = ''
-    function sendState(patch?: Changes) {
+    function stateFrame(patch?: Changes) {
       const data = project(state, user, patch, root)
       if ('voice' in data) {
         const next = JSON.stringify(data.voice)
@@ -354,18 +365,36 @@ export function createWorkspace({
         voice = next
       }
       if (patch && user.role === 'agent' && !data.sessions.length && !data.tasks?.length) return
-      write(patch ? 'patch' : 'snapshot', data)
+      return formatFrame(patch ? 'patch' : 'snapshot', data)
     }
+    function frames(patch: Changes, tokens: Token[]) {
+      const batch: Frames = {}
+      if (patch.reset) batch.state = stateFrame()
+      else if (patch.reviewed?.length && (user.role === 'admin' || user.role === 'operator'))
+        batch.state = stateFrame({ ...patch, sessions: [...new Set([...patch.sessions, ...patch.reviewed])] })
+      else if (patch.events.length || patch.config || patch.sessions.length || patch.tasks.length)
+        batch.state = stateFrame(patch)
+      if (tokens.length) {
+        const visible = tokens.filter((t) => mayUse(user, store.getSession(t.sessionId)))
+        if (visible.length) batch.tokens = formatFrame('tokens', visible)
+      }
+      return batch
+    }
+    const key = user.role + ':' + root
     const send = (patch: Changes, tokens: Token[]) => {
       if (!connected()) return
-      if (patch.reset) sendState()
-      else if (patch.reviewed?.length && (user.role === 'admin' || user.role === 'operator'))
-        sendState({ ...patch, sessions: [...new Set([...patch.sessions, ...patch.reviewed])] })
-      else if (patch.events.length || patch.config) sendState(patch)
-      const visible = tokens.filter((t) => mayUse(user, store.getSession(t.sessionId)))
-      if (visible.length) write('tokens', visible)
+      let batch: Frames
+      if (user.role === 'customer') batch = frames(patch, tokens)
+      else {
+        let cache = staffFrames.get(patch)
+        if (!cache) staffFrames.set(patch, (cache = new Map()))
+        batch = cache.get(key) ?? frames(patch, tokens)
+        cache.set(key, batch)
+      }
+      if (batch.state) writeRaw(batch.state)
+      if (batch.tokens) writeRaw(batch.tokens)
     }
-    sendState()
+    writeRaw(stateFrame()!)
     store.listeners.add(send)
     const refreshChallenges = (involved: Set<string>) => {
       if ((user.role !== 'agent' || involved.has(user.id)) && connected()) write('challenges', {})

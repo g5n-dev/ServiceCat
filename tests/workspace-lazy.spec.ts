@@ -108,3 +108,38 @@ test('英文词条下载失败仍可使用中文并保留标注内容', async ({
   await page.keyboard.press('Escape')
   await expect(prompt).toHaveValue('未保存的内容')
 })
+
+test('运营助手按需加载，延迟加载期间保留大盘请求并复用已打开的草稿', async ({ page }) => {
+  const { prefix } = await newWorkspace(page)
+  const requested: string[] = []
+  page.on('request', (r) => requested.push(new URL(r.url()).pathname))
+  const pack = /\/assets\/OpsAssistant-[\w-]+\.js$/
+  let release!: () => void
+  const wait = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(pack, async (route) => {
+    await wait
+    await route.continue()
+  })
+  await page.goto(prefix + '/studio#overview')
+  const launcher = page.getByRole('button', { name: '运营助手', exact: true })
+  const build = page.getByRole('button', { name: '助手搭建' })
+  await expect(build).toBeVisible()
+  expect(
+    requested.filter((path) => /\/assets\/(OpsAssistant|Access|Customer)-[\w-]+\.js$/.test(path)),
+  ).toEqual([])
+  await launcher.click()
+  await expect(launcher).toHaveAttribute('aria-busy', 'true')
+  await build.click()
+  release()
+  const panel = page.getByRole('dialog', { name: '运营助手' })
+  const prompt = panel.getByLabel('配置需求')
+  await expect(prompt).toHaveValue(/大盘/)
+  await prompt.fill('只看近 24 小时的模型成功率')
+  await page.keyboard.press('Escape')
+  await expect(launcher).toBeFocused()
+  await launcher.click()
+  await expect(prompt).toHaveValue('只看近 24 小时的模型成功率')
+  expect(requested.filter((path) => pack.test(path))).toHaveLength(1)
+})
