@@ -13,6 +13,34 @@ const { tasks, ...source } = JSON.parse(readFileSync('tests/fixtures/tau2-retail
   tasks: Sample[]
   originalTasks: number
   revision: string
+  blob: string
+}
+// Optional provenance check against the unmodified upstream JSON. Ordinary
+// CI remains offline and carries only the reduced list of IDs.
+if (process.argv[2]) {
+  const bytes = readFileSync(process.argv[2])
+  const actual = createHash('sha1')
+    .update('blob ' + bytes.length + '\0')
+    .update(bytes)
+    .digest('hex')
+  assert.equal(actual, source.blob, 'retail tasks are from a different Git blob')
+  type Action = { name: string; arguments: { order_id?: string } }
+  type Original = { id: string; evaluation_criteria: { actions?: Action[] } }
+  const rows: Original[] = JSON.parse(bytes.toString('utf8'))
+  assert.equal(rows.length, source.originalTasks)
+  const projected = rows
+    .map(({ id, evaluation_criteria }) => ({
+      id,
+      orders: [
+        ...new Set(
+          (evaluation_criteria.actions ?? [])
+            .filter((a) => a.name === 'get_order_details')
+            .map((a) => a.arguments.order_id),
+        ),
+      ],
+    }))
+    .filter((t) => t.orders.length)
+  assert.deepEqual(projected, tasks, 'unexpected retail task projection')
 }
 const key = (id: string) => id.replace(/^#/, '')
 const hash = (ids: string[]) =>

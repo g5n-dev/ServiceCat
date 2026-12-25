@@ -12,9 +12,9 @@ type Pair = [string, string, number]
 const model = load('vectors')
 const at = { freshnessAt: 0, publishedAt: 0 }
 const doc = (id: string, title: string) => ({ id, title, keywords: [], content: '—' })
-function compare(pairs: Pair[], threshold: number) {
-  const index = makeIndex('tenant', { ...model, threshold })
-  assert.equal(index.semanticStatus(), 'private')
+function compare(pairs: Pair[], threshold: number | 'local') {
+  const index = makeIndex('tenant', threshold === 'local' ? undefined : { ...model, threshold })
+  assert.equal(index.semanticStatus(), threshold === 'local' ? 'local' : 'private')
   return pairs.map(([q, title, label]) => {
     assert.ok(label === 0 || label === 1)
     index.index('one', doc('one', title), at)
@@ -24,13 +24,18 @@ function compare(pairs: Pair[], threshold: number) {
     return { actual: label === 1, lexical: !!lexical, score: hit?.semantic?.cosine }
   })
 }
-function evaluate(pairs: ReturnType<typeof compare>, threshold?: number) {
+function evaluate<T extends number | 'local' = never>(pairs: ReturnType<typeof compare>, threshold?: T) {
   let tp = 0,
     fp = 0,
     fn = 0,
     tn = 0
   for (const { actual, lexical, score } of pairs) {
-    const accepted = lexical || (threshold !== undefined && score !== undefined && score + 1e-7 >= threshold)
+    // In local mode the live index alone decides. Never tune the built-in pack on this test set.
+    const accepted =
+      lexical ||
+      (threshold !== undefined &&
+        score !== undefined &&
+        (typeof threshold !== 'number' || score + 1e-7 >= threshold))
     if (accepted) actual ? tp++ : fp++
     else actual ? fn++ : tn++
   }
@@ -58,6 +63,8 @@ writeFileSync(join(root, 'selected-vectors.json'), JSON.stringify({ ...model, th
 // The held-out split is only read after selecting the configuration.
 const heldOut: Pair[] = load('test')
 const test = compare(heldOut, threshold)
+const local = compare(heldOut, 'local')
+assert.deepEqual(evaluate(local), evaluate(test))
 const pairs = heldOut.filter((p) => p[2] === 1)
 const index = makeIndex('tenant', { ...model, threshold })
 for (const [i, [, title]] of pairs.entries()) index.index(String(i), doc(String(i), title), at)
@@ -103,7 +110,7 @@ console.log(
         lexical: evaluate(validation),
         grid,
       },
-      test: { lexical: evaluate(test), hybrid: evaluate(test, threshold) },
+      test: { lexical: evaluate(test), local: evaluate(local, 'local'), hybrid: evaluate(test, threshold) },
       recordedPartnerOnly: { count: pairs.length, repetitions },
     },
     (_, v) => (typeof v === 'number' ? Number(v.toFixed(6)) : v),
