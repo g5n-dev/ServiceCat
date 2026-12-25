@@ -149,6 +149,7 @@ test('每种切分点都能交付安全前缀，风险尾部不发 SSE 或语音
     ['服务费99元。', 'unsupported', '9'],
     ['我已为您退款。', 'action', '已'],
     ['申请已通过。', 'action', '申'],
+    ['成功为您退款。', 'action', '功'],
     ['已，退款。', 'action', '已'],
     ['手机号13812345678。', 'sensitive', '1'],
     ['Your order has been shipped.', 'action', 'shipped'],
@@ -171,8 +172,8 @@ test('每种切分点都能交付安全前缀，风险尾部不发 SSE 或语音
     }
 })
 
-test('礼貌开头可以逐字送达，申请结果仍须等待核验', () => {
-  for (const phrase of ['请留意', '请稍等', '请问您想了解什么']) {
+test('普通前缀可以逐字送达，申请和退款结果仍须等待核验', () => {
+  for (const phrase of ['请留意', '请稍等', '请问您想了解什么', '未生成完的片段', '完成度如何']) {
     for (const parts of [[phrase], [...phrase]]) {
       const guard = createReplyGuard({ evidence: () => [] })
       for (const delta of parts) assert.equal(guard.push(delta), delta)

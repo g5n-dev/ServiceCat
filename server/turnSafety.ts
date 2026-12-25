@@ -121,9 +121,11 @@ function check(text: string, evidence: GuardOptions['evidence']): FactVerdict {
 // Fast path for incremental Chinese text. Hold a sensitive or factual
 // clause from its first signal, even when a number spans many deltas.
 // Never release an unchecked suffix on an interrupt or ambiguous boundary.
-// Hold 申请 from its first character. 请 alone introduces ordinary speech.
+// 申 holds 申请, and 功 holds 成功 even across deltas. The single characters
+// 请 and 成 also occur in everyday phrases like 请留意 and 生成, so neither
+// alone should stall a stream until punctuation or the end of generation.
 const caution =
-  /[0-9０-９a-zａ-ｚ@＠￥¥$省市址路县村区街巷乡弄镇住寄送码令钥已刚成功退保质发签转改修申扣取收运免包押折价赔优效上营工需承支允禁取消订单办]|[一二三四五六七八九十百零〇两](?=\s*(?:$|[一二三四五六七八九十百零〇两年月日天时元点块折周个]))/i
+  /[0-9０-９a-zａ-ｚ@＠￥¥$省市址路县村区街巷乡弄镇住寄送码令钥已刚功退保质发签转改修申扣取收运免包押折价赔优效上营工需承支允禁取消订单办]|[一二三四五六七八九十百零〇两](?=\s*(?:$|[一二三四五六七八九十百零〇两年月日天时元点块折周个]))/i
 const endings = /[。！？!?；;，,\n]|\.(?=\s)/g
 const greeting =
   /^(?:hi|hey|hello|welcome|thanks|thank you|please wait|how can i help)(?: there| again| you| today| back)?\s*$/i
