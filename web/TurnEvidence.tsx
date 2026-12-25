@@ -1,3 +1,4 @@
+import { TurnOrchestration } from './TurnOrchestration'
 import { TurnDecisions } from './TurnDecisions'
 import { TurnTools } from './TurnTools'
 import { useRef } from 'react'
@@ -87,6 +88,7 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
   }
   return (
     <>
+      <TurnOrchestration turn={turn} />
       <TurnDecisions turn={turn} />
       <TurnTools turn={turn} state={state} go={go} />
       {!!items.length && (

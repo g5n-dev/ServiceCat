@@ -199,9 +199,19 @@ export function semanticIndex<T>(data?: unknown) {
     const query = encode(knowledgeTopic(raw), model)
     const group = query && buckets.get(query.key)
     if (!group) return matches
+    const q = query.value
     for (const { value, items } of group) {
       let similarity = 0
-      for (let i = 0; i < value.length; i++) similarity += value[i] * query.value[i]
+      // Keep additions in the same order at the admission boundary.
+      // Four lanes per loop reduce bounds and branch overhead on dense packs.
+      let i = 0
+      for (; i + 3 < value.length; i += 4) {
+        similarity += value[i] * q[i]
+        similarity += value[i + 1] * q[i + 1]
+        similarity += value[i + 2] * q[i + 2]
+        similarity += value[i + 3] * q[i + 3]
+      }
+      for (; i < value.length; i++) similarity += value[i] * q[i]
       if (similarity + 1e-7 < model.threshold) continue
       const cosine = Math.min(1, similarity)
       for (const item of items)

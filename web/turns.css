@@ -44,6 +44,16 @@
   padding: 4px 10px 10px;
   gap: 4px;
 }
+@media (min-width: 1101px) {
+  .tm-summary[data-control] {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+.tm-summary[data-control] button {
+  min-width: 0;
+  padding-inline: clamp(5px, 0.8vw, 14px);
+  overflow-wrap: anywhere;
+}
 .tm-summary button {
   display: grid;
   gap: 5px;

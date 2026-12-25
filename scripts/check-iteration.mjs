@@ -42,6 +42,14 @@ assert.equal(tools.verified, true)
 for (const { full, summary, stream } of [tools.fresh, tools.reopened]) {
   assert.ok(summary.bytes < full.bytes / 100 && stream.bytes < full.bytes / 100, 'large payload on hot path')
 }
+const rag = read('knowledge-rag').synthetic
+for (const lane of [rag.exact, rag.anchors]) {
+  assert.equal(lane.combined.first, lane.n)
+  assert.ok(lane.combined.p95Us <= lane.fallback.p95Us + 1000, 'RAG added over 1 ms at p95')
+}
+assert.equal(rag.unmatchedQualifiers, 500)
+assert.equal(rag.hub.emitted, 16)
+assert.equal(rag.hub.missProbes, 128)
 const reads = read('agent-reads')
 assert.equal(reads.selectedOn.length, 53)
 assert.equal(reads.validation.tasks, 11)
@@ -66,4 +74,6 @@ const { bundles } = read('interactions')
 const entryBytes = (bundle) => bundle.assets.reduce((sum, asset) => sum + asset.gzipBytes, 0)
 assert.equal(bundles.after.english.length, 1, 'expected one separate English translation chunk')
 assert.ok(entryBytes(bundles.after) <= entryBytes(bundles.before), 'compressed default entry grew')
-console.log('Realtime, SIM, retail, turn latency, tool payload, layout and workspace entry checks passed')
+console.log(
+  'Realtime, SIM, knowledge retrieval, retail, turn latency, tool payload, layout and workspace entry checks passed',
+)

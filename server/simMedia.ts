@@ -153,7 +153,7 @@ export function simMedia({
     if (observations) store.appendEvents(session.id, observations)
     // A handoff can happen mid-sentence. Keep listening and respect this live onset.
     if (started && canPause && mode() === 'semantic') playback.hold(started)
-    if (session.pendingReply) runtime.interrupt(session.id)
+    if (session.pendingReply) runtime.interrupt(session.id, undefined, 'media')
   }
   // Subscribe to committed messages, including seat replies after a human takeover.
   function watch(change: Changes) {

@@ -36,9 +36,12 @@ export type Match = {
   freshnessDays?: number
   freshnessPenalty?: number
   rankScore?: number
+  retrieval?: RecallRank
   semantic?: { model: 'local' | 'private'; cosine: number }
 }
 export type LibraryView = {
+  providers?: string[]
+  providerIssue?: boolean
   indexVersion?: string
   tenant: DocumentEntry[]
   platform: DocumentEntry[]
@@ -52,6 +55,8 @@ export type PausedMatch = Pick<Match, 'id' | 'entityId' | 'liveRevision' | 'titl
   freshnessDays: number
 }
 export type SearchExplanation = {
+  recall?: RecallTrace
+  external?: ExternalRecall
   semanticReview?: boolean
   semanticStatus?: Record<KnowledgeScope, 'local' | 'private' | 'disabled' | 'unavailable' | 'capacity'>
   matchedAlias?: string
@@ -60,4 +65,46 @@ export type SearchExplanation = {
   paused: PausedMatch[]
   pausedCount: number
   evaluatedAt: number
+}
+
+// Paths carry IDs, never article text. Only a live publication can supply a passage.
+export type GraphCandidate = {
+  entityId: string
+  seed?: string
+  anchor?: string
+  relations: string[]
+  truncated?: boolean
+  ambiguous?: boolean
+}
+export type RecallRank = {
+  lexical?: number
+  vector?: number
+  cosine?: number
+  vectorConflict?: boolean
+  graph?: GraphCandidate
+  exact?: boolean
+  fusion: number
+  final: number
+}
+export type RecallTrace = {
+  stages: { lexicalMs: number; vectorMs: number; graphMs: number; rerankMs: number }
+  lexical: number
+  vector: number
+  graph: number
+  merged: number
+  elapsedMs: number
+  restricted?: 'alias' | 'paused'
+}
+export type ProviderPassage = {
+  provider: string
+  title: string
+  passage: string
+  score?: number
+  relevance?: number
+}
+export type ExternalRecall = {
+  hits: ProviderPassage[]
+  failed: string[]
+  elapsedMs: number
+  rerank: 'local' | 'remote' | 'fallback'
 }

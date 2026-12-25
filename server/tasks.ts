@@ -14,7 +14,7 @@ import {
 } from './taskReply.ts'
 import { cardForTask } from '../cards.ts'
 import type { KnowledgePrompt } from './knowledgeQuery.ts'
-import { builtin } from './taskBuiltin.ts'
+import { builtin, remoteRead } from './taskBuiltin.ts'
 import { taskQueue } from './taskQueue.ts'
 import { inspectPlan, digest } from './taskPlan.ts'
 import { mockResult } from './sandbox.ts'
@@ -448,7 +448,8 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     // workspace. Keep the queued checkpoint and commit execution events,
     // verification, order and terminal state in one SQLite transaction.
     const sandbox = session.simulation?.sandbox
-    const synchronous = (cap.kind === 'builtin' || !!sandbox) && !session.simulation?.delayMs
+    const remote = ctx.externalAnswer && cap.kind === 'builtin' && remoteRead(ctx, session, job)
+    const synchronous = !remote && (cap.kind === 'builtin' || !!sandbox) && !session.simulation?.delayMs
     const controller = new AbortController()
     const signal = synchronous
       ? controller.signal
@@ -480,6 +481,22 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
       const read = effectivePolicy(state, session.agentId, session.brief).allowPredict
         ? currentRead(prepared, job)
         : undefined
+      let external: import('./knowledgeQuery.ts').ExternalResult | undefined
+      if (remote) {
+        const candidate = await remote(String(job.input.text), signal, () => {
+          if (closed || signal.aborted) return false
+          const current = inspectPlan(state, sessions.get(job.sessionId), intents.get(job.intentId), job)
+          return (
+            typeof current !== 'string' &&
+            (current.policy.approval !== 'all' || !!job.approvedAt) &&
+            remoteRead(ctx, session, job) === remote
+          )
+        })
+        if (closed) return
+        signal.throwIfAborted()
+        if (!dispatchPlan(job)) return
+        if (remoteRead(ctx, session, job) === remote) external = candidate
+      }
       if (cap.kind === 'builtin' || sandbox) {
         // Local side effects, verification, successor handoff and the customer
         // receipt share a single rollback boundary, even after simulated latency.
@@ -490,7 +507,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
             // but never enter the credential vault or transport.
             prepare(resolved, job.input)
             job.result = mockResult(sandbox, cap)
-          } else job.result = builtin(ctx, session, job, read)
+          } else job.result = builtin(ctx, session, job, read, external)
           completing = true
           update(job, 'verifying', undefined, false)
           update(job, 'completed', undefined, false)

@@ -1,0 +1,27 @@
+export default {
+  '未命中本地知识，以下为外部候选。': 'No local matches. External candidates are shown below.',
+  '图谱关联需人工核实，不会自动作答。': 'Graph links require manual review before answering.',
+  '外部知识配置不可用，请检查服务端配置。':
+    'External knowledge configuration is unavailable. Check the server configuration.',
+  同时查询外部知识库: 'Include external libraries',
+  '仅向已配置的服务发送脱敏问题，外部片段可送至重排服务。':
+    'Only the redacted query goes to configured providers. Results may go to the reranker.',
+  召回与重排: 'Retrieval and reranking',
+  词法召回: 'Lexical',
+  向量召回: 'Vector',
+  图谱扩展: 'Graph',
+  融合重排: 'Reranked',
+  本地检索: 'Local retrieval',
+  暂停保护: 'Blocked by a pause',
+  别名约束: 'Exact alias only',
+  精确匹配: 'Exact match',
+  关联文档: 'Related document',
+  已限制扩展: 'Expansion limited',
+  存在歧义: 'Ambiguous',
+  外部召回: 'External results',
+  模型重排: 'Model rerank',
+  本地排序: 'Local ranking',
+  '重排不可用，已采用本地排序': 'Reranking unavailable, using local ranking',
+  以下来源未响应: 'Unavailable providers',
+  重排分: 'Rerank score',
+}

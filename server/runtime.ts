@@ -21,7 +21,8 @@ import { closeHistory, elapsed } from './turnTrace.ts'
 import { allowsPrefetch } from './turnPrefetch.ts'
 import { turnHarness } from './turnHarness.ts'
 import { registerIntent, withdrawContext } from './turnContext.ts'
-import type { IntentChange } from '../conversation.ts'
+import type { IntentChange, InterruptCause } from '../conversation.ts'
+import { ModelError } from './modelError.ts'
 import { switchesTopic } from './topic.ts'
 import type { openStore } from './store.ts'
 
@@ -36,9 +37,11 @@ function append(session: Session, role: Message['role'], text: string, extra: Pa
 
 // Older pending turns may predate case metadata. Only mark their original
 // user input, even if a short acknowledgement arrived during generation.
-function markInterrupted(session: Session, turnId: string) {
-  const input = session.messages.findLast((m) => m.role === 'user' && m.id === turnId)
-  if (input) (input.caseInfo ??= {}).interrupted = true
+function markInterrupted(input: Message | undefined, reason: InterruptCause) {
+  if (input?.role !== 'user') return
+  const info = (input.caseInfo ??= {})
+  info.interrupted = true
+  info.orchestration = { reason, at: Date.now() }
 }
 
 export function createRuntime(
@@ -105,7 +108,11 @@ export function createRuntime(
     releaseWithdrawn(provisional)
   }
 
-  function interrupt(id: string, transition?: () => void) {
+  function interrupt(
+    id: string,
+    transition?: () => void,
+    reason: InterruptCause = transition ? 'transition' : 'request',
+  ) {
     const session = getSession(id)
     if (!session) return
     const turnId = session.pendingReply?.turnId
@@ -121,7 +128,7 @@ export function createRuntime(
         const planner = input?.caseInfo?.safety?.planner
         if (planner?.stop === 'running' && input?.caseInfo?.safety)
           input.caseInfo.safety = { ...input.caseInfo.safety, planner: { ...planner, stop: 'cancelled' } }
-        markInterrupted(session, turnId)
+        markInterrupted(input, reason)
         const snapshot = harness.snapshot(session, turnId)
         if (snapshot && input?.caseInfo) input.caseInfo.dispatch = snapshot
       }
@@ -136,6 +143,7 @@ export function createRuntime(
       emit('runtime.interrupted', id, {
         ...(turnId && { turnId }),
         generation: !!current,
+        ...(current && turnId && { reason }),
         backgroundTasks: 'preserved',
       })
       transition?.()
@@ -178,7 +186,7 @@ export function createRuntime(
     const policy = effectivePolicy(state, session.agentId, session.brief)
     const allowBargeIn =
       state.interruption.mode !== 'off' || !['voice', 'phone', 'sim', 'avatar'].includes(session.channel)
-    if (turns.has(id) && policy.allowInterrupt && allowBargeIn) interrupt(id)
+    if (turns.has(id) && policy.allowInterrupt && allowBargeIn) interrupt(id, undefined, 'asr_partial')
     const draft = lastDraft(session)
     const plans = planTurn(state, session.agentId, text, session)
     const [{ intent, calls }] = plans
@@ -254,7 +262,12 @@ export function createRuntime(
     const acknowledgement = act === 'backchannel' && !attachments.length
     const policy = effectivePolicy(state, agent.id, session.brief)
     if (!acknowledgement && turns.has(id)) {
-      if (policy.allowInterrupt || act === 'stop' || act === 'correct' || switching) interrupt(id)
+      if (policy.allowInterrupt || act === 'stop' || act === 'correct' || switching)
+        interrupt(
+          id,
+          undefined,
+          switching ? 'topic' : act === 'stop' || act === 'correct' ? act : 'new_input',
+        )
       else throw new Error('当前策略不允许打断，请等上一轮完成')
     }
     const phrase = (scene: import('../quality.ts').Scene, reason?: string, service?: string) =>
@@ -340,6 +353,9 @@ export function createRuntime(
             append(session, 'system', '回复保存失败，请联系人工客服核实处理结果。', {
               turnId: messageId,
             })
+          const failedInput = session.messages.findLast((m) => m.id === messageId)
+          if (failedInput)
+            (failedInput.caseInfo ??= {}).orchestration = { reason: 'save_failed', at: Date.now() }
           emit('response.failed', id, { messageId: message.id, turnId: messageId })
         })
       } catch (error) {
@@ -500,6 +516,7 @@ export function createRuntime(
         handoffs,
         completed,
       } = decideReply(ready, state, agent, session, text, !!(model || sandbox?.model))
+      if (handoffs.length) caseInfo.orchestration = { reason: 'handoff', at: Date.now() }
       for (const id of handoffs) {
         session.status = 'human'
         emit('session.handoff', session.id, {}, undefined, id)
@@ -509,6 +526,7 @@ export function createRuntime(
         // A sandbox never reaches the provider or emits a billable model.completed event.
         const text = sandbox.model?.trim()
         const reply = text || '沙盒未配置模拟模型回复。'
+        if (!text) caseInfo.orchestration = { reason: 'model_unavailable', at: Date.now() }
         for (const p of modelNodes) {
           if (p.intent.status !== 'matched') continue
           p.intent.status = text ? 'completed' : 'failed'
@@ -750,6 +768,10 @@ export function createRuntime(
           if (rejected) throw error
           refreshCase()
           caseInfo.model = { id: selected.id, name: selected.model, failed: true }
+          caseInfo.orchestration = {
+            reason: error instanceof ModelError && error.noResponse ? error.noResponse : 'model_failed',
+            at: Date.now(),
+          }
           const message = error instanceof Error ? error.message : '模型服务不可用'
           emit(
             'model.failed',
@@ -780,6 +802,7 @@ export function createRuntime(
           if (p.intent.status === 'matched') {
             p.intent.status = 'failed'
             p.intent.reason = decision?.error ?? '未配置可用的对话模型'
+            caseInfo.orchestration ??= { reason: 'model_unavailable', at: Date.now() }
           }
         draft = append(
           session,
@@ -823,8 +846,9 @@ export function createRuntime(
     const interrupted = session.pendingReply
     if (interrupted) {
       delete session.pendingReply
-      markInterrupted(session, interrupted.turnId)
-      const info = session.messages.findLast((m) => m.id === interrupted.turnId)?.caseInfo
+      const input = session.messages.findLast((m) => m.id === interrupted.turnId)
+      markInterrupted(input, 'recovered')
+      const info = input?.caseInfo
       const stats = info?.dispatch
       if (stats?.calls)
         Object.assign(stats, closeHistory({ calls: stats.calls, dropped: stats.dropped ?? 0 }, 'stale'))

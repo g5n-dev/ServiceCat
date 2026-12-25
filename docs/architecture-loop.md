@@ -1,5 +1,7 @@
 # 从一通电话到一次可验证的改进
 
+[知识图谱、双路召回与重排](knowledge-rag.md) · [腾讯 ima、Dify 和 HTTP 接入](knowledge-providers.md) · [话轮编排与中断观测](turn-orchestration.md)
+
 [消歧与偏题引导](clarification.md) · [分支对比和任务评测](training.md) · [架构复查与验收](interaction-performance.md) · [并行模型与计算窗口](compute-windows.md) · [会话背景与候选策略](session-brief.md) · [自适应推拉流与 OpenTelemetry](streaming-performance.md) · [弱网对照](media-benchmark.md)
 
 [智能体辅助策略、权限与公开任务验证](agent-runtime.md)

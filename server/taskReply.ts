@@ -8,6 +8,7 @@ import {
 } from './knowledgeQuery.ts'
 
 export type KnowledgeContext = {
+  externalAnswer?: import('./knowledgeQuery.ts').ExternalAnswer
   search?: KnowledgeSearch
   promptFilter?: () => KnowledgePrompt
 }
@@ -22,7 +23,7 @@ export function knowledgeSource(job: Job) {
 
 // A flow can wait after lookup, or publish a receipt after a sibling job.
 // Check the selected version again without rewriting the execution record.
-export function deliveryJob(job: Job, { search, promptFilter }: KnowledgeContext): Job {
+export function deliveryJob(job: Job, { search, promptFilter, externalAnswer }: KnowledgeContext): Job {
   if (job.status !== 'completed') return job
   if (job.capabilityId !== 'knowledge.query') {
     // A knowledge flow can finish with a connector. Check both the rendered
@@ -46,11 +47,14 @@ export function deliveryJob(job: Job, { search, promptFilter }: KnowledgeContext
     documentEntityId?: string
     documentRevision?: string
     knowledgeNeedsReview?: boolean
+    external?: { at?: number }
   }
   if (result?.knowledgeNeedsReview) return job
   const { hit, needsReview } = resolveAnswer(search, String(job.input.text))
   if (
     needsReview ||
+    (result?.external &&
+      (!externalAnswer || !result.external.at || Date.now() - result.external.at > 30000)) ||
     result?.documentEntityId !== hit?.entityId ||
     result?.documentRevision !== hit?.liveRevision
   )

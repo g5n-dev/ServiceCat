@@ -1,5 +1,7 @@
 # 企业知识接入
 
+[知识图谱、双路召回与重排](knowledge-rag.md) · [腾讯 ima、Dify 和 HTTP 接入](knowledge-providers.md) · [话轮编排与中断观测](turn-orchestration.md)
+
 ## 四种入库方式
 
 | 方式 | 入口 | 权限 |

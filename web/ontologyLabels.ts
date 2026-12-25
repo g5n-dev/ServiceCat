@@ -1,4 +1,4 @@
-import type { NodeType } from '../ontology'
+import type { NodeType, EdgeType } from '../ontology'
 
 export const ontologyLabels: Record<NodeType, string> = {
   document: '知识文档',
@@ -11,4 +11,18 @@ export const ontologyLabels: Record<NodeType, string> = {
   process: '流程',
   policy: '制度',
   organization: '组织',
+}
+
+export const edgeLabels: Record<EdgeType, string> = {
+  belongsTo: '属于',
+  hasKeyword: '关键词',
+  triggeredBy: '触发词',
+  invokes: '调用',
+  hasChild: '子意图',
+  related: '相关',
+  contains: '包含',
+  requires: '依赖',
+  appliesTo: '适用于',
+  synonym: '同义',
+  references: '引用',
 }

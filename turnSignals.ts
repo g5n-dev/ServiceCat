@@ -1,4 +1,5 @@
 import { problemTurn, turnStatus, type Turn } from './turns.ts'
+import { controlCodes, controlLabels, orchestrationGroups } from './turnOrchestration.ts'
 
 const valid = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0
 const dispatch = (t: Turn) => t.input.caseInfo?.dispatch
@@ -60,6 +61,10 @@ function timings(
   })
 }
 export const signalPanels = {
+  orchestration: [
+    '话轮编排',
+    '每轮按一项主要结果计数，附和不算无响应。让出话轮以回复提交或人工交接为准，终端播放另看回执。',
+  ],
   overview: ['轮次质量', '回复耗时从消息接收到生成结束，排除识别、合成和异步审批。有效样本'],
   voice: ['Tvoice', 'SIM 语音分段结束到云端发出首帧，不含终端播放。识别和合成按各渠道每轮首个完成事件统计。'],
   execution: ['预取与执行', '按轮统计。预取复用率以有本地预取的轮次为分母，外部参数预绑定不计入。'],
@@ -73,6 +78,11 @@ type Signal = {
   measure?: (t: Turn) => number | undefined
 }
 export function turnSignals(turns: Turn[], panel: Panel): Signal[] {
+  if (panel === 'orchestration')
+    return Array.from(orchestrationGroups(turns), ([kind, rows]) => ({
+      ...count(controlLabels[kind], rows),
+      range: controlCodes[kind],
+    }))
   if (panel === 'voice')
     return [
       ...timings('首帧', turns, downlink, true),

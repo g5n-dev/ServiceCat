@@ -4,15 +4,11 @@ import { z } from 'zod'
 import type { KnowledgeScope, PausedMatch, SearchExplanation } from '../knowledge.ts'
 import type { openStore } from './store.ts'
 import { check } from './check.ts'
-import {
-  requiresSemanticReview,
-  knowledgeAlias,
-  knowledgeTopic,
-  terms,
-  type PauseCheck,
-} from './knowledgeQuery.ts'
+import { requiresSemanticReview, type PauseCheck } from './knowledgeQuery.ts'
+import { knowledgeGraph } from './knowledgeGraph.ts'
+import { externalKnowledge } from './knowledgeExternal.ts'
+import { recallKnowledge } from './knowledgeRecall.ts'
 import { ontology } from './ontology.ts'
-import { rank } from './knowledgeIndex.ts'
 import { digest, library } from './knowledgeLibrary.ts'
 export { library } from './knowledgeLibrary.ts'
 
@@ -92,35 +88,31 @@ export function knowledgeService(
   store: ReturnType<typeof openStore>,
 ) {
   const local = library(dir, 'tenant')
+  const remote = externalKnowledge(dir)
+  const closing = new AbortController()
   const router = Router()
   let closed = false
   const indexVersion = (tenant: number, platform: number) =>
-    digest(JSON.stringify([dir, tenant, platform, local.semanticRevision, shared.semanticRevision])).toString(
-      'hex',
+    digest(
+      JSON.stringify([
+        dir,
+        tenant,
+        platform,
+        local.semanticRevision,
+        shared.semanticRevision,
+        relations.version(),
+      ]),
+    ).toString('hex')
+  function lookup(text: string, now: number, paused?: PauseCheck, explain = false) {
+    return recallKnowledge(
+      text,
+      now,
+      paused ?? { found: false },
+      local.snapshot(),
+      shared.snapshot(),
+      relations,
+      explain,
     )
-  function lookup(text: string, now: number, paused?: PauseCheck) {
-    // Prefer local answers for comparable matches. A weak overlap must not
-    // hide a substantially better platform match.
-    const alias = /营业时间|包邮/.test(text) ? knowledgeAlias(terms(knowledgeTopic(text), true)) : undefined
-    // An explicit pause on the original wording must also take precedence
-    // for plain searches without an operator's explanation map.
-    const check = paused ?? { found: false }
-    const collect = (query: string, mode: 'lexical' | 'alias' | 'semantic') => [
-      ...local.search(query, now, check, mode),
-      ...shared.search(query, now, check, mode),
-    ]
-    let hits = collect(text, 'lexical')
-    const anyPaused = () => ('found' in check ? check.found : check.size > 0)
-    let matchedAlias: string | undefined
-    if (alias && !hits.length && !anyPaused()) {
-      hits = collect(alias, 'alias')
-      if (hits.length || anyPaused()) matchedAlias = alias
-    }
-    // Exact aliases deliberately retain their strict scope. A direct pause
-    // in either library blocks every looser fallback in both libraries.
-    if (!alias && !hits.length && !anyPaused() && (local.hasVectors() || shared.hasVectors()))
-      hits = collect(text, 'semantic')
-    return { hits: hits.sort((a, b) => rank(b) - rank(a)).slice(0, 8), matchedAlias }
   }
   function search(text: string, now = Date.now(), paused?: PauseCheck) {
     return lookup(text, now, paused).hits
@@ -151,6 +143,7 @@ export function knowledgeService(
   const graph = ontology(local.db, store.state, local.catalog, shared.catalog, (operator, id) =>
     audit('ontology', 'tenant', operator, 1, [id]),
   )
+  const relations = knowledgeGraph(local.db)
   shared.removed.add(graph.detach)
   router.use('/ontology', graph.router)
   router.get('/review-document', (req, res) => {
@@ -176,21 +169,55 @@ export function knowledgeService(
       platform: common.items,
       tokenActive: !!local.hash(),
       canManagePlatform,
+      providers: remote.names,
+      providerIssue: !remote.available,
     })
   })
-  router.post('/search', (req, res) => {
+  router.post('/search', async (req, res) => {
     const query = z.string().trim().min(1).max(500).parse(req.body.query)
     if (!z.boolean().optional().parse(req.body.explain)) {
       res.json(search(query))
       return
     }
+    let external
+    if (z.boolean().optional().parse(req.body.external)) {
+      // Never let an old result bypass a concurrent suspension. The local
+      // snapshot is evaluated at delivery, not before the network round trip.
+      const prior = { found: false }
+      search(query, Date.now(), prior)
+      if (!prior.found) {
+        const controller = new AbortController()
+        const cancel = () => controller.abort()
+        res.once('close', cancel)
+        try {
+          external = await remote.search(
+            query,
+            AbortSignal.any([closing.signal, controller.signal]),
+            undefined,
+            () => {
+              if (closed || controller.signal.aborted) return false
+              const updated = { found: false }
+              search(query, Date.now(), updated)
+              return !updated.found
+            },
+          )
+        } catch {
+          if (controller.signal.aborted) return
+          return res.status(503).json({ error: '知识检索不可用' })
+        } finally {
+          res.off('close', cancel)
+        }
+      }
+    }
     const evaluatedAt = Date.now()
     const paused = new Map<string, PausedMatch>()
-    const { hits, matchedAlias } = lookup(query, evaluatedAt, paused)
+    const { hits, matchedAlias, recall } = lookup(query, evaluatedAt, paused, true)
     const dueAt = (item: PausedMatch) => item.freshnessAt + item.reviewAfterDays * 86400000
     res.json({
       hits,
       matchedAlias,
+      recall,
+      ...(!paused.size && external && { external }),
       ...(requiresSemanticReview(hits) && { semanticReview: true }),
       semanticStatus: { tenant: local.semanticStatus(), platform: shared.semanticStatus() },
       indexVersion: indexVersion(local.indexVersion, shared.indexVersion),
@@ -312,6 +339,7 @@ export function knowledgeService(
   return {
     router,
     directory: graph.directory,
+    externalAnswer: remote.answer,
     sync,
     search,
     promptFilter() {
@@ -328,6 +356,7 @@ export function knowledgeService(
     },
     close() {
       closed = true
+      closing.abort()
       shared.removed.delete(graph.detach)
       local.close()
     },

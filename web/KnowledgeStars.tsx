@@ -1,3 +1,4 @@
+import { edgeLabels as rel } from './ontologyLabels'
 import { ontologyLabels as names } from './ontologyLabels'
 import { LinkedEvidence } from './LinkedEvidence'
 import { openKnowledgeHit } from './KnowledgeHit'
@@ -31,7 +32,6 @@ import {
   type Ontology,
   type OntologyNode as Node,
   type OntologyEdge as Edge,
-  type EdgeType,
 } from '../ontology'
 import type { LibraryView } from '../knowledge'
 import { useT } from './i18n'
@@ -39,19 +39,6 @@ import { api, Modal, toast } from './ui'
 import { navigateHash, seedVisitState, useVisitState } from './navigation'
 import './knowledge-stars.css'
 
-const rel: Record<EdgeType, string> = {
-  belongsTo: '属于',
-  hasKeyword: '关键词',
-  triggeredBy: '触发词',
-  invokes: '调用',
-  hasChild: '子意图',
-  related: '相关',
-  contains: '包含',
-  requires: '依赖',
-  appliesTo: '适用于',
-  synonym: '同义',
-  references: '引用',
-}
 const origins = {
   tenant: '租户知识',
   platform: '平台知识',

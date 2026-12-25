@@ -6,6 +6,7 @@ import type { Turn } from '../turns'
 import type { VoiceCandidate, VoiceRouting } from '../sim'
 import type { TurnCall } from '../routing'
 import { type PageProps, Json, Status } from './ui'
+import { RecallRankDetails } from './RecallRankDetails'
 import { ToolResult } from './ToolResult'
 import { useT } from './i18n'
 import './turn-tools.css'
@@ -451,6 +452,7 @@ function ToolCalls({ turn, state, go }: Props) {
                     {job.error}
                   </p>
                 )}
+                {job.knowledgeRank && <RecallRankDetails rank={job.knowledgeRank} />}
                 <small>{tr('输入参数')}</small>
                 <Json value={job.input} />
                 {(job.resultDeferred === true || job.result !== undefined) && (

@@ -4,6 +4,26 @@ import type { KnowledgeScope, Match, PausedMatch } from '../knowledge.ts'
 // Runtime fallback checks retain one bit, even for a very broad query.
 export type PauseCheck = { found: boolean } | Map<string, PausedMatch>
 export type KnowledgeSearch = (text: string, now?: number, paused?: PauseCheck) => Match[]
+// Keep provider details and credentials outside the task scheduler.
+export type ExternalResult = {
+  message: string
+  knowledgeNeedsReview?: boolean
+  external: {
+    candidates: number
+    failed: number
+    elapsedMs: number
+    rerank: 'local' | 'remote' | 'fallback'
+    provider?: string
+    title?: string
+    relevance?: number
+    at?: number
+  }
+}
+export type ExternalAnswer = (
+  text: string,
+  signal: AbortSignal,
+  current: () => boolean,
+) => Promise<ExternalResult | undefined>
 export type KnowledgePrompt = {
   canStream?: boolean
   filterCopies: (text: string) => string
@@ -24,9 +44,23 @@ export function resolveAnswer(search: KnowledgeSearch | undefined, text: string)
 // to auto-answer. Equally worded copies of one answer are not alternatives.
 export function requiresSemanticReview(hits: Match[]) {
   const first = hits[0]
+  const path = first?.retrieval?.graph
+  if (path && !first.retrieval?.lexical && !first.retrieval?.vector) {
+    // General associations only aid discovery. Auto-answer only from a
+    // unique explicit reference or synonym of the exact named concept.
+    return (
+      !!path.truncated ||
+      !!path.ambiguous ||
+      !path.anchor ||
+      !!path.seed ||
+      !path.relations.every((r) => r === 'references' || r === 'synonym') ||
+      hits.some((h) => h.passage !== first.passage && h.retrieval?.graph?.anchor)
+    )
+  }
   if (!first?.semantic) return false
   const { cosine } = first.semantic
   return (
+    first.retrieval?.vectorConflict === true ||
     cosine < 0.88 ||
     hits.some(
       (candidate) =>

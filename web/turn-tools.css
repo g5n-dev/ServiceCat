@@ -77,6 +77,26 @@
   font-variant-numeric: tabular-nums;
   color: var(--secondary);
 }
+.tt-control .tc-reason {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  align-items: center;
+  margin: 8px 0 5px;
+}
+.tt-control .tc-reason strong {
+  background: var(--tint);
+  border-radius: 6px;
+  padding: 3px 7px;
+}
+.tt-control:is([data-control='failed'], [data-control='no_response']) strong {
+  color: var(--red);
+  background: var(--soft);
+}
+.tt-control small {
+  display: block;
+  margin-top: 5px;
+}
 .tt-route h3,
 .tt-route b {
   color: var(--text);

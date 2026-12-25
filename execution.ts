@@ -1,4 +1,5 @@
 export type Task = {
+  knowledgeRank?: import('./knowledge.ts').RecallRank
   sandbox?: boolean
   id: string
   sessionId: string
