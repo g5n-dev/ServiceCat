@@ -67,3 +67,25 @@ for i in 1 2 3 4 5; do
 done
 node -e 'console.log(JSON.stringify(process.argv.slice(1).map(f => JSON.parse(require("node:fs").readFileSync(f))), null, 2))' "$work"/lexical-[1-5].json > "$work/lexical-comparison.json"
 ```
+
+## 高频词的标签匹配
+
+同一篇资料可能有长标题、短关键词和产品编号等多个标签。短语打分只检查长度不超过最长查询形式的标签。完整问法与去掉语气词的问法相同时，只做一次包含匹配。两者不同时保留两次比较，避免「耳机的保修」丢掉「耳机保修」这个关键词的短语分。含型号的精确匹配仍优先。
+
+以加入原文位置和多问检索后的 [bd2eb1e](https://github.com/g5n-dev/ServiceCat/commit/bd2eb1ec1c2aeecec30c18a9831817bad9bc68d7) 为对照，用同一份 3,000 篇文档分别启动 7 个独立进程。每个进程先检查 54 组查询、复核时钟与暂停状态，要求排序、分数、正文和原文区间完全一致。随后对两版各预热 10 次，交替执行 41 对「耳机保修」查询。
+
+| 七组进程统计的中位数 | 原匹配 | 跳过冗余比较 | 变快的组数 |
+| --- | ---: | ---: | ---: |
+| P50 | 0.609 ms | 0.534 ms | 7 / 7 |
+| P95 | 1.030 ms | 0.832 ms | 6 / 7 |
+
+这些数据只适用于高频词命中许多长标题的本地查询。短标签占比越高、查询改写越多，能省去的比较越少。要重做对照，可在已安装依赖的项目根目录执行以下命令。
+
+```sh
+reference=$(mktemp -d)
+git archive bd2eb1ec1c2aeecec30c18a9831817bad9bc68d7 | tar -x -C "$reference"
+ln -s "$PWD/node_modules" "$reference/node_modules"
+for n in 1 2 3 4 5 6 7; do
+  node --import tsx scripts/bench-knowledge-index.ts "$reference"
+done
+```

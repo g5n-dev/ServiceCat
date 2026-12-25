@@ -367,6 +367,9 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
     const full = normalize(topic)
     const text = exactLabel ? full : terms(topic)
     const literal = mode === 'lexical' ? terms(topic, true) : undefined
+    // A label must fit at least one of the forms below. When stripping
+    // conversational text changed nothing, one substring scan suffices.
+    const maxLabel = Math.max(full.length, text.length, literal?.length ?? 0)
     const keys = words(text)
     const hits: Segment[] = []
     const scan = ++epoch
@@ -390,7 +393,12 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
       if (exactLabel && !item.labels.includes(text)) continue
       let phrase = 0
       for (const k of item.labels)
-        if (k.length >= 2 && k.length > phrase && (k === literal || full.includes(k) || text.includes(k)))
+        if (
+          k.length >= 2 &&
+          k.length > phrase &&
+          k.length <= maxLabel &&
+          (k === literal || full.includes(k) || (full !== text && text.includes(k)))
+        )
           phrase = k.length
       const coverage = overlap / keys.size
       // A shared suffix such as 保修 in 手机保修 and 耳机保修 is insufficient.

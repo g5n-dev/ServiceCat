@@ -66,3 +66,25 @@ test('含有到期暂停策略的知识库不能在完整校验前朗读，撤�
   index.index('b')
   assert.equal(index.unrestricted(), true)
 })
+
+test('长标题不屏蔽短关键词，仅去掉语气或结构词后连续的标签也保留短语分', () => {
+  const index = makeIndex('tenant')
+  const publish = (keywords: string[]) =>
+    index.index(
+      'audio',
+      { id: 'audio', title: '耳机保修期限和退货服务说明', keywords, content: '耳机保修一年。' },
+      { publishedAt: 0, freshnessAt: 0 },
+    )
+  publish(['耳机保修', '耳机保修适用范围及期限'])
+  for (const mode of ['hybrid', 'lexical'] as const) {
+    const read = (q: string) => index.search(q, 0, undefined, mode)
+    const direct = read('耳机保修')
+    assert.equal(direct.length, 1)
+    assert.equal(direct[0].score, 100)
+    assert.deepEqual(read('耳机的保修'), direct)
+    assert.deepEqual(read('请问耳机的保修多久'), direct)
+    assert.deepEqual(read('耳机保修期限和退货服务说明')[0].id, 'audio')
+  }
+  publish(['耳机保修适用范围及期限'])
+  assert.equal(index.search('耳机保修', 0)[0].score, 70)
+})
