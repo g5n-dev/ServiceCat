@@ -75,6 +75,7 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
                   voiceRouting: choice,
                   modelDecision: model,
                   simDownlinkMs: 186,
+                  interruptedSpeech: '系统刚刚检索到…',
                   voicePhrase: {
                     durationMs: 72,
                     count: 3,
@@ -252,6 +253,26 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
               },
             },
           )
+          for (const [id, type, evidence] of [
+            ['onset', 'audio.speech.started', { source: 'vad', action: 'hold', kind: 'onset' }],
+            ['confirm', 'voice.signal', { source: 'asr', action: 'interrupt', kind: 'correct' }],
+            ['observer', 'voice.observed', { provider: 'dashscope', durationMs: 126, status: 'disagreed' }],
+            ['receipt', 'sim.interrupted', { consumedBytes: 2560 }],
+            ['restored', 'asr.restored', { realtime: false }],
+            ['invalid', 'sim.interrupted', { consumedBytes: -1 }],
+            ['unknown', 'voice.signal', { source: 'asr', action: 'constructor' }],
+          ] as const) {
+            state.events.push({
+              id,
+              type,
+              version: 1,
+              sessionId,
+              tenantId: 'fixture',
+              traceId: 'saved',
+              time,
+              data: { turnId: 'saved', ...evidence },
+            })
+          }
           for (const turnId of ['saved', 'event', 'legacy'])
             state.events.push({
               id: 'route-' + turnId,
@@ -315,7 +336,22 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
     ).toBeTruthy()
   }
   await open('状态变化')
-  await expect(route).toContainText('双路并行')
+  await expect(route).toContainText('级联 + 问候候选仲裁')
+  const controls = dialog.getByRole('region', { name: /语音控制记录|Voice control log/ })
+  await expect(controls.getByRole('listitem')).toHaveCount(4)
+  const timeline = dialog.locator('.tm-timeline')
+  const allEvents = dialog.getByRole('button', { name: /全部事件|All events/ })
+  if (await allEvents.isVisible()) await allEvents.click()
+  await expect(timeline).toContainText('语音控制决策')
+  await expect(timeline).toContainText('转写复核')
+  await expect(timeline).toContainText('已补录打断轮次的转写')
+  await expect(controls).toContainText(/VAD · 语音起点.*暂缓播放/)
+  await expect(controls).toContainText(/ASR · 用户纠正.*打断/)
+  await expect(controls).toContainText(/转写复核 · DashScope.*识别不一致.*126 ms/)
+  await expect(controls).toContainText(/打断时终端确认消耗.*2560 B/)
+  await expect(controls.getByText('系统刚刚检索到…')).toBeHidden()
+  await controls.getByText('打断时的生成片段（实际播出内容未知）').click()
+  await expect(controls.getByText('系统刚刚检索到…')).toBeVisible()
   await expect(path).toHaveText(['工作区 ASR', '工作区对话', '工作区 TTS', '按工作区策略'])
   await expect(route.locator('.tt-delivery')).toContainText('首段入队72 ms')
   await expect(route.locator('.tt-delivery')).toContainText('增量入队段数3')
@@ -398,6 +434,16 @@ test('轮次保留并行仲裁明细，兼容旧事件且中英窄屏可读', as
   await page.keyboard.press('Escape')
   await open('状态变化')
   await expect(route).toContainText('Conversation or policy changed while waiting')
+  await expect(route).toContainText('Cascade + greeting arbitration')
+  await expect(controls).toContainText('Transcript cross-check · DashScope')
+  if (await allEvents.isVisible()) await allEvents.click()
+  await expect(timeline).toContainText('Voice control decision')
+  await expect(timeline).toContainText('Transcript cross-check')
+  await expect(timeline).toContainText('Transcript restored for interrupted turn')
+  await expect(controls).toContainText('Transcripts differ')
+  await expect(controls).toContainText('Hold playback')
+  await expect(controls).toContainText('Device consumption at interruption')
+  await expect(controls).toContainText('Generated fragment at interruption (playback unconfirmed)')
   await expect(route).toContainText('Prior messages sent to the real-time model · 6')
   await expect(route.locator('.tt-delivery')).toContainText('First phrase queued72 ms')
   await expect(route.locator('code').last()).toHaveText(longModel)

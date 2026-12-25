@@ -21,13 +21,13 @@ import { useT } from './i18n'
 import './sim-devices.css'
 
 type Fleet = { devices: SimDevice[]; ready: boolean }
-const engines = { cascade: '级联', realtime: '端到端', parallel: '并行仲裁' }
+const engines = { cascade: '级联', realtime: '端到端', parallel: '级联 + 问候候选仲裁' }
 function routeHint(d: SimDevice, engine = d.engine) {
   if (engine === 'cascade') return '使用工作区语音识别、对话和语音合成。'
   if (engine === 'parallel')
     return d.greetings?.length === 0
-      ? '未授权并行问候，只有工作区接收音频。'
-      : '符合条件时，音频同时发送给两个引擎，只有一致的问候语可由端到端引擎回复。'
+      ? '未授权并行问候，回复由工作区处理。'
+      : '符合条件时，工作区 ASR 与实时模型并行。仅当两者识别出相同的授权问候语时，才采用实时回复。'
   if (d.realtimeRouting === 'guided')
     return '工作区可按策略向模型发送本地知识或订单状态。单号明确时可提前拟答，终稿核实后才播报。敏感请求由工作区处理并使用 TTS 回复。'
   if (d.realtimeRouting !== 'intent') return '实时模型直接回复，不触发工作区预取或工具。'
@@ -265,7 +265,14 @@ export default function SimDevices({ state, go }: PageProps) {
                     </span>
                   )}
                 </div>
-                {active.engine === 'realtime' && <small>{tr(routeHint(active))}</small>}
+                {active.engine !== 'cascade' && <small>{tr(routeHint(active))}</small>}
+                {active.observerProvider && (
+                  <small>
+                    <b>{tr('转写复核')}</b> ·{' '}
+                    {active.observerProvider === 'dashscope' ? 'DashScope' : 'OpenAI'} ·{' '}
+                    {tr('部署配置。额外发送音频，仅比对转写，不生成回复。')}
+                  </small>
+                )}
                 {!active.ready && active.engine !== 'cascade' && (
                   <small>
                     {tr('请核对端到端引擎的服务地址和密钥。')}
@@ -621,7 +628,7 @@ function Engine({ d, disabled, apply }: { d: SimDevice; disabled: boolean; apply
             {tr('实时模型历史消息上限')} {voiceHistoryLimit(d, engine)} ·{' '}
           </>
         )}
-        {(engine !== d.engine || engine !== 'realtime') && tr(routeHint(d, engine))}{' '}
+        {(engine !== d.engine || engine === 'cascade') && tr(routeHint(d, engine))}{' '}
         {tr('重启后恢复部署配置。')}
       </small>
     </details>

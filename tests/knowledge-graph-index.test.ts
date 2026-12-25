@@ -4,6 +4,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import type { NodeType, Ontology } from '../ontology.ts'
 import { knowledgeGraph } from '../server/knowledgeGraph.ts'
+import { makeIndex } from '../server/knowledgeIndex.ts'
+import { recallKnowledge } from '../server/knowledgeRecall.ts'
 import { environment } from './httpFixture.ts'
 
 const base = '/knowledge/ontology'
@@ -177,9 +179,45 @@ test('高出度图谱限制候选数量和探测成本，不按数据库物理�
     knowledgeGraph(db).search('密集主题', [], () => true),
     limited,
   )
+  for (const count of [129, 128]) {
+    db.prepare('DELETE FROM ontology_edges WHERE target>?').run(key(count))
+    assert.deepEqual(
+      index.search('密集主题', [], (id) => id === key(128)),
+      [{ ...expected[0], entityId: key(128), ...(count > 128 && { truncated: true }) }],
+      '已缓存的第 129 条边仅用于区分刚好耗尽与仍有候选',
+    )
+  }
   db.prepare('DELETE FROM ontology_edges WHERE target>?').run(key(16))
   assert.deepEqual(
     index.search('密集主题', [], () => true),
     expected,
   )
+})
+
+test('跨库合并先保留完整的种子数量，只有超出八个时路径才标记截断', async (t) => {
+  const { index, admin, add, connect } = await fixture(t)
+  const query = '银杏续约'
+  const anchor = await add(query)
+  await admin.call(tenant + 'a', document('续约指南'), 200, 'PUT')
+  const article = id(await admin.call(base), 'document', '续约指南')
+  await connect(anchor, 'references', article)
+  const local = makeIndex('tenant', { enabled: false })
+  const shared = makeIndex('platform', { enabled: false })
+  const pub = { publishedAt: 0, freshnessAt: 0 }
+  function publish(library: typeof local, id: string) {
+    library.index(id, { id, title: query, keywords: [], content: id }, pub)
+  }
+  publish(local, article)
+  for (let i = 1; i < 8; i++) publish(i % 2 ? local : shared, 'entry' + i)
+  const lookup = () => {
+    const { hits, recall } = recallKnowledge(query, 1, { found: false }, local, shared, index, true)
+    const path = hits.find((hit) => hit.entityId === article)?.retrieval?.graph
+    assert.equal(path?.anchor, query)
+    return [recall?.lexical, !!path?.truncated]
+  }
+  assert.deepEqual(lookup(), [8, false])
+  publish(shared, 'entry8')
+  assert.deepEqual(lookup(), [9, true])
+  shared.index('entry8')
+  assert.deepEqual(lookup(), [8, false], '缓存的关系不应保存上次查询的截断标记')
 })

@@ -1,10 +1,15 @@
 //! Local speech providers. One warm whisper.cpp weight context is shared
 //! across a pool of decoder states so concurrent utterances transcribe in parallel.
+mod cancellation;
+use cancellation::CancelOnDrop;
 use std::{
     fs::File,
     io::{self, Read, Seek, Write},
     process::Stdio,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -159,10 +164,8 @@ impl Decoder {
         }))
     }
 
-    fn transcribe(&mut self, samples: &[f32]) -> Result<String> {
-        self.state
-            .full(self.params.clone(), samples)
-            .map_err(|_| unavailable())?;
+    fn transcribe(&mut self, samples: &[f32], cancelled: &AtomicBool) -> Result<String> {
+        cancellation::decode(&mut self.state, self.params.clone(), samples, cancelled)?;
         let mut text = String::new();
         for segment in self.state.as_iter() {
             text.push_str(&segment.to_string());
@@ -464,7 +467,7 @@ async fn recognize<D: Send + 'static>(
     decoders: Arc<Pool<D>>,
     slot: OwnedSemaphorePermit,
     samples: Vec<f32>,
-    infer: fn(&mut D, &[f32]) -> Result<String>,
+    infer: fn(&mut D, &[f32], &AtomicBool) -> Result<String>,
 ) -> Result<String> {
     if samples.is_empty() || samples.len() > MAX_SAMPLES {
         return Err(invalid());
@@ -474,11 +477,20 @@ async fn recognize<D: Send + 'static>(
         return Ok(String::new());
     }
     let mut lease = decoders.acquire().await;
-    // Once dispatched, keep both resources until native inference actually exits,
-    // even when the requesting HTTP task has disconnected.
+    // Dropping the HTTP future signals cancellation to the native worker.
+    // Both permits stay there until that worker has actually stopped.
+    let guard = CancelOnDrop::default();
+    let cancelled = guard.signal();
     spawn_blocking(move || {
         let _slot = slot;
-        infer(lease.item.as_mut().expect("leased decoder"), &samples)
+        if cancelled.load(Ordering::Relaxed) {
+            return Err(unavailable());
+        }
+        infer(
+            lease.item.as_mut().expect("leased decoder"),
+            &samples,
+            &cancelled,
+        )
     })
     .await
     .map_err(|_| unavailable())?

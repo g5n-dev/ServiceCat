@@ -87,6 +87,7 @@ export function createSim(
         greetings: config.greetings,
         historyLimit: config.historyLimit,
         provider: config.provider,
+        observerProvider: config.observerProvider,
         ready: false,
         status: 'offline',
         canDial: !!config.allowDial.length,

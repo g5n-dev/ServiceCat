@@ -205,12 +205,27 @@ impl Voice {
         {
             self.segment(n, &mut emit);
         }
-        for pair in bytes.as_chunks::<2>().0 {
-            let sample = i16::from_le_bytes([pair[0], pair[1]]);
-            if self.rate == HZ {
-                self.push(sample, &mut emit);
-                continue;
+        let mut samples = bytes.as_chunks::<2>().0;
+        if self.rate == HZ {
+            // No resampling or split correction at native rate. Fill contiguous
+            // frame fragments in one pass even when packets straddle frames.
+            while !samples.is_empty() {
+                let n = (FRAME - self.index).min(samples.len());
+                let (head, tail) = samples.split_at(n);
+                let dest = &mut self.frame[self.index..self.index + n];
+                for (sample, pair) in dest.iter_mut().zip(head) {
+                    *sample = i16::from_le_bytes(*pair);
+                }
+                samples = tail;
+                self.index += n;
+                if self.index == FRAME {
+                    self.complete_frame(&mut emit);
+                }
             }
+            return;
+        }
+        for pair in samples {
+            let sample = i16::from_le_bytes(*pair);
             let pos = self.position;
             self.history[pos] = sample as f32;
             self.history[pos + TAPS] = sample as f32;
@@ -243,9 +258,11 @@ impl Voice {
         }
         self.frame[self.index] = sample;
         self.index += 1;
-        if self.index < FRAME {
-            return;
+        if self.index == FRAME {
+            self.complete_frame(emit);
         }
+    }
+    fn complete_frame(&mut self, emit: &mut impl FnMut(Event)) {
         self.index = 0;
         let rms = frame_rms(&self.frame, std::mem::take(&mut self.gate_correction));
         let threshold = self.gate.onset(self.noise);

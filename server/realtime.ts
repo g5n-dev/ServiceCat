@@ -1,3 +1,4 @@
+import type { VoiceReceipt } from './voiceReceipt.ts'
 import { randomUUID } from 'node:crypto'
 import { WebSocket } from 'ws'
 import { highWater, realtimeStream, type RealtimeReader } from './realtimeStream.ts'
@@ -16,6 +17,7 @@ export type LiveReply = {
   mime: typeof pcm24Mime
   transcript: string
   lateTranscript?: Promise<string>
+  partial?: () => string
 }
 export type RealtimeReply =
   | Answer
@@ -108,6 +110,7 @@ export function realtimeTurn(
   submittedContext: Submitted | undefined,
   incremental: boolean | 'early' | undefined,
   gate: RealtimeGate | undefined,
+  receipt?: VoiceReceipt,
 ): Promise<RealtimeReply | RealtimeRedirect>
 export async function realtimeTurn(
   wav: Buffer | RealtimeInput,
@@ -118,6 +121,7 @@ export async function realtimeTurn(
   submittedContext?: Submitted,
   incremental: boolean | 'early' = false,
   gate?: RealtimeGate,
+  receipt?: VoiceReceipt,
 ): Promise<RealtimeReply | RealtimeRedirect> {
   signal.throwIfAborted()
   const cfg = settings(provider)
@@ -169,14 +173,25 @@ export async function realtimeTurn(
       })
     const timeout = setTimeout(unavailable, 30000).unref()
     let late: ((text: string) => void) | undefined
-    let grace: NodeJS.Timeout | undefined
+    let draining = false
+    let release: (() => void) | undefined
+    function waitForTranscript() {
+      if (release) return
+      ws.resume()
+      if (receipt) release = receipt.grace(() => close())
+      else {
+        const timer = setTimeout(() => close(), 2000).unref()
+        release = () => clearTimeout(timer)
+      }
+    }
     function close(cancel = false) {
       if (closed) return
       closed = true
       if (!Buffer.isBuffer(wav)) wav.close()
       late?.(transcript)
       route?.close()
-      clearTimeout(grace)
+      release?.()
+      receipt?.finish(transcript)
       clearTimeout(timeout)
       signal.removeEventListener('abort', fail)
       if (cancel && requested && !done && ws.readyState === WebSocket.OPEN) {
@@ -196,13 +211,38 @@ export async function realtimeTurn(
         send('response.cancel')
       } else ws.terminate()
     }
+    // Stop output immediately, even if the input item has no final yet.
+    // While draining, response events have no route back to the arbiter.
+    function stop() {
+      if (closed || draining) return
+      live?.end({ status: 'cancelled' })
+      reject(signal.reason ?? Error('Realtime response cancelled'))
+      if (
+        !receipt ||
+        receipt.call.aborted ||
+        !submitted ||
+        transcript ||
+        transcriptionFailed ||
+        ws.readyState !== WebSocket.OPEN
+      )
+        return close(true)
+      draining = true
+      clearTimeout(timeout)
+      route?.close()
+      parts.length = 0
+      if (requested && !done) send('response.cancel')
+      ws.resume()
+      waitForTranscript()
+    }
     function fail() {
       if (closed) return
-      live?.end({ status: signal.aborted ? 'cancelled' : 'failed' })
-      close(signal.aborted)
-      reject(signal.aborted ? signal.reason : Error('实时语音服务未返回有效回复'))
+      if (signal.aborted) return stop()
+      live?.end({ status: 'failed' })
+      close()
+      reject(Error('实时语音服务未返回有效回复'))
     }
     function unavailable() {
+      if (draining) return close()
       if (!closed && transcript && !signal.aborted && route?.decline()) return
       fail()
     }
@@ -230,9 +270,17 @@ export async function realtimeTurn(
     })
     ws.on('message', (raw, binary) => {
       if (closed) return
-      if (binary || ++frames > 4096) return fail()
+      if (binary || ++frames > 4096) return draining ? close() : fail()
       try {
         const e = JSON.parse(String(raw))
+        if (draining) {
+          if (e.type === 'input_audio_buffer.committed' && !sameInput(e.item_id)) return close()
+          if (e.type === 'conversation.item.input_audio_transcription.failed') return close()
+          if (e.type !== 'conversation.item.input_audio_transcription.completed') return
+          if (sameInput(e.item_id, true) && typeof e.transcript === 'string' && e.transcript.length <= 12000)
+            transcript = e.transcript.trim()
+          return close()
+        }
         if (e.type === 'error' || (!requested && gate && e.type.startsWith('response.'))) {
           if (!route?.decline()) fail()
           return
@@ -304,12 +352,12 @@ export async function realtimeTurn(
         if (!submitted) return
         switch (e.type) {
           case 'input_audio_buffer.committed':
-            if (gate && !sameInput(e.item_id)) return fail()
+            if ((gate || receipt) && !sameInput(e.item_id)) return fail()
             break
           case 'conversation.item.input_audio_transcription.completed': {
             if (
               transcriptionFailed ||
-              (gate && !sameInput(e.item_id, true)) ||
+              ((gate || receipt) && !sameInput(e.item_id, true)) ||
               typeof e.transcript !== 'string' ||
               e.transcript.length > 12000
             )
@@ -318,6 +366,7 @@ export async function realtimeTurn(
             if (!final || (transcript && transcript !== final)) return fail()
             if (transcript) return
             transcript = final
+            receipt?.finish(final)
             route?.final(transcript)
             if (closed) return
             late?.(transcript)
@@ -381,7 +430,7 @@ export async function realtimeTurn(
           live = realtimeStream({
             pause: () => ws.pause(),
             resume: () => ws.resume(),
-            cancel: () => close(true),
+            cancel: stop,
           })
           for (const part of parts) live.push(part)
           parts.length = 0
@@ -391,14 +440,20 @@ export async function realtimeTurn(
                 else late = resolve
               })
             : undefined
-          resolve({ stream: live.reader, mime: pcm24Mime, transcript, lateTranscript })
+          resolve({
+            stream: live.reader,
+            mime: pcm24Mime,
+            transcript,
+            lateTranscript,
+            partial: () => text.trim(),
+          })
         }
         if (done && live) {
           live.end({ status: 'completed', bytes, text: text.trim() })
           // A delayed input transcript cannot hold up playEnd. Accept it only
           // on this turn's socket and close after a short bounded grace period.
           if (transcript || transcriptionFailed) close()
-          else grace ??= setTimeout(() => close(), 2000).unref()
+          else waitForTranscript()
           return
         }
         if (done && transcript) {

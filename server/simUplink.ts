@@ -1,5 +1,6 @@
 import type { SimDevice } from '../sim.ts'
 import type { Session } from '../shared.ts'
+import { voiceReceipts } from './voiceReceipt.ts'
 import { realtimeInput } from './realtimeInput.ts'
 import { realtimeTurn, type RealtimeGate } from './realtime.ts'
 import { voiceHistory, type HistoryFilter } from './voiceRouting.ts'
@@ -13,12 +14,11 @@ export function simUplinks(
   call: AbortSignal,
   historyFilter?: HistoryFilter,
 ) {
-  const grace = new Set<() => void>()
-  return function open(turn: AbortSignal, early: boolean, gate?: RealtimeGate) {
+  const receipts = voiceReceipts(call)
+  return function open(turn: AbortSignal, early: boolean, gate?: RealtimeGate, receipt = receipts()) {
     const input = realtimeInput()
     const own = new AbortController()
     function cancel() {
-      grace.delete(cancel)
       own.abort()
     }
     if (turn.aborted) cancel()
@@ -39,23 +39,14 @@ export function simUplinks(
       },
       early ? 'early' : true,
       gate,
+      receipt,
     )
 
     async function track() {
       try {
         const reply = await result
         if (!('stream' in reply)) return
-        let waiting = !!reply.lateTranscript
-        void reply.lateTranscript?.then(() => {
-          waiting = false
-          grace.delete(cancel)
-        })
-        const end = await reply.stream.result
-        if (end.status !== 'completed' || !waiting || own.signal.aborted || call.aborted) return
-        // The transport also enforces a two-second deadline. Bound sockets
-        // independently, even for a client uploading faster than real time.
-        grace.add(cancel)
-        if (grace.size > 2) grace.values().next().value?.()
+        await reply.stream.result
       } catch {
         // Handshake failure before the endpoint. reply() still sees the error.
         input.close()
@@ -65,6 +56,7 @@ export function simUplinks(
     }
     void track()
     return {
+      receipt,
       push: input.push,
       finish: input.finish,
       cancel,

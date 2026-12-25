@@ -233,7 +233,16 @@ test('SIM · 端到端回传原始模型数据，并行模式只让一条路径�
     state.events.some((e) => e.type === 'voice.failed'),
     false,
   )
-  assert.equal(a.session.messages.length, 4)
+  assert.deepEqual(
+    a.session.messages.map((m) => [m.role, m.text, !!m.caseInfo?.interrupted]),
+    [
+      ['user', '你好', false],
+      ['assistant', '你好，请问有什么需要？', false],
+      ['user', '', true],
+      ['user', '在吗', false],
+      ['assistant', '你好，请问有什么需要？', false],
+    ],
+  )
   assert.deepEqual(previous, ['你好', '你好，请问有什么需要？', '你好', '你好，请问有什么需要？'])
   assert.equal(transcriptions, 0)
   assert.equal(syntheses, 0)

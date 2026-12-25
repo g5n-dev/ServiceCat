@@ -69,11 +69,14 @@ test('HTTP、WS 预览与终稿、SIM 级联透传原生证据，路由和事件
   const text = '您好'
   const recognition = { confidence: 0.63, alternatives: [{ text: '另一个候选', confidence: 0.29 }] }
   let include = true
+  let hold: ((send: () => void) => void) | undefined
   const engine = createServer((req, res) => {
     req.resume()
     const result = include ? { text, ...recognition } : { text }
     res.setHeader('content-type', 'application/json')
-    res.end(JSON.stringify(req.url?.startsWith('/api/v1/') ? { output: result } : result))
+    const send = () => res.end(JSON.stringify(req.url?.startsWith('/api/v1/') ? { output: result } : result))
+    if (hold) hold(send)
+    else send()
   })
   const port = await listen(engine)
   process.env.SERVICECAT_VOICE_PORT = String(port)
@@ -200,6 +203,26 @@ test('HTTP、WS 预览与终稿、SIM 级联透传原生证据，路由和事件
   await recognize(wav, 'test', performance.now(), signal)
   assert.equal(sent.length, 1)
   assert.deepEqual(sent[0][6], recognition)
+  // Stop a live ASR after the request crossed the wire. It may complete
+  // the journal entry, never a second runtime.send or another tool plan.
+  const waiting = new Promise<() => void>((resolve) => {
+    hold = resolve
+  })
+  const controller = new AbortController()
+  const record = recognize.receipt()
+  const prior = recognize(wav, 'old', performance.now(), controller.signal, undefined, record)
+  const send = await waiting
+  hold = undefined
+  controller.abort()
+  recognize.interrupted('old', record, false)
+  assert.equal(session.messages.at(-1)?.text, '')
+  send()
+  await assert.rejects(prior, { name: 'AbortError' })
+  assert.equal(await record.result, text)
+  assert.equal(session.messages.at(-1)?.text, text)
+  assert.equal(session.messages.at(-1)?.caseInfo?.interrupted, true)
+  assert.equal(sent.length, 1)
+  assert.equal(events.filter((e) => (e as { name: string }).name === 'asr.completed').length, 2)
   assert.ok(!JSON.stringify([events, store.state.events]).includes('另一个候选'))
   for (const evidence of [
     { confidence: 0.69 },

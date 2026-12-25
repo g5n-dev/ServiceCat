@@ -1,4 +1,4 @@
-// node --import tsx scripts/bench-media-flow.ts [--baseline-dir PATH | --full-start] [--runs 3]
+// node --import tsx scripts/bench-media-flow.ts [--baseline-dir PATH [--same-policy] | --full-start] [--runs 3]
 // A full ServiceCat instance per trial. Only load a trusted local checkout.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -17,12 +17,15 @@ const { values } = parseArgs({
   options: {
     'baseline-dir': { type: 'string' },
     'full-start': { type: 'boolean' },
+    'same-policy': { type: 'boolean' },
     scenario: { type: 'string' },
     'onset-delay-ms': { type: 'string', default: '0' },
     runs: { type: 'string', default: '3' },
   },
 })
 const fullStart = values['full-start']
+const samePolicy = values['same-policy']
+assert(!samePolicy || values['baseline-dir'], 'Supply --baseline-dir to compare the same adaptive policy')
 assert(!fullStart || !values['baseline-dir'], 'Choose only one baseline')
 const runs = Number(values.runs)
 assert(Number.isInteger(runs) && runs > 0 && runs <= 50)
@@ -56,12 +59,11 @@ async function listen(server: Server) {
 }
 
 type Feedback = { initialBytes: number; targetBytes: number; adjustments: number; ackMs?: number }
-async function trial(setup: Case, feedback?: Feedback[], largeStart = false) {
+async function trial(setup: Case, feedback?: Feedback[], largeStart = false, dir = '.') {
   // Isolate the media window from text batching in both arms.
   process.env.SERVICECAT_SIM_PHRASES = '0'
   process.env.SERVICECAT_SIM_PROGRESSIVE = largeStart ? '0' : '1'
   const flow = !!feedback
-  const dir = (!flow && values['baseline-dir']) || '.'
   const load = (file: string) => import(pathToFileURL(resolve(dir, 'server', file)).href)
   const { createApp }: typeof import('../server/app.ts') = await load('app.ts')
   const { mountVoice }: typeof import('../server/voice.ts') = await load('voice.ts')
@@ -165,7 +167,15 @@ for (const setup of cases) {
   for (let i = 0; i < runs; i++) {
     for (const next of i % 2 ? [true, false] : [false, true]) {
       if (next) candidate.push(await trial(setup, feedback))
-      else baseline.push(await trial(setup, fullStart ? baselineFeedback : undefined, fullStart))
+      else
+        baseline.push(
+          await trial(
+            setup,
+            fullStart || samePolicy ? baselineFeedback : undefined,
+            fullStart,
+            values['baseline-dir'],
+          ),
+        )
     }
   }
   const summary = Object.fromEntries(
@@ -175,13 +185,21 @@ for (const setup of cases) {
       return [key, { before, after, ratio: after === 0 ? null : before / after }]
     }),
   )
-  result.push({ setup, summary, baseline, candidate, feedback, ...(fullStart && { baselineFeedback }) })
+  result.push({
+    setup,
+    summary,
+    baseline,
+    candidate,
+    feedback,
+    ...((fullStart || samePolicy) && { baselineFeedback }),
+  })
 }
 console.log(
   JSON.stringify(
     {
       node: process.version,
       isolatedGateway: true,
+      samePolicy,
       onsetDelayMs,
       runs,
       interruptMs,

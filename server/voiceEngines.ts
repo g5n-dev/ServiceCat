@@ -1,3 +1,4 @@
+import { voiceReceipts, type VoiceReceipt } from './voiceReceipt.ts'
 import { simUplinks, type Uplink } from './simUplink.ts'
 import { voicePipeline, type VoicePipeline } from './voicePipeline.ts'
 import type { CallContext, VoiceEvent } from './voiceContext.ts'
@@ -12,11 +13,11 @@ type EngineInput = Buffer<ArrayBuffer> | (Uplink & { pipeline: VoicePipeline })
 export function voiceEngines(
   options: CallContext & { pcm24: boolean; event: VoiceEvent },
   connection: AbortSignal | undefined,
-  onTranscript: (text: string) => void,
 ) {
   const { d, store, session, runtime, pcm24, event } = options
+  const receipt = voiceReceipts(connection ?? new AbortController().signal)
   const asr = voiceRecognition(options, event)
-  const processors = { guide: runtime.guideVoice, onTranscript }
+  const processors = { guide: runtime.guideVoice }
   const uplinks = connection && simUplinks(d, session, connection, runtime.historyFilter)
   const incremental = () => pcm24 && process.env.SERVICECAT_REALTIME_INCREMENTAL !== '0'
   // A phrase spoken to the seat stays transcript-only if automation
@@ -27,7 +28,7 @@ export function voiceEngines(
   function open(turn: AbortSignal, early: boolean) {
     if (!uplinks || !incremental() || d.engine !== 'realtime' || session.status !== 'active') return
     const pipeline = voicePipeline(d, store.state, session, turn, processors)
-    return { ...uplinks(turn, early, pipeline.gate), pipeline }
+    return { ...uplinks(turn, early, pipeline.gate, receipt()), pipeline }
   }
   function run(
     wav: EngineInput,
@@ -35,6 +36,7 @@ export function voiceEngines(
     endpoint: number,
     signal: AbortSignal,
     preview?: VoicePipeline,
+    record?: VoiceReceipt,
   ) {
     return arbitrate({
       ...processors,
@@ -48,12 +50,26 @@ export function voiceEngines(
       realtime: (requestSignal, context, submitted, gate) =>
         !Buffer.isBuffer(wav)
           ? wav.reply(submitted)
-          : realtimeTurn(wav, requestSignal, d.provider, context, pcm24, submitted, incremental(), gate),
+          : realtimeTurn(
+              wav,
+              requestSignal,
+              d.provider,
+              context,
+              pcm24,
+              submitted,
+              incremental(),
+              gate,
+              d.engine === 'realtime' ? record : undefined,
+            ),
       recognize: async (selected) => {
         if (!Buffer.isBuffer(wav)) throw Error('Capture no longer current')
-        return asr.read(wav, speechId, endpoint, signal, selected)
+        try {
+          return await asr.read(wav, speechId, endpoint, signal, selected, record)
+        } finally {
+          record?.finish('')
+        }
       },
     })
   }
-  return { open, operator, run, preview: asr.preview, previewFrames: asr.previewFrames }
+  return { open, operator, run, receipt, preview: asr.preview, previewFrames: asr.previewFrames }
 }

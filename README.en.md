@@ -68,7 +68,7 @@ Administrators can connect Ollama, an OpenAI-compatible endpoint, or Anthropic. 
 | --- | --- |
 | Separate views by role | Customers see their own chat. Agents manage the queue. Operations staff review intents and tasks. Administrators manage access, usage and approvals. [Dashboards](docs/dashboard.md) |
 | Combine acoustic and semantic signals | Rust detects speech and segments audio. The workspace distinguishes a brief acknowledgment from a stop request or a new question before interrupting playback. [Voice policy](docs/agent-evolution.md) |
-| Route each voice turn once | The [Rust frame controller](docs/voice-pipeline.md) separates preparing a reply from playing it. Cascaded speech can prepare an order lookup from an interim transcript. OpenAI and Qwen Realtime can speak directly, pass a transcript to the workspace, or use verified read-only context. A correction invalidates the draft. The workspace controls business actions and approvals. |
+| Route each voice turn once | Choose a cascade (ASR → dialogue → TTS) or an end-to-end voice model. Both use the [Rust turn controller](docs/voice-pipeline.md). An optional second recognizer can compare transcripts without generating a reply. An interruption stops old audio while a delayed transcript can still fill its original turn. Staff can inspect control signals, interrupted fragments and device receipts separately. |
 | Check dependencies before acting | Preview the effect of approval. If a client already acted, review its receipt. Reading or labeling the conversation never replays the action. [Human review](docs/human-review.md) |
 | Compare changes on the same inputs | Replay both policies offline, then check release gates, reviews and version history. Measure live effects separately. [Release workflow](docs/strategy-workflow.md) |
 
@@ -194,7 +194,7 @@ Raising concurrency from 16 to 64 increased order lookup throughput by about 2% 
 
 With dependencies and Chromium installed in a full Git clone, run `PW_CHANNEL=chromium SERVICECAT_DETECT=0 npm run verify:iteration`. The suite checks module boundaries, the production build, performance budgets, Node tests and selected browser flows. Each run writes a report under `artifacts/iteration.*`.
 
-[Retrieval quality and latency](docs/knowledge-rag-benchmark.md) · [Interaction and network tests](docs/interaction-performance.md) · [Historical results](docs/benchmarks/verification.json)
+[Voice preemption and in-memory vector search](docs/voice-control-benchmark.md) · [Retrieval quality and latency](docs/knowledge-rag-benchmark.md) · [Interaction and network tests](docs/interaction-performance.md) · [Historical results](docs/benchmarks/verification.json)
 
 Browser tests use Chrome by default. Voice and local model integration tests require the corresponding services. [Verification notes](docs/verification.md) · [Acceptance checklist](docs/acceptance.md) · [Workspace navigation](docs/navigation.md)
 

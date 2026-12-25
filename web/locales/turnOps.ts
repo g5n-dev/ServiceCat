@@ -134,7 +134,26 @@ export default {
 
   // Voice routing
   级联: 'Cascade',
-  并行仲裁: 'Parallel arbitration',
+  '级联 + 问候候选仲裁': 'Cascade + greeting arbitration',
+  转写复核: 'Transcript cross-check',
+  语音控制决策: 'Voice control decision',
+  已补录打断轮次的转写: 'Transcript restored for interrupted turn',
+  '部署配置。额外发送音频，仅比对转写，不生成回复。':
+    'Set at deployment. An extra model request sends audio for a transcript comparison only. It cannot reply.',
+  转写一致: 'Transcripts match',
+  复核超时: 'Cross-check timed out',
+  复核不可用: 'Cross-check unavailable',
+  语音控制记录: 'Voice control log',
+  暂缓播放: 'Hold playback',
+  恢复播放: 'Resume playback',
+  继续播放: 'Continue playback',
+  语音起点: 'Speech onset',
+  未识别到语音: 'No speech detected',
+  等待语义确认: 'Pending confirmation',
+  停止请求: 'Stop request',
+  正常语句: 'Utterance',
+  打断时终端确认消耗: 'Device consumption at interruption',
+  '打断时的生成片段（实际播出内容未知）': 'Generated fragment at interruption (playback unconfirmed)',
   对话引擎: 'Conversation engine',
   仲裁等待: 'Decision timeout',
   对话模型上限: 'Max chat models',
@@ -184,10 +203,9 @@ export default {
   此路径不触发: 'Off for this path',
   转写终稿交给工作区: 'Final transcript sent to the workspace',
   仅使用转写: 'Transcript only',
-  '未授权并行问候，只有工作区接收音频。':
-    'Parallel greetings are disabled. Only the workspace receives audio.',
-  '符合条件时，音频同时发送给两个引擎，只有一致的问候语可由端到端引擎回复。':
-    'Both engines receive eligible audio. The end-to-end engine can reply only when both recognize the same greeting.',
+  '未授权并行问候，回复由工作区处理。': 'Parallel greetings are disabled. The workspace handles replies.',
+  '符合条件时，工作区 ASR 与实时模型并行。仅当两者识别出相同的授权问候语时，才采用实时回复。':
+    'When eligible, workspace ASR runs alongside the real-time model. A real-time reply requires both to identify the same approved greeting.',
   '使用工作区语音识别、对话和语音合成。':
     'Use the workspace settings for speech recognition, conversation and speech synthesis.',
   '重启后恢复部署配置。': 'Restarting restores the deployment settings.',
@@ -214,7 +232,6 @@ export default {
   端到端不可用: 'End-to-end service unavailable',
   仲裁超时: 'Decision timed out',
   仲裁耗时: 'Decision time',
-  双路并行: 'Parallel engines',
   等待期间会话或策略发生变化: 'Conversation or policy changed while waiting',
   提供给实时模型的历史消息: 'Prior messages sent to the real-time model',
   已采用: 'Selected',

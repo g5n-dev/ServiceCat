@@ -34,6 +34,16 @@ measure() {
     failed=1
   fi
 }
+# Keep preemption and vector measurements on the same reviewed baseline.
+lane_base=da74ea9331c49aa187b13937f4a9f24964d5ffac
+lane_reference="$reference/lane-reference"
+mkdir "$lane_reference"
+git archive "$lane_base" | tar -x -C "$lane_reference"
+cmp package-lock.json "$lane_reference/package-lock.json"
+ln -s "$PWD/node_modules" "$lane_reference/node_modules"
+measure voice-preemption node --import tsx scripts/bench-voice-preemption.ts "$lane_reference"
+measure realtime-fragments node --import tsx scripts/bench-realtime-fragments.ts
+measure vector-index node --expose-gc --import tsx scripts/bench-vector-index.ts "$lane_reference"
 measure voice-engines node --import tsx scripts/bench-voice-engines.ts
 measure realtime node --import tsx scripts/bench-realtime-delivery.ts "$reference"
 measure media node --import tsx scripts/bench-media-flow.ts --full-start --runs 3

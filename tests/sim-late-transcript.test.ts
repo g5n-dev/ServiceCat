@@ -108,8 +108,15 @@ async function fixture(t: TestContext, historyFilter?: HistoryFilter) {
       turn.signal,
       reply,
     )
-    if (interrupt) turn.abort()
-    else {
+    if (interrupt) {
+      push('response.output_audio_transcript.delta', { delta: '已生成片段' })
+      // A provider acknowledgement fences the preceding transcript event.
+      await new Promise<void>((resolve) => {
+        peer.once('pong', () => resolve())
+        peer.ping()
+      })
+      turn.abort()
+    } else {
       push('response.output_audio_transcript.done', { transcript: '答' + id })
       push('response.done', { response: { status: 'completed' } })
     }
@@ -185,6 +192,7 @@ test(
       'message.received:C',
       'play:C',
       'runtime.interrupted:C',
+      'asr.failed:C',
     ])
   },
 )
@@ -232,3 +240,31 @@ test('实时语音 · 迟到的转写不能改写人工校正、替换后的消�
   )
   assert.ok(!events.some((e) => e.startsWith('asr.')))
 })
+
+test(
+  '实时语音 · 停播后仍接收原话，只保留取消之前已生成的内容，不能重放或串轮',
+  { timeout: 6000 },
+  async (t) => {
+    const { answer, session, events, device } = await fixture(t)
+    const first = await answer('A', true)
+    assert.equal(session.messages.length, 1)
+    assert.equal(session.messages[0].caseInfo?.interruptedSpeech, '已生成片段')
+    first.peer.send(JSON.stringify({ type: 'response.output_audio_transcript.delta', delta: '过期回复' }))
+    const second = await answer('B')
+    second.transcribe()
+    await second.late
+    first.transcribe()
+    assert.equal(await first.late, '问A')
+    assert.deepEqual(
+      session.messages.map((m) => m.text),
+      ['问A', '问B', '答B'],
+    )
+    assert.deepEqual(
+      voiceHistory(session, device).map((m) => m.text),
+      ['问B', '答B'],
+    )
+    assert.equal(session.messages[0].caseInfo?.interruptedSpeech, '已生成片段')
+    assert.equal(events.filter((e) => e === 'asr.completed:A').length, 1)
+    assert.ok(!events.includes('response.generated:A'))
+  },
+)

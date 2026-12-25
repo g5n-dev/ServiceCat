@@ -1,4 +1,5 @@
 import { knowledgeTopic, normalize, terms } from './knowledgeQuery.ts'
+import { accumulate, normalizeSparse, pack, vectorIndex, type Posting } from './vectorIndex.ts'
 
 // Each column is a family of related questions. The encoder learns the
 // occurrence of a subword across families, downweighting ambiguous evidence.
@@ -63,6 +64,7 @@ function train(): Model {
 }
 
 const local = train()
+const unrestricted = JSON.stringify([null, null, null])
 
 // Optional operator-installed vectors are untrusted data, never executable
 // plugins. Reject the entire snapshot rather than mixing dimensions or models.
@@ -101,11 +103,12 @@ export function privateEncoder(data: unknown): Model | undefined {
   return { name: 'private', dim, sizes: [...sizes], threshold, vectors }
 }
 
-function encode(raw: string, model: Model) {
+function encode(raw: string, model: Model, scratch?: Float32Array) {
   if (!raw || raw.length > 160) return
   const local = model.name === 'local'
   const text = local ? terms(raw, true) : normalize(raw)
-  const value = new Float32Array(model.dim)
+  const value = scratch ?? new Float32Array(model.dim)
+  let axes: number[] | undefined = local ? undefined : []
   const covered = new Uint8Array(text.length)
   const used = new Set<string>()
   for (const { token, i } of features(text, model.sizes)) {
@@ -114,18 +117,22 @@ function encode(raw: string, model: Model) {
     covered.fill(1, i, i + token.length)
     if (used.has(token)) continue
     used.add(token)
-    for (let j = 0; j < value.length; j++) value[j] += embedding[j]
+    axes = accumulate(value, embedding, axes)
   }
   if (!used.size) return
-  let norm = 0,
-    axis = 0
-  for (let j = 0; j < value.length; j++) {
-    norm += value[j] ** 2
-    if (value[j] > value[axis]) axis = j
+  let axis = 0
+  if (axes) {
+    if (!normalizeSparse(value, axes)) return
+  } else {
+    let norm = 0
+    for (let j = 0; j < value.length; j++) {
+      norm += value[j] ** 2
+      if (value[j] > value[axis]) axis = j
+    }
+    norm = Math.sqrt(norm)
+    if (norm < 1e-8) return
+    for (let j = 0; j < value.length; j++) value[j] /= norm
   }
-  norm = Math.sqrt(norm)
-  if (norm < 1e-8) return
-  for (let j = 0; j < value.length; j++) value[j] /= norm
   // A mixed or out-of-domain question cannot acquire a confident match
   // through a single shared suffix. Preserve unknown products and modifiers.
   let residual = ''
@@ -144,8 +151,11 @@ function encode(raw: string, model: Model) {
   }
   if (!local && residual.length > text.length / 3) return
   const protectedTerms = text.match(/[a-z0-9]+|非会员|会员|门店|线下|线上|不含|不支持|不适用|未开通|已开通/g)
-  const key = JSON.stringify([protectedTerms, local ? axis : null, local ? residual : null])
-  return { key, value }
+  const key =
+    !local && !protectedTerms
+      ? unrestricted
+      : JSON.stringify([protectedTerms, local ? axis : null, local ? residual : null])
+  return { key, value, axes }
 }
 
 export type EmbeddingHit = { model: 'local' | 'private'; cosine: number }
@@ -156,9 +166,14 @@ export type EmbeddingHit = { model: 'local' | 'private'; cosine: number }
 export function semanticIndex<T>(data?: unknown) {
   const disabled = !!data && typeof data === 'object' && 'enabled' in data && data.enabled === false
   const model = disabled ? undefined : data === undefined ? local : privateEncoder(data)
-  type Posting = { key: string; value: Float32Array; items: Set<T> }
-  const labels = new Map<string, Posting>()
-  const buckets = new Map<string, Set<Posting>>()
+  // Keep privateEncoder's public, full-width vector contract. Only this
+  // index owns its validated private model and may compact the token table.
+  if (model?.name === 'private') for (const [key, row] of model.vectors) model.vectors.set(key, pack(row))
+  const labels = new Map<string, Posting<T>>()
+  const vectors = vectorIndex<T>(model?.dim ?? 0)
+  // Searches are synchronous. Reuse one accumulator per index, never for
+  // stored labels, and zero it on every exit including rejected queries.
+  const scratch = new Float32Array(model?.dim ?? 0)
   let overflow = false
   function add(item: T, names: string[]) {
     if (!model || overflow) return
@@ -170,15 +185,12 @@ export function semanticIndex<T>(data?: unknown) {
         if ((labels.size + 1) * model.dim > 2_000_000) {
           // Never serve a partially built index. The lexical index is intact.
           labels.clear()
-          buckets.clear()
+          vectors.clear()
           overflow = true
           return
         }
-        posting = { ...encoded, items: new Set() }
+        posting = vectors.add(encoded)
         labels.set(name, posting)
-        let group = buckets.get(posting.key)
-        if (!group) buckets.set(posting.key, (group = new Set()))
-        group.add(posting)
       }
       posting.items.add(item)
     }
@@ -188,38 +200,25 @@ export function semanticIndex<T>(data?: unknown) {
       const posting = labels.get(name)
       if (!posting || !posting.items.delete(item) || posting.items.size) continue
       labels.delete(name)
-      const group = buckets.get(posting.key)!
-      group.delete(posting)
-      if (!group.size) buckets.delete(posting.key)
+      vectors.remove(posting)
     }
   }
   function search(raw: string) {
     const matches = new Map<T, EmbeddingHit>()
     if (!model || !labels.size) return matches
-    const query = encode(knowledgeTopic(raw), model)
-    const group = query && buckets.get(query.key)
-    if (!group) return matches
-    const q = query.value
-    for (const { value, items } of group) {
-      let similarity = 0
-      // Keep additions in the same order at the admission boundary.
-      // Four lanes per loop reduce bounds and branch overhead on dense packs.
-      let i = 0
-      for (; i + 3 < value.length; i += 4) {
-        similarity += value[i] * q[i]
-        similarity += value[i + 1] * q[i + 1]
-        similarity += value[i + 2] * q[i + 2]
-        similarity += value[i + 3] * q[i + 3]
-      }
-      for (; i < value.length; i++) similarity += value[i] * q[i]
-      if (similarity + 1e-7 < model.threshold) continue
-      const cosine = Math.min(1, similarity)
-      // Identical labels share a score. Keep one immutable value per posting,
-      // even when thousands of documents use the same keyword.
-      const hit = { model: model.name, cosine }
-      for (const item of items) if ((matches.get(item)?.cosine ?? 0) < cosine) matches.set(item, hit)
+    try {
+      const query = encode(knowledgeTopic(raw), model, scratch)
+      if (!query) return matches
+      vectors.search(query, model.threshold, (items, cosine) => {
+        // Identical labels share a score. Keep one immutable value per posting,
+        // even when thousands of documents use the same keyword.
+        const hit = { model: model.name, cosine }
+        for (const item of items) if ((matches.get(item)?.cosine ?? 0) < cosine) matches.set(item, hit)
+      })
+      return matches
+    } finally {
+      scratch.fill(0)
     }
-    return matches
   }
   return {
     add,

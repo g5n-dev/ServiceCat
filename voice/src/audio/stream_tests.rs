@@ -857,3 +857,64 @@ fn first_pause_level_after_a_split_matches_fresh_input_at_every_rate() {
         assert_eq!(live.pause_rms[0], frame_rms(&fresh.frame, 0), "{hz} Hz");
     }
 }
+
+// The former native path fed each sample through the resampler's frame
+// accumulator. Keep it as a reference for bit identity and timing.
+fn scalar_ingest(voice: &mut Voice, bytes: &[u8], mut emit: impl FnMut(Event)) {
+    for pair in bytes.as_chunks::<2>().0 {
+        voice.push(i16::from_le_bytes(*pair), &mut emit);
+    }
+}
+
+#[test]
+fn native_packets_match_scalar_samples_at_splits_and_partial_frames() {
+    let mut bytes = tone(HZ, 707, 22 * HZ);
+    bytes.extend(frames(50, 0));
+    let mut voice = Voice::new(HZ, true).unwrap();
+    let mut scalar = Vec::new();
+    for packet in bytes.chunks(2 * (FRAME + 1)) {
+        scalar_ingest(&mut voice, packet, |event| {
+            scalar.push(match event {
+                Event::Start => Vec::new(),
+                Event::Preview(data) | Event::End(data) => data,
+            });
+        });
+    }
+    assert!(scalar == segment(HZ, &bytes, &[1, FRAME - 2, FRAME + 1, FRAME * 4]));
+}
+
+#[test]
+#[ignore = "release timing of the 16 kHz PCM path"]
+fn native_packet_perf() {
+    const N: usize = 20000;
+    let packet = tone(HZ, 707, FRAME);
+    let mut times = [Vec::new(), Vec::new()];
+    for round in 0..10 {
+        for mode in [round % 2, 1 - round % 2] {
+            let mut voice = Voice::new(HZ, true).unwrap();
+            let mut events = 0;
+            let mut emit = |event| {
+                std::hint::black_box(event);
+                events += 1;
+            };
+            let start = std::time::Instant::now();
+            for _ in 0..N {
+                let chunk = std::hint::black_box(&packet);
+                if mode == 0 {
+                    scalar_ingest(&mut voice, chunk, &mut emit);
+                } else {
+                    voice.ingest(chunk, &mut emit);
+                }
+            }
+            times[mode].push(start.elapsed().as_nanos() / N as u128);
+            assert_eq!(events, 420);
+        }
+    }
+    for time in &mut times {
+        time.sort_unstable();
+    }
+    eprintln!(
+        "20ms mono PCM, 16 kHz, 10 x {N} packets, wall ns/packet, scalar={:?} batched={:?}",
+        times[0], times[1]
+    );
+}

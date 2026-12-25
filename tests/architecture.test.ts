@@ -168,6 +168,15 @@ test('训练建议与标注存储分离，采样不能自行加载数据库、�
 test('语音帧处理、授权与仲裁不能直接执行工具，轮次提交不加载供应商实现', async () => {
   const modules = [
     'voiceFrames',
+    'voiceControl',
+    'voiceScheduler',
+    'voiceReceipt',
+    'voiceJournal',
+    'voiceSignals',
+    'voiceObserver',
+    'simInput',
+    'simMedia',
+    'vectorIndex',
     'voicePipeline',
     'voicePolicy',
     'voiceGuidance',

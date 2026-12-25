@@ -28,6 +28,7 @@ export function voiceHistory(session: Session, device: SimDevice, historyFilter?
     // the conversation or disclose a new input outside the granted window.
     if (
       m.guided ||
+      m.caseInfo?.interrupted ||
       decision === 'conflict' ||
       decision === 'low' ||
       safety?.injection ||

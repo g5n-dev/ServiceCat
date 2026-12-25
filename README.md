@@ -65,7 +65,7 @@
 | --- | --- | --- |
 | 多个候选同时回复，可能混入共享历史或重复执行工具 | [模型仲裁](server/modelRace.ts)只选择一条交付路径，[轮次运行时](server/runtime.ts)负责状态与业务执行。工具、审批等受限场景保留原路径 | [路由测试](tests/model-race.test.ts)覆盖选择和取消。并行会增加请求与费用，尚未证明回答准确率提升 |
 | 等待整段回复才有声音，打断时旧音频仍在排队 | [语音交付](server/turnVoice.ts)控制可用短语，[SIM 播放](server/simPlayback.ts)维护顺序，[流控 SDK](sdk/media-flow/)按终端消费回执调整在途量。实时线路可增量交付 PCM | [回环实验](docs/streaming-runtime.md)中首次可读 593.141 → 5.269 ms，全部读完 593.150 → 616.503 ms。[渐进窗口](docs/compute-windows.md)在指定弱网下峰值 8192 → 2048 B，快速消费器起步吞吐有代价 |
-| 词法命中掩盖更相关的语义结果，或把关联文章当作确定答案 | [本地检索](server/knowledgeRecall.ts)合并两路候选并重排，[图谱索引](server/knowledgeGraph.ts)最多扩展两跳。[交付检查](server/taskReply.ts)复核发布版本，复用历史时重新核对图谱依据与外部答复有效期 | [检索对照](docs/knowledge-rag-benchmark.md)分别报告前五命中与 P95 延迟。[回归测试](tests/knowledge-rag.test.ts)覆盖型号、暂停、撤回和候选截断 |
+| 词法命中掩盖更相关的语义结果，或把关联文章当作确定答案 | [本地检索](server/knowledgeRecall.ts)合并词法与向量候选并重排。[内存向量索引](server/vectorIndex.ts)按稀疏度选择倒排或直接打分，[图谱索引](server/knowledgeGraph.ts)最多扩展两跳。[交付检查](server/taskReply.ts)复核发布版本，复用历史时重新核对图谱依据与外部答复有效期 | [检索对照](docs/knowledge-rag-benchmark.md)分别报告前五命中与 P95 延迟。[回归测试](tests/knowledge-rag.test.ts)覆盖型号、暂停、撤回和候选截断 |
 | 打开工作台就加载全部工具结果 | 默认摘要与按需详情分开，预取来源、状态和实际调用可按轮次查看 | [工具负载实验](docs/tool-memory.md)中，100 个 128 KiB 结果及其事件，完整状态 26,281,572 B，摘要 69,572 B。单条详情仍能读回原值 |
 | 路由、搜索、消息流和图表相互触发刷新 | [搜索状态](web/WorkspaceSearch.tsx)独立，菜单只看相关数据。[实时跟随](web/useLiveMotion.ts)复用尺寸观察，性能曲线按样本和时间窗缓存。星图并行读文档和关系，两份到齐才可操作 | [依赖检查](scripts/architecture.ts)覆盖静态导入、懒加载、类型引用和 Worker。运行 `npm run verify:architecture` 可查看依赖环和千行以上的模块 |
 
@@ -75,7 +75,7 @@
 
 [并行模型、计算窗口与语音下行](docs/compute-windows.md) · [高频问题与反向统计](docs/frequency.md)
 
-[Rust 语音帧管线](docs/voice-pipeline.md)分别控制何时准备答案、何时允许生成、何时播放。级联可利用本机临时转写提前准备查单回复。千问与 OpenAI Realtime 可按设备选择直接回复、转写分流或只读结果注入。用户改口时撤销旧候选，取消订单等操作统一进入工作区审批。轮次详情显示输入来源、预取是否复用、获选路径和实际播放方式。
+SIM 终端可选 **ASR → 对话模型 → TTS 级联** 或 **端到端实时语音**。两种主链路都接入 [Rust 话轮控制](docs/voice-pipeline.md)，可独立启用第二路转写复核。打断先停旧音频，新话段可立即上传。迟到的转写只补原轮，轮次详情分开展示控制信号、被打断的生成片段和终端回执。千问与 OpenAI Realtime 可接收只读引导，业务执行和审批留在工作区。
 
 在「智能体」指定主模型，可再选一至两个备选。主模型优先窗口填 0 就采用首个可用回复。支持流控的级联线路可分别配置合成字数与起始发送额度。
 
@@ -262,7 +262,7 @@ node --import tsx docs/examples/compare.mjs
 
 在包含完整 Git 历史的仓库中安装依赖和 Chromium，然后运行 `PW_CHANNEL=chromium SERVICECAT_DETECT=0 npm run verify:iteration`。脚本依次检查模块依赖、生产构建、性能预算、Node 测试和指定的浏览器场景，报告保存在 `artifacts/iteration.*`。
 
-[检索质量与延迟](docs/knowledge-rag-benchmark.md) · [交互和弱网复测](docs/interaction-performance.md) · [历史验证记录](docs/benchmarks/verification.json)
+[语音架构与 Pipecat 对照](docs/pipecat-comparison.md) · [打断与索引复测](docs/voice-control-benchmark.md) · [检索质量与延迟](docs/knowledge-rag-benchmark.md) · [交互和弱网复测](docs/interaction-performance.md) · [历史验证记录](docs/benchmarks/verification.json)
 
 浏览器测试默认使用 Chrome。语音和本机模型集成测试另需相应服务。[验证说明](docs/verification.md) · [功能验收](docs/acceptance.md) · [工作台导航](docs/navigation.md)
 
