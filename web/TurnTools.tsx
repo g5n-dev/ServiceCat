@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { AudioLines, ChevronDown, ChevronRight, Split, Wrench } from 'lucide-react'
+import { AudioLines, ChevronDown, ChevronRight, ShieldCheck, Split, Wrench } from 'lucide-react'
+import type { TurnSafety } from '../agentPolicy'
 import type { ModelDecision, VoiceWindow } from '../conversation'
 import type { Turn } from '../turns'
 import type { VoiceCandidate, VoiceRouting } from '../sim'
@@ -306,9 +307,78 @@ export function PreparationLog({ calls, dropped = 0 }: { calls: TurnCall[]; drop
 
 type Props = { turn: Turn } & Pick<PageProps, 'state' | 'go'>
 
+const injectionReasons = {
+  override: '覆盖指令',
+  disclosure: '索取隐藏指令',
+  role: '伪造角色',
+  bypass: '绕过权限',
+} satisfies Record<NonNullable<TurnSafety['injection']>, string>
+const factResults = {
+  ok: '未发现冲突',
+  unsupported: '缺少依据',
+  conflict: '与依据冲突',
+  action: '缺少操作回执',
+  sensitive: '含敏感信息',
+} satisfies Record<NonNullable<TurnSafety['facts']>, string>
+const memoryResults = { saved: '已保存', forgotten: '已忘记', used: '本轮已使用' }
+const plannerStatus = {
+  running: '进行中',
+  answered: '已完成',
+  limit: '达到上限',
+  duplicate: '重复查询已停止',
+  denied: '查询未获授权',
+  failed: '失败',
+  cancelled: '已取消',
+} satisfies Record<NonNullable<TurnSafety['planner']>['stop'], string>
+
+function SafetySummary({ value }: { value: TurnSafety }) {
+  const tr = useT()
+  const { injection, masked, memory, facts, learned, planner } = value
+  const details: [string, string | number][] = []
+  if (injection && Object.hasOwn(injectionReasons, injection))
+    details.push(['已拦截提示注入', tr(injectionReasons[injection])])
+  if (masked !== undefined && Number.isSafeInteger(masked)) details.push(['已脱敏消息数', masked])
+  if (memory && Object.hasOwn(memoryResults, memory)) details.push(['回复偏好', tr(memoryResults[memory])])
+  if (learned !== undefined && Number.isSafeInteger(learned)) details.push(['参考纠错案例数', learned])
+  if (
+    planner &&
+    Number.isSafeInteger(planner.rounds) &&
+    Number.isSafeInteger(planner.reads) &&
+    Number.isSafeInteger(planner.limit) &&
+    Object.hasOwn(plannerStatus, planner.stop)
+  )
+    details.push(
+      ['规划轮数', planner.rounds],
+      ['只读查询 / 上限', planner.reads + ' / ' + planner.limit],
+      ['规划状态', tr(plannerStatus[planner.stop])],
+    )
+  if (facts && Object.hasOwn(factResults, facts)) details.push(['事实核验', tr(factResults[facts])])
+  if (!details.length) return null
+  return (
+    <section className="tt-route" aria-label={tr('防护与决策')}>
+      <div className="td-heading">
+        <h3>
+          <ShieldCheck size={16} aria-hidden />
+          {tr('防护与决策')}
+        </h3>
+      </div>
+      <dl className="tt-delivery">
+        {details.map(([label, result]) => (
+          <div key={label}>
+            <dt>{tr(label)}</dt>
+            <dd>{result}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
 export function TurnTools(props: Props) {
+  const safety = props.turn.input.caseInfo?.safety
   return (
     <>
+      {safety && <SafetySummary value={safety} />}
       <VoicePath turn={props.turn} />
       <ModelPath turn={props.turn} />
       <ToolCalls {...props} />

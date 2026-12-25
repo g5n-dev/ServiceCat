@@ -93,9 +93,12 @@ export async function meterGeneration(
   if (reported.input !== null && reported.output !== null) return result
   const parts = request.messages.flatMap((m) => [m.role, m.content])
   if (request.ollamaSchema) parts.push(JSON.stringify(request.ollamaSchema))
+  if (request.tools?.length) parts.push(JSON.stringify(request.tools))
+  if (request.toolRounds?.length) parts.push(JSON.stringify(request.toolRounds))
+  const output = result.toolCalls?.length ? JSON.stringify(result.toolCalls) : result.text
   // Approximate message boundaries. Images and vendor-side instructions are
   // not assigned arbitrary charges. Preserve only counts in the event.
-  const usage = await measureTokens(parts, result.text, reported, 3 + 3 * request.messages.length)
+  const usage = await measureTokens(parts, output, reported, 3 + 3 * request.messages.length)
   request.signal.throwIfAborted()
   return { ...result, inputTokens: usage.input!, outputTokens: usage.output!, usage }
 }

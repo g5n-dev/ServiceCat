@@ -385,6 +385,12 @@ export default {
   重试核对: 'Retry check',
   '上次检索没有可召回的内容。': 'The previous search returned no eligible articles.',
   按别名匹配: 'Matched via alias',
+  本地语义: 'Local vectors',
+  私有语义: 'Private vectors',
+  余弦相似度: 'Cosine similarity',
+  '语义候选需人工核实，不会自动作答。': 'Semantic matches need review. Automatic answers are withheld.',
+  '部分知识库的向量索引不可用，已保留词法检索。':
+    'Some vector indexes are unavailable. Lexical search remains active.',
   仅看暂停: 'Paused only',
   '平台知识由所有租户共享，已暂停的文章仅供核查。':
     'Shared across tenants. Paused articles are for review only.',

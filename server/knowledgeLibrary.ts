@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { chmodSync } from 'node:fs'
+import { chmodSync, readFileSync, lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { Article, KnowledgeScope, DocumentEntry } from '../knowledge.ts'
@@ -55,6 +55,22 @@ function snapshot({
     reviewAfterDays,
     pauseWhenDue: pauseWhenDue || undefined,
   })
+}
+// Load a private model only at library startup, from the same isolated
+// directory as its database. Invalid or oversize files fail back to lexical.
+function vectors(path: string) {
+  let stat
+  try {
+    stat = lstatSync(path)
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : null
+  }
+  if (!stat.isFile() || stat.size > 16 * 1024 * 1024) return null
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as unknown
+  } catch {
+    return null
+  }
 }
 export function library(dir: string, scope: KnowledgeScope) {
   const path = join(dir, scope + '-knowledge.sqlite')
@@ -157,7 +173,9 @@ export function library(dir: string, scope: KnowledgeScope) {
       status: r.status as SourceDocument['status'],
     }))
   }
-  const index = makeIndex(scope)
+  const model = vectors(join(dir, scope + '-knowledge-vectors.json'))
+  const semanticRevision = model === undefined ? 'local-1' : digest(JSON.stringify(model)).toString('hex')
+  const index = makeIndex(scope, model)
   const all = db.prepare('SELECT * FROM articles ORDER BY updatedAt DESC')
   // Platform readers must not observe unpublished fields or even a list
   // reorder caused by a private draft edit.
@@ -465,6 +483,9 @@ export function library(dir: string, scope: KnowledgeScope) {
     view(editable: boolean) {
       return snapshotRead((sequence) => ({ sequence, items: list(editable) }))
     },
+    semanticRevision,
+    semanticStatus: index.semanticStatus,
+    hasVectors: index.hasVectors,
     search(...args: Parameters<typeof index.search>) {
       refreshIndex()
       return index.search(...args)

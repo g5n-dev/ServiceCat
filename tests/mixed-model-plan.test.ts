@@ -10,6 +10,7 @@ test('混合意图仅把独立问题发给模型，保留一次查单结果，�
   const { admin, guest } = await environment(t)
   const requests: { messages: { role: string; content: string }[] }[] = []
   let fail = false
+  let warranty = '一年'
   const server = createServer(async (req, res) => {
     let body = ''
     for await (const chunk of req) body += chunk
@@ -20,7 +21,7 @@ test('混合意图仅把独立问题发给模型，保留一次查单结果，�
       return
     }
     res.writeHead(200, { 'Content-Type': 'text/event-stream' })
-    res.write('data: {"choices":[{"delta":{"content":"耳机保修两年。"}}]}\n\n')
+    res.write(`data: {"choices":[{"delta":{"content":"耳机保修${warranty}。"}}]}\n\n`)
     res.end('data: {"choices":[{"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
   }).listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -135,15 +136,19 @@ test('混合意图仅把独立问题发给模型，保留一次查单结果，�
   }
   assert.equal(requests.length, 0)
   const result = await send(mixed)
-  assert.match(result.reply.text, /耳机保修两年/)
+  assert.match(result.reply.text, /耳机保修一年/)
   assert.equal(result.knowledge?.status, 'completed')
   assert.deepEqual(result.events, ['model.started', 'model.first_token', 'model.completed'])
   assert.equal(requests.length, 1)
   assert.deepEqual(requests[0].messages.slice(1), [{ role: 'user', content: question }])
   assert.doesNotMatch(JSON.stringify(requests[0]), /SC20260518|private.txt|secret|订单分支不应传给模型/)
+  warranty = '两年'
+  const contradictory = await send(mixed)
+  assert.doesNotMatch(contradictory.reply.text, /两年/)
+  assert.match(contradictory.reply.text, /暂时无法确认/)
   fail = true
   const degraded = await send(mixed)
-  assert.equal(requests.length, 2)
+  assert.equal(requests.length, 3)
   assert.equal(degraded.knowledge?.status, 'failed')
   assert.deepEqual(degraded.events, ['model.started', 'model.failed'])
 })

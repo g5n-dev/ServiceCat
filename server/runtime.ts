@@ -8,7 +8,11 @@ import type { Attachment, Intent, Message, Session } from '../shared.ts'
 import { generationFields, type Generate } from '../models.ts'
 import { refreshReplies, decideReply } from './turnReply.ts'
 import { raceModels, modelRoute } from './modelRace.ts'
-import { turnModelInput } from './turnModelInput.ts'
+import { answerPreferences } from './answerPreference.ts'
+import { eligibleForReads, withAgentReads } from './agentReads.ts'
+import { detectInjection } from './turnSafety.ts'
+import { protectGeneration } from './turnProtection.ts'
+import { inputRisk, turnModelInput } from './turnModelInput.ts'
 import { plainVoiceTurn, turnVoice, type VoicePhrase } from './turnVoice.ts'
 import { dialogueAct, effectivePolicy, planTurn, planWithdrawal, type Plan } from './intent.ts'
 import { createTasks, type RuntimeContext } from './tasks.ts'
@@ -50,6 +54,7 @@ export function createRuntime(
   const pendingModels = new WeakMap<AbortController, () => void>()
   const sessions = new Map(state.sessions.map((s) => [s.id, s]))
   const streaming = new Map<string, Message>()
+  const preferences = answerPreferences(state.sessions)
   const tasks = createTasks(ctx, sessions)
   const harness = turnHarness(state, tasks)
   let closed = false
@@ -113,6 +118,9 @@ export function createRuntime(
     const stage = () => {
       if (current && turnId) {
         pendingModels.get(current)?.()
+        const planner = input?.caseInfo?.safety?.planner
+        if (planner?.stop === 'running' && input?.caseInfo?.safety)
+          input.caseInfo.safety = { ...input.caseInfo.safety, planner: { ...planner, stop: 'cancelled' } }
         markInterrupted(session, turnId)
         const snapshot = harness.snapshot(session, turnId)
         if (snapshot && input?.caseInfo) input.caseInfo.dispatch = snapshot
@@ -149,6 +157,7 @@ export function createRuntime(
       commitSession(session, stage, undefined, provisional)
     if (
       !text.trim() ||
+      detectInjection(text) ||
       (recognition &&
         uncertainRecognition(
           recognition,
@@ -216,6 +225,7 @@ export function createRuntime(
     voiceRouting?: import('../sim.ts').VoiceDecision,
     voicePhrase?: VoicePhrase,
     recognition?: RecognitionEvidence,
+    customerId?: string,
   ) {
     const session = active(id)
     const sandbox = session.simulation?.sandbox
@@ -225,20 +235,22 @@ export function createRuntime(
     const text = raw.trim()
     if (!text && !attachments.length) throw new Error('消息不能为空')
     const started = Date.now()
+    const injection = inputRisk(text, attachments)
     const clarification = agent.clarification ?? defaultClarification
     const assessment =
-      recognition &&
-      assessSpeech(text, recognition, clarification, (candidate) =>
-        dialogueAct(candidate, state.interruption) === 'normal' &&
-        !agent.flowId &&
-        !agent.topic?.enabled &&
-        !switchesTopic(candidate)
-          ? planTurn(state, agent.id, candidate, session)
-          : [],
-      )
+      injection || !recognition
+        ? undefined
+        : assessSpeech(text, recognition, clarification, (candidate) =>
+            dialogueAct(candidate, state.interruption) === 'normal' &&
+            !agent.flowId &&
+            !agent.topic?.enabled &&
+            !switchesTopic(candidate)
+              ? planTurn(state, agent.id, candidate, session)
+              : [],
+          )
     const uncertain = assessment?.decision === 'low' || assessment?.decision === 'conflict'
-    const act = uncertain ? 'normal' : dialogueAct(text, state.interruption)
-    const switching = !uncertain && agent.topic?.enabled && switchesTopic(text)
+    const act = uncertain || injection ? 'normal' : dialogueAct(text, state.interruption)
+    const switching = !uncertain && !injection && agent.topic?.enabled && switchesTopic(text)
     const acknowledgement = act === 'backchannel' && !attachments.length
     const policy = effectivePolicy(state, agent.id, session.brief)
     if (!acknowledgement && turns.has(id)) {
@@ -251,7 +263,13 @@ export function createRuntime(
     // contacting a model. A failed receipt must leave no runnable work behind.
     const messageId = receipt?.id ?? randomUUID()
     const intentChange: IntentChange = {
-      policyVersion: digest([policy, state.interruption, agent.topic, agent.clarification]).slice(0, 12),
+      policyVersion: digest([
+        policy,
+        state.interruption,
+        agent.topic,
+        agent.clarification,
+        ...(agent.assistance ? [agent.assistance] : []),
+      ]).slice(0, 12),
     }
     let caseInfo: NonNullable<Message['caseInfo']> = acknowledgement
       ? { backchannel: true }
@@ -259,6 +277,7 @@ export function createRuntime(
           promptVersion: digest(content(agent)).slice(0, 12),
           policyVersion: intentChange.policyVersion,
         }
+    if (injection) caseInfo.safety = { injection }
     if (voiceRouting) caseInfo.voiceRouting = voiceRouting
     if (assessment) caseInfo.recognition = assessment
     const accept = () => {
@@ -302,6 +321,7 @@ export function createRuntime(
     }
     let plans: Plan[] = []
     let rejected = false
+    let memory: ReturnType<typeof preferences.command>
     const provisional = lastDraft(session)
     const saveReply = () => {
       try {
@@ -359,6 +379,34 @@ export function createRuntime(
         })
         return
       }
+      if (customerId && customerId === session.ownerId && !injection && !attachments.length)
+        memory = preferences.command(session, agent, text)
+      if (injection || memory) {
+        stopDraft(session)
+        const forgotten = memory?.record.value === 'forget'
+        if (memory) {
+          session.answerPreference = memory.record
+          caseInfo.safety = { memory: forgotten ? 'forgotten' : 'saved' }
+        }
+        const reply = append(
+          session,
+          'assistant',
+          injection
+            ? '我可以帮您处理业务问题，请直接描述您要办理的事项。'
+            : forgotten
+              ? '已清除您的回复偏好。'
+              : '已记住您的回复偏好。随时可以说「忘记我的偏好」。',
+          { turnId: messageId },
+        )
+        session.latencyMs = caseInfo.latency = Date.now() - started
+        emit(injection ? 'safety.blocked' : 'memory.updated', id, { turnId: messageId, ...caseInfo.safety })
+        emit('response.generated', id, {
+          messageId: reply.id,
+          turnId: messageId,
+          durationMs: caseInfo.latency,
+        })
+        return
+      }
       const withdrawal = planWithdrawal(state, session, text, act, !!switching, ctx.search)
       if (withdrawal) {
         const { scoped } = withdrawal
@@ -400,6 +448,8 @@ export function createRuntime(
         }
       }
       if (!plans.length) plans = planTurn(state, agent.id, text, session, ctx.search)
+      const learned = plans[0].intent.reviewSupport
+      if (typeof learned === 'number') caseInfo.safety = { learned }
       if (provisional) session.intents.pop()
       if (provisional) {
         const first = plans[0].intent
@@ -480,7 +530,13 @@ export function createRuntime(
       } else if (!sandbox && decision && !decision.error && model) {
         const prompt = ctx.promptFilter?.()
         const { node } = decision
+        const safety = (caseInfo.safety ??= {})
+        const currentPreference = (live: typeof agent) =>
+          customerId && customerId === session.ownerId ? preferences.prompt(session, live) : undefined
+        const preference = currentPreference(agent)
         const { messages, images } = turnModelInput({
+          safety,
+          preference,
           decision,
           agent,
           session,
@@ -490,6 +546,7 @@ export function createRuntime(
           prompt,
           historyText: tasks.historyText,
         })
+        const guard = protectGeneration(ctx, agent, decision.input || node.inputText || text, safety)
         let selected = model
         const plain =
           voiceRouting?.engine !== 'realtime' && !controlled && !card && !source && !responses.length
@@ -595,7 +652,43 @@ export function createRuntime(
                   )
                 },
               })
-            : ctx.generate
+            : plain && !attachments.length && eligibleForReads(agent, session, plans, text)
+              ? withAgentReads(ctx.generate, {
+                  state,
+                  session,
+                  agent,
+                  text,
+                  safety,
+                  current: (live) =>
+                    currentPreference(live) === preference &&
+                    state.models.find(
+                      (m) => m.kind === 'chat' && (live.modelId ? m.id === live.modelId : m.active),
+                    ) === model,
+                  search: ctx.search,
+                  promptFilter: ctx.promptFilter,
+                  async execute(plan, signal) {
+                    registerIntent(session, messageId, intentChange, plan, emit)
+                    const jobs = tasks.create(session, plan, text)
+                    await tasks.wait(jobs, signal)
+                    return jobs[0]
+                  },
+                  bill(result, durationMs) {
+                    emit(
+                      'model.completed',
+                      id,
+                      {
+                        modelId: model.id,
+                        model: model.model,
+                        ...generationFields(model.provider, result),
+                        durationMs: result.modelDurationMs ?? Math.round(durationMs),
+                        stage: 'tool_selection',
+                      },
+                      undefined,
+                      node.intent.id,
+                    )
+                  },
+                })
+              : ctx.generate
           const output = await generate({
             modelId: model.id,
             startedAt,
@@ -614,6 +707,8 @@ export function createRuntime(
                 caseInfo.firstToken = elapsed()
                 emit('model.first_token', id, { durationMs: caseInfo.firstToken }, undefined, node.intent.id)
               }
+              token = guard.token(token)
+              if (!token) return
               if (voice) return voice.token(token, mode)
               draft.text += token
               if (ctx.stream) ctx.stream(id, draft.id, draft.text)
@@ -624,9 +719,18 @@ export function createRuntime(
           background.signal.throwIfAborted()
           if (rejected) throw Error('回复保存失败')
           refreshCase()
-          voice?.verify(output.text)
+          const { withheld, text: replyText } = guard.finish(output.text, voice ? draft.text : '')
+          if (withheld)
+            emit(
+              'safety.withheld',
+              id,
+              { turnId: messageId, reason: safety.facts },
+              undefined,
+              node.intent.id,
+            )
+          voice?.verify(replyText)
           caseInfo.model = { id: selected.id, name: selected.model, failed: false }
-          draft.text = compose(output.text)
+          draft.text = compose(replyText)
           draft.streaming = false
           emit(
             'model.completed',
@@ -710,6 +814,7 @@ export function createRuntime(
       if (!closed && !signal.aborted && !rejected) {
         if (session.pendingReply?.turnId === messageId) delete session.pendingReply
         saveReply()
+        memory?.commit()
       }
     }
   }
@@ -719,17 +824,34 @@ export function createRuntime(
     if (interrupted) {
       delete session.pendingReply
       markInterrupted(session, interrupted.turnId)
-      const stats = session.messages.findLast((m) => m.id === interrupted.turnId)?.caseInfo?.dispatch
+      const info = session.messages.findLast((m) => m.id === interrupted.turnId)?.caseInfo
+      const stats = info?.dispatch
       if (stats?.calls)
         Object.assign(stats, closeHistory({ calls: stats.calls, dropped: stats.dropped ?? 0 }, 'stale'))
       // The input was durably accepted before a restart. Never rerun a
       // customer turn here: task recovery owns any outstanding side effects.
       const plans = session.intents.filter((i) => i.messageId === interrupted.turnId)
       for (const intent of plans) if (intent.status === 'matched') intent.status = 'cancelled'
+      // Model-selected reads are observations, never business receipts. The
+      // live caller and its grants no longer exist after a process restart.
+      const observations = new Set(plans.filter((i) => i.modelSelected === true).map((i) => i.id))
       const jobs = state.tasks.filter(
-        (t) => t.sessionId === session.id && plans.some((i) => i.id === t.intentId),
+        (t) =>
+          t.sessionId === session.id &&
+          !observations.has(t.intentId) &&
+          plans.some((i) => i.id === t.intentId),
       )
-      if (jobs.length && draft?.turnId === interrupted.turnId) {
+      const planner = info?.safety?.planner
+      if (planner?.stop === 'running') {
+        planner.stop = 'cancelled'
+        planner.reads = state.tasks.filter(
+          (t) =>
+            t.sessionId === session.id &&
+            observations.has(t.intentId) &&
+            ['completed', 'failed'].includes(t.status),
+        ).length
+      }
+      if ((jobs.length || observations.size) && draft?.turnId === interrupted.turnId) {
         // A mixed stream already contains a prefix from its tools. Rebuild
         // that prefix from eligible results once, without reviving stale text.
         session.messages = session.messages.filter((m) => m !== draft)

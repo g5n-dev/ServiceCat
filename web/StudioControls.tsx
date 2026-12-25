@@ -31,11 +31,13 @@ export function Risk({ value }: { value: keyof typeof riskLabels }) {
 export function Toggle({
   checked,
   disabled,
+  describedBy,
   onChange,
   children,
 }: {
   checked: boolean
   disabled?: boolean
+  describedBy?: string
   onChange: (v: boolean) => void
   children: ReactNode
 }) {
@@ -44,6 +46,7 @@ export function Toggle({
       type="button"
       className="st-toggle"
       role="switch"
+      aria-describedby={describedBy}
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}

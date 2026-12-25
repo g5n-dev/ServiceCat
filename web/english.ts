@@ -55,6 +55,7 @@ import studio from './locales/studio'
 import support from './locales/support'
 import common from './locales/common'
 import clarification from './locales/clarification'
+import agentAssistance from './locales/agentAssistance'
 
 // Localize only interface copy. Customer text, prompts, uploaded files and
 // knowledge content are never submitted to a translator or rewritten.
@@ -64,6 +65,7 @@ const english: Record<string, string> = {
   ...support,
   ...common,
   ...clarification,
+  ...agentAssistance,
   ...badcases,
   ...prompts,
   ...comparison,

@@ -617,7 +617,17 @@ export function createWorkspace({
         },
         sentId,
       )
-    } else await runtime.send(s.id, text, attachments, receipt, undefined, undefined, recognition)
+    } else
+      await runtime.send(
+        s.id,
+        text,
+        attachments,
+        receipt,
+        undefined,
+        undefined,
+        recognition,
+        user.role === 'customer' ? user.id : undefined,
+      )
     res.json({ ok: true })
   })
   api.post('/sessions/:id/:action', (req, res) => {

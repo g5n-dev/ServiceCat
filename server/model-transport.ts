@@ -9,6 +9,7 @@ import {
 
 import { normalizeRecognition, type Transcription } from '../recognition.ts'
 import { ModelError } from './modelError.ts'
+import { modelTools } from './modelTools.ts'
 import { checkMiniMax, miniMaxAudio, miniMaxRequest } from './minimax.ts'
 export { ModelError }
 
@@ -371,6 +372,11 @@ async function* frames(response: ModelResponse, ndjson: boolean) {
 export async function chat(connection: Connection, input: Input) {
   const { config } = connection
   const { path, body } = chatRequest(config, input)
+  if (input.tools?.length && input.ollamaSchema) throw new ModelError('工具决策不能同时指定结构化文本格式')
+  const exchange =
+    input.tools?.length || input.toolRounds?.length
+      ? modelTools(config.provider, body, input.tools ?? [], input.toolRounds ?? [])
+      : undefined
   return request(connection, path, body, input.signal, async (response) => {
     const output: Generation = { text: '', inputTokens: 0, outputTokens: 0 }
     let prompt: number | null = null,
@@ -385,7 +391,9 @@ export async function chat(connection: Connection, input: Input) {
       input.signal.throwIfAborted()
       if (output.text.length + part.length > 500_000) throw new ModelError('回复超出长度限制', 502)
       output.text += part
-      input.onToken(part, incremental ? 'stream' : 'buffered')
+      // A provider can emit a preamble before its first tool frame. Never
+      // send a planning draft to the customer's stream or a voice callback.
+      if (!exchange) input.onToken(part, incremental ? 'stream' : 'buffered')
     }
     const parse = (frame: any, streamed: boolean) => {
       if (!frame || typeof frame !== 'object' || Array.isArray(frame)) throw new SyntaxError()
@@ -404,19 +412,24 @@ export async function chat(connection: Connection, input: Input) {
       const message = choice?.message ?? frame.message
       if (reason === 'content_filter' || reason === 'refusal' || choice?.delta?.refusal || message?.refusal)
         throw new ModelError('模型回复被内容过滤器拦截', 502)
-      // This text-only request declares no tools. Never publish a chunk
-      // that the provider marks as a tool invocation, even with text.
+      // Legacy function_call carries no unique id. Results from an earlier
+      // round do not, on their own, authorize any further proposals.
       if (
-        ['tool_calls', 'function_call', 'tool_use'].includes(reason) ||
-        choice?.delta?.tool_calls?.length ||
+        reason === 'function_call' ||
         choice?.delta?.function_call ||
-        message?.tool_calls?.length ||
         message?.function_call ||
-        frame.content_block?.type === 'tool_use' ||
-        (Array.isArray(frame.content) &&
-          frame.content.some((block: { type?: string }) => block?.type === 'tool_use'))
+        (!exchange &&
+          (reason === 'tool_calls' ||
+            reason === 'tool_use' ||
+            choice?.delta?.tool_calls?.length ||
+            message?.tool_calls?.length ||
+            frame.content_block?.type === 'tool_use' ||
+            frame.delta?.type === 'input_json_delta' ||
+            (Array.isArray(frame.content) &&
+              frame.content.some((block: { type?: string }) => block?.type === 'tool_use'))))
       )
         throw new ModelError('模型返回了未请求的工具调用', 502)
+      exchange?.read(frame, reason)
       const usage = frame?.usage ?? frame?.message?.usage
       // Providers send cumulative snapshots. A later count (including an
       // explicit zero) replaces the previous one; missing fields don't.
@@ -464,7 +477,11 @@ export async function chat(connection: Connection, input: Input) {
       }
     }
     if (!complete) throw new ModelError('模型响应意外中断，请重试', 502)
-    if (!output.text.trim()) throw new ModelError('模型未返回文本，请检查输出上限和模型类型', 502)
+    const calls = exchange?.finish()
+    if (calls) {
+      output.toolCalls = calls
+      output.text = ''
+    } else if (!output.text.trim()) throw new ModelError('模型未返回文本，请检查输出上限和模型类型', 502)
     const inputCount = prompt === null ? null : tokenCount(prompt + cacheRead + cacheWrite)
     output.inputTokens = inputCount ?? 0
     output.outputTokens = completion ?? 0

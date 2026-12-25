@@ -50,8 +50,15 @@ export type ModelDraft = Omit<ModelConfig, 'id' | 'hasKey' | 'active'> & {
   active?: boolean
 }
 
+// A model can only propose calls. The turn owner authorizes each proposal
+// and supplies the bounded, approved result before the next request.
+export type ModelTool = { name: string; description: string; parameters: Record<string, unknown> }
+export type ModelToolCall = { id: string; name: string; arguments: Record<string, unknown> }
+export type ModelToolResult = ModelToolCall & { content: string }
+
 export type Generation = {
   text: string
+  toolCalls?: ModelToolCall[]
   // Keep the numeric API for older callers. usage disambiguates unavailable
   // counters from zero, and retains totals reported separately by a provider.
   inputTokens: number
@@ -96,6 +103,10 @@ export type Generate = (args: {
   // Optional monotonic timestamp shared with the caller's first-token timer.
   startedAt?: number
   messages: { role: 'system' | 'user' | 'assistant'; content: string }[]
+  // Non-empty tools opt into a private decision pass with no token callbacks.
+  // Omit tools to stream a final answer with the completed rounds as evidence.
+  tools?: ModelTool[]
+  toolRounds?: ModelToolResult[][]
   signal: AbortSignal
   // A provider may return one buffered JSON document even when streaming
   // was requested. Keep delivering its text, without treating it as a delta.

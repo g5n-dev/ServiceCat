@@ -29,6 +29,7 @@ export type Page =
   | 'tenants'
   | 'knowledge'
 export type Agent = {
+  assistance?: import('./agentPolicy.ts').Assistance
   id: string
   name: string
   topic?: import('./topic.ts').TopicConfig

@@ -36,6 +36,7 @@ export type Match = {
   freshnessDays?: number
   freshnessPenalty?: number
   rankScore?: number
+  semantic?: { model: 'local' | 'private'; cosine: number }
 }
 export type LibraryView = {
   indexVersion?: string
@@ -51,6 +52,8 @@ export type PausedMatch = Pick<Match, 'id' | 'entityId' | 'liveRevision' | 'titl
   freshnessDays: number
 }
 export type SearchExplanation = {
+  semanticReview?: boolean
+  semanticStatus?: Record<KnowledgeScope, 'local' | 'private' | 'disabled' | 'unavailable' | 'capacity'>
   matchedAlias?: string
   indexVersion?: string
   hits: Match[]

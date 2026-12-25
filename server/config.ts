@@ -12,6 +12,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { validateWords, type Interruption } from '../speech.ts'
 import { compareInterruptions, restoreInterruption } from '../interruptionReplay.ts'
 import { flowError } from '../flowRules.ts'
+import { maxMemoryDays, maxReads } from '../agentPolicy.ts'
 import { maxAlternatives, modelRouteIssue } from '../modelRouteRules.ts'
 import { Router, type Response } from 'express'
 import { z } from 'zod'
@@ -71,6 +72,12 @@ const avatarUpdate = z.strictObject({
   id,
   avatarChange: z.strictObject({ previous: avatar, value: avatar }),
 })
+const assistance = z.strictObject({
+  readLimit: z.int().min(0).max(maxReads),
+  memoryDays: z.int().min(0).max(maxMemoryDays),
+  feedback: z.boolean(),
+  strictFacts: z.boolean(),
+})
 const modelRoute = z.strictObject({
   alternatives: z.array(z.string().min(1).max(128)).max(maxAlternatives),
   preferMs: z.number(),
@@ -105,6 +112,7 @@ const schemas = {
     prompt: text,
     knowledge: text,
     modelId: text,
+    assistance: assistance.optional(),
     modelRoute: modelRoute
       .nullable()
       .transform((value) => value ?? undefined)
@@ -178,6 +186,7 @@ function references(state: State) {
       if (issue) throw new Error(issue)
     }
     checkTopic(a.topic, state.rules)
+    if (a.assistance !== undefined) assistance.parse(a.assistance)
     if (a.clarification !== undefined) clarification.parse(a.clarification)
     check(!a.modelId || chats.has(a.modelId), '请检查智能体绑定的模型')
     if (a.modelRoute !== undefined) {
@@ -277,6 +286,22 @@ export function configuration(
 ) {
   function checkAgentBindings(agents: State['agents'], res: Response, routeConfirmed = true) {
     if (res.locals.user.role !== 'admin') {
+      const protectedAgents = (items: State['agents']) =>
+        new Map(
+          items
+            .filter((a) => a.assistance)
+            .map(
+              (a) =>
+                [
+                  a.id,
+                  [a.assistance, a.enabled, a.modelId, a.capabilityIds, a.flowId, !!a.topic?.enabled],
+                ] as const,
+            ),
+        )
+      if (!isDeepStrictEqual(protectedAgents(agents), protectedAgents(state.agents))) {
+        res.status(403).json({ error: '仅管理员可更改智能体辅助策略及其授权。' })
+        return false
+      }
       const settings = (items: State['agents']) =>
         new Map(items.filter((a) => a.clarification).map((a) => [a.id, a.clarification]))
       if (!isDeepStrictEqual(settings(agents), settings(state.agents))) {
@@ -375,6 +400,10 @@ export function configuration(
         else if (!item.modelRoute && current && 'prompt' in current && current.modelRoute)
           item.modelRoute = current.modelRoute
       }
+      if ('prompt' in item && current && 'prompt' in current && current.assistance && !item.assistance)
+        item.assistance = current.assistance
+      if ('prompt' in item && item.assistance && !Object.values(item.assistance).some(Boolean))
+        delete item.assistance
       // Older clients can still edit the agent without silently removing
       // configured boundaries. Disabling a topic requires an explicit flag.
       if ('prompt' in item && current && 'prompt' in current) {
