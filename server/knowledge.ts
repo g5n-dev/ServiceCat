@@ -4,7 +4,13 @@ import { z } from 'zod'
 import type { KnowledgeScope, PausedMatch, SearchExplanation } from '../knowledge.ts'
 import type { openStore } from './store.ts'
 import { check } from './check.ts'
-import { knowledgeAlias, knowledgeTopic, terms, type PauseCheck } from './knowledgeQuery.ts'
+import {
+  requiresSemanticReview,
+  knowledgeAlias,
+  knowledgeTopic,
+  terms,
+  type PauseCheck,
+} from './knowledgeQuery.ts'
 import { ontology } from './ontology.ts'
 import { rank } from './knowledgeIndex.ts'
 import { digest, library } from './knowledgeLibrary.ts'
@@ -89,21 +95,31 @@ export function knowledgeService(
   const router = Router()
   let closed = false
   const indexVersion = (tenant: number, platform: number) =>
-    digest(JSON.stringify([dir, tenant, platform])).toString('hex')
+    digest(JSON.stringify([dir, tenant, platform, local.semanticRevision, shared.semanticRevision])).toString(
+      'hex',
+    )
   function lookup(text: string, now: number, paused?: PauseCheck) {
     // Prefer local answers for comparable matches. A weak overlap must not
     // hide a substantially better platform match.
     const alias = /营业时间|包邮/.test(text) ? knowledgeAlias(terms(knowledgeTopic(text), true)) : undefined
     // An explicit pause on the original wording must also take precedence
     // for plain searches without an operator's explanation map.
-    const check = paused ?? (alias ? { found: false } : undefined)
-    let hits = [...local.search(text, now, check), ...shared.search(text, now, check)]
-    const anyPaused = () => check && ('found' in check ? check.found : check.size > 0)
+    const check = paused ?? { found: false }
+    const collect = (query: string, mode: 'lexical' | 'alias' | 'semantic') => [
+      ...local.search(query, now, check, mode),
+      ...shared.search(query, now, check, mode),
+    ]
+    let hits = collect(text, 'lexical')
+    const anyPaused = () => ('found' in check ? check.found : check.size > 0)
     let matchedAlias: string | undefined
     if (alias && !hits.length && !anyPaused()) {
-      hits = [...local.search(alias, now, paused, true), ...shared.search(alias, now, paused, true)]
+      hits = collect(alias, 'alias')
       if (hits.length || anyPaused()) matchedAlias = alias
     }
+    // Exact aliases deliberately retain their strict scope. A direct pause
+    // in either library blocks every looser fallback in both libraries.
+    if (!alias && !hits.length && !anyPaused() && (local.hasVectors() || shared.hasVectors()))
+      hits = collect(text, 'semantic')
     return { hits: hits.sort((a, b) => rank(b) - rank(a)).slice(0, 8), matchedAlias }
   }
   function search(text: string, now = Date.now(), paused?: PauseCheck) {
@@ -175,6 +191,8 @@ export function knowledgeService(
     res.json({
       hits,
       matchedAlias,
+      ...(requiresSemanticReview(hits) && { semanticReview: true }),
+      semanticStatus: { tenant: local.semanticStatus(), platform: shared.semanticStatus() },
       indexVersion: indexVersion(local.indexVersion, shared.indexVersion),
       evaluatedAt,
       pausedCount: paused.size,

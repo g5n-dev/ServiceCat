@@ -81,10 +81,12 @@ export function savedTopic(topic: TopicConfig | undefined): TopicConfig | undefi
 export function TopicControl({
   topic = defaultTopic,
   rules,
+  lockEnabled,
   update,
 }: {
   topic?: TopicConfig
   rules: IntentRule[]
+  lockEnabled?: boolean
   update: (next: TopicConfig) => void
 }) {
   const tr = useT()
@@ -116,7 +118,7 @@ export function TopicControl({
   return (
     <div className="topic-control">
       <div className="topic-help">
-        <Toggle checked={topic.enabled} onChange={(enabled) => change({ enabled })}>
+        <Toggle checked={topic.enabled} disabled={lockEnabled} onChange={(enabled) => change({ enabled })}>
           {tr('启用主题约束')}
         </Toggle>
         <p className="st-muted">

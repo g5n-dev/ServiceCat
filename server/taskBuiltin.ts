@@ -25,13 +25,19 @@ export function builtin(
     return { message: session.status === 'human' ? '已转交人工客服。' : '会话已关闭或暂停，未能转接。' }
   }
   if (id === 'knowledge.query') {
-    const { hit, needsReview } = resolveAnswer(search, String(job.input.text))
-    if (needsReview) return { message: unconfirmedAnswer, knowledgeNeedsReview: true }
+    const { hit, needsReview, semanticReview } = resolveAnswer(search, String(job.input.text))
+    if (needsReview)
+      return {
+        message: unconfirmedAnswer,
+        knowledgeNeedsReview: true,
+        ...(semanticReview && { semanticReview }),
+      }
     if (hit)
       return {
         message: hit.passage,
         source: { title: hit.title, scope: hit.scope },
         documentId: hit.id,
+        ...(hit.semantic && { semantic: hit.semantic }),
         ...(hit.entityId && { documentEntityId: hit.entityId }),
         ...(hit.liveRevision && { documentRevision: hit.liveRevision }),
       }

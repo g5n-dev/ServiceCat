@@ -36,6 +36,7 @@ import { ClarificationControl, clarificationIssue, savedClarification } from './
 import { TopicControl, topicError, savedTopic } from './TopicControl'
 import { modelRouteIssue } from '../modelRouteRules'
 import { AgentModels } from './AgentModels'
+import { AgentAssistance } from './AgentAssistance'
 import './studio.css'
 
 const templates = [
@@ -207,6 +208,7 @@ export default function Agents(props: StudioProps) {
                         name: a.name + ' 副本',
                         enabled: false,
                         modelRoute: undefined,
+                        assistance: undefined,
                         clarification: admin ? a.clarification : undefined,
                       })
                     }
@@ -319,7 +321,8 @@ function AgentEditor({
   const update = (data: Partial<Agent>) => set({ ...draft, ...data })
   const chats = state.models.filter((m) => m.kind === 'chat')
   const invalidRoute = modelRouteIssue(draft, new Set(chats.map((m) => m.id)))
-  const locked = !!base?.modelRoute && !admin
+  const protectedReads = !!base?.assistance && !admin
+  const locked = protectedReads || (!!base?.modelRoute && !admin)
   const selectedFlow = state.flows.find((f) => f.id === draft.flowId)
   const invalidClarification = admin && clarificationIssue(draft.clarification)
   const invalidTopic = topicError(draft.topic, state.rules)
@@ -396,7 +399,12 @@ function AgentEditor({
           />
         )}
         {tab === 'topic' && (
-          <TopicControl topic={draft.topic} rules={state.rules} update={(topic) => update({ topic })} />
+          <TopicControl
+            topic={draft.topic}
+            rules={state.rules}
+            lockEnabled={protectedReads}
+            update={(topic) => update({ topic })}
+          />
         )}
         {tab === 'base' && (
           <>
@@ -421,7 +429,11 @@ function AgentEditor({
             <AgentModels agent={draft} chats={chats} update={update} admin={admin} />
             <label className="field">
               {tr('编排流程')}
-              <select value={draft.flowId || ''} onChange={(e) => update({ flowId: e.target.value })}>
+              <select
+                disabled={protectedReads}
+                value={draft.flowId || ''}
+                onChange={(e) => update({ flowId: e.target.value })}
+              >
                 <option value="">{tr('意图自动路由')}</option>
                 {state.flows.map((f) => (
                   <option value={f.id} key={f.id}>
@@ -447,6 +459,14 @@ function AgentEditor({
                   <ArrowUpRight size={14} />
                 </button>
               </span>
+            )}
+            {(admin || draft.assistance) && (
+              <AgentAssistance
+                agent={draft}
+                admin={admin}
+                hasModel={chats.some((m) => (draft.modelId ? m.id === draft.modelId : m.active))}
+                onChange={(assistance) => update({ assistance })}
+              />
             )}
             <Toggle disabled={locked} checked={draft.enabled} onChange={(enabled) => update({ enabled })}>
               {tr('启用智能体')}
@@ -479,6 +499,7 @@ function AgentEditor({
         {tab === 'access' && (
           <>
             <p className="st-muted">{tr('仅勾选该智能体需要的能力。授权仍受全局审批策略约束。')}</p>
+            {protectedReads && <p className="st-muted">{tr('仅管理员可更改智能体辅助策略及其授权。')}</p>}
             <div className="st-perms">
               {[...state.capabilities]
                 .sort((a, b) => Number(b.id === focusCapability) - Number(a.id === focusCapability))
@@ -489,6 +510,7 @@ function AgentEditor({
                       <input
                         type="checkbox"
                         checked={checked}
+                        disabled={protectedReads}
                         onChange={() =>
                           update({
                             capabilityIds: checked

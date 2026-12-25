@@ -42,6 +42,19 @@ assert.equal(tools.verified, true)
 for (const { full, summary, stream } of [tools.fresh, tools.reopened]) {
   assert.ok(summary.bytes < full.bytes / 100 && stream.bytes < full.bytes / 100, 'large payload on hot path')
 }
+const reads = read('agent-reads')
+assert.equal(reads.selectedOn.length, 53)
+assert.equal(reads.validation.tasks, 11)
+assert.equal(reads.validation.expectedReads, 36)
+assert.ok(
+  reads.validation.fullyCovered >= 9 && reads.validation.executedReads >= 34,
+  'retail coverage dropped',
+)
+const { control, current } = read('turn-protection')
+assert.equal(current.batches.length, 9)
+for (const key of ['firstUs', 'turnUs']) {
+  assert.ok(current[key] <= control[key] + 1000, key + ' added over 1 ms to the simulated turn')
+}
 const { cases } = read('ontology')
 assert.equal(
   cases.reduce((n, c) => n + c.matchingLayouts, 0),
@@ -53,4 +66,4 @@ const { bundles } = read('interactions')
 const entryBytes = (bundle) => bundle.assets.reduce((sum, asset) => sum + asset.gzipBytes, 0)
 assert.equal(bundles.after.english.length, 1, 'expected one separate English translation chunk')
 assert.ok(entryBytes(bundles.after) <= entryBytes(bundles.before), 'compressed default entry grew')
-console.log('Realtime, SIM, tool payload, layout and workspace entry checks passed')
+console.log('Realtime, SIM, retail, turn latency, tool payload, layout and workspace entry checks passed')

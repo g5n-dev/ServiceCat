@@ -1,0 +1,59 @@
+.agent-assist {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.agent-assist > button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 12px;
+  font-weight: 600;
+  border-radius: inherit;
+  text-align: left;
+}
+.agent-assist > button:hover,
+.agent-assist > button[aria-expanded='true'] {
+  background: var(--soft);
+}
+.agent-assist > button svg:first-child {
+  color: var(--accent);
+}
+.agent-assist > button svg,
+.agent-assist .st-toggle i {
+  flex: none;
+}
+.agent-assist > button .tag {
+  margin-left: auto;
+}
+.agent-assist > button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.agent-assist section,
+.assist-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.agent-assist section {
+  padding: 12px;
+}
+.assist-pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  align-items: end;
+}
+.agent-assist .st-toggle {
+  white-space: normal;
+  text-align: left;
+  min-height: 32px;
+}
+.agent-assist strong {
+  color: var(--orange);
+  display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .agent-assist > button svg:last-child {
+    transition: transform 0.16s;
+  }
+}

@@ -1,3 +1,4 @@
+import { reviewedRead, readableRule, readConfidence } from './readFeedback.ts'
 import { inScope, openingRead, tighten } from './brief.ts'
 import { isWrite, needsApproval } from '../capabilityRules.ts'
 import { alternatives, ambiguousAddress, clarify, distinguish } from './intentAmbiguity.ts'
@@ -444,12 +445,54 @@ export function checkDirectAnswer(
     intent.topic?.action === 'redirect'
   )
     return
-  if (!(known ?? resolveAnswer(search, plan.inputText || text)).needsReview) return
+  const answer = known ?? resolveAnswer(search, plan.inputText || text)
+  if (!answer.needsReview) return
   plan.model = undefined
   plan.reply = unconfirmedAnswer
   plan.waitMs = 0
-  intent.reason = '相关知识均已暂停，需人工核实'
+  intent.reason = answer.semanticReview ? '语义知识候选存在歧义，需人工核实' : '相关知识均已暂停，需人工核实'
   plan.steps.push(intent.reason)
+}
+
+// An unrecognised utterance may only enter a registered local read.
+// All normal policy, slot and permission checks still run in compile().
+export function assistedRead(
+  state: State,
+  agent: Agent,
+  text: string,
+  type: string,
+  orderId?: string,
+  support?: number,
+) {
+  const rule = readableRule(state, agent, type, effectivePolicy(state, agent.id))
+  if (!rule) return
+  // A model's self-reported confidence cannot override a tightened workspace policy.
+  const result = compile(
+    state,
+    agent,
+    {
+      id: randomUUID(),
+      createdAt: Date.now(),
+      status: 'recognized',
+      revision: 1,
+      type,
+      capabilityId: type,
+      ruleId: rule.id,
+      risk: 'low',
+      confidence: readConfidence,
+      entities: orderId ? { orderId } : {},
+      ...(orderId && { orderIdConfirmed: true }),
+      ...(support ? { reviewSupport: support } : { modelSelected: true }),
+    },
+    text,
+  )
+  if (
+    result.intent.status === 'matched' &&
+    result.calls.length === 1 &&
+    !result.calls[0].approval &&
+    result.calls[0].id === type
+  )
+    return result
 }
 
 export function planTurn(
@@ -491,6 +534,24 @@ export function planTurn(
       plan.calls = []
       plan.waitMs = 0
       plan.reply = plan.model = plan.handoff = undefined
+    }
+  }
+  if (
+    agent?.assistance?.feedback &&
+    plans.length === 1 &&
+    plans[0].intent.status === 'unknown' &&
+    !plans[0].reply &&
+    !session?.brief &&
+    !session?.simulation &&
+    !session?.fork &&
+    !session?.sandbox &&
+    dialogueAct(text, state.interruption) === 'normal' &&
+    !session?.intents.some((i) => i.status === 'missing' && !i.contextClosed)
+  ) {
+    const learned = reviewedRead(state.badCases, agentId, text)
+    if (learned && orderNumbers(text).includes(learned.orderId)) {
+      const plan = assistedRead(state, agent, text, learned.type, learned.orderId, learned.count)
+      if (plan) return [plan]
     }
   }
   return plans

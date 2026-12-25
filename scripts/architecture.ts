@@ -128,7 +128,29 @@ const runtimeImports = new Map([
       'trainingTask.ts',
     ],
   ],
-  ['server/knowledgeIndex.ts', ['server/knowledgeCopies.ts', 'server/knowledgeQuery.ts']],
+  [
+    'server/knowledgeIndex.ts',
+    ['server/knowledgeCopies.ts', 'server/knowledgeQuery.ts', 'server/knowledgeEmbedding.ts'],
+  ],
+  ['server/knowledgeEmbedding.ts', ['server/knowledgeQuery.ts']],
+  ['agentPolicy.ts', []],
+  ['server/answerPreference.ts', []],
+  ['server/readFeedback.ts', []],
+  [
+    'server/agentReads.ts',
+    [
+      'agentPolicy.ts',
+      'server/intent.ts',
+      'server/turnSafety.ts',
+      'server/taskReply.ts',
+      'server/readFeedback.ts',
+      'server/knowledgeQuery.ts',
+    ],
+  ],
+  ['server/turnProtection.ts', ['server/turnSafety.ts', 'server/knowledgeQuery.ts']],
+  ['server/turnSafety.ts', ['knowledgeNumber.ts', 'server/promptSafety.ts']],
+  ['server/promptSafety.ts', []],
+  ['server/modelTools.ts', ['server/modelError.ts']],
   [
     'server/knowledgeLibrary.ts',
     [

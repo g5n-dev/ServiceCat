@@ -6,7 +6,7 @@ import { Toggle } from './StudioControls'
 import { useT } from './i18n'
 
 export function AgentModels({
-  agent: { modelId, modelRoute },
+  agent: { modelId, modelRoute, assistance },
   chats,
   admin,
   update,
@@ -33,7 +33,7 @@ export function AgentModels({
         {modelRoute ? tr('对话模型（主模型）') : tr('对话模型')}
         <select
           value={modelId}
-          disabled={!!modelRoute && !admin}
+          disabled={!admin && !!(modelRoute || assistance)}
           onChange={(event) => selectPrimary(event.target.value)}
         >
           <option value="" disabled={!!modelRoute}>

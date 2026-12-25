@@ -1,0 +1,91 @@
+{
+  "base": "12c3bc53f2f1c51eb592a1440ccda13a09d69c4d",
+  "node": "v24.22.3",
+  "n": 200,
+  "repetitions": 9,
+  "scope": "per-turn mean, median across alternating batches; 16-message context, mock streamed SIM response, no I/O, default policy",
+  "control": {
+    "firstUs": 83.244,
+    "turnUs": 93.507,
+    "batches": [
+      {
+        "firstUs": 119.762,
+        "turnUs": 130.92
+      },
+      {
+        "firstUs": 105.437,
+        "turnUs": 113.627
+      },
+      {
+        "firstUs": 87.973,
+        "turnUs": 93.635
+      },
+      {
+        "firstUs": 83.244,
+        "turnUs": 88.759
+      },
+      {
+        "firstUs": 71.258,
+        "turnUs": 76.817
+      },
+      {
+        "firstUs": 88.366,
+        "turnUs": 93.507
+      },
+      {
+        "firstUs": 75.278,
+        "turnUs": 80.5
+      },
+      {
+        "firstUs": 82.407,
+        "turnUs": 99.907
+      },
+      {
+        "firstUs": 78.538,
+        "turnUs": 87.652
+      }
+    ]
+  },
+  "current": {
+    "firstUs": 113.274,
+    "turnUs": 129.994,
+    "batches": [
+      {
+        "firstUs": 150.097,
+        "turnUs": 173.785
+      },
+      {
+        "firstUs": 145.565,
+        "turnUs": 166.439
+      },
+      {
+        "firstUs": 116.39,
+        "turnUs": 132.714
+      },
+      {
+        "firstUs": 117.581,
+        "turnUs": 133.09
+      },
+      {
+        "firstUs": 102.93,
+        "turnUs": 117.481
+      },
+      {
+        "firstUs": 101.531,
+        "turnUs": 115.363
+      },
+      {
+        "firstUs": 109.919,
+        "turnUs": 127.117
+      },
+      {
+        "firstUs": 113.274,
+        "turnUs": 129.994
+      },
+      {
+        "firstUs": 110.871,
+        "turnUs": 126.576
+      }
+    ]
+  }
+}

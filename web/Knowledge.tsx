@@ -374,6 +374,12 @@ function SearchTest({
               {tr('按别名匹配')} · {details.matchedAlias}
             </span>
           )}
+          {details.semanticReview && (
+            <span className="tag orange">{tr('语义候选需人工核实，不会自动作答。')}</span>
+          )}
+          {Object.values(details.semanticStatus ?? {}).some(
+            (s) => s === 'unavailable' || s === 'capacity',
+          ) && <span className="tag orange">{tr('部分知识库的向量索引不可用，已保留词法检索。')}</span>}
           {!!details.pausedCount && (
             <button
               type="button"
@@ -422,7 +428,13 @@ function SearchTest({
             <div className="row">
               <span className="tag">{tr(scopeName(hit.scope))}</span>
               <h3>{hit.title}</h3>
-              {!i && (
+              {hit.semantic && (
+                <span className="tag">
+                  {tr(hit.semantic.model === 'local' ? '本地语义' : '私有语义')} · {tr('余弦相似度')}{' '}
+                  {hit.semantic.cosine.toFixed(3)}
+                </span>
+              )}
+              {!i && !details?.semanticReview && (
                 <span className={'tag ' + (stale || checking ? '' : 'green')}>
                   {tr(stale || checking ? '检索时首选' : '首选')}
                 </span>

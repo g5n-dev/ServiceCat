@@ -13,8 +13,28 @@ export const unconfirmedAnswer = '暂时无法确认这项信息，请联系人�
 
 export function resolveAnswer(search: KnowledgeSearch | undefined, text: string) {
   const check = { found: false }
-  const hit = search?.(text, Date.now(), check)[0]
-  return { hit, needsReview: !hit && check.found }
+  const hits = search?.(text, Date.now(), check) ?? []
+  const semanticReview = requiresSemanticReview(hits)
+  const hit = semanticReview ? undefined : hits[0]
+  return { hit, semanticReview, needsReview: semanticReview || (!hit && check.found) }
+}
+
+// Search is diagnostic. Answering a customer is a separate, stricter decision.
+// A lower configured recall threshold is useful for review but never permission
+// to auto-answer. Equally worded copies of one answer are not alternatives.
+export function requiresSemanticReview(hits: Match[]) {
+  const first = hits[0]
+  if (!first?.semantic) return false
+  const { cosine } = first.semantic
+  return (
+    cosine < 0.88 ||
+    hits.some(
+      (candidate) =>
+        candidate.passage !== first.passage &&
+        candidate.semantic !== undefined &&
+        cosine - candidate.semantic.cosine < 0.03,
+    )
+  )
 }
 
 // Discard a rejected topic, keeping qualifications such as “没有发票能保修吗”.

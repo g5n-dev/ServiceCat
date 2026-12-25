@@ -774,6 +774,13 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
   }
   for (const job of byId.values()) {
     syncOpen(job)
+    // A planner's observation cannot be replayed or pushed to a customer as
+    // an execution receipt after loss of the authorizing generation.
+    if (!terminal.includes(job.status) && intents.get(job.intentId)?.modelSelected === true) {
+      job.feedback = false
+      update(job, 'cancelled')
+      continue
+    }
     if (job.status === 'verifying' && job.result !== undefined) update(job, 'completed')
     else if (['created', 'running'].includes(job.status)) {
       job.feedback = true

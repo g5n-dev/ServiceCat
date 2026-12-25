@@ -1,4 +1,5 @@
 import type { Article, KnowledgeScope, Match } from '../knowledge.ts'
+import { semanticIndex, type EmbeddingHit } from './knowledgeEmbedding.ts'
 import { pauseCopies } from './knowledgeCopies.ts'
 import { knowledgeTopic, normalize, terms, type PauseCheck } from './knowledgeQuery.ts'
 
@@ -51,7 +52,7 @@ type Segment = Publication & {
   sourceUpdatedAt?: number
   reviewAfterDays: number
   pauseAt?: number
-  entityId?: string
+  entityId: string
   id: string
   title: string
   header: string
@@ -70,12 +71,15 @@ function segmentWords(item: Segment) {
 }
 // Index only published text. Intersections use postings lists so a new message
 // need not scan the corpus, and no request can pass an arbitrary tenant id.
-export function makeIndex(scope: KnowledgeScope) {
+export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
+  const semantic = semanticIndex<Segment>(embeddings)
   const postings = new Map<string, Set<Segment>>()
   const chunks = new Map<string, Segment[]>()
   const copies = pauseCopies()
   function index(entityId: string, doc?: Article, publication?: Publication) {
-    for (const old of chunks.get(entityId) || []) {
+    const previous = chunks.get(entityId)
+    if (previous?.length) semantic.remove(previous[0], previous[0].labels)
+    for (const old of previous || []) {
       for (const term of segmentWords(old)) {
         const list = postings.get(term)
         list?.delete(old)
@@ -118,8 +122,101 @@ export function makeIndex(scope: KnowledgeScope) {
       }
     }
     chunks.set(entityId, parts)
+    if (parts.length) semantic.add(parts[0], labels)
   }
-  function search(raw: string, now = Date.now(), paused?: PauseCheck, exactLabel = false): Match[] {
+  function search(
+    raw: string,
+    now = Date.now(),
+    paused?: PauseCheck,
+    // Legacy callers pass true for exact-label lookup and false for lexical.
+    mode: boolean | 'hybrid' | 'lexical' | 'alias' | 'semantic' = 'hybrid',
+  ): Match[] {
+    const best: Match[] = []
+    const check = paused ?? (mode === 'hybrid' ? { found: false } : undefined)
+    // All recall paths must pass through identical publication, expiry,
+    // per-document deduplication, freshness and tenant checks.
+    function admit(item: Segment, score: number, semanticHit?: EmbeddingHit) {
+      if (item.pauseAt !== undefined && now >= item.pauseAt) {
+        // Only count documents that would qualify on relevance. Neither their
+        // text nor their score can enter the eligible set or consume a slot.
+        if (!check) return
+        if ('found' in check) {
+          check.found = true
+          return
+        }
+        const key = scope + '/' + item.id
+        if (!check.has(key))
+          check.set(key, {
+            id: item.id,
+            scope,
+            title: item.title,
+            entityId: item.entityId,
+            liveRevision: item.liveRevision,
+            freshnessAt: item.freshnessAt,
+            reviewAfterDays: item.reviewAfterDays,
+            freshnessDays: Math.floor((now - item.freshnessAt) / 86400000),
+          })
+        return
+      }
+      const previous = best.findIndex((m) => m.id === item.id)
+      if (previous >= 0 && best[previous].score >= score) return
+      // Admission and passage selection depend only on relevance. A missed
+      // review costs two points per cycle, capped below the local preference.
+      const freshnessDays = Math.max(0, Math.floor((now - item.freshnessAt) / 86400000))
+      const freshnessPenalty = Math.min(6, 2 * Math.floor(freshnessDays / item.reviewAfterDays))
+      const rankScore = score - freshnessPenalty + (scope === 'tenant' ? 12 : 0)
+      if (previous >= 0) best.splice(previous, 1)
+      let slot = best.length
+      while (slot > 0) {
+        const prior = best[slot - 1]
+        if ((rank(prior) - rankScore || prior.score - score || item.id.localeCompare(prior.id)) >= 0) break
+        slot--
+      }
+      if (slot === 5) return
+      best.splice(slot, 0, {
+        id: item.id,
+        entityId: item.entityId,
+        liveRevision: item.liveRevision,
+        scope,
+        title: item.title,
+        passage: item.passage,
+        score,
+        ...(semanticHit && { semantic: semanticHit }),
+        publishedAt: item.publishedAt,
+        verifiedAt: item.verifiedAt,
+        sourceUpdatedAt: item.sourceUpdatedAt,
+        reviewAfterDays: item.reviewAfterDays,
+        freshnessAt: item.freshnessAt,
+        freshnessDays,
+        freshnessPenalty,
+        rankScore,
+      })
+      if (best.length > 5) best.pop()
+    }
+
+    function recall() {
+      for (const [first, hit] of semantic.search(raw)) admit(first, Math.round(70 * hit.cosine), hit)
+      // The title or keyword selected a document. Resolve its best passage
+      // only after ranking, never scanning paused documents or dropped hits.
+      let keys: Set<string> | undefined
+      for (const match of best) {
+        const parts = chunks.get(match.entityId!)!
+        if (parts.length < 2) continue
+        keys ??= words(terms(knowledgeTopic(raw), true))
+        let bestOverlap = 0
+        for (const part of parts) {
+          let overlap = 0
+          for (const key of keys) if (part.body.includes(key)) overlap++
+          if (overlap > bestOverlap) {
+            bestOverlap = overlap
+            match.passage = part.passage
+          }
+        }
+      }
+      return best
+    }
+    if (mode === 'semantic') return recall()
+    const exactLabel = mode === 'alias' || mode === true
     const topic = knowledgeTopic(raw)
     const full = normalize(topic)
     const text = exactLabel ? full : terms(topic)
@@ -131,14 +228,10 @@ export function makeIndex(scope: KnowledgeScope) {
         for (const item of list) {
           // Evaluate against the request clock even when the index has not
           // changed. The normal path never scores or ranks an expired passage.
-          if (!paused && item.pauseAt !== undefined && now >= item.pauseAt) continue
+          if (!check && item.pauseAt !== undefined && now >= item.pauseAt) continue
           hits.set(item, (hits.get(item) || 0) + 1)
         }
     }
-    // A document's passages share the same age and tenant adjustment. The
-    // fifth score can only improve as we see more passages, so a lower one
-    // need not be retained, even if a later passage from that document wins.
-    const best: Match[] = []
     const first = text.slice(0, 2)
     for (const [item, overlap] of hits) {
       if (exactLabel && !item.labels.includes(text)) continue
@@ -153,73 +246,29 @@ export function makeIndex(scope: KnowledgeScope) {
       let title = 0
       for (const key of keys) if (item.header.includes(key) && ++title === 3) break
       if (text.length === 2 && !phrase && !title) continue
-      if (item.pauseAt !== undefined && now >= item.pauseAt) {
-        // Only count documents that would qualify on relevance. Neither their
-        // text nor their score can enter the eligible set or consume a slot.
-        if (!paused) continue
-        if ('found' in paused) {
-          paused.found = true
-          continue
-        }
-        const key = scope + '/' + item.id
-        if (!paused.has(key))
-          paused.set(key, {
-            id: item.id,
-            scope,
-            title: item.title,
-            entityId: item.entityId,
-            liveRevision: item.liveRevision,
-            freshnessAt: item.freshnessAt,
-            reviewAfterDays: item.reviewAfterDays,
-            freshnessDays: Math.floor((now - item.freshnessAt) / 86400000),
-          })
-        continue
-      }
       const score = Math.min(
         100,
         Math.round(
           (phrase ? 30 : 0) + Math.min(title * 8, 24) + 36 * coverage + (item.body.includes(text) ? 10 : 0),
         ),
       )
-      const previous = best.findIndex((m) => m.id === item.id)
-      if (previous >= 0 && best[previous].score >= score) continue
-      // Admission and passage selection depend only on relevance. A missed
-      // review costs two points per cycle, capped below the local preference.
-      const freshnessDays = Math.max(0, Math.floor((now - item.freshnessAt) / 86400000))
-      const freshnessPenalty = Math.min(6, 2 * Math.floor(freshnessDays / item.reviewAfterDays))
-      const rankScore = score - freshnessPenalty + (scope === 'tenant' ? 12 : 0)
-      if (previous >= 0) best.splice(previous, 1)
-      let slot = best.length
-      while (slot > 0) {
-        const prior = best[slot - 1]
-        if ((rank(prior) - rankScore || prior.score - score || item.id.localeCompare(prior.id)) >= 0) break
-        slot--
-      }
-      if (slot === 5) continue
-      best.splice(slot, 0, {
-        id: item.id,
-        entityId: item.entityId,
-        liveRevision: item.liveRevision,
-        scope,
-        title: item.title,
-        passage: item.passage,
-        score,
-        publishedAt: item.publishedAt,
-        verifiedAt: item.verifiedAt,
-        sourceUpdatedAt: item.sourceUpdatedAt,
-        reviewAfterDays: item.reviewAfterDays,
-        freshnessAt: item.freshnessAt,
-        freshnessDays,
-        freshnessPenalty,
-        rankScore,
-      })
-      if (best.length > 5) best.pop()
+      admit(item, score)
     }
+    if (mode === 'hybrid' && !best.length && check && !('found' in check ? check.found : check.size))
+      return recall()
     return best
   }
   function isCurrent(entityId: string, revision: string, now: number) {
     const first = chunks.get(entityId)?.[0]
     return first?.liveRevision === revision && (first.pauseAt === undefined || first.pauseAt > now)
   }
-  return { index, search, filterCopies: copies.filter, unrestricted: copies.unrestricted, isCurrent }
+  return {
+    index,
+    search,
+    semanticStatus: semantic.status,
+    hasVectors: semantic.ready,
+    filterCopies: copies.filter,
+    unrestricted: copies.unrestricted,
+    isCurrent,
+  }
 }

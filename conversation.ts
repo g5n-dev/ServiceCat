@@ -29,6 +29,7 @@ export type SpeechAssessment = {
   decision: 'accepted' | 'equivalent' | 'low' | 'conflict'
 }
 export type TurnCaseInfo = {
+  safety?: import('./agentPolicy.ts').TurnSafety
   recognition?: SpeechAssessment
   modelDecision?: ModelDecision
   voiceRouting?: import('./sim.ts').VoiceDecision
@@ -81,6 +82,7 @@ export type Message = {
 }
 export type TurnReview = { at: number; by: string }
 export type Session = {
+  answerPreference?: import('./agentPolicy.ts').AnswerPreference
   brief?: import('./sessionBrief.ts').SessionBrief
   fork?: { sessionId: string; messageId: string; context?: string }
   sandbox?: boolean
