@@ -148,6 +148,7 @@ test('每种切分点都能交付安全前缀，风险尾部不发 SSE 或语音
     ['耳机保修两年。', 'conflict', '两'],
     ['服务费99元。', 'unsupported', '9'],
     ['我已为您退款。', 'action', '已'],
+    ['申请已通过。', 'action', '申'],
     ['已，退款。', 'action', '已'],
     ['手机号13812345678。', 'sensitive', '1'],
     ['Your order has been shipped.', 'action', 'shipped'],
@@ -168,6 +169,17 @@ test('每种切分点都能交付安全前缀，风险尾部不发 SSE 或语音
       assert.equal(g.verify(greeting + text), verdict, text)
       assert.equal(g.push('late'), '')
     }
+})
+
+test('礼貌开头可以逐字送达，申请结果仍须等待核验', () => {
+  for (const phrase of ['请留意', '请稍等', '请问您想了解什么']) {
+    for (const parts of [[phrase], [...phrase]]) {
+      const guard = createReplyGuard({ evidence: () => [] })
+      for (const delta of parts) assert.equal(guard.push(delta), delta)
+      for (const delta of '申请已通过。') assert.equal(guard.push(delta), '')
+      assert.equal(guard.verify(phrase + '申请已通过。'), 'action')
+    }
+  }
 })
 
 test('终稿核验后关闭流式出口，已撤回证据不得复用', () => {
