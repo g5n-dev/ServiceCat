@@ -13,12 +13,14 @@ import type { voiceQueue } from './voiceQueue.ts'
 import { realtimeConfigured } from './realtime.ts'
 import { defaultWindows } from './voiceWindow.ts'
 import { simMedia } from './simMedia.ts'
+import { attachDirectMedia } from './simDirect.ts'
 import { activeVoiceModel, canSimTakeover } from './voicePolicy.ts'
 
 type Peer = ControlPeer & {
   config: Binding
   claiming?: WebSocket
   media?: ReturnType<typeof simMedia>
+  closeDirect?: () => void
 }
 
 export function createSim(
@@ -75,6 +77,7 @@ export function createSim(
         id,
         agentId,
         autoAnswer: config.autoAnswer,
+        preferDeviceTts: config.preferDeviceTts,
         engine: config.engine,
         realtimeRouting: config.realtimeRouting,
         allowedEngines: config.allowedEngines ?? [config.engine],
@@ -96,21 +99,26 @@ export function createSim(
       },
     })
   }
-  const ready = () => canSimTakeover(store.state)
+  const ready = () =>
+    canSimTakeover(store.state) ||
+    (activeVoiceModel(store.state, 'asr') && [...peers.values()].some((p) => p.device.deviceTts))
   function available(d: SimDevice) {
     const { primary, greetingCandidate } = voicePlan(d)
     if (!store.state.agents.some((a) => a.id === d.agentId && a.enabled)) return false
+    const hasTts = activeVoiceModel(store.state, 'tts') || !!d.deviceTts
     if (primary === 'cascade')
-      return ready() && (!greetingCandidate || d.greetings?.length === 0 || realtimeConfigured(d.provider))
-    return (
-      realtimeConfigured(d.provider) &&
-      ((d.realtimeRouting ?? 'direct') === 'direct' || activeVoiceModel(store.state, 'tts'))
-    )
+      return (
+        activeVoiceModel(store.state, 'asr') &&
+        hasTts &&
+        (!greetingCandidate || d.greetings?.length === 0 || realtimeConfigured(d.provider))
+      )
+    return realtimeConfigured(d.provider) && ((d.realtimeRouting ?? 'direct') === 'direct' || hasTts)
   }
   const execute = simCommands<Peer>(
     available,
     (type, data) => store.commitConfig(() => store.emit(type, '', data)),
     hangup,
+    (peer, text) => peer.media?.speak(text),
   )
   const router = simControl({
     state: store.state,
@@ -126,6 +134,8 @@ export function createSim(
   })
   function finish(peer: Peer, reason: string) {
     const d = peer.device
+    peer.closeDirect?.()
+    delete peer.closeDirect
     const media = peer.media
     peer.media = undefined
     media?.close()
@@ -217,6 +227,7 @@ export function createSim(
       const d = peer.device
       function reset(status: 'idle' | 'offline') {
         d.status = status
+        if (status === 'offline') delete d.deviceTts
         if (d.sessionId) d.lastSessionId = d.sessionId
         delete d.sessionId
         delete d.callId
@@ -288,6 +299,7 @@ export function createSim(
           const msg = report.parse(JSON.parse(String(raw)))
           if (msg.type === 'capabilities') {
             canPause = msg.pause
+            d.deviceTts = !!msg.tts
             return
           }
           if (msg.type === 'ring') {
@@ -381,6 +393,8 @@ export function createSim(
           schedule,
           counters,
           canPause,
+          canSpeakOnDevice: () =>
+            !!d.deviceTts && (!!d.preferDeviceTts || !activeVoiceModel(store.state, 'tts')),
           flow,
           pcm24: flow && pcm24,
           fail: () => {
@@ -408,6 +422,57 @@ export function createSim(
       }
     }
   }
+  function authorizeMedia(id: string, bearer: string | undefined) {
+    const peer = peers.get(id)
+    if (closed || !peer || !bearer || peer.closeDirect) return
+    const expected = Buffer.from('Bearer ' + peer.config.token)
+    const input = Buffer.from(bearer)
+    if (expected.length !== input.length || !timingSafeEqual(expected, input)) return
+    const media = peer.media
+    if (
+      peer.device.status !== 'connected' ||
+      !peer.device.callId ||
+      !media ||
+      (peer.lease && !peer.lease.valid())
+    )
+      return
+    const callId = peer.device.callId
+    return (socket: WebSocket, autoPull = false) => {
+      if (
+        closed ||
+        peer.closeDirect ||
+        peer.device.status !== 'connected' ||
+        peer.device.callId !== callId ||
+        peer.media !== media ||
+        (peer.lease && !peer.lease.valid())
+      ) {
+        socket.terminate()
+        return
+      }
+      peer.closeDirect = attachDirectMedia(
+        socket,
+        {
+          callId,
+          pcm24: !!peer.device.flow?.pcm24,
+          windowBytes: peer.device.flow?.windowBytes ?? 8192,
+          live: () =>
+            !closed &&
+            peer.device.status === 'connected' &&
+            peer.device.callId === callId &&
+            peer.media === media &&
+            (!peer.lease || peer.lease.valid()),
+          subscribePull: media.subscribePull,
+          pushAudio: media.pushAudio,
+          holdDirect: media.holdDirect,
+          interrupt: () => media.interrupt(),
+        },
+        autoPull,
+        () => {
+          delete peer.closeDirect
+        },
+      )
+    }
+  }
   return {
     router,
     traffic,
@@ -417,6 +482,7 @@ export function createSim(
         if (peer.device.sessionId === sessionId) return peer.media?.interrupt()
     },
     authorize,
+    authorizeMedia,
     close() {
       closed = true
       for (const peer of peers.values()) {

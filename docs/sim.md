@@ -144,11 +144,11 @@ export SIM_ALLOW_DIAL=''
 
 | 阶段 | 云端 → 终端 | 终端 → 云端 |
 | --- | --- | --- |
-| 就绪 | `ready` 带 `version: 1` | 响应 WebSocket Ping。支持暂停的网关连接后发 `{"type":"capabilities","pause":true}` |
+| 就绪 | `ready` 带 `version: 1` | 响应 WebSocket Ping。支持暂停的网关连接后发 `{"type":"capabilities","pause":true}`；具备端侧本地 TTS 的终端可附加 `"tts":true` |
 | 呼入 | `ringing` 分配通话编号，然后 `answer` 或 `hangup` | 先发 `ring`，仅在确认接通后发 `connected` |
 | 呼出 | `dial` 带 `number` | 实际接通发 `connected`，忙线、拒接或结束后发 `ended` |
 | 通话 | `stream` 启动采集 | 每 20 ms 一个 640 字节二进制帧，单声道、16 kHz、16 位有符号小端 PCM，静音也发送 |
-| 回传 | `play` 带 `mime`，随后依次发送不超过 16 KiB 的二进制分块。正常结束发 `playEnd` 和总字节数 `bytes`，打断时发 `stop` | 边收边解码，收到 playEnd 时核对字节数，播放完成发 `played`。收到 stop 时丢弃未播放的同编号数据 |
+| 回传 | `play` 带 `mime`，随后依次发送不超过 16 KiB 的二进制分块，正常结束发 `playEnd` 和 `bytes`；或对上报 `tts:true` 且开启 `preferDeviceTts`（或未启用云端 TTS）的终端直接发 `speak` 带 `text`。打断时发 `stop` | 边收边解码（或端侧直接合成播报），完成后发 `played`。收到 stop 时立即中止播报并丢弃同编号数据 |
 | 打断 | 语义模式在起话时对支持暂停的网关发 `hold`，确认是附和或空转写后发 `resume`，确认打断后发 `stop` | 按 clipId 暂停或恢复播放，保持采集和呼叫控制。立即打断模式会取消仍在识别或生成的上一轮 |
 | 结束 | `hangup` | 挂断后发 `ended`，已结束会话的音频不得转入下一通 |
 
@@ -197,6 +197,14 @@ export SIM_ALLOW_DIAL=''
 | 终端到云端 | `consumed.bytes`、`barge.stopMs` | 按片段累计确认解码输入，或通知已本地打断。进程退出耗时可缺省 |
 
 消息携带 `callId`，播报消息另有 `clipId`。下行正常完成仍需 `played`。可从 `GET /api/sim` 的 `devices[].flow` 查看当前窗口和反馈，或在轮次事件 `sim.delivery`、`sim.interrupted` 与 `sim.local_stop` 核对已完成片段。详情见[采样与调窗](streaming-performance.md)。
+
+## 全双工直推拉流与端侧语音下发
+
+通话处于 `connected` 状态时，受控媒体服务可使用同一设备的 `Authorization: Bearer <token>` 升级连接 `/api/sim/<id>/media`（独立租户为 `/t/<tenant>/api/sim/<id>/media`），无需浏览器 Origin、Cookie 或查询参数，每台设备同一时刻允许一路直推拉流连接：
+
+- **上行直拉（Pull）**　升级时携带 `X-ServiceCat-Pull: 1` 或发送 `{"type":"start","pull":true}`，服务端零拷贝旁路转发终端每 20 ms 的 640 字节 16 kHz 单声道 PCM16 帧；单连接发送缓冲超过 64 KiB 时自动丢弃旁路帧，不阻塞主通话识别。
+- **下行直推（Push）**　发送 `{"type":"start","mime":"audio/pcm;rate=24000","windowBytes":8192}`（终端协商 `pcm24-v1` 时可用 PCM24，否则用 `audio/wav`），随后直接发送二进制音频帧。数据经同一 `simPlayback` 窗口限流下发至终端，每块送达返回 `{"type":"consumed","bytes":N}`；发送 `{"type":"eos"}` 后等待终端播放完毕返回 `{"type":"drained","bytes":N,"samples":M}`。终端本地打断时返回 `{"type":"barge","stopMs":T}`，客户端也可发 `flush`、`hold`、`resume` 或 `stop`。
+- **端侧 TTS 与定向播报**　Android 终端（如 Beepbo Agent）上报 `{"type":"capabilities","pause":true,"tts":true}` 后，绑定中配置 `"preferDeviceTts":true`（或管理接口 `configure` 切换，或工作区未启用云端 TTS 模型时）会将回复直接以 `{"type":"speak","callId":"...","clipId":"...","text":"..."}` 下发由端侧本地合成。管理端也可对通话中的设备调用 `POST /api/sim/<id>` 发送 `{"action":"speak","callId":"...","text":"..."}` 直接插播文本。
 
 ## 离线回归测试
 

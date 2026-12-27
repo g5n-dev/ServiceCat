@@ -30,7 +30,12 @@ function normalize<T extends RouteFields>({ engine, primary, greetingCandidate, 
   return { ...other, engine: engine ?? enginePreset(primary ?? 'cascade', greetingCandidate ?? false) }
 }
 export const configure = z
-  .strictObject({ action: z.literal('configure'), ...routeFields, arbitrationMs })
+  .strictObject({
+    action: z.literal('configure'),
+    ...routeFields,
+    arbitrationMs,
+    preferDeviceTts: z.boolean().optional(),
+  })
   .refine((v) => routeValid(v) && !!(v.engine || v.primary))
   .transform(normalize)
 const bindings = z
@@ -43,6 +48,7 @@ const bindings = z
         token: z.string().regex(/^[a-zA-Z0-9_-]{32,128}$/),
         autoAnswer: z.boolean().default(false),
         handoff: z.boolean().default(false),
+        preferDeviceTts: z.boolean().default(false),
         arbitrationMs: arbitrationMs.default(350),
         initialBytes: z.int().min(2048).max(8192).optional(),
         computeWindows: z
@@ -69,9 +75,14 @@ export const command = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('dial'), number, brief: briefSchema.optional() }),
   z.strictObject({ action: z.literal('answer'), callId: z.uuid(), brief: briefSchema.optional() }),
   z.strictObject({ action: z.literal('hangup'), callId: z.uuid() }),
+  z.strictObject({
+    action: z.literal('speak'),
+    callId: z.uuid(),
+    text: z.string().trim().min(1).max(4000),
+  }),
 ])
 export const report = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('capabilities'), pause: z.boolean() }),
+  z.strictObject({ type: z.literal('capabilities'), pause: z.boolean(), tts: z.boolean().optional() }),
   z.strictObject({ type: z.literal('ring') }),
   z.strictObject({ type: z.enum(['connected', 'ended']), callId: z.uuid() }),
   z.strictObject({

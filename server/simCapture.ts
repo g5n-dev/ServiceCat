@@ -56,7 +56,10 @@ export function simCapture(config: Interruption) {
     lastFrame = now
     ++received
     let energy = 0
-    for (let i = 0; i < 640; i += 2) energy += data.readInt16LE(i) ** 2
+    for (let i = 0; i < 640; i += 2) {
+      const sample = (((data[i + 1] << 8) | data[i]) << 16) >> 16
+      energy += sample * sample
+    }
     const rms = Math.sqrt(energy / 320) / 32768
     // Never concatenate the ends of different sentences around an uplink gap.
     // Require a fresh quiet tail before the next utterance can produce an action.

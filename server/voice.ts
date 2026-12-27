@@ -13,14 +13,29 @@ import type { createApp } from './app.ts'
 export function mountVoice(server: Server, service: Awaited<ReturnType<typeof createApp>>) {
   const schedule = voiceQueue()
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageDeflate: false })
+  const mediaWss = new WebSocketServer({ noServer: true, maxPayload: 65536, perMessageDeflate: false })
   const active = new Set<() => void>()
+  const totalSeats = () => wss.clients.size + mediaWss.clients.size
   function upgrade(request: IncomingMessage, socket: Duplex, head: Buffer) {
     const url = new URL(request.url || '/', 'http://localhost')
+    const directMedia = /^(?:\/t\/([a-z0-9-]+))?\/api\/sim\/([a-z0-9-]+)\/media$/.exec(url.pathname)
+    if (directMedia) {
+      const workspace =
+        directMedia[1] === 'default' ? undefined : service.resolveTenant(directMedia[1] || 'default')
+      const connectMedia = workspace?.sim.authorizeMedia(directMedia[2], request.headers.authorization)
+      if (!connectMedia || request.headers.origin || url.search || totalSeats() >= 64) {
+        socket.destroy()
+        return
+      }
+      return mediaWss.handleUpgrade(request, socket, head, (ws) =>
+        connectMedia(ws, request.headers['x-servicecat-pull'] === '1'),
+      )
+    }
     const device = /^(?:\/t\/([a-z0-9-]+))?\/api\/sim\/([a-z0-9-]+)\/stream$/.exec(url.pathname)
     if (device) {
       const workspace = device[1] === 'default' ? undefined : service.resolveTenant(device[1] || 'default')
       const connect = workspace?.sim.authorize(device[2], request.headers.authorization)
-      if (!connect || request.headers.origin || url.search || wss.clients.size >= 64) {
+      if (!connect || request.headers.origin || url.search || totalSeats() >= 64) {
         socket.destroy()
         return
       }
@@ -63,7 +78,8 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
       ![8000, 16000, 24000, 32000, 44100, 48000, 96000].includes(rate) ||
       !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '') ||
       req.headers.origin !== 'http://' + req.headers.host ||
-      wss.clients.size >= 64
+      wss.clients.size >= 64 ||
+      totalSeats() >= 64
     ) {
       socket.destroy()
       return
@@ -298,6 +314,8 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
     server.off('upgrade', upgrade)
     for (const finish of active) finish()
     for (const client of wss.clients) client.terminate()
+    for (const client of mediaWss.clients) client.terminate()
     wss.close()
+    mediaWss.close()
   }
 }

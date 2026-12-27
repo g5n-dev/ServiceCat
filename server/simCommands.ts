@@ -21,11 +21,12 @@ export function simCommands<P extends ControlPeer>(
   available: (device: SimDevice) => boolean,
   audit: (type: string, data: Record<string, unknown>) => void,
   hangup: (peer: P, reason: string) => void,
+  speak?: (peer: P, text: string) => void,
 ) {
   return async function execute(peer: P, action: Action, callId: string, operator: string) {
     const lease = peer.lease
     if (peer.dispatching || (lease && !lease.valid())) return false
-    if (!lease || action.action === 'hangup') {
+    if (!lease || action.action === 'hangup' || action.action === 'speak') {
       issue(peer, action, callId, operator)
       return true
     }
@@ -63,6 +64,7 @@ export function simCommands<P extends ControlPeer>(
     })
     if (peer.lease && !peer.lease.valid()) throw Error('SIM 租约已过期')
     if (action.action === 'hangup') hangup(peer, 'admin')
+    else if (action.action === 'speak') speak?.(peer, action.text)
     else {
       peer.brief = action.brief
       d.callId = callId

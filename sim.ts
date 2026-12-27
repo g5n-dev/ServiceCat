@@ -16,6 +16,8 @@ export type SimDevice = {
   // Deployment-only second transcription. Never grants reply rights.
   observerProvider?: 'openai' | 'dashscope'
   ready: boolean
+  deviceTts?: boolean
+  preferDeviceTts?: boolean
   autoAnswer?: boolean
   allowedEngines?: SimDevice['engine'][]
   arbitrationMs?: number

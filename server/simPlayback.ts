@@ -3,7 +3,23 @@ import { createDownlink, type Downlink } from '../sdk/media-flow/index.ts'
 import type { SimDevice } from '../sim.ts'
 import type { RealtimeReply } from './realtime.ts'
 
-type Clip = { audio?: RealtimeReply; text: string; turnId?: string; endpoint?: number }
+export type DirectAudioStream = {
+  mime: string
+  stream: {
+    cancel(): void
+    pump(signal: AbortSignal, write: (part: Buffer) => Promise<void>): Promise<number>
+  }
+  onConsumed?: (bytes: number) => void
+  onDrained?: (bytes: number, firstWriteMs: number) => void
+  onInterrupted?: (stopMs?: number) => void
+}
+
+type Clip = {
+  audio?: RealtimeReply | DirectAudioStream
+  text: string
+  turnId?: string
+  endpoint?: number
+}
 type Active = {
   id: string
   turnId?: string
@@ -12,12 +28,16 @@ type Active = {
   finished: boolean
   flow: Downlink
   started: boolean
+  firstChunkMs: number
+  onDrained?: (bytes: number, firstWriteMs: number) => void
+  onInterrupted?: (stopMs?: number) => void
 }
 type Output = {
   counters: { txBytes: number; peakBytes: number }
   device: SimDevice
   audio: (chunk: Uint8Array) => Promise<void>
   control: (msg: object) => void
+  deviceSpeak?: () => boolean
   synthesize: (
     text: string,
     signal: AbortSignal,
@@ -35,6 +55,7 @@ export function simPlayback({
   counters,
   audio,
   control,
+  deviceSpeak,
   synthesize,
   first,
   event,
@@ -91,8 +112,13 @@ export function simPlayback({
         stopMs: localMs,
       })
     }
-    if (interrupted) publish('sim.interrupted', data)
-    else if (d.flow) publish('sim.delivery', data)
+    if (interrupted) {
+      publish('sim.interrupted', data)
+      clip.onInterrupted?.(localMs)
+    } else {
+      if (d.flow) publish('sim.delivery', data)
+      clip.onDrained?.(stats.sentBytes, clip.firstChunkMs)
+    }
   }
   async function pump() {
     if (closed || active || holds.size) return
@@ -121,6 +147,10 @@ export function simPlayback({
       },
     })
     update(flow)
+    const directCallbacks =
+      item.audio && 'stream' in item.audio && ('onDrained' in item.audio || 'onConsumed' in item.audio)
+        ? (item.audio as DirectAudioStream)
+        : undefined
     const clip: Active = {
       id,
       turnId,
@@ -129,6 +159,9 @@ export function simPlayback({
       finished: false,
       flow,
       started: false,
+      firstChunkMs: -1,
+      onDrained: directCallbacks?.onDrained,
+      onInterrupted: directCallbacks?.onInterrupted,
     }
     active = clip
     let writing = false,
@@ -144,6 +177,7 @@ export function simPlayback({
         if (holds.size) control({ type: 'hold', clipId: id })
       }
       await flow.send(data, deadline)
+      if (clip.firstChunkMs < 0) clip.firstChunkMs = Math.round(performance.now() - start)
       writing = false
     }
     try {
@@ -151,7 +185,13 @@ export function simPlayback({
       if (item.audio) {
         const reply = item.audio
         if ('stream' in reply) {
-          bytes = await reply.stream.pump(abort.signal, (part) => write(part, reply.mime, abort.signal))
+          let streamed = 0
+          const onConsumed = directCallbacks?.onConsumed
+          bytes = await reply.stream.pump(abort.signal, async (part) => {
+            await write(part, reply.mime, abort.signal)
+            streamed += part.length
+            onConsumed?.(streamed)
+          })
         } else if ('audio' in reply) {
           bytes = reply.audio.length
           await write(reply.audio, reply.mime, abort.signal)
@@ -159,6 +199,22 @@ export function simPlayback({
           bytes = reply.bytes
           for (const part of reply.parts) await write(part, reply.mime, abort.signal)
         }
+      } else if (deviceSpeak?.() && item.text.trim().length > 0 && item.text.length <= 4000) {
+        clip.started = true
+        clip.finished = true
+        clip.firstChunkMs = Math.round(performance.now() - start)
+        control({ type: 'speak', clipId: id, text: item.text })
+        if (holds.size) control({ type: 'hold', clipId: id })
+        if (endpoint !== undefined && turnId) first(turnId, Math.round(performance.now() - endpoint), 0)
+        event('tts.completed', {
+          turnId,
+          model: 'device-tts',
+          modelId: 'device-tts',
+          provider: 'device',
+          bytes: 0,
+          latencyMs: clip.firstChunkMs,
+        })
+        return
       } else {
         const result = await synthesize(item.text, abort.signal, write)
         abort.signal.throwIfAborted()

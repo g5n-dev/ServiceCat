@@ -1,5 +1,5 @@
 import { simInput } from './simInput.ts'
-import { simPlayback } from './simPlayback.ts'
+import { simPlayback, type DirectAudioStream } from './simPlayback.ts'
 import type { Changes, Observation } from './store.ts'
 import { speechDecision } from './speechDecision.ts'
 import type { RealtimeReply } from './realtime.ts'
@@ -9,6 +9,7 @@ import { streamSpeech } from './model-transport.ts'
 type Media = CallContext & {
   socket: { send(data: string | Uint8Array, callback?: (error?: Error) => void): void }
   canPause: boolean
+  canSpeakOnDevice?: () => boolean
   counters: { rxBytes: number; txBytes: number; peakBytes: number; droppedFrames: number }
   flow: boolean
   pcm24: boolean
@@ -24,6 +25,7 @@ export function simMedia({
   socket,
   schedule,
   canPause,
+  canSpeakOnDevice,
   pcm24,
   counters,
   flow,
@@ -32,6 +34,7 @@ export function simMedia({
   const connection = new AbortController()
   const { signal } = connection
   const endpoints = new Map<string, number>()
+  const pullers = new Set<(frame: Buffer) => void>()
   let nextMessage = 0
   // The cursor stops at the first streaming draft. Only that draft may
   // enqueue a prefix, and only its exact suffix may follow at commit.
@@ -97,6 +100,7 @@ export function simMedia({
     device: d,
     control: send,
     counters,
+    deviceSpeak: canSpeakOnDevice,
     audio: (chunk) =>
       new Promise<void>((resolve, reject) => socket.send(chunk, (err) => (err ? reject(err) : resolve()))),
     async synthesize(text, signal, write) {
@@ -262,7 +266,29 @@ export function simMedia({
     },
   })
   return {
-    frame: input.frame,
+    frame(raw: Buffer) {
+      input.frame(raw)
+      if (pullers.size) for (const tap of pullers) tap(raw)
+    },
+    subscribePull(tap: (frame: Buffer) => void) {
+      pullers.add(tap)
+      return () => {
+        pullers.delete(tap)
+      }
+    },
+    pushAudio(stream: DirectAudioStream) {
+      playback.enqueue({ text: '', audio: stream })
+    },
+    holdDirect(hold: boolean) {
+      if (hold) playback.hold('direct-media')
+      else playback.resume('direct-media')
+    },
+    speak(text: string) {
+      const trimmed = text.trim()
+      for (let offset = 0; offset < trimmed.length; offset += 4000) {
+        playback.enqueue({ text: trimmed.slice(offset, offset + 4000) })
+      }
+    },
     interrupt,
     begin() {
       send({ type: 'stream', ...(flow && { flow: config }) })
@@ -289,6 +315,7 @@ export function simMedia({
     },
     live: () => input.live() && playback.live() && ['active', 'human'].includes(session.status),
     close() {
+      pullers.clear()
       store.listeners.delete(watch)
       store.speechListeners.delete(refresh)
       connection.abort()

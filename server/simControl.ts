@@ -52,9 +52,14 @@ export function simControl<P extends { device: SimDevice }>({
         engine: next.engine,
         previousArbitrationMs: d.arbitrationMs,
         arbitrationMs: next.arbitrationMs,
+        ...(next.preferDeviceTts !== undefined && {
+          previousPreferDeviceTts: d.preferDeviceTts,
+          preferDeviceTts: next.preferDeviceTts,
+        }),
       })
       d.engine = next.engine
       d.arbitrationMs = next.arbitrationMs
+      if (next.preferDeviceTts !== undefined) d.preferDeviceTts = next.preferDeviceTts
       return res.json(view(d))
     }
     const action = command.parse(req.body)
@@ -66,12 +71,13 @@ export function simControl<P extends { device: SimDevice }>({
         ? d.status !== 'idle'
         : d.callId !== action.callId ||
           (action.action === 'answer' && d.status !== 'ringing') ||
+          (action.action === 'speak' && d.status !== 'connected') ||
           d.status === 'ending'
     )
       return res.status(409).json({ error: '通话状态已变化' })
     if (action.action !== 'hangup' && !available(d))
       return res.status(409).json({ error: '请启用绑定的智能体并检查设备的语音模型配置' })
-    if (action.action !== 'hangup' && action.brief) {
+    if (action.action !== 'hangup' && action.action !== 'speak' && action.brief) {
       const { primary, greetingCandidate } = voicePlan(d)
       if (primary !== 'cascade' || greetingCandidate)
         return res.status(409).json({ error: '请使用级联并关闭实时问候候选后再设置通话背景' })
