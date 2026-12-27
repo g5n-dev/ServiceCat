@@ -52,7 +52,7 @@
 }
 .connector-next {
   position: relative;
-  padding: 14px 16px;
+  padding: 14px 48px 14px 16px;
   margin-bottom: 18px;
   background: var(--tint);
 }
@@ -67,9 +67,17 @@
   color: var(--secondary);
 }
 .connector-next select {
+  flex: 0 1 auto;
   width: auto;
-  max-width: min(100%, 215px);
+  max-width: min(100%, 190px);
+  min-width: 0;
   font-size: 12px;
+  text-overflow: ellipsis;
+}
+.connector-next .icon-btn {
+  position: absolute;
+  right: 8px;
+  top: 8px;
 }
 .connector-discovery {
   margin-top: -6px;
@@ -166,6 +174,9 @@
   .connector-shortcuts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .connector-next > div {
+    flex-basis: 100%;
+  }
 }
 @media (max-width: 650px) {
   .connector-shortcuts {
@@ -192,17 +203,17 @@
     padding-right: 23px;
     min-width: 0;
   }
-  .connector-next .icon-btn {
-    position: absolute;
-    right: 7px;
-    top: 7px;
+  .connector-next {
+    gap: 8px;
+    padding: 12px;
   }
   .connector-next select {
     width: 100%;
     max-width: none;
   }
   .connector-next .btn {
-    flex: 1;
+    flex: 1 auto;
+    min-height: 36px;
   }
   .connector-editor .st-endpoint {
     flex-wrap: wrap;

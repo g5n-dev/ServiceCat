@@ -18,6 +18,10 @@ export type Attachment = { name: string; mime: string; url: string }
 // Compact staff-only references on the original input survive trace rotation.
 // No prompt text, generated content, endpoint, credentials or error payload.
 export type TurnCaseInfo = {
+  // A manually handled input stays in the transcript but cannot authorize
+  // a model or a tool. The first business turn after resumption starts fresh.
+  humanOnly?: true
+  aiResumed?: true
   promptVersion?: string
   policyVersion?: string
   model?: { id: string; name: string; failed: boolean }
@@ -29,7 +33,26 @@ export type TurnCaseInfo = {
   // References only. Tasks and their receipts stay on the originating turn.
   continuedFrom?: string
   continuedIntentIds?: string[]
-  continuationChoice?: { type: string; ruleId?: string }
+  continuationChoice?: { type: string; ruleId?: string; incompleteOrder?: true }
+  // The user's words stay in the original message. A follow-up may only
+  // refer to an earlier request in this same session.
+  // Link a fee clarification only to a unique earlier request in this
+  // session. The current status is always read from the task journal.
+  feeClarification?: {
+    operation: NonNullable<Intent['inquiryFor']>
+    orderId: string
+    intentId?: string
+    combined?: true
+  }
+  feeWithoutOrder?: { operation: NonNullable<Intent['inquiryFor']>; combined?: true }
+  // Customer confirmed retention of a previously unrecognized reply.
+  retainedWithdrawal?: { intentId: string; answerId: string }
+  retainedWithdrawals?: { intentId: string; answerId: string }[]
+  orderClarification?: {
+    kind: 'condition' | 'withdraw' | 'order' | 'repeat'
+    intentIds?: string[]
+    sourceId?: string
+  }
 }
 
 // The planner, knowledge filter and staff view must agree on which intents
@@ -44,7 +67,19 @@ export function continuationIntents(info: TurnCaseInfo | undefined, intents: Int
     : []
 }
 
+// In a mixed turn the pending write stays on its source turn. Its place in
+// the new plan is the gap in the ranks of this turn's independent intents.
+export function combinedTurnIntents(own: Intent[], continued: Intent[]) {
+  if (!own.length) return continued
+  if (!continued.length) return own
+  const result = own.toSorted((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
+  const gap = result.findIndex((item, index) => (item.rank ?? 0) > index + 1)
+  result.splice(gap < 0 ? result.length : gap, 0, ...continued)
+  return result
+}
+
 export type Message = {
+  outcome?: 'uncertain' | 'executed' | 'not_executed'
   caseInfo?: TurnCaseInfo
   id: string
   clientMessageId?: string
@@ -65,6 +100,9 @@ export type Message = {
 }
 export type TurnReview = { at: number; by: string }
 export type Session = {
+  // Offset in the append-only intent journal, not a wall-clock timestamp.
+  aiIntentStart?: number
+  awaitingAiTurn?: true
   sandbox?: boolean
   turnReviews?: Record<string, TurnReview>
   pendingReply?: { turnId: string; startedAt: number; text: string }

@@ -3,8 +3,12 @@ import { resolve } from 'node:path'
 import { createServer } from 'node:http'
 import express from 'express'
 import { createApp } from './app.ts'
+import { openLayoutDatabase } from './dashboardSql.ts'
 
+const url = process.env.SERVICECAT_DASHBOARD_URL
+const layouts = url ? await openLayoutDatabase(url) : undefined
 const service = await createApp({
+  layouts: layouts?.forTenant,
   dataDir: resolve(process.env.SERVICECAT_DATA || '.data'),
   demos: process.env.SERVICECAT_DEMOS !== '0',
   detect: process.env.SERVICECAT_DETECT !== '0',
@@ -33,10 +37,11 @@ if (process.argv.includes('--dev')) {
 const stopVoice = mountVoice(server, service)
 server.listen(port, '127.0.0.1', () => console.log('ServiceCat Studio  http://127.0.0.1:' + port))
 for (const signal of ['SIGTERM', 'SIGINT'])
-  process.once(signal, () => {
+  process.once(signal, async () => {
     stopVoice()
     server.close()
     server.closeAllConnections()
     service.close()
+    await layouts?.close()
     process.exit(0)
   })

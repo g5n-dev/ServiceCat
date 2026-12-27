@@ -73,7 +73,7 @@ function fixture(t: TestContext, roots?: string[]) {
       nodes: [
         { ...base, id: 'start', type: 'trigger', value: '*' },
         { ...base, id: 'pause', type: 'wait', value: String(wait) },
-        { ...base, id: 'end', type, value: type === 'reply' ? '{{text}}' : '' },
+        { ...base, id: 'end', type, value: type === 'reply' ? '{{text}}' : 'test' },
       ],
       edges: [
         { id: '1', source: 'start', target: 'pause' },

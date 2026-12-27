@@ -36,20 +36,23 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly badCaseId?: string,
+    readonly errorCode?: string,
+    readonly currentVersion?: string | null,
   ) {
     super(message)
   }
 }
-export async function api<T = any>(
+export async function apiResponse(
   path: string,
   body?: unknown,
   method?: string,
   signal?: AbortSignal,
-): Promise<T> {
+  headers?: Record<string, string>,
+) {
   const r = await fetch(apiRoot + path, {
     signal,
     method: method || (body !== undefined ? 'POST' : 'GET'),
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   }).catch((error) => {
     if (error instanceof TypeError) throw new TypeError('连接中断，请检查网络后重试', { cause: error })
@@ -57,9 +60,31 @@ export async function api<T = any>(
       throw new TypeError('连接超时，请重试', { cause: error })
     throw error
   })
+  if (!r.ok) {
+    const data = await r.json().catch(() => null)
+    throw new ApiError(
+      r.status,
+      data?.error || '服务异常 · ' + r.status,
+      data?.badCaseId,
+      data?.errorCode,
+      typeof data?.currentVersion === 'string' || data?.currentVersion === null
+        ? data.currentVersion
+        : undefined,
+    )
+  }
+  return r
+}
+export async function api<T = any>(
+  path: string,
+  body?: unknown,
+  method?: string,
+  signal?: AbortSignal,
+  onHeaders?: (headers: Headers) => void,
+): Promise<T> {
+  const r = await apiResponse(path, body, method, signal)
   const data = await r.json().catch(() => null)
-  if (!r.ok) throw new ApiError(r.status, data?.error || '服务异常 · ' + r.status, data?.badCaseId)
   if (data === null && r.status !== 204) throw new TypeError('请求未收到完整响应，请重试')
+  onHeaders?.(r.headers)
   return data
 }
 export function toast(text: string, error = false) {
@@ -79,24 +104,45 @@ export function action(path: string, body: unknown = {}, success?: string) {
 export function Notices() {
   const tr = useT()
 
-  const [notice, set] = useState<{ text: string; error: boolean }>()
+  const [notice, set] = useState<{ text: string; error: boolean; id: number; leaving?: boolean }>()
   useEffect(() => {
     let t: number
-    function listen(e: Event) {
-      set((e as CustomEvent).detail)
+    let id = 0
+    const retire = (immediate = false) => {
       clearTimeout(t)
-      t = window.setTimeout(() => set(undefined), 3400)
+      if (immediate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        set(undefined)
+        return
+      }
+      set((current) => current && { ...current, leaving: true })
+      t = window.setTimeout(() => set(undefined), 200)
     }
+    function listen(e: Event) {
+      set({ ...(e as CustomEvent).detail, id: ++id })
+      clearTimeout(t)
+      // Leave with a short exit animation before unmounting.
+      t = window.setTimeout(() => retire(), 3400)
+    }
+    // A notice describes the task/context that produced it. When the route
+    // changes (e.g. switching between approval tasks), retire the previous
+    // context's notice at once instead of letting it linger on the new view.
+    const onHash = () => retire()
     window.addEventListener('notice', listen)
+    window.addEventListener('hashchange', onHash)
     return () => {
       window.removeEventListener('notice', listen)
+      window.removeEventListener('hashchange', onHash)
       clearTimeout(t)
     }
   }, [])
   return notice ? (
-    <div className={'notice' + (notice.error ? ' bad' : '')} role="status">
+    <div
+      className={'notice' + (notice.error ? ' bad' : '') + (notice.leaving ? ' leaving' : '')}
+      role="status"
+    >
       {notice.error ? <AlertCircle /> : <CheckCircle2 />}
       {tr(notice.text)}
+      <i className="notice-timer" key={notice.id} aria-hidden="true" />
     </div>
   ) : null
 }
@@ -188,6 +234,7 @@ export const statuses: Record<string, string> = {
   cancelled: '已取消',
   interrupted: '已打断',
   uncertain: '待核实',
+  partial: '部分完成',
   queued: '排队中',
   verifying: '验证中',
   unknown: '未识别',
@@ -199,9 +246,16 @@ export const statuses: Record<string, string> = {
   blocked: '已拦截',
 }
 export const statusColor = (value: string) =>
-  ['waiting_approval', 'paused', 'human', 'uncertain', 'missing', 'provisional', 'interrupted'].includes(
-    value,
-  )
+  [
+    'waiting_approval',
+    'paused',
+    'human',
+    'partial',
+    'uncertain',
+    'missing',
+    'provisional',
+    'interrupted',
+  ].includes(value)
     ? 'orange'
     : ['blocked', 'failed'].includes(value)
       ? 'red'
@@ -216,9 +270,9 @@ export function Status({ value }: { value: string }) {
 export function stamp(t: number, seconds = false) {
   return new Date(t).toTimeString().slice(0, seconds ? 8 : 5)
 }
-export function format(t: number) {
+export function format(t: number, language = document.documentElement.lang) {
   const d = new Date(t)
-  if (document.documentElement.lang === 'en')
+  if (language === 'en')
     return d.toLocaleDateString('en', { month: 'short', day: 'numeric' }) + ' ' + stamp(t, true)
   return d.getMonth() + 1 + ' 月 ' + d.getDate() + ' 日 ' + stamp(t, true)
 }

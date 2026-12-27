@@ -10,6 +10,10 @@ export default {
   默认时间范围: 'Default period',
   恢复角色默认: 'Reset to role defaults',
   保存个人大盘: 'Save dashboard',
+  '请至少选择一个指标后保存。': 'Select at least one metric to save your dashboard.',
+  '个人看板存储暂不可用，请稍后重试': 'Dashboard storage is temporarily unavailable. Try again later.',
+  '登录账号或角色已变更，请刷新页面后重试': 'Your account or role changed. Refresh this page to continue.',
+  刷新页面: 'Refresh page',
   个人大盘已保存: 'Dashboard saved',
   预览大盘: 'Preview dashboard',
   '仅修改当前租户下本人的大盘。模型指标基于近期有记录的调用，预算与发布为工作区汇总。':

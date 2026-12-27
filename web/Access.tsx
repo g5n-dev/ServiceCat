@@ -1,3 +1,4 @@
+import { receiptTitles } from './OrderFlowOutcome'
 import { CatMark } from './CatMark'
 import { lazy, Suspense } from 'react'
 import { Trophy } from 'lucide-react'
@@ -483,7 +484,8 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
           {s.messages.slice(start).map((m) => {
             if (m.role === 'system' && !m.card)
               return (
-                <p className="sc-system" key={m.id}>
+                <p className="sc-system" key={m.id} data-outcome={m.outcome}>
+                  {m.outcome && <strong>{tr(receiptTitles[m.outcome])}</strong>}
                   {m.text}
                 </p>
               )

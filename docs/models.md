@@ -3,7 +3,8 @@
 ## 从工作台开始
 
 1. 启动 Studio，使用管理员账号登录，进入「模型接入」。顶部依次列出语音识别、对话模型、语音合成。每种用途可独立设置一个工作区默认模型。
-2. 点击「添加模型」选择服务商，填写服务地址、密钥和模型 ID。支持获取列表的服务可以直接选择。只提供推理接口的服务请手动填写模型 ID。
+2. 点击「添加模型」，按「云端服务 / 本机部署」选择预设，或填写自定义服务地址、密钥和模型 ID。预设只提供协议与默认参数，不会自动授予图片输入权限。支持获取列表的服务可以直接选择。只提供推理接口的服务请手动填写模型 ID。
+   - 对话模型需要图片时，必须显式开启「允许图片输入」。未开启及旧配置均按文本模型处理，图片不会进入上游请求体；文本附件仍按原有链路处理。此开关仅控制传输能力，**不代表零留存、不训练、特定区域或任何供应商合同承诺**。
 3. 点击「测试连接」。对话测试会发送一条简短中文请求，语音测试会发送静音样本或短句。使用计费端点可能产生费用。
 4. 勾选「设为默认」后保存。要对特定智能体使用独立模型，进入「智能体」编辑对应配置。取消默认后，显式绑定仍生效。删除前需解除绑定。
 5. 在「实时会话」发送问候，打开「链路追踪」检查 `model.started` 和 `model.completed`。模型失败时可在 `model.failed` 查看错误，系统会标注本地规则回复。审批、补参、人工接管等受控分支由运行时直接处理。
@@ -17,7 +18,7 @@
 | [Ollama 原生](https://docs.ollama.com/api/chat) | `http://127.0.0.1:11434` | `POST /api/chat`、`GET /api/tags` |
 | [Anthropic](https://platform.claude.com/docs/en/build-with-claude/streaming) | `https://api.anthropic.com/v1` | `POST /messages`、`GET /models` |
 
-填写 Base URL 即可，路径由网关追加。远程服务使用 HTTPS，回环地址也接受 HTTP。选择支持视觉输入的模型后可发送图片。兼容服务不支持流式用量时，可在「调用参数」关闭流式输出。成功调用缺少用量时，工作台会[本地估算缺失项](guide.md#系统-apm会话-apm-和-token-统计)，明确上报的零值仍保留。费用和预算只采用实报的输入与输出分项。流式响应中途明确报错时，即使随后收到结束标记，也不会把已生成的片段计为成功调用。
+填写 Base URL 即可，路径由网关追加。远程服务使用 HTTPS，回环地址也接受 HTTP。对话模型只有在声明并显式开启「允许图片输入」后才会接收图片，选择视觉模型本身不会自动开启。兼容服务不支持流式用量时，可在「调用参数」关闭流式输出。成功调用缺少用量时，工作台会[本地估算缺失项](guide.md#系统-apm会话-apm-和-token-统计)，明确上报的零值仍保留。费用和预算只采用实报的输入与输出分项。流式响应中途明确报错时，即使随后收到结束标记，也不会把已生成的片段计为成功调用。
 
 百炼地址和密钥必须属于同一地域。使用工作空间专属端点时，请按控制台提供的地址替换预设。应用后端需要标准按量付费 API Key。[Token Plan 使用规范](https://help.aliyun.com/zh/model-studio/token-plan-permissions-and-usage) 限定交互式工具场景。个人套餐请从顶栏打开[运营助手](../sdk/servicecat-assistant/README.md)，选择「阿里云 Token Plan」。如果误填进模型表单，可放弃编辑并直接打开运营助手。此操作会丢弃未保存的表单，不会转交密钥。
 
@@ -45,11 +46,17 @@ ServiceCat 的[语音活动检测](../voice/src/audio.rs)借鉴了 Pipecat 的�
 | 「嗯」「知道了」等附和词打断了客服 | [Node 语音桥接](../server/voice.ts)、[播放控制](../web/useVoice.ts) | 服务端下发打断配置和识别判断，浏览器据此暂停或停止播放。语义模式会等待未说完整的附和词 |
 | 知识过时、意图路由或审批错误 | [知识检索](knowledge.md)、[验收记录](verification.md) | 由 Node 业务层处理。修改声学参数不会改变知识有效期或审批规则 |
 
-本机语音服务仅监听 127.0.0.1。识别由 whisper.cpp 处理，合成使用 macOS 系统音色。原生 16 kHz 单声道 PCM16 WAV 可直接送入解码器。其他支持的录音由 ffmpeg 解码。单段语音最长 60 秒，最多同时接收 4 个识别请求和 2 个合成请求。Whisper 复用常驻解码器，按顺序处理请求。
+本机语音服务仅监听 127.0.0.1。识别由 whisper.cpp 处理，合成使用 macOS 系统音色。原生 16 kHz 单声道 PCM16 WAV 可直接送入解码器。其他支持的录音由 ffmpeg 解码。单段语音最长 60 秒，最多同时接收 4 个识别请求和 2 个合成请求。Whisper 默认使用两个解码器，共用一份模型权重。第二个解码器分配失败时退回单路。请求断开后，尚在运行的推理会收到取消标记，原生计算退出后才归还解码器。
 
-实时语音流另有 20 秒的分段上限。连续讲话跨过上限时，Rust 仍按续话阈值判断较轻的尾音。只有确认续话才发出下一段的起话事件，剩余静音不会单独送去识别。通话中调短结束等待时间，若已有停顿达到新阈值，服务会在处理下一包语音前先结束上一段。调低续话阈值可保留较轻的声音，在嘈杂环境中也可能延后断句。
+设置 `SERVICECAT_ASR_WORKERS=1` 可以为单访客或内存有限的机器节省资源。仅支持 1 或 2，设置后需重启语音服务。并发接收上限仍为 4。可用 `node --import tsx scripts/bench-asr-pool.ts --compare-workers` 在同一 release 构建上复测。[本机实测](voice-remote-review.md)同时列出了中位数、尾延迟和常驻内存。
 
-48 kHz 等输入重采样时，上一段的滤波余波可能延续到下一段。Rust 在分段后单独核对受影响的采样点，避免纯静音触发第二次起话，保留真实的轻声续话。见[分段测试与 CPU 对照](verification.md#12-月-16-日过期知识拦截与实时语音续播)。
+**实时麦克风在检测到停顿后才提交整句。** 例如客户连续说了 21 秒，在最后一秒更正订单号，工作台只会用完整转写发起一轮业务处理。本机 Whisper 在前 20 秒可以提供预览，预览可触发打断和本地预判。单段录音上限为 60 秒，包含起话前保留的声音和结尾静音。到达上限仍未检测到结束时，工作台丢弃本段并提示重新开启麦克风。请分句重说。连接在句中断开时也不会提交半句。
+
+升级时请同时更新 Studio 和 Rust 服务。两端在 WebSocket 握手中用 `X-ServiceCat-Endpoints: 1` 确认整句模式。旧客户端仍按 20 秒分段。新版 Studio 连接旧版 Rust 时，无法区分恰好 20 秒的停顿和强制切片，会拒收该段并提示升级。详见[新旧协议与超限测试](../voice/tests/stream/transport.rs)和[语音桥接回归](../tests/realtime.test.ts)。
+
+通话中调短结束等待时间，若已有停顿达到新阈值，服务会在处理下一包语音前先结束上一段。调低续话阈值可保留轻声尾音，在嘈杂环境中也可能延后断句。旧协议对 48 kHz 等输入重采样时，会排除强制切片后的滤波余波，避免纯静音触发第二次起话。[分段测试与 CPU 对照](verification.md#12-月-16-日过期知识拦截与实时语音续播)
+
+如果看到「语音记录保存失败」，请先检查工作区数据库是否可写，再重新开启麦克风。工作台会关闭本次采集连接，写入失败的事件不会出现在下一次提交中。
 
 启用语义打断后，坐席和访客在客服回复生成期间说「知道了」等附和词，仍可听到本轮完整回复。访客静音只暂停麦克风采集。等待麦克风授权时也可以取消，稍后授权只会释放已取消请求取得的音轨。
 
@@ -75,7 +82,9 @@ voice/target/release/servicecat-voice .data/models/ggml-base.bin 4321
 
 ## 数据与凭证
 
-- 选用外部服务时，相应的会话上下文、附件、音频或朗读文本会发送给所选服务。请使用有权处理这些数据的端点。
+- 选用外部服务时，相应的会话上下文、附件、音频或朗读文本会发送给所选服务。请使用有权处理这些数据的端点。对话模型仅在 `vision: true` 且操作员显式开启「允许图片输入」时接收图片；这是应用侧末道防线，不能替代数据分类和供应商审查。
+- **ZDR / 零留存与训练条款**：当前代码没有也无法证明上游零留存或不训练。本地 `retentionDays` 只清理本地事件/证据，不是上游 ZDR 开关。上线前必须单独核对 DPA、零留存、Beta 服务、缓存、图文输入、跨平台条款和受限区域路由；本机 Ollama/Whisper 可减少外发，但仍需保护本地数据目录。
+- 语音仿真中的沙盒模拟业务工具和对话模型，语音识别与合成仍使用当前服务。要让音频留在本机，请将识别和合成都设为本机服务。
 - 模型密钥由服务端加密保存，状态接口只返回是否已配置。编辑时留空保留原密钥。更换地址或协议后需重新输入或明确移除。
 - 本机工作区默认在 `.data` 下保存 `studio.sqlite`、`master.key` 和 `model-keys.json`。请限制该目录的访问权限。备份或迁移前先关闭服务，保留整个数据目录。密钥文件和密文同时外泄会失去保护。
 - 首次启动前可使用 `SERVICECAT_MASTER_KEY` 提供 32 个随机字节的 Base64 编码值。后续启动需要提供相同的值。直接更换主密钥会导致已有凭证无法解密。
@@ -83,13 +92,17 @@ voice/target/release/servicecat-voice .data/models/ggml-base.bin 4321
 ## 回归验证
 
 ```sh
-npx tsx --test tests/gateway.test.ts tests/voice.test.ts
+npx tsx --test tests/gateway.test.ts tests/voice.test.ts tests/model-data-governance.test.ts
+npx playwright test tests/servicecat-model-presets.spec.ts tests/models.spec.ts tests/quick-model.spec.ts
+SERVICECAT_TEST_VOICE=1 npx tsx --test tests/realtime.test.ts tests/voice-resilience.test.ts
 SERVICECAT_TEST_OLLAMA=1 SERVICECAT_TEST_VOICE=1 npx tsx --test tests/gateway.test.ts
 npm run build
 SERVICECAT_TEST_OLLAMA=1 npx playwright test tests/models.spec.ts
 ```
 
 常规网关测试使用临时工作区和本机 HTTP 测试服务，覆盖协议解析、错误处理、密钥保护、重启恢复与语音接口。额外的环境开关分别启用真实 Ollama 和 Rust 本机语音服务测试。浏览器的可选 Ollama 测试默认选择 `qwen2.5:0.5b`，可通过 `SERVICECAT_TEST_MODEL` 修改。语音测试使用合成样本。
+
+第二条命令只需运行当前版本的 Rust 音频服务，可用 `voice/target/release/servicecat-voice - 4321` 启动。测试通过本机 WebSocket 输入受控 PCM 信号，由本机测试服务返回预设转写，覆盖长句、超限、断线、数据库拒写和重连。这组测试验证端点和业务提交次数，识别精度需另行实测。
 
 ### Rust 语音实测
 

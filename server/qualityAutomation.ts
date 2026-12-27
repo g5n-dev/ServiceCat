@@ -71,7 +71,7 @@ function matches(turn: Turn, config: AutomationConfig) {
       case 'failure':
         return (
           turn.jobs.some((t) => t.status === 'failed' || t.status === 'uncertain') ||
-          turn.intents.some((i) => i.status === 'failed') ||
+          turn.intents.some((i) => ['failed', 'partial', 'uncertain'].includes(i.status)) ||
           turn.events.some((e) => e.type.endsWith('.failed'))
         )
       case 'slow': {

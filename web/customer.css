@@ -336,3 +336,21 @@
     font-size: 19px;
   }
 }
+
+.portal-turn[data-outcome] p {
+  line-height: 1.6;
+  background: var(--tint);
+}
+.portal-turn[data-outcome] p strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+.portal-turn[data-outcome='uncertain'] p {
+  background: color-mix(in srgb, var(--orange) 10%, var(--panel));
+}
+.portal-tools button[data-attention] {
+  background: var(--tint);
+  color: var(--text);
+  font-weight: 600;
+}

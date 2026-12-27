@@ -227,3 +227,42 @@ test('多步审批图核对后继，缩放与节点选择不会调用任务，�
   await page.keyboard.press('Escape')
   expect((await state()).tasks.every((t) => t.attempts === 0 && t.status === 'waiting_approval')).toBe(true)
 })
+
+test('订单改址的批准与执行结果进入裁决时间线并显示前后地址', async ({ page }) => {
+  const { prefix } = await newWorkspace(page)
+  const api = prefix + '/api'
+  const post = async (path: string, data: unknown) => {
+    const response = await page.request.post(api + path, { data })
+    expect(response.ok(), path).toBeTruthy()
+    return response.json()
+  }
+  const before = await (await page.request.get(api + '/state')).json() as State
+  const oldAddress = before.orders!.find((item) => item.id === order)!.address
+  const nextAddress = '上海市徐汇区天平路100号'
+  const session = await post('/sessions', { agentId: 'mia', channel: 'chat' })
+  await post('/sessions/' + session.id + '/messages', {
+    text: '修改地址 ' + order + ' 地址改为' + nextAddress,
+  })
+  const pendingState = await (await page.request.get(api + '/state')).json() as State
+  const task = pendingState.tasks.find((item) => item.capabilityId === 'order.address')!
+  expect(task.status).toBe('waiting_approval')
+  await page.goto(prefix + '/studio#executions/' + task.id)
+  const detail = page.locator('.op-detail')
+  await button(detail, '批准执行').click()
+  const confirm = page.getByRole('dialog', { name: '批准执行' })
+  await button(confirm, '确认批准执行').click()
+  await expect(confirm).toBeHidden()
+  const ledger = detail.locator('.decision-ledger')
+  await expect(ledger.locator('[data-decision-action="approve"]')).toHaveCount(1)
+  await expect(ledger.locator('[data-decision-action="complete"]')).toHaveCount(1)
+  await expect(ledger).toContainText(oldAddress)
+  await expect(ledger).toContainText(nextAddress)
+  await expect(ledger).toContainText('结果哈希')
+  await expect(ledger).toContainText('前序裁决')
+  const response = await page.request.get(api + '/tasks/' + task.id + '/decisions')
+  expect(response.ok()).toBeTruthy()
+  const audit = await response.json()
+  expect(audit.decisions.map((item: { action: string }) => item.action)).toEqual(['approve', 'complete'])
+  expect(JSON.parse(audit.decisions[0].beforeSnapshot).address).toBe(oldAddress)
+  expect(JSON.parse(audit.decisions[1].afterSnapshot).address).toBe(nextAddress)
+})

@@ -127,3 +127,50 @@ test('全量回滚前展示独立打断验证，保护开启时屏蔽不安全�
   await expect(detail).toContainText('打断保护已阻止回滚')
   await expect(restore).toBeDisabled()
 })
+
+test('确认保存时的正式用例版本必须一致，冲突保留说明，复核新用例后可重试', async ({ page }) => {
+  const { prefix } = await newWorkspace(page)
+  const api = prefix + '/api'
+  const state = async () => (await page.request.get(api + '/state')).json()
+  const before = await state()
+  const note = page.getByLabel('版本说明')
+  const save = page.getByRole('button', { name: '保存快照' })
+  await page.goto(prefix + '/studio#deployment')
+  await note.fill('复核用例列表')
+  await page.route(
+    '**/api/versions',
+    async (route) => {
+      expect(route.request().postDataJSON().evaluationVersion).toBe(before.evaluationVersion)
+      const changed = await page.request.post(api + '/evaluations', {
+        data: {
+          id: 'new-case',
+          agentId: 'mia',
+          text: '查订单 SC20260519',
+          expected: 'order.query',
+          previous: null,
+        },
+      })
+      expect(changed.ok()).toBe(true)
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  await save.click()
+  await expect(page.getByRole('alert')).toContainText('测试用例已变化')
+  await expect(note).toHaveValue('复核用例列表')
+  const updated = await state()
+  expect(updated.versions).toEqual(before.versions)
+  expect(updated.evaluationVersion).not.toEqual(before.evaluationVersion)
+  await page.unroute('**/api/versions')
+  const posted = page.waitForResponse(
+    (r) => r.url().endsWith('/api/versions') && r.request().method() === 'POST',
+  )
+  await save.click()
+  const result = await posted
+  expect(result.request().postDataJSON().evaluationVersion).toBe(updated.evaluationVersion)
+  expect(result.ok()).toBe(true)
+  await expect(note).toBeEmpty()
+  const after = await state()
+  expect(after.versions).toHaveLength(before.versions.length + 1)
+  expect(after.evaluations.at(-1)).toMatchObject({ id: 'new-case', passed: true })
+})

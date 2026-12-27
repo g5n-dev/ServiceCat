@@ -1,6 +1,7 @@
 import { useT } from './i18n'
 import { usePreferences } from './Preferences'
 import { CatColorContext, catUrl } from './CatMark'
+import { makeCloud, paintCloud } from './voiceParticles'
 import { useContext, useEffect, useRef, type RefObject } from 'react'
 const palettes = {
   emerald: [
@@ -48,7 +49,7 @@ export function SoundField({
 }) {
   const tr = useT()
 
-  const { skin } = usePreferences()
+  const { skin, soundStyle } = usePreferences()
   const catColor = useContext(CatColorContext)
   const canvas = useRef<HTMLCanvasElement>(null)
   const mode = useRef({ speaking, active, avatar })
@@ -57,11 +58,13 @@ export function SoundField({
     const [lightHalo, darkHalo, dots, lightInk, darkInk] = palettes[skin]
     const element = canvas.current!,
       ctx = element.getContext('2d')!
+    const cloud = soundStyle === 'particles' ? makeCloud() : null
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     let size = 0,
       raf = 0,
       energy = 0,
-      prev = 0
+      prev = 0,
+      running = false
     const resize = () => {
       size = element.clientWidth
       const scale = Math.min(2, devicePixelRatio)
@@ -76,15 +79,16 @@ export function SoundField({
       const a = (2 * PI * i) / 180
       return { a, c: cos(a), s: sin(a) }
     })
-    function draw(now: number) {
-      raf = requestAnimationFrame(draw)
-      if (!size || now - prev < (motion.matches ? 200 : 32)) return
+    function draw(now: number, force = false) {
+      if (!size) return
+      if (!force && now - prev < 32) return
       prev = now
       const dark = document.documentElement.dataset.theme === 'dark'
       const { speaking, active, avatar } = mode.current
-      const t = motion.matches ? 2 : now / 1700
+      const reduced = motion.matches
+      const t = reduced ? 2 : now / 1700
       const amount = speaking ? 0.38 + 0.28 * sin(20 * t) + 0.18 * cos(33 * t) : active ? level.current : 0
-      energy += (amount - energy) * 0.17
+      energy = reduced ? 0 : energy + (amount - energy) * 0.17
       const r = size * (0.326 + 0.016 * sin(t * 1.9) + 0.042 * energy)
       ctx.clearRect(0, 0, size, size)
       ctx.save()
@@ -106,8 +110,12 @@ export function SoundField({
       ctx.rotate(-0.38 + 0.14 * sin(0.89 * t))
       const ink = ctx.createLinearGradient(-r * 0.82, -r * 0.88, r * 0.72, r * 0.68)
       for (const [index, color] of (dark ? darkInk : lightInk).entries()) ink.addColorStop(index / 4, color)
-      ctx.strokeStyle = ink
-      for (let j = 0; j < 132; j++) {
+      if (cloud) {
+        ctx.fillStyle = ink
+        paintCloud(ctx, cloud, size, r, t, energy)
+      } else {
+        ctx.strokeStyle = ink
+        for (let j = 0; j < 132; j++) {
         const lat = (j / 131 - 0.5) * PI,
           rad = cos(lat),
           y = sin(lat)
@@ -130,6 +138,7 @@ export function SoundField({
         ctx.globalAlpha = (dark ? 0.52 : 0.48) * (0.53 + 0.47 * (0.5 + 0.5 * sin(j * 0.16 + t * 1.6)))
         ctx.lineWidth = 0.5 + size * 0.001
         ctx.stroke()
+        }
       }
       ctx.rotate(0.38 - 0.14 * sin(0.89 * t))
       ctx.globalAlpha = 1
@@ -150,13 +159,58 @@ export function SoundField({
     }
     const logo = new Image()
     logo.src = catUrl(catColor)
-    raf = requestAnimationFrame(draw)
-    return () => {
-      cancelAnimationFrame(raf)
-      observer.disconnect()
+    logo.onload = () => {
+      // Static frame may have painted before the cat mark decoded; repaint once.
+      if (!running) draw(2, true)
     }
-  }, [level, skin, catColor])
+
+    function loop(now: number) {
+      if (!running) return
+      draw(now)
+      raf = requestAnimationFrame(loop)
+    }
+    function start() {
+      if (running || document.hidden) return
+      running = true
+      element.dataset.raf = '1'
+      raf = requestAnimationFrame(loop)
+    }
+    function stop() {
+      running = false
+      cancelAnimationFrame(raf)
+      element.dataset.raf = '0'
+    }
+    // Reduced motion renders a single static frame and never keeps scheduling
+    // RAF; the loop also pauses while the tab is hidden and resumes on return.
+    function applyMotion() {
+      if (motion.matches) {
+        stop()
+        draw(2, true)
+      } else {
+        start()
+      }
+    }
+    const onMotion = () => applyMotion()
+    const onVisibility = () => {
+      if (document.hidden) stop()
+      else applyMotion()
+    }
+    motion.addEventListener('change', onMotion)
+    document.addEventListener('visibilitychange', onVisibility)
+    applyMotion()
+    return () => {
+      stop()
+      observer.disconnect()
+      motion.removeEventListener('change', onMotion)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [level, skin, catColor, soundStyle])
   return (
-    <canvas className="sound-field" ref={canvas} aria-label={active ? tr('通话动态声场') : tr('待机声场')} />
+    <canvas
+      className="sound-field"
+      data-style={soundStyle}
+      ref={canvas}
+      aria-label={active ? tr('通话动态声场') : tr('待机声场')}
+    />
   )
 }

@@ -190,6 +190,7 @@ export default {
   上移: 'Move up',
   下移: 'Move down',
   删除: 'Delete',
+  意图已移除: 'Intent removed',
   名称: 'Name',
   点击操作: 'On click',
   发送消息: 'Send message',
@@ -290,8 +291,32 @@ export default {
   '指定匹配意图。未单独配置的意图走通用入口。':
     'Choose an intent. All other intents use the default entry point.',
   条件判断: 'Condition',
-  '按意图标识、文本关键词或字段值判断。例如 risk=high、shipping_status=not_shipped。':
-    'Match an intent ID, keyword or field value, e.g. risk=high or shipping_status=not_shipped.',
+  '用 intent=order.cancel 匹配意图，用 text=取消 查找关键词。shipping_status=shipped 或 shipping_status=not_shipped 匹配客户提出的发货条件，执行时再核实订单状态。':
+    'Use intent=order.cancel for an intent or text=cancel for a keyword. Match the requested condition with shipping_status=shipped or shipping_status=not_shipped. Execution checks actual order status.',
+  请填写匹配条件: 'Enter a condition.',
+  条件字段无效: 'Invalid condition field.',
+  请先解除流程与触发意图的绑定: 'Remove the intent from flow triggers first.',
+  请先解除流程与条件意图的绑定: 'Remove the intent from flow conditions first.',
+  '新增意图与流程关键词重名，请先将条件改为 text=关键词':
+    'This intent matches a flow keyword. Change the condition to text=keyword first.',
+  '订单操作与识别意图不一致，已阻止执行。':
+    'Blocked because the order action does not match the detected intent.',
+  '请提供另一笔订单的完整订单号。': 'Please give the full ID for the other order.',
+  '另一笔订单缺少明确单号，请核实后重新发起变更。':
+    'The other order ID is unclear. Check the order and request the change again.',
+  '原请求未确认该变更，请核实后重新发起变更。':
+    'The original request did not confirm this change. Verify it before requesting it again.',
+  '流程重复请求同一订单变更，已阻止执行。': 'Blocked because the flow requested the same order change twice.',
+  本轮已明确拒绝该操作: 'The customer declined this action in this turn.',
+  本轮未请求新操作: 'No new action was requested in this turn.',
+  请填写条件值: 'Enter a condition value.',
+  '风险等级应为 low、medium 或 high': 'Use low, medium or high for risk.',
+  意图标识无效: 'Invalid intent ID.',
+  条件引用了不存在的意图: 'The condition references a missing intent.',
+  '发货状态应为 shipped 或 not_shipped': 'Use shipped or not_shipped for shipping_status.',
+  '订单时间应为 yesterday': 'Use yesterday for order_time.',
+  触发器引用了不存在的意图: 'The trigger references a missing intent.',
+  只有条件节点可指定分支: 'Only condition nodes can have branches.',
   调用能力: 'Call tool',
   '仅能调用已为智能体授权且启用的能力。': 'Only enabled tools assigned to this agent can run.',
   对话模型: 'Chat model',
@@ -540,6 +565,33 @@ export default {
   中风险: 'Medium risk',
   高风险: 'High risk',
   '操作失败，请稍后重试。': 'Something went wrong. Please try again later.',
+  客户将收到的回复: 'Customer reply',
+  改用实际回执: 'The actual receipt will be used',
+  末步成功后转接: 'Handoff follows a successful final step',
+  仅发送转接确认: 'Only a handoff confirmation will be sent',
+  模型回复受限: 'Model replies are restricted',
+  '未查询订单，模型仅可补问或引导转人工。':
+    'No order was checked. The model can only ask for details or suggest contacting an agent.',
+  改为请客户核实: 'The customer will be asked to clarify',
+  '模板中的办理结果无法核实。用 {{result}} 引用工具返回的结果。':
+    'The template claims an unverified outcome. Use {{result}} for the tool response.',
+  '转接文案中的订单结果无法核实。请只说明已转人工。':
+    'The handoff message claims an unverified outcome. Confirm only the transfer to an agent.',
+  '此分支未调用订单能力。请先连接相应能力，再用 {{result}} 引用结果。':
+    'This branch has no order action. Connect one before using {{result}}.',
+  定位回复节点: 'Open reply node',
+  定位转人工节点: 'Open handoff node',
+  定位模型节点: 'Open model node',
+  '订单回复可直接填写 {{result}}。请先连接订单能力，避免预先承诺办理结果。':
+    'Connect an order action, then use {{result}} as the reply. Avoid promising an outcome in advance.',
+  '回复模板包含无法核实的办理结果，改用实际执行回执。':
+    'The template claims an unverified outcome. The actual receipt will be used.',
+  '本次未执行订单变更，请核实订单号和办理条件。':
+    'No order change was made. Verify the order number and conditions.',
+  '本次未查询订单状态，请核实订单号或转人工查询。':
+    'Order status was not checked. Verify the order number or ask an agent.',
+  '转人工节点包含无法核实的订单结果，改用转接确认。':
+    'The handoff node claims an unverified outcome. A transfer confirmation will be used.',
   流程调试: 'Debug flow',
   意图试跑: 'Test intent',
   模拟智能体: 'Test agent',
@@ -554,6 +606,12 @@ export default {
   '推演路径，不调用模型或业务接口。百分比为规则得分。':
     '. No models or APIs are called. Percentages show rule match scores.',
   分段识别: 'Streaming detection',
+  切换意图路径: 'Choose an intent path',
+  条件分支: 'Condition branches',
+  判断时风险: 'Risk at this branch',
+  最终风险: 'Final risk',
+  回复前等待: 'Delay before reply',
+  '预览缺少意图路径，请刷新后重试。': 'Missing intent paths. Refresh and try again.',
   '确定删除「': 'Delete “',
   '」吗？': '”?',
   '已删除「': 'Deleted “',

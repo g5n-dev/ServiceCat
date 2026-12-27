@@ -81,7 +81,7 @@ async function setup(page: Page, origin: string) {
     enabled: true,
     nodes: [
       { id: 'start', type: 'trigger', value: '*', label: '收到问题', x: 0, y: 20 },
-      { id: 'end', type: 'model', value: '', label: '模型回复', x: 240, y: 20 },
+      { id: 'end', type: 'model', value: '回答用户问题', label: '模型回复', x: 240, y: 20 },
     ],
     edges: [{ id: 'answer', source: 'start', target: 'end' }],
   })
@@ -142,7 +142,9 @@ test('正式回归仅检查路由，沙盒优先使用两项工具结果，独�
       return response
     }
     const regular = await run('运行全部测试')
-    expect(regular.request().postDataJSON()).toEqual({})
+    expect(regular.request().postDataJSON()).toEqual({
+      evaluationVersion: expect.stringMatching(/^[a-f0-9]{64}$/),
+    })
     const official = await state()
     expect(official.evaluations.find((row) => row.text === message)).toMatchObject({
       passed: true,

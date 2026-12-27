@@ -192,6 +192,8 @@ export function TurnDetail(props: Props) {
         if (e.target === ref.current) dismiss()
       }}
       onKeyDown={(e) => {
+        // A nested portal belongs to another native dialog.
+        if (!e.currentTarget.contains(e.target as Node)) return
         if (e.nativeEvent.isComposing || e.repeat || e.altKey || e.shiftKey || busy || manual) return
         const trigger = (key: string) => {
           const btn = e.currentTarget.querySelector<HTMLButtonElement>(
@@ -226,7 +228,11 @@ export function TurnDetail(props: Props) {
               <span
                 className={
                   'tag ' +
-                  (problemTurn(t) ? 'red' : ['待审批', '待补充'].includes(status) ? 'orange' : 'green')
+                  (['待核实', '部分完成', '待审批', '待补充'].includes(status)
+                    ? 'orange'
+                    : problemTurn(t)
+                      ? 'red'
+                      : 'green')
                 }
               >
                 {tr(status)}

@@ -1,3 +1,4 @@
+import { receiptTitles } from './OrderFlowOutcome'
 import { CatMark } from './CatMark'
 import { useWaitingReply } from './delivery'
 import { postWithDeadline, useDelivery } from './delivery'
@@ -136,23 +137,23 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
           turnId: s.pendingReply?.turnId ?? null,
         })
     },
-    onFinal(value, speechId) {
-      void send(value, 'speech', speechId)
+    onFinal(text, clientMessageId, echoed) {
+      return run('messages', { text, files: [], clientMessageId }, echoed)
     },
     clientMessageId: sending?.clientMessageId,
   })
   const recent = s?.messages.at(-1)
-  const reply = mic.latest
+  const reply = recent?.outcome ? recent : mic.latest
   const opening = joining || !!mic.opening
   const played = useRef(reply?.id)
   // Keep the operation tied to the originating conversation even when a
   // different chat is opened while the HTTP response is still in flight.
-  async function run(kind: Operation['kind'], outgoing?: Draft, speech = false) {
-    if (leaving || joining || (!speech && locked) || (!active && speech)) return
+  async function run(kind: Operation['kind'], outgoing?: Draft, speechEchoed?: () => boolean) {
+    if (leaving || joining || (!speechEchoed && locked) || (!active && speechEchoed)) return
     if (kind !== 'end' && s?.status === 'paused') return
     if (
       [...inflight.current].some(
-        (op) => op.creating || (op.key === key && (!speech || op.kind !== 'messages')),
+        (op) => op.creating || (op.key === key && (!speechEchoed || op.kind !== 'messages')),
       )
     )
       return
@@ -235,7 +236,9 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
           )
         await postWithDeadline('/sessions/' + op.key + '/' + kind, {})
       }
+      return true
     } catch (e) {
+      if (speechEchoed?.()) return true
       if (!inflight.current.has(op)) return
       if (outgoing)
         edit((old) => {
@@ -256,17 +259,13 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
       refresh()
     }
   }
-  function send(value: string, mode: 'text' | 'speech' | 'quick' = 'quick', speechId?: string) {
+  function send(value: string, mode: 'text' | 'quick' = 'quick') {
     if (mode === 'text') {
       if (!draft || (!text.trim() && !files.length)) return
       if (changedRecipient) setConfirmDraft(draft.clientMessageId)
       else void run('messages', draft)
-    } else if (value.trim() && (mode === 'speech' || (!draft && !locked))) {
-      void run(
-        'messages',
-        { text: value, files: [], clientMessageId: speechId ?? crypto.randomUUID() },
-        mode === 'speech',
-      )
+    } else if (value.trim() && !draft && !locked) {
+      void run('messages', { text: value, files: [], clientMessageId: crypto.randomUUID() })
     }
   }
   function stop() {
@@ -302,6 +301,17 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
     const el = view.current
     if (el && !voice) el.scrollTop = positions.current.get(key) ?? el.scrollHeight
   }, [key, voice, recent?.id, recent?.text, recent?.streaming, s?.status])
+  // Keep a live receipt visible when the viewport or keyboard changes size,
+  // but never pull the reader away from an older message.
+  useLayoutEffect(() => {
+    const el = view.current
+    if (voice || !el || !recent?.outcome) return
+    const observer = new ResizeObserver(() => {
+      if (!positions.current.has(key)) el.scrollTop = el.scrollHeight
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [key, voice, recent?.outcome])
   useEffect(() => {
     if ((!active || s.status === 'paused') && voice && s) stop()
     if (!reply || reply.streaming || reply.id === played.current) return
@@ -448,10 +458,15 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
               </div>
             )}
             {s?.messages.map((m) => (
-              <div className={'portal-turn ' + m.role} key={m.id}>
+              <div className={'portal-turn ' + m.role} key={m.id} data-outcome={m.outcome}>
                 {m.role !== 'user' && <Avatar size={32} />}
                 <div>
-                  {(m.text || m.streaming) && <p>{m.text || waitingText || tr('正在输入…')}</p>}
+                  {(m.text || m.streaming) && (
+                    <p role={m.outcome && m === recent ? 'status' : undefined}>
+                      {m.outcome && <strong>{tr(receiptTitles[m.outcome])}</strong>}
+                      {m.text || waitingText || tr('正在输入…')}
+                    </p>
+                  )}
                   <MessageAttachments files={m.attachments} />
                   {m.card && (
                     <ResultCard
@@ -472,7 +487,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
                     {m.role === 'operator' ? tr('人工客服 · ') : ''}
                     {stamp(m.createdAt)}
                     <InterruptedReply message={m} />
-                    {m.role === 'assistant' && !m.streaming && !!m.text && (
+                    {(m.role === 'assistant' || !!m.outcome) && !m.streaming && !!m.text && (
                       <button
                         title={tr('朗读')}
                         disabled={leaving}
@@ -498,6 +513,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
         <footer>
           <div className="portal-tools">
             <button
+              data-attention={(s?.status === 'active' && recent?.outcome === 'uncertain') || undefined}
               disabled={locked || s?.status === 'human' || s?.status === 'paused'}
               onClick={() => void run('takeover')}
             >

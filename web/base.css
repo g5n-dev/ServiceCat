@@ -1,15 +1,15 @@
 @import '@fontsource-variable/manrope/index.css';
 @import '@fontsource-variable/jetbrains-mono/index.css';
 :root {
-  --bg: #f6f8f9;
+  --bg: #f5f7f9;
   --panel: #fff;
-  --soft: #f3f5f7;
-  --nav: #f6f8fa;
-  --text: #19232e;
+  --soft: #f2f5f7;
+  --nav: #f7f9fb;
+  --text: #18222d;
   --secondary: #475464;
-  --muted: #72808f;
+  --muted: #6f7d8c;
   --dim: #8a95a2;
-  --line: #e3e7ec;
+  --line: #e2e7ed;
   --accent: #087e72;
   --accent2: #07927e;
   --tint: #e5f6f2;
@@ -18,7 +18,9 @@
   --orange: #ac630b;
   --blue: #3679d2;
   --violet: #7855cb;
-  --shadow: 0 4px 16px #25354c09, 0 2px 4px #25354c08;
+  --panel-shadow: 0 1px 2px rgb(16 36 56 / 4%), 0 2px 6px rgb(16 36 56 / 2.5%);
+  --inner-highlight: inset 0 1px 0 rgb(255 255 255 / 72%);
+  --shadow: 0 10px 30px rgb(16 36 56 / 10%), 0 2px 6px rgb(16 36 56 / 6%);
   --mono: 'JetBrains Mono Variable', ui-monospace, monospace;
   color-scheme: light;
   font-family: 'Manrope Variable', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
@@ -31,11 +33,11 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #101417;
-  --nav: #151a1f;
+  --bg: #0e1216;
+  --nav: #13181d;
   --panel: #191f24;
-  --soft: #222a31;
-  --line: #303941;
+  --soft: #212931;
+  --line: #2d3740;
   --text: #eff4f7;
   --secondary: #c1cbd4;
   --muted: #9faebb;
@@ -48,7 +50,13 @@
   --red: #ff8885;
   --blue: #79b3ff;
   --violet: #ba9dff;
-  --shadow: 0 4px 20px #0002;
+  --panel-shadow: 0 1px 2px rgb(0 0 0 / 32%), 0 4px 12px rgb(0 0 0 / 16%);
+  --inner-highlight: inset 0 1px 0 rgb(255 255 255 / 4.5%);
+  --shadow: 0 14px 40px rgb(0 0 0 / 48%), 0 2px 8px rgb(0 0 0 / 28%);
+}
+::selection {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: inherit;
 }
 * {
   box-sizing: border-box;
@@ -125,6 +133,7 @@ select {
   border-radius: 8px;
   padding: 8px 11px;
   outline: none;
+  box-shadow: inset 0 1px 2px rgb(16 36 56 / 3%);
   transition:
     0.2s border-color,
     0.2s box-shadow;
@@ -133,7 +142,7 @@ input:not([type='checkbox'], [type='radio'], [type='range']):focus,
 textarea:focus,
 select:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--tint);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 textarea {
   resize: vertical;
@@ -214,7 +223,9 @@ svg.lucide {
   height: 36px;
   font-weight: 600;
   white-space: nowrap;
-  box-shadow: 0 1px 2px #102f4708;
+  box-shadow:
+    var(--inner-highlight),
+    0 1px 2px rgb(16 47 71 / 5%);
 }
 .btn.sm {
   height: 30px;
@@ -232,7 +243,9 @@ svg.lucide {
   background: #087e72;
   color: white;
   border-color: #087e72;
-  box-shadow: 0 1px 2px #16423210;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 20%),
+    0 1px 3px color-mix(in srgb, var(--primary, #087e72) 28%, transparent);
 }
 .btn.primary:not(:disabled):hover {
   background: #046e62;
@@ -253,7 +266,7 @@ svg.lucide {
   border: 1px solid var(--line);
   background: var(--panel);
   border-radius: 12px;
-  box-shadow: 0 1px 2px #102f4704;
+  box-shadow: var(--inner-highlight), var(--panel-shadow);
 }
 .field {
   display: flex;
@@ -300,14 +313,17 @@ kbd {
 .green {
   color: var(--accent);
   background: var(--tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .orange {
   color: var(--orange);
-  background: color-mix(in srgb, var(--orange) 10%, transparent);
+  background: color-mix(in srgb, var(--orange) 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orange) 18%, transparent);
 }
 .red {
   color: var(--red);
-  background: color-mix(in srgb, var(--red) 10%, transparent);
+  background: color-mix(in srgb, var(--red) 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 18%, transparent);
 }
 .ellipsis {
   overflow: hidden;
@@ -332,12 +348,21 @@ kbd {
   scroll-padding-block: 14px;
   overflow: auto;
   border: 1px solid var(--line);
-  border-radius: 15px;
-  box-shadow: 0 20px 90px #0f192638;
+  border-radius: 16px;
+  box-shadow:
+    var(--inner-highlight),
+    0 24px 80px rgb(10 20 32 / 24%),
+    0 4px 16px rgb(10 20 32 / 10%);
   background: var(--panel);
   color: var(--text);
   padding: 0;
   animation: fade-in 0.18s ease;
+}
+:root[data-theme='dark'] .dialog {
+  box-shadow:
+    var(--inner-highlight),
+    0 28px 96px rgb(0 0 0 / 58%),
+    0 4px 18px rgb(0 0 0 / 34%);
 }
 .dialog > div {
   padding: 21px 24px 24px;
@@ -346,8 +371,11 @@ kbd {
   margin-bottom: 20px;
 }
 .dialog::backdrop {
-  background: #1223314d;
-  backdrop-filter: blur(3px);
+  background: rgb(12 24 36 / 34%);
+  backdrop-filter: blur(6px);
+}
+:root[data-theme='dark'] .dialog::backdrop {
+  background: rgb(4 8 14 / 56%);
 }
 .json {
   white-space: pre-wrap;
@@ -372,19 +400,28 @@ kbd {
   pointer-events: none;
   left: 50%;
   transform: translateX(-50%);
-  padding: 11px 17px;
+  padding: 11px 18px;
   background: var(--text);
   color: var(--panel);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
+  font-weight: 550;
+  border-radius: 11px;
+  box-shadow:
+    0 14px 36px rgb(10 22 34 / 22%),
+    0 2px 6px rgb(10 22 34 / 12%);
 }
 .notice svg {
   width: 18px;
   height: 18px;
-  color: #30c7ab;
+  color: #34d3b4;
 }
 .notice.bad svg {
-  color: #f97a7a;
+  color: #fb7185;
+}
+:root[data-theme='dark'] .notice svg {
+  color: #087e72;
+}
+:root[data-theme='dark'] .notice.bad svg {
+  color: #cf3636;
 }
 @keyframes fade-in {
   from {

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="#クイックスタート"><b>クイックスタート</b></a> · <a href="#設計方針">設計方針</a> · <a href="#担当者による承認">担当者による承認</a> · <a href="#管理画面">管理画面</a> · <a href="#指標と比較">指標と比較</a> · <a href="#学習用アノテーション">学習用アノテーション</a> · <a href="#ベンチマーク">ベンチマーク</a> · <a href="#検証結果">検証結果</a>
+  <a href="#クイックスタート"><b>クイックスタート</b></a> · <a href="#設計方針">設計方針</a> · <a href="#担当者による承認">担当者による承認</a> · <a href="#通話から回帰テストへ">通話から回帰テストへ</a> · <a href="#管理画面">管理画面</a> · <a href="#指標と比較">指標と比較</a> · <a href="#学習用アノテーション">学習用アノテーション</a> · <a href="#ベンチマーク">ベンチマーク</a> · <a href="#検証結果">検証結果</a>
   <br><sub><a href="docs/metrics.md">11 層の評価 · 43 指標</a>　·　<a href="docs/training.md">8 種類の評価方法 · 10 種類の JSONL 形式</a>　·　<a href="docs/guide.md">詳細ガイド（中国語）</a></sub>
 </p>
 
@@ -24,6 +24,16 @@
 
 ## クイックスタート
 
+今回の Harness / Ontology / UI 検収記録は[10 回の最適化と検証記録](docs/harness-iterations.md)（中国語）にまとめています。コード差分、独立レビュー、テストコマンド、既知の制限を順に確認できます。共有オブジェクト、アクション権限、監査系譜、ERP の記録責任、モデル主権の境界は[意思決定ループ契約](docs/harness-ontology.md)（中国語）を参照してください。
+
+### τ²-bench Standard カスタマーサービス・モデルマトリクス
+
+現在の公式 Standard core リーダーボードにある **7 つの重複排除モデル／8 件の提出**をすべて設定可能です。OpenAI、Anthropic、Qwen（vLLM / DashScope 互換）、GLM（Zhipu 互換）、Gemini（Vertex OpenAI 互換）は編集可能なモデル ID と Base URL を使えます。GPT-5.2 は評価ユーザー・シミュレーターとしても独立設定できます。7 モデル・5 伝送系統のローカル loopback 契約は合格済みですが、実際のクラウド認証情報による接続と公式リーダーボード実行は未実施です。公式 Pass^1–4 は参考値であり、ServiceCat の実測結果ではありません。
+
+![τ²-bench Standard カスタマーサービス・モデルマトリクス](docs/screenshots/harness-round10/tau2-standard-matrix.png)
+
+[出典と除外ルール](docs/tau2-audit/leaderboard.md) · [実際の対話・承認・回執・失敗回帰](docs/tau2-audit/audit.md) · [同一タスク競走と密封リプレイ](docs/race-closure.md)（中国語ドキュメント）
+
 チャットのデモに必要なのは **Node.js 22.16 以上** と npm です。以下のコマンドは macOS と Linux で実行できます。初回起動時は Ollama の自動検出を無効にし、組み込みルールとサンプル注文を使います。API キーは不要です。
 
 ```sh
@@ -32,6 +42,8 @@ cd ServiceCat
 npm ci
 SERVICECAT_DETECT=0 npm run dev
 ```
+
+同じデータディレクトリに書き込めるサービスは 1 つです。更新前に旧バージョンを停止してください。稼働中は `studio-writer.sqlite` を削除しないでください。プロセス終了時にロックが解除されます。
 
 **画面の表示言語は簡体字中国語と英語の 2 種類です。** デモでは中国語版を使い、下記の中国語のメッセージをそのまま送信してください。ブラウザーでタブを 2 つ開き、お客様と担当者の両方の画面で承認の流れを確認します。
 
@@ -76,6 +88,22 @@ Apple Silicon 搭載の Mac に Rust、CMake、Clang、FFmpeg と、macOS の中
 
 [分岐図を拡大](docs/showcase/branches.png) · [ゲストへの結果通知](docs/showcase/result.png) · [承認とサンドボックスでの検証](docs/human-review.md) · [端末側の実行結果を通知するプロトコル](sdk/action-receipts.md)
 
+## 通話から回帰テストへ
+
+「このイヤホンはまだ保証期間内ですか」という問い合わせがナレッジ検索に振り分けられなかった場合、ターンのレビュー画面や評価画面の **转回归用例** から、その発話を使って動作を確認できます。
+
+1. 問題のあった発話を絞り込み、個人情報を除いてから、対象のエージェントと期待する意図を確認します。一度に 30 件まで選べます。正解ラベルがない場合は担当者が指定します。
+2. サンドボックスで意図判定と模擬ツールの動作を確認します。失敗したサンプルからルールを開き、下書きを保持したまま戻れます。ルールは保存直後に反映されるので、戻ってから再度テストします。
+3. 登録後は **查看本次用例 → 只运行本批** で今回のケースだけを実行できます。外部の業務サービスは呼び出しません。バージョン保存時には全件を再検証します。
+
+[![合成した 6 件のうち保証に関する問い合わせが未解決の状態](docs/screenshots/regression-review.png)](docs/voice-agent-review.md)
+
+前の発話が関係するときは、ターンの詳細で **分支回放** を開き、発話を書き換えて質問を追加できます。元の発話では注文のキャンセル承認に戻り、書き換えた発話では別の注文を照会します。どちらもサンプル注文と模擬応答を使い、実際のタスクは変更しません。
+
+[![承認待ちのキャンセルと別の注文の照会を比較](docs/screenshots/branch-replay.png)](docs/voice-remote-review.md#分支回放)
+
+[PostgreSQL または MySQL の読み取り専用ビューからの取り込み](docs/database-import.md)は、既定では検証のみを行います。書き込みには `--apply` が必要です。両方のデータベースを[個人用ダッシュボード](docs/dashboard.md)の保存先としても指定できます。会話と業務タスクの保存先は引き続き SQLite です。
+
 ## 管理画面
 
 | **ナレッジグラフ** · エンティティから情報源をたどる | **会話の比較** · ターンや発話内容を基準に 2～4 件の会話を並べる |
@@ -83,6 +111,8 @@ Apple Silicon 搭載の Mac に Rust、CMake、Clang、FFmpeg と、macOS の中
 | [![ナレッジグラフ](docs/screenshots/knowledge-map.png)](docs/knowledge.md) | [![複数の会話を比較](docs/screenshots/session-compare.png)](docs/quality.md#多会话对比) |
 | **処理段階ごとの評価** · 取得できたデータから指標を算出する | **対応方針の比較** · 同じサンプルで変更の効果を確かめる |
 | [![処理段階ごとの評価](docs/screenshots/evidence.png)](docs/evidence.md) | [![対応方針の比較](docs/screenshots/policy-comparison.png)](docs/strategy-workflow.md) |
+| **外部連携** · 権限と意図を設定して試す | **個人用ダッシュボード** · 指標と対象期間を確認して保存する |
+| [![外部連携](docs/screenshots/connector-rehearsal.png)](docs/connectors.md) | [![個人用ダッシュボード](docs/screenshots/dashboard-preview.png)](docs/dashboard.md) |
 
 - **問い合わせ対応と有人対応への切り替え**　音声とチャットで意図判定のルールを共有します。意図の親子関係や優先順位、処理中のつなぎの言葉、音響と発話の意味を組み合わせた割り込み判定を設定できます。[割り込みの制御](docs/agent-evolution.md) · [カードのデザイン](docs/screenshots/cards.png)
 - **振り返りとアノテーション**　会話単位の APM で、音声認識、意図判定、モデルやツールの呼び出しを順に追跡します。問題のあるターンは Badcase として登録し、複数の担当者に配布して個別にラベルを付けられます。判断が分かれた場合は担当者が最終判定を行います。[ターンごとのレビュー](docs/quality.md) · [アノテーション統計](docs/quality.md#标注统计)
@@ -165,6 +195,8 @@ node --import tsx docs/examples/compare.mjs
 | ゲストとオペレーターの間でメッセージを送ってから相手の画面に表示されるまで | 各回、各方向 100 件 | ゲストからの送信で P95 **57.7 ms**、オペレーターからの送信で P95 **55.3 ms** |
 | Rust + Whisper base · Metal | 中国語の短文 3 種類を合成音声で入力。同時実行数 1 で、45 回の文字起こしがすべて期待値と一致 | サーバー処理時間の中央値 **96 ms**。録音、発話区間の分割、応答は含みません。 |
 
+[Rust 音声処理の実測](docs/voice-remote-review.md) · 標準では 2 つの Whisper デコーダーがモデルの重みを共有します。4 件の同時処理では全件の完了が早まり、個々のリクエストの所要時間の中央値は増加しました。1 つに制限するには `SERVICECAT_ASR_WORKERS=1` を設定します。
+
 [計測方法と再現コマンド](docs/benchmarks/README.md) · [全 18 件の生データ](docs/benchmarks/local.json) · [過去の長時間セッション試験](docs/performance-2026-12-15.md)
 
 ## アーキテクチャと検証
@@ -177,6 +209,14 @@ node --import tsx docs/examples/compare.mjs
 | [連携ツール](sdk/) | 評価データ収集、ディレクトリ同期、操作結果の通知、運用アシスタント |
 
 ### 検証結果
+
+2026-12-27 · 最終 Node 全量は 1,735 件（1,721 合格、14 スキップ、0 失敗）、完全な Chrome 検証は 714 件（707 合格、7 スキップ、0 失敗）でした。同一ビルドでメディア収録 7/7、クリーンエクスポートの τ²／競走テスト 80/80 も合格しています。スキップ項目には各種外部連携が必要であり、実際のクラウドモデルや電話回線を検証済みという意味ではありません。
+
+[音声エージェントの設計レビューと今回の検証](docs/voice-agent-review.md) · [ブラウザーで確認した操作](docs/interaction-coverage.md) · [データベースの検証](docs/database-import.md#可选的本机集成验收)
+
+`npm run verify:interactions` でアプリをビルドし、Chrome のトレースに記録されたリクエストを検証します。ビルド後に `npm run screenshots -- --workflows` を実行すると、テスト用テナントで上の 4 画面を撮影できます。
+
+#### 過去の検証結果
 
 [`7d25ecb`](https://github.com/g5n-dev/ServiceCat/commit/7d25ecbc1e7258d657b2385cfd257becaede1e39) のクリーンなコピーにロックファイルの依存関係をインストールして検証しました。[環境、コマンド、ビルド警告、結果の詳細](docs/benchmarks/verification.json)
 

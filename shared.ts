@@ -116,6 +116,7 @@ export type State = {
   sessions: Session[]
   tasks: Task[]
   models: ModelConfig[]
+  matrixBindings?: import('./models.ts').MatrixBinding[]
   events: EventRecord[]
   agents: Agent[]
   rules: IntentRule[]
@@ -130,6 +131,8 @@ export type State = {
     budget: number
     retentionDays: number
   }
+  // Read-only fingerprint of the formal suite for staff snapshots and patches.
+  evaluationVersion?: string
   evaluations: Evaluation[]
   orders?: Order[]
 }

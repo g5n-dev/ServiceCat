@@ -98,6 +98,23 @@ function runtimeFixture(t: TestContext) {
   return { state, session, runtime }
 }
 
+test('模拟延迟中撤回已审批写操作，未派发到外部时不向客户声称已提交', async (t) => {
+  const { state, session, runtime } = runtimeFixture(t)
+  session.simulation = { delayMs: 2000, fail: false }
+  const before = structuredClone(state.orders)
+  await runtime.send(session.id, '取消订单 SC20260518')
+  const job = state.tasks[0]
+  runtime.task(job.id, 'approve')
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(job.status, 'running')
+  await runtime.send(session.id, '不要取消订单 SC20260518')
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.equal(job.status, 'cancelled')
+  assert.deepEqual(state.orders, before)
+  assert.equal(session.messages.at(-1)?.role, 'assistant')
+  assert.doesNotMatch(session.messages.at(-1)!.text, /已提交|人工核实/)
+})
+
 test('原轮仍在等待任务时被取消，智能体直接答复且不重复追加系统回执', async (t) => {
   const { state, session, runtime } = runtimeFixture(t)
   const response = runtime.send(session.id, '取消订单 SC20260518')

@@ -196,7 +196,10 @@ function chatRequest(config: ModelConfig, { messages, images = [], ollamaSchema,
   const { provider, model, stream, temperature } = config
   const maxTokens = Math.min(config.maxTokens, outputLimit ?? config.maxTokens)
   const lastUser = messages.findLastIndex((m) => m.role === 'user')
-  const pictures = imageParts(images)
+  // Last line of defense: only a model the operator declared vision-capable
+  // may receive image data URLs. The runtime already gates attachments; a
+  // text-only request body must never be assembled here either.
+  const pictures = config.vision === true ? imageParts(images) : []
   const multimodal = (index: number) => index === lastUser && pictures.length
   if (provider === 'ollama')
     return {

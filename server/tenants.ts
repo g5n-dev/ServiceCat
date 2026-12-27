@@ -1,3 +1,4 @@
+import { closeResources } from './workspaceLifetime.ts'
 import { auditOutbox } from './auditOutbox.ts'
 import { chmodSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -219,6 +220,7 @@ export function tenants<Workspace extends TenantWorkspace>(
       if (current && !w) current.close()
       throw error
     }
+    let closeFailed = false
     if (row.enabled && current) {
       syncName(id, row.name, current)
       active.set(id, current)
@@ -228,12 +230,19 @@ export function tenants<Workspace extends TenantWorkspace>(
         w.auth.revokeAll()
       } catch {
         console.warn('租户已停用，重新启用前将再次清理登录', id)
-      } finally {
+      }
+      // Disable is already durable. A failed final checkpoint must not
+      // masquerade as a rejected registry change or suppress its audit.
+      try {
         w.close()
+      } catch {
+        closeFailed = true
+        console.warn('租户已停用，关闭工作区时保存失败', id)
       }
     }
     outbox.flush()
     const result = info(get(id)!)
+    if (closeFailed) return res.status(202).json({ ...result, closeFailed })
     res.status(result.nameSyncPending ? 202 : 200).json(result)
   })
   return {
@@ -242,9 +251,9 @@ export function tenants<Workspace extends TenantWorkspace>(
     router,
     resolve: (id: string) => active.get(id),
     close() {
-      for (const w of active.values()) w.close()
+      const all = [...active.values()].reverse()
       active.clear()
-      db.close()
+      closeResources([...all, db])
     },
   }
 }

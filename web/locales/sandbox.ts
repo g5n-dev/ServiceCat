@@ -1,4 +1,13 @@
 export default {
+  查看当前来源: 'View current source',
+  来源发言: 'Source messages',
+  在新标签页查看质检轮次: 'Review turn in a new tab',
+  '仅列出当前来源中的客户发言，不包含历史回复或执行结果。':
+    'Current customer messages only. Historical replies and action results are omitted.',
+  '无法定位来源轮次。': 'The source turn is unavailable.',
+  '输入或智能体与来源不同，不带入前文。':
+    'The text or agent differs from the source. Earlier turns are excluded.',
+  '来源前文已变化，请重新评估。': 'The source context changed. Run the evaluation again.',
   通用: 'General',
   呼出开场: 'Outbound opening',
   呼出通话: 'Outbound conversation',
@@ -77,7 +86,32 @@ export default {
   '模拟运行全部用例，不调用真实服务，也不写入回归结果或版本记录。':
     'Simulate all cases without calling live services or updating regression results or version history.',
   运行沙盒评估: 'Run sandbox evaluation',
+  正在评估: 'Evaluating',
+  '配置或用例已变化，请重新运行。': 'Settings or test cases changed. Run again.',
+  '无法核验试跑使用的知识版本，请重新试跑。':
+    'Could not verify the knowledge version. Run the rehearsal again.',
+  '知识库已更新，请重新运行。': 'The knowledge base changed. Run again.',
   沙盒结果: 'Sandbox results',
+  下载完整报告: 'Download full report',
+  下载本批报告: 'Download batch report',
+  正在核对已保存的结果: 'Checking saved results',
+  '用例或评测结果已有更新，请核对当前列表后重新运行。':
+    'Cases or results have changed. Check the current list before running again.',
+  '未能同步评测回执，结果可能已保存。请刷新列表核对。':
+    'The report could not be matched to the list. Results may have been saved. Refresh the list to check.',
+  接收评测报告: 'Receiving report',
+  '评测报告不完整或与用例不符，请重试。': 'The report is incomplete or mismatched. Try again.',
+  '未收到完整评测回执，结果可能已保存。请先核对列表。':
+    'Incomplete response. Results may have been saved. Check the list before retrying.',
+  筛选沙盒结果: 'Filter sandbox results',
+  '用例、意图、智能体、能力或错误': 'Case, intent, agent, tool or error',
+  沙盒结果分页: 'Sandbox result pages',
+  结果页码: 'Result page',
+  跳转至该页: 'Go to page',
+  收起模拟返回: 'Hide mock result',
+  展开模拟返回: 'Show mock result',
+  '沙盒评估结果超过 8 MiB，请缩短模拟数据':
+    'Sandbox results exceed 8 MiB. Shorten the mock data and try again.',
   仅看未通过: 'Failed cases only',
   已模拟: 'Simulated',
   缺少模拟结果: 'Missing mock',
@@ -86,6 +120,8 @@ export default {
   仅检查意图路由: 'Intent routing only',
   请先配置沙盒: 'Configure the sandbox first',
   模拟能力: 'Tool to simulate',
+  模拟能力已移除: 'Simulated tool removed',
+  移除模拟配置: 'Remove mock',
   模拟行为: 'Simulated behavior',
   未配置: 'Unconfigured',
   模拟成功: 'Simulate success',

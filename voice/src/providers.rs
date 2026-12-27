@@ -1,10 +1,15 @@
-//! Local speech providers. One warm whisper.cpp decoder is shared across all
-//! sessions. Only the actual inference holds its lock; audio I/O runs separately.
+//! Local speech providers. One warm whisper.cpp weight context is shared
+//! across a pool of decoder states so concurrent utterances transcribe in parallel.
+mod cancellation;
+use cancellation::CancelOnDrop;
 use std::{
     fs::File,
     io::{self, Read, Seek, Write},
     process::Stdio,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -21,7 +26,7 @@ use serde_json::{Value, json};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     process::Command,
-    sync::{Mutex, OwnedSemaphorePermit, Semaphore},
+    sync::{OwnedSemaphorePermit, Semaphore},
     task::spawn_blocking,
     time::timeout,
 };
@@ -31,6 +36,8 @@ use whisper_rs::{
 
 const ASR: &str = "whisper-base";
 const TTS: &str = "macos-say";
+const ASR_SLOTS: usize = 4;
+const DEFAULT_ASR_WORKERS: usize = 2;
 const MAX_SAMPLES: usize = 16_000 * 60;
 const MAX_RECORDING_BYTES: usize = 10 * 1024 * 1024;
 const MAX_FORM_BYTES: usize = MAX_RECORDING_BYTES + 1024 * 1024;
@@ -55,22 +62,92 @@ fn unavailable() -> Failure {
     failure(StatusCode::SERVICE_UNAVAILABLE, "本机语音服务不可用")
 }
 
+struct Pool<D> {
+    idle: std::sync::Mutex<Vec<D>>,
+    ready: Arc<Semaphore>,
+}
+
+struct Lease<D> {
+    pool: Arc<Pool<D>>,
+    item: Option<D>,
+    // Drop releases this only after the state has been put back in idle.
+    _permit: OwnedSemaphorePermit,
+}
+
+impl<D> Pool<D> {
+    fn new(items: impl IntoIterator<Item = D>) -> Arc<Self> {
+        let idle: Vec<D> = items.into_iter().collect();
+        assert!(!idle.is_empty(), "decoder pool cannot be empty");
+        let ready = Arc::new(Semaphore::new(idle.len()));
+        Arc::new(Self {
+            idle: std::sync::Mutex::new(idle),
+            ready,
+        })
+    }
+
+    async fn acquire(self: &Arc<Self>) -> Lease<D> {
+        let permit = self.ready.clone().acquire_owned().await.expect("open pool");
+        let item = self
+            .idle
+            .lock()
+            .unwrap()
+            .pop()
+            .expect("one decoder per permit");
+        Lease {
+            pool: Arc::clone(self),
+            item: Some(item),
+            _permit: permit,
+        }
+    }
+}
+
+impl<D> Drop for Lease<D> {
+    fn drop(&mut self) {
+        if let Some(item) = self.item.take() {
+            self.pool.idle.lock().unwrap().push(item);
+        }
+    }
+}
+
 struct Decoder {
     state: WhisperState,
     params: FullParams<'static, 'static>,
 }
 
+// The first state is required. If the backend lacks memory for another
+// scratch buffer, keep serving with the states that initialized successfully.
+fn warm_states<T, E: std::fmt::Display>(
+    workers: usize,
+    mut init: impl FnMut() -> std::result::Result<T, E>,
+) -> std::result::Result<Vec<T>, E> {
+    let mut states = vec![init()?];
+    for _ in 1..workers {
+        match init() {
+            Ok(state) => states.push(state),
+            Err(error) => {
+                eprintln!(
+                    "Whisper 额外解码器不可用，使用 {} 路解码 ({error})",
+                    states.len()
+                );
+                break;
+            }
+        }
+    }
+    Ok(states)
+}
+
 impl Decoder {
-    fn load(path: &str) -> Self {
+    fn load_pool(path: &str, workers: usize) -> Arc<Pool<Self>> {
         let mut settings = WhisperContextParameters::default();
         settings.use_gpu(cfg!(feature = "metal"));
         let context = WhisperContext::new_with_params(path, settings)
             .unwrap_or_else(|e| panic!("无法加载 Whisper 权重 {path}，请检查文件路径及格式 ({e})"));
-        let state = context.create_state().expect("无法初始化 Whisper 解码器");
+        let states =
+            warm_states(workers, || context.create_state()).expect("无法初始化 Whisper 解码器");
+        let threads = std::thread::available_parallelism()
+            .map_or(2, |n| (n.get() / states.len()).clamp(1, 4)) as i32;
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-        params.set_n_threads(
-            std::thread::available_parallelism().map_or(4, |n| n.get().min(4)) as i32,
-        );
+        params.set_n_threads(threads);
         params.set_language(Some("zh"));
         params.set_initial_prompt("以下是简体中文的客户服务对话。");
         params.set_no_context(true);
@@ -81,13 +158,14 @@ impl Decoder {
         params.set_print_realtime(false);
         params.set_print_timestamps(false);
         params.set_print_special(false);
-        Self { state, params }
+        Pool::new(states.into_iter().map(|state| Self {
+            state,
+            params: params.clone(),
+        }))
     }
 
-    fn transcribe(&mut self, samples: &[f32]) -> Result<String> {
-        self.state
-            .full(self.params.clone(), samples)
-            .map_err(|_| unavailable())?;
+    fn transcribe(&mut self, samples: &[f32], cancelled: &AtomicBool) -> Result<String> {
+        cancellation::decode(&mut self.state, self.params.clone(), samples, cancelled)?;
         let mut text = String::new();
         for segment in self.state.as_iter() {
             text.push_str(&segment.to_string());
@@ -98,15 +176,28 @@ impl Decoder {
 
 #[derive(Clone)]
 struct Providers {
-    decoder: Arc<Mutex<Decoder>>,
+    decoders: Arc<Pool<Decoder>>,
     asr_slots: Arc<Semaphore>,
     tts_slots: Arc<Semaphore>,
 }
 
+// Parse once at startup. An invalid value (including non-UTF-8) must not
+// expand capacity or silently select a different memory budget.
+fn asr_workers(value: Option<&std::ffi::OsStr>) -> std::result::Result<usize, &'static str> {
+    match value {
+        None => Ok(DEFAULT_ASR_WORKERS),
+        Some(value) if value == "1" => Ok(1),
+        Some(value) if value == "2" => Ok(2),
+        _ => Err("SERVICECAT_ASR_WORKERS 仅允许 1 或 2"),
+    }
+}
+
 pub fn routes(model: &str) -> Router {
+    let workers = asr_workers(std::env::var_os("SERVICECAT_ASR_WORKERS").as_deref())
+        .unwrap_or_else(|message| panic!("{message}"));
     let state = Providers {
-        decoder: Arc::new(Mutex::new(Decoder::load(model))),
-        asr_slots: Arc::new(Semaphore::new(4)),
+        decoders: Decoder::load_pool(model, workers),
+        asr_slots: Arc::new(Semaphore::new(ASR_SLOTS)),
         tts_slots: Arc::new(Semaphore::new(2)),
     };
     provider_routes(state)
@@ -162,6 +253,15 @@ async fn pipe(
     max_seconds: u64,
     limit: usize,
 ) -> io::Result<Vec<u8>> {
+    pipe_output(command.stderr(Stdio::null()), input, max_seconds, limit).await
+}
+
+async fn pipe_output(
+    command: &mut Command,
+    input: Source<'_>,
+    max_seconds: u64,
+    limit: usize,
+) -> io::Result<Vec<u8>> {
     timeout(Duration::from_secs(max_seconds), async {
         let (stdin, bytes) = match input {
             Source::Buffer(data) => (Stdio::piped(), Some(data)),
@@ -171,14 +271,14 @@ async fn pipe(
             .kill_on_drop(true)
             .stdin(stdin)
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
             .spawn()?;
         let stdin = child.stdin.take();
         let stdout = child
             .stdout
             .take()
             .ok_or_else(|| io::Error::other("missing stdout"))?;
-        let (_, data, status) = tokio::try_join!(
+        let errors = child.stderr.take();
+        let (_, data, _, status) = tokio::try_join!(
             async move {
                 if let Some(input) = bytes {
                     let mut writer = stdin.ok_or_else(|| io::Error::other("missing stdin"))?;
@@ -196,6 +296,12 @@ async fn pipe(
                     ));
                 }
                 Ok(data)
+            },
+            async move {
+                if let Some(errors) = errors {
+                    crate::ffmpeg::check_decode(errors).await?;
+                }
+                Ok(())
             },
             child.wait()
         )?;
@@ -245,42 +351,45 @@ async fn convert_recording(bytes: Bytes, converter: &mut Command) -> Result<Vec<
         Some(file) => (Source::Seekable(file), "fd", "fd:"),
         None => (Source::Buffer(&bytes), "pipe", "pipe:0"),
     };
-    let data = pipe(
-        converter.env_remove("FFREPORT").args([
-            "-nostdin",
-            "-v",
-            "error",
-            // A truncated WAV can otherwise fall through the native reader
-            // and be transcribed as a shorter, apparently valid utterance.
-            "-xerror",
-            // Some demuxers deliver all preceding frames even when the
-            // final frame has a bad checksum. Treat that as decode failure.
-            "-err_detect",
-            "crccheck+explode",
-            "-threads",
-            "1",
-            "-filter_threads",
-            "1",
-            "-max_alloc",
-            "33554432",
-            "-protocol_whitelist",
-            protocol,
-            "-format_whitelist",
-            "wav,aac,mp3,ogg,flac,mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,aiff,amr,caf,asf",
-            "-i",
-            url,
-            "-map",
-            "0:a:0",
-            "-t",
-            "60.01",
-            "-ac",
-            "1",
-            "-ar",
-            "16000",
-            "-f",
-            "f32le",
-            "pipe:1",
-        ]),
+    let data = pipe_output(
+        converter
+            .stderr(Stdio::piped())
+            .env_remove("FFREPORT")
+            .args([
+                "-nostdin",
+                "-v",
+                "error",
+                // A truncated WAV can otherwise fall through the native reader
+                // and be transcribed as a shorter, apparently valid utterance.
+                "-xerror",
+                // Some demuxers deliver all preceding frames even when the
+                // final frame has a bad checksum. Treat that as decode failure.
+                "-err_detect",
+                "crccheck+explode",
+                "-threads",
+                "1",
+                "-filter_threads",
+                "1",
+                "-max_alloc",
+                "33554432",
+                "-protocol_whitelist",
+                protocol,
+                "-format_whitelist",
+                "wav,aac,mp3,ogg,flac,mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,aiff,amr,caf,asf",
+                "-i",
+                url,
+                "-map",
+                "0:a:0",
+                "-t",
+                "60.01",
+                "-ac",
+                "1",
+                "-ar",
+                "16000",
+                "-f",
+                "f32le",
+                "pipe:1",
+            ]),
         source,
         12,
         MAX_SAMPLES * 4,
@@ -361,17 +470,17 @@ async fn transcription(State(engine): State<Providers>, form: Multipart) -> Resu
     let started = Instant::now();
     let (audio, slot) = admit_recording(form, engine.asr_slots, Duration::from_secs(10)).await?;
     let samples = decode(audio).await?;
-    let text = recognize(engine.decoder, slot, samples, Decoder::transcribe).await?;
+    let text = recognize(engine.decoders, slot, samples, Decoder::transcribe).await?;
     Ok(Json(
         json!({ "text": text, "durationMs": started.elapsed().as_millis() }),
     ))
 }
 
 async fn recognize<D: Send + 'static>(
-    decoder: Arc<Mutex<D>>,
+    decoders: Arc<Pool<D>>,
     slot: OwnedSemaphorePermit,
     samples: Vec<f32>,
-    infer: fn(&mut D, &[f32]) -> Result<String>,
+    infer: fn(&mut D, &[f32], &AtomicBool) -> Result<String>,
 ) -> Result<String> {
     if samples.is_empty() || samples.len() > MAX_SAMPLES {
         return Err(invalid());
@@ -380,12 +489,21 @@ async fn recognize<D: Send + 'static>(
     if samples.len() < 3200 || !samples.iter().any(|sample| sample.abs() > 0.003) {
         return Ok(String::new());
     }
-    let mut decoder = decoder.lock_owned().await;
-    // Once dispatched, keep both resources until native inference actually exits,
-    // even when the requesting HTTP task has disconnected.
+    let mut lease = decoders.acquire().await;
+    // Dropping the HTTP future signals cancellation to the native worker.
+    // Both permits stay there until that worker has actually stopped.
+    let guard = CancelOnDrop::default();
+    let cancelled = guard.signal();
     spawn_blocking(move || {
         let _slot = slot;
-        infer(&mut decoder, &samples)
+        if cancelled.load(Ordering::Relaxed) {
+            return Err(unavailable());
+        }
+        infer(
+            lease.item.as_mut().expect("leased decoder"),
+            &samples,
+            &cancelled,
+        )
     })
     .await
     .map_err(|_| unavailable())?

@@ -1,0 +1,422 @@
+{
+  "measuredAt": "2026-12-27T01:36:25+08:00",
+  "host": {
+    "cpu": "Apple M2 Pro",
+    "os": "macOS 26.3",
+    "arch": "arm64",
+    "node": "v25.8.0"
+  },
+  "verification": {
+    "nodeAll": {
+      "tests": 946,
+      "pass": 946,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "nodeFocusedSubset": {
+      "tests": 132,
+      "pass": 132,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "chromeFocused": 44,
+    "chromeSuites": {
+      "gate": {
+        "badcases": 4,
+        "branch-replay": 2,
+        "flow-save": 3,
+        "flow-traces": 4,
+        "regression-flow": 6,
+        "studio": 3,
+        "ui-operations-chain": 7
+      },
+      "final-extra": {
+        "intent-discovery": 5,
+        "intent-priority": 3,
+        "intent-sequence": 1,
+        "sandbox-evaluation": 1,
+        "session-apm-return": 1,
+        "turn-continuation": 1,
+        "ui-local-voice": 1,
+        "voice-whisper-interruption": 2
+      }
+    },
+    "chromeSyntheticVoice": 3,
+    "voice": "local Rust + Whisper base, macOS TTS",
+    "model": "local Ollama qwen2.5:0.5b",
+    "liveTelephony": false,
+    "productionOrders": false
+  },
+  "comparison": {
+    "source": "4203879bdf37ac407279d4ebe93ea39f06ae7a5c",
+    "fileSha256": {
+      "flowRules.ts": "bf71ab89a22309154b60042eb66c6fa94ceb1d6d2f38ad938a643ad62027c6f9",
+      "server/intentPlan.ts": "11c53b202b3b93cca5a4a2cd5ff0259ed312be12e2e963789beb3a5e416e96a0",
+      "server/intent.ts": "e9b874fa17b8f01afc63f3b2ff6a2fe14f3f9daf91a9fab0c721184e61a42b7d",
+      "scripts/bench-intent-flow.ts": "02e86a956fbef25c48356b8a3227603672d6e173a891565decf021a49d4c7fa6",
+      "scripts/bench-evaluation-context.ts": "a667b32d6c14a946df34ec0647c4431ecd29126f27b15c00db9f67257bcf6dc6"
+    },
+    "changedModules": ["flowRules.ts", "server/intentPlan.ts", "server/intent.ts"],
+    "warmupPerMetric": 100,
+    "order": "ABBA",
+    "rows": [
+      {
+        "variant": "baseline",
+        "nodes": 5,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 38.33,
+        "p95us": 54.71
+      },
+      {
+        "variant": "baseline",
+        "nodes": 5,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 2.54,
+        "p95us": 4.46
+      },
+      {
+        "variant": "baseline",
+        "nodes": 250,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 1062.71,
+        "p95us": 1740.33
+      },
+      {
+        "variant": "baseline",
+        "nodes": 250,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 1076.54,
+        "p95us": 1335.92
+      },
+      {
+        "variant": "revised",
+        "nodes": 5,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 37.92,
+        "p95us": 54
+      },
+      {
+        "variant": "revised",
+        "nodes": 5,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 2.08,
+        "p95us": 5.04
+      },
+      {
+        "variant": "revised",
+        "nodes": 250,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 128.87,
+        "p95us": 178.96
+      },
+      {
+        "variant": "revised",
+        "nodes": 250,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 84.38,
+        "p95us": 145.25
+      },
+      {
+        "variant": "revised",
+        "nodes": 5,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 38.83,
+        "p95us": 55.21
+      },
+      {
+        "variant": "revised",
+        "nodes": 5,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 2.04,
+        "p95us": 4.54
+      },
+      {
+        "variant": "revised",
+        "nodes": 250,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 129.79,
+        "p95us": 175.42
+      },
+      {
+        "variant": "revised",
+        "nodes": 250,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 83.04,
+        "p95us": 143.75
+      },
+      {
+        "variant": "baseline",
+        "nodes": 5,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 38.5,
+        "p95us": 54.25
+      },
+      {
+        "variant": "baseline",
+        "nodes": 5,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 2.54,
+        "p95us": 5.96
+      },
+      {
+        "variant": "baseline",
+        "nodes": 250,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 1000.54,
+        "p95us": 1716.17
+      },
+      {
+        "variant": "baseline",
+        "nodes": 250,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 1087.08,
+        "p95us": 1298.37
+      }
+    ]
+  },
+  "replay": {
+    "warmupPerPrefix": 25,
+    "rows": [
+      {
+        "name": "replay",
+        "prefix": 0,
+        "expected": "order.query",
+        "n": 250,
+        "p50Ms": 0.04,
+        "p95Ms": 0.06,
+        "p99Ms": 0.11,
+        "maxMs": 0.31
+      },
+      {
+        "name": "replay",
+        "prefix": 2,
+        "expected": "order.cancel",
+        "n": 250,
+        "p50Ms": 0.1,
+        "p95Ms": 0.14,
+        "p99Ms": 0.27,
+        "maxMs": 0.31
+      },
+      {
+        "name": "replay",
+        "prefix": 40,
+        "expected": "order.cancel",
+        "n": 250,
+        "p50Ms": 1.07,
+        "p95Ms": 1.23,
+        "p99Ms": 1.4,
+        "maxMs": 1.45
+      }
+    ]
+  },
+  "earlierRunBeforePauseHandlingRefinement": [
+    {
+      "variant": "baseline",
+      "nodes": 5,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 38.54,
+      "p95us": 52.54
+    },
+    {
+      "variant": "baseline",
+      "nodes": 5,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 2.54,
+      "p95us": 4.54
+    },
+    {
+      "variant": "baseline",
+      "nodes": 250,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 1626.79,
+      "p95us": 1988.08
+    },
+    {
+      "variant": "baseline",
+      "nodes": 250,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 1105.12,
+      "p95us": 1384.21
+    },
+    {
+      "variant": "revised",
+      "nodes": 5,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 38.13,
+      "p95us": 56.62
+    },
+    {
+      "variant": "revised",
+      "nodes": 5,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 3.92,
+      "p95us": 4.83
+    },
+    {
+      "variant": "revised",
+      "nodes": 250,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 133.08,
+      "p95us": 205.67
+    },
+    {
+      "variant": "revised",
+      "nodes": 250,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 91.75,
+      "p95us": 154.17
+    },
+    {
+      "variant": "revised",
+      "nodes": 5,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 39.42,
+      "p95us": 142.17
+    },
+    {
+      "variant": "revised",
+      "nodes": 5,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 4.04,
+      "p95us": 10.17
+    },
+    {
+      "variant": "revised",
+      "nodes": 250,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 133.25,
+      "p95us": 344.71
+    },
+    {
+      "variant": "revised",
+      "nodes": 250,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 91.08,
+      "p95us": 234.29
+    },
+    {
+      "variant": "baseline",
+      "nodes": 5,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 39.92,
+      "p95us": 95.12
+    },
+    {
+      "variant": "baseline",
+      "nodes": 5,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 2.75,
+      "p95us": 6.42
+    },
+    {
+      "variant": "baseline",
+      "nodes": 250,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 1574.92,
+      "p95us": 1783
+    },
+    {
+      "variant": "baseline",
+      "nodes": 250,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 1271.13,
+      "p95us": 2624.75
+    }
+  ],
+  "gateDuringConcurrentBrowserTests": [
+    {
+      "nodes": 5,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 42.58,
+      "p95us": 192
+    },
+    {
+      "nodes": 5,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 4,
+      "p95us": 5.58
+    },
+    {
+      "nodes": 250,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 138.96,
+      "p95us": 482.54
+    },
+    {
+      "nodes": 250,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 100.58,
+      "p95us": 384.04
+    },
+    {
+      "name": "replay",
+      "prefix": 0,
+      "expected": "order.query",
+      "n": 250,
+      "p50Ms": 0.05,
+      "p95Ms": 0.16,
+      "p99Ms": 0.28,
+      "maxMs": 0.56
+    },
+    {
+      "name": "replay",
+      "prefix": 2,
+      "expected": "order.cancel",
+      "n": 250,
+      "p50Ms": 0.11,
+      "p95Ms": 0.43,
+      "p99Ms": 0.65,
+      "maxMs": 1.04
+    },
+    {
+      "name": "replay",
+      "prefix": 40,
+      "expected": "order.cancel",
+      "n": 250,
+      "p50Ms": 1.34,
+      "p95Ms": 4.17,
+      "p99Ms": 27.59,
+      "maxMs": 29.57
+    }
+  ]
+}

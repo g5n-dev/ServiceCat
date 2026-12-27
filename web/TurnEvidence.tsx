@@ -1,8 +1,13 @@
+import { orderFlowOutcome } from '../execution'
+import { inquiryTaskLabel, OrderInquiry, InquiryStatus } from './OrderInquiry'
+import { OrderFlowOutcome } from './OrderFlowOutcome'
 import { useRef } from 'react'
 import { ArrowUpRight, ChevronRight, CornerDownRight, GitBranch, ListFilter, Route, X } from 'lucide-react'
 import { continuationIntents } from '../conversation'
 import type { Intent, EventRecord } from '../shared'
 import type { Turn } from '../turns'
+import { requestConditions } from './ApprovalRequest'
+import { requestSource, requestHistory } from './requestEvidence'
 import { eventLabels } from './eventLabels'
 import { useT } from './i18n'
 import { useVisitState, navigateHash } from './navigation'
@@ -24,7 +29,7 @@ function continuedIntents(turn: Turn, source?: Turn) {
 // Preserve all failures and manual decisions. Repeated speech fragments and
 // intermediate scheduling steps are available in the full timeline.
 const keyEvent = (e: EventRecord) =>
-  /^(message\.|interaction\.|runtime\.|audio\.speech\.started|asr\.completed|intent\.(recognized|corrected|stopped)|execution\.(dispatched|completed|cancelled|waiting_approval|approved|paused|uncertain)|model\.first_token|response\.|tts\.completed)/.test(
+  /^(message\.|interaction\.|runtime\.|audio\.speech\.started|asr\.completed|intent\.(recognized|corrected|stopped)|execution\.(dispatched|completed|cancelled|waiting_approval|approved|paused|uncertain|reconciled)|model\.first_token|response\.|tts\.completed)/.test(
     e.type,
   ) ||
   e.type.endsWith('.failed') ||
@@ -57,7 +62,8 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
         [intent.resumesId, '在后续轮次恢复'],
         [intent.interruptedId, '后续插入诉求'],
       ] as const) {
-        if (!id || !local.has(id)) continue
+        if (!id || !local.has(id) || (id === intent.resumesId && !requestHistory(turn.session, intent)))
+          continue
         const list = followups.get(id) ?? []
         list.push({ label, target, intent })
         followups.set(id, list)
@@ -79,10 +85,10 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
       </button>
     )
   }
-  function relation(label: string, id?: string) {
+  function relation(label: string, id?: string, intent?: Intent) {
     if (!id) return null
     const ref = origins.get(id)
-    if (!ref || ref.target === turn)
+    if (!ref || ref.target === turn || (intent && !requestHistory(turn.session, intent)))
       return (
         <small>
           {tr(label)} · {tr('关联轮次未保留')}
@@ -128,12 +134,26 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
           {source &&
             continuedIntents(turn, source).map((intent) => {
               const jobs = source.jobs.filter((j) => j.intentId === intent.id)
+              const origin =
+                intent.resumesId && jobs.length ? requestSource(jobs[0], source.session) : undefined
               return (
                 <div className="tm-meta" key={intent.id}>
                   <span>
                     {tr('续接意图')} · <b>{intentName(state, intent)}</b> {intent.entities.orderId}
                   </span>
+                  {requestConditions(intent.entities).map((condition) => (
+                    <b key={condition}>{tr(condition)}</b>
+                  ))}
                   {jobs.map((job) => jobButton(job, jobs.length > 1))}
+                  {origin?.prior.map((item, index) => {
+                    const original = related.find(
+                      (t) =>
+                        t.session.id === turn.session.id &&
+                        t.input.id === item.messageId &&
+                        t.ordinal < source.ordinal,
+                    )
+                    return original && continuationLink(index ? '查看补充发言' : '查看原始请求', original)
+                  })}
                 </div>
               )
             })}
@@ -192,10 +212,23 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
                         {name !== intent.type && <code>{intent.type}</code>}
                         <ListFilter size={13} />
                       </button>
-                      {jobs.length !== 1 && <Status value={intent.status} />}
+                      {(jobs.length !== 1 || intent.inquiryResult) && (
+                        <InquiryStatus
+                          intent={intent}
+                          fallback={jobs.some((j) => j.status === 'uncertain') ? 'uncertain' : intent.status}
+                        />
+                      )}
                       {jobs.length === 1 && jobButton(jobs[0], false)}
                     </div>
                     <div className="tm-meta">
+                      {intent.entities.orderId && (
+                        <span>
+                          {tr('订单号')} <b>{intent.entities.orderId}</b>
+                        </span>
+                      )}
+                      {requestConditions(intent.entities).map((condition) => (
+                        <b key={condition}>{tr(condition)}</b>
+                      ))}
                       <span>
                         {tr('优先级')} <b>{intent.priority ?? '—'}</b>
                       </span>
@@ -217,7 +250,7 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
                     {intent.reason && (
                       <p className="tm-reason">{intent.reason.split(' · ').map(tr).join(' · ')}</p>
                     )}
-                    {relation('恢复先前诉求', intent.resumesId)}
+                    {relation('恢复先前诉求', intent.resumesId, intent)}
                     {relation('暂挂先前诉求', intent.interruptedId)}
                     {followups.get(intent.id)?.map(({ label, target, intent: i }) => (
                       <button key={label + i.id} className="tm-related" onClick={() => move(target)}>
@@ -225,6 +258,16 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
                         <ArrowUpRight size={13} />
                       </button>
                     ))}
+                    <OrderInquiry
+                      session={turn.session}
+                      intent={intent}
+                      state={state}
+                      open={(id) => go('executions', id)}
+                    />
+                    <OrderFlowOutcome
+                      flow={orderFlowOutcome(jobs, intent.id, turn.session.id)}
+                      open={(id) => go('executions', id)}
+                    />
                     {jobs.length > 1 && jobs.map((job) => jobButton(job, true))}
                   </div>
                 </li>
@@ -339,7 +382,10 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
     </>
   )
   function jobButton(job: Turn['jobs'][number], showName: boolean) {
-    const caption = state.capabilities.find((c) => c.id === job.capabilityId)?.name || job.capabilityId
+    const caption =
+      inquiryTaskLabel(job, turn.session, tr) ||
+      state.capabilities.find((c) => c.id === job.capabilityId)?.name ||
+      job.capabilityId
     return (
       <button
         key={job.id}

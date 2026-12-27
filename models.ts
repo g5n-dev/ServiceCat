@@ -25,12 +25,58 @@ export interface ModelConfig {
   temperature?: number
   voice?: string
   stream: boolean
+  // Operator-declared vision capability. Undefined/false means text-only:
+  // image data URLs are stripped before the request leaves this service.
+  // This is a transport capability flag only; it does not imply zero
+  // retention, training opt-out or any other vendor data-handling promise.
+  vision?: boolean
 }
 export type ModelDraft = Omit<ModelConfig, 'id' | 'hasKey' | 'active'> & {
   id?: string
   apiKey?: string
   clearKey?: boolean
   active?: boolean
+}
+
+/** τ² leaderboard deployment role for a bound entry. */
+export type MatrixBindingRole = 'agent' | 'simulator'
+
+/**
+ * Persisted operator deployment mapping for a τ² leaderboard entry.
+ *
+ * This links an official reference entry to a locally saved ModelConfig. The
+ * official reference scores stay in the matrix JSON; the binding only records
+ * what the operator deployed locally (provider family, model ID, base URL,
+ * role). A missing official API ID must be filled by the operator; it is
+ * never guessed from the display name.
+ */
+export interface MatrixBinding {
+  dirId: string
+  /** Official display name, kept for audit readability. */
+  displayName: string | null
+  /** Adapter family label (anthropic/openai/vertex/qwen/zhipu). */
+  family: string
+  /** Saved ModelConfig id this binding drives in the runtime. */
+  modelId: string
+  model: string
+  baseUrl: string
+  role: MatrixBindingRole
+  /** Operator supplied an API key (key itself stays in the vault). */
+  hasKey: boolean
+  savedAt: number
+}
+
+/** Adapter family → existing local transport provider. Vertex/Qwen/Zhipu ride the OpenAI-compatible body shape. */
+export const FAMILY_TO_PROVIDER: Record<string, ModelConfig['provider']> = {
+  anthropic: 'anthropic',
+  openai: 'openai',
+  vertex: 'openai',
+  qwen: 'openai',
+  zhipu: 'openai',
+}
+
+export function providerForFamily(family: string): ModelConfig['provider'] {
+  return FAMILY_TO_PROVIDER[family] ?? 'openai'
 }
 
 export type Generation = {

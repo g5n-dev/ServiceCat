@@ -119,6 +119,7 @@ test('查单和退款政策混说不发起退款，多笔查询分单、多个�
     ['knowledge.query', 'order.query'],
   )
   assert.equal(mixed[0].inputText, '退款需要什么材料')
+  assert.equal(mixed[1].inputText, '查询订单 SC20260519')
   const multi = plan('查订单 SC20260518，再查物流 SC20260519')
   assert.deepEqual(
     multi.map((p) => [p.intent.type, p.intent.entities.orderId]),

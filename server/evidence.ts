@@ -701,6 +701,8 @@ export function evidenceRoutes(
   return {
     router,
     ingestRouter,
+    readRun: (key: string) => (key ? get<EvidenceRun>(key) : undefined),
+    currentRun: (key: string, expected: string) => !closed && revision.get(key)?.version === expected,
     close: () => {
       closed = true
       db.close()

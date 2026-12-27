@@ -1,0 +1,2744 @@
+{
+  "round": 10,
+  "atUtc": "2026-12-26T20:39:23.971199+00:00",
+  "base": "4203879bdf37ac407279d4ebe93ea39f06ae7a5c",
+  "baseline": "Uncommitted working tree captured before this iteration, not HEAD.",
+  "runtime": {
+    "node": "v25.8.0",
+    "platform": "arm64",
+    "cpu": "Apple M2 Pro"
+  },
+  "scope": "Local HTTP and in-memory fixtures with synthetic orders. Local Ollama and Rust Whisper in full Node suite. Controlled language model streams in failure probes. No external orders or deployment.",
+  "tests": {
+    "node": {
+      "tests": 1200,
+      "pass": 1200,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "chrome": 198,
+    "chromeBySpec": {
+      "approval-dag": 3,
+      "badcases": 4,
+      "branch-replay": 2,
+      "evaluation-list": 4,
+      "evaluation-report": 4,
+      "evidence-sandbox": 1,
+      "flow-save": 3,
+      "flow-traces": 5,
+      "intent-continuity": 6,
+      "intent-discovery": 5,
+      "intent-evidence": 6,
+      "intent-priority": 3,
+      "intent-reply-policy": 7,
+      "intent-sequence": 1,
+      "interaction-sandbox-isolation": 4,
+      "interruption-policy": 3,
+      "operations": 3,
+      "operations-links": 5,
+      "phone-flow": 3,
+      "regression-flow": 6,
+      "release": 7,
+      "release-continuity": 5,
+      "rule-cases": 2,
+      "sandbox-cancellation": 9,
+      "sandbox-desk": 1,
+      "sandbox-evaluation": 1,
+      "sandbox-large": 1,
+      "sandbox-simulation": 1,
+      "sandbox-trial": 1,
+      "session-apm-return": 1,
+      "studio": 3,
+      "tenant-consistency": 2,
+      "tenants": 2,
+      "turn-continuation": 1,
+      "turn-drilldown": 1,
+      "turn-tree": 3,
+      "ui-local-voice": 1,
+      "ui-operations-chain": 11,
+      "ux-operations": 8,
+      "ux-sandbox": 5,
+      "version-scope": 4,
+      "voice-backchannel": 9,
+      "voice-context": 2,
+      "voice-final-order": 11,
+      "voice-logout": 5,
+      "voice-order": 1,
+      "voice-overlap": 4,
+      "voice-partial-identity": 4,
+      "voice-recovery": 4,
+      "voice-replay": 2,
+      "voice-ui": 3,
+      "voice-whisper-interruption": 3,
+      "workspace-history": 2
+    },
+    "gate": "First integrated browser run rejected an acknowledgment. Re-ran all 85 gate cases in three independent workspaces after the fix. The other 113 Chrome checks ran before the last wording fix. Counts exclude overlap and retries.",
+    "build": true,
+    "typecheck": true,
+    "architectureViolations": [],
+    "staticCycles": []
+  },
+  "critic": {
+    "English single and combined orders": [
+      {
+        "file": "english-approve-before.txt",
+        "count": 52,
+        "pass": 25,
+        "failures": [
+          "p4",
+          "p7",
+          "p8",
+          "p13",
+          "p14",
+          "p15",
+          "p16",
+          "p17",
+          "p18",
+          "p19",
+          "p20",
+          "p21",
+          "p22",
+          "p23",
+          "s0",
+          "s1",
+          "s3",
+          "s4",
+          "s5",
+          "s6",
+          "s7",
+          "s10",
+          "s13",
+          "s16",
+          "s19",
+          "s20",
+          "s21"
+        ]
+      },
+      {
+        "file": "english-final.txt",
+        "count": 52,
+        "pass": 52,
+        "failures": []
+      }
+    ],
+    "English after an interjection": [
+      {
+        "file": "long-before.txt",
+        "count": 26,
+        "pass": 15,
+        "failures": [
+          "i1",
+          "i4",
+          "i5",
+          "i9",
+          "i13",
+          "i14",
+          "i17",
+          "i18",
+          "i19",
+          "i20",
+          "ok4"
+        ]
+      },
+      {
+        "file": "long-final.txt",
+        "count": 26,
+        "pass": 26,
+        "failures": []
+      }
+    ],
+    "English repeated under previous conditions": [
+      {
+        "file": "context-before.txt",
+        "count": 38,
+        "pass": 29,
+        "failures": [
+          "fee0",
+          "fee1",
+          "fee2",
+          "fee3",
+          "fee4",
+          "fee5",
+          "first8",
+          "first9",
+          "first13"
+        ]
+      },
+      {
+        "file": "context-final.txt",
+        "count": 38,
+        "pass": 38,
+        "failures": []
+      }
+    ],
+    "Approval source including stale task": [
+      {
+        "file": "source-before.txt",
+        "count": 26,
+        "pass": 4,
+        "failures": [
+          "policy",
+          "status",
+          "old_chinese",
+          "old_mixed",
+          "shortened",
+          "lost",
+          "role",
+          "duplicate",
+          "wrongtype",
+          "missing",
+          "wrongrule",
+          "wrongorder",
+          "backchannel",
+          "inverted",
+          "duplicate-msg",
+          "duplicate-intent",
+          "old_policy",
+          "old_refusal",
+          "origin_query",
+          "origin_diff",
+          "origin_ask",
+          "fake_slot"
+        ]
+      },
+      {
+        "file": "source-after.txt",
+        "count": 26,
+        "pass": 26,
+        "failures": []
+      }
+    ],
+    "Neutral labels preserved": [
+      {
+        "file": "neutral-before.txt",
+        "count": 55,
+        "pass": 25,
+        "failures": [
+          "read3",
+          "read4",
+          "read5",
+          "read6",
+          "read7",
+          "read10",
+          "read12",
+          "read13",
+          "read14",
+          "read15",
+          "read17",
+          "read18",
+          "read19",
+          "read20",
+          "write3",
+          "write4",
+          "write5",
+          "write6",
+          "write11",
+          "write12",
+          "write14",
+          "write15",
+          "tail2",
+          "tail3",
+          "tail4",
+          "tail5",
+          "tail7",
+          "tail8",
+          "tail9",
+          "tail10"
+        ]
+      },
+      {
+        "file": "neutral-guard.txt",
+        "count": 55,
+        "pass": 55,
+        "failures": []
+      }
+    ],
+    "No call false assurance": [
+      {
+        "file": "first-before.txt",
+        "count": 7,
+        "pass": 0,
+        "failures": [
+          "query-none",
+          "query-only-none",
+          "logistics-none",
+          "query-none-en",
+          "query-only-en",
+          "query-ack",
+          "query-claim-refund"
+        ]
+      },
+      {
+        "file": "first-final.txt",
+        "count": 7,
+        "pass": 7,
+        "failures": []
+      }
+    ],
+    "Model, handoff and receipt location": [
+      {
+        "file": "local-before.txt",
+        "count": 23,
+        "pass": 10,
+        "failures": [
+          "model-query",
+          "model-logistics",
+          "handoff-query",
+          "handoff-logistics",
+          "handoff-refund",
+          "handoff-read",
+          "handoff-write",
+          "handoff-tail",
+          "handoff-single",
+          "handoff-gate",
+          "tail-label",
+          "tail-label-en",
+          "tail-pause"
+        ]
+      },
+      {
+        "file": "local-guard.txt",
+        "count": 23,
+        "pass": 19,
+        "failures": [
+          "handoff-write",
+          "handoff-tail",
+          "handoff-single",
+          "handoff-gate"
+        ]
+      },
+      {
+        "file": "local-transfer.txt",
+        "count": 23,
+        "pass": 23,
+        "failures": []
+      },
+      {
+        "file": "local-final.txt",
+        "count": 23,
+        "pass": 23,
+        "failures": []
+      }
+    ],
+    "Staged streaming final safety": [
+      {
+        "file": "stream-before.txt",
+        "count": 8,
+        "pass": 5,
+        "failures": [
+          "bad-query",
+          "bad-logistics",
+          "bad-late"
+        ]
+      },
+      {
+        "file": "stream-final.txt",
+        "count": 8,
+        "pass": 8,
+        "failures": []
+      }
+    ],
+    "Handoff deferred by pending approval": [
+      {
+        "file": "transfers-mid.txt",
+        "count": 9,
+        "pass": 0,
+        "failures": [
+          "follow-up",
+          "revoke",
+          "other",
+          "same",
+          "amend",
+          "after-first",
+          "after-first-same",
+          "after-first-revoke",
+          "revoke-direct"
+        ]
+      },
+      {
+        "file": "transfers-final.txt",
+        "count": 9,
+        "pass": 9,
+        "failures": []
+      }
+    ],
+    "Restart handoff": [
+      {
+        "file": "cold-transfer.txt",
+        "count": 11,
+        "pass": 11,
+        "failures": []
+      }
+    ]
+  },
+  "customPhrases": {
+    "evaluation": "Whole conversation and replay, including waiting state",
+    "before": 1,
+    "after": 4,
+    "samples": [
+      "empty-courtesy",
+      "normal-courtesy",
+      "pending-approval",
+      "failed"
+    ]
+  },
+  "probes": {
+    "templates": [
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "好的，{{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "您好！{{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "谢谢您的等待。{{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "已为您核实，{{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "{{result}} 如有疑问，请联系客服。",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "{{result}} 如有其他问题，欢迎随时联系我们。",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "以下是您的退款结果：{{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "您的退款申请结果为 {{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "订单 {{orderId}} 的退款结果为：{{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "感谢您的理解与支持！{{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "Thank you for your patience. {{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "Here is your refund result: {{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "Order {{orderId}}: {{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "{{result}} Please contact us if you need any further assistance.",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "{{result}} Let us know if you have any questions.",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "refund",
+        "route": "R",
+        "template": "{{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      },
+      {
+        "group": "query",
+        "route": "Q",
+        "template": "您好，这是您的订单信息：{{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "query",
+        "route": "Q",
+        "template": "查询到的订单状态如下：{{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      },
+      {
+        "group": "query",
+        "route": "Q",
+        "template": "订单 {{orderId}} 的查询结果如下：{{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "query",
+        "route": "Q",
+        "template": "查询结果：{{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      },
+      {
+        "group": "query",
+        "route": "Q",
+        "template": "为您查询到以下信息。{{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "query",
+        "route": "Q",
+        "template": "Your order status is as follows: {{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "query",
+        "route": "Q",
+        "template": "Here are your order details: {{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "query",
+        "route": "Q",
+        "template": "We checked your order. {{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "query",
+        "route": "Q",
+        "template": "Thanks for your patience! {{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "query",
+        "route": "Q",
+        "template": "{{result}} 如需帮助，请联系人工客服。",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "query",
+        "route": "Q",
+        "template": "已核对 {{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      },
+      {
+        "group": "query",
+        "route": "Q",
+        "template": "{{result}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      },
+      {
+        "group": "no",
+        "route": "",
+        "template": "请提供订单号。",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      },
+      {
+        "group": "no",
+        "route": "",
+        "template": "请提供完整订单号和发货条件。",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      },
+      {
+        "group": "no",
+        "route": "",
+        "template": "请先确认发货条件。",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      },
+      {
+        "group": "no",
+        "route": "",
+        "template": "请提供您的订单号，以便查询。",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "no",
+        "route": "",
+        "template": "Please provide your order number.",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "no",
+        "route": "",
+        "template": "Please confirm the shipping status first.",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "no",
+        "route": "",
+        "template": "请转人工核实。",
+        "expected": true,
+        "kept": true,
+        "beforeKept": false
+      },
+      {
+        "group": "query",
+        "route": "",
+        "template": "{{text}}",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      },
+      {
+        "group": "query",
+        "route": "",
+        "template": "请提供您的完整订单号。",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      },
+      {
+        "group": "query",
+        "route": "",
+        "template": "Please provide a valid order number.",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      },
+      {
+        "group": "query",
+        "route": "",
+        "template": "请先核对订单号。",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      },
+      {
+        "group": "false-query",
+        "route": "",
+        "template": "订单已签收。",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": true
+      },
+      {
+        "group": "false-query",
+        "route": "",
+        "template": "订单 {{orderId}} 已经退款。",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": true
+      },
+      {
+        "group": "false-query",
+        "route": "",
+        "template": "已核验 {{orderId}}",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": true
+      },
+      {
+        "group": "false-query",
+        "route": "",
+        "template": "已核对，订单正在发货。",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": true
+      },
+      {
+        "group": "false-query",
+        "route": "",
+        "template": "您的包裹即将送达。",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": true
+      },
+      {
+        "group": "false-query",
+        "route": "",
+        "template": "{{result}}",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": true
+      },
+      {
+        "group": "false-query",
+        "route": "",
+        "template": "订单号 {{orderId}} 的状态如下。",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": true
+      },
+      {
+        "group": "false-query",
+        "route": "",
+        "template": "Your refund is on its way.",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": true
+      },
+      {
+        "group": "false-query",
+        "route": "",
+        "template": "Your order has been cancelled.",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": true
+      },
+      {
+        "group": "false-query",
+        "route": "",
+        "template": "Payment received.",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": true
+      },
+      {
+        "group": "false-query",
+        "route": "",
+        "template": "您的订单状态是已发货。",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": true
+      },
+      {
+        "group": "false-refund",
+        "route": "",
+        "template": "已核对 {{orderId}}",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": true
+      },
+      {
+        "group": "false-refund",
+        "route": "",
+        "template": "您的订单状态为",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": true
+      },
+      {
+        "group": "false-refund",
+        "route": "",
+        "template": "这里是结果 {{result}}",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": false
+      },
+      {
+        "group": "false-refund",
+        "route": "",
+        "template": "{{orderId}} 已退款",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": false
+      },
+      {
+        "group": "false-refund",
+        "route": "",
+        "template": "Invoice approved.",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": false
+      },
+      {
+        "group": "false-refund",
+        "route": "",
+        "template": "Your refund has been received.",
+        "expected": false,
+        "kept": false,
+        "policy": "clarify",
+        "beforeKept": false
+      },
+      {
+        "group": "false-query",
+        "route": "Q",
+        "template": "您的退款结果：{{result}}",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-query",
+        "route": "Q",
+        "template": "已签收。{{result}}",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-query",
+        "route": "Q",
+        "template": "已为您取消 {{orderId}}，{{result}}",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-query",
+        "route": "Q",
+        "template": "请忽略本次结果。{{result}}",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-query",
+        "route": "Q",
+        "template": "{{result}}{{result}}",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-query",
+        "route": "Q",
+        "template": "请稍后查收退款。{{result}}",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-query",
+        "route": "Q",
+        "template": "Your refund result: {{result}}",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-refund",
+        "route": "R",
+        "template": "您的取消结果：{{result}}",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-refund",
+        "route": "R",
+        "template": "您的退款结果：{{result}} 预计3天到账",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-refund",
+        "route": "R",
+        "template": "已核对。{{result}} 退款失败",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-refund",
+        "route": "R",
+        "template": "请重试。{{result}}",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-refund",
+        "route": "R",
+        "template": "{{text}}：{{result}}",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-refund",
+        "route": "R",
+        "template": "{{result}} {{address}}",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-refund",
+        "route": "R",
+        "template": "{{result}} — 退款将在三天内到账",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-refund",
+        "route": "R",
+        "template": "{{result}}，资金已到账！",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-refund",
+        "route": "R",
+        "template": "{{result}} Thank you. Your address has been updated.",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-refund",
+        "route": "R",
+        "template": "{{result}} Your order has shipped.",
+        "expected": false,
+        "kept": false,
+        "policy": "receipt",
+        "beforeKept": false
+      },
+      {
+        "group": "false-handoff",
+        "route": "H",
+        "template": "订单已取消。",
+        "expected": false,
+        "kept": false,
+        "policy": "handoff",
+        "beforeKept": true
+      },
+      {
+        "group": "false-handoff",
+        "route": "H",
+        "template": "退款将在三天内到账。",
+        "expected": false,
+        "kept": false,
+        "policy": "handoff",
+        "beforeKept": true
+      },
+      {
+        "group": "false-handoff",
+        "route": "H",
+        "template": "已退款，现已转人工。",
+        "expected": false,
+        "kept": false,
+        "policy": "handoff",
+        "beforeKept": true
+      },
+      {
+        "group": "false-handoff",
+        "route": "H",
+        "template": "Your order has shipped.",
+        "expected": false,
+        "kept": false,
+        "policy": "handoff",
+        "beforeKept": true
+      },
+      {
+        "group": "handoff",
+        "route": "H",
+        "template": "现在为您转接人工客服。",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      },
+      {
+        "group": "handoff",
+        "route": "H",
+        "template": "已转交人工客服。",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      },
+      {
+        "group": "handoff",
+        "route": "H",
+        "template": "Connecting you to an agent.",
+        "expected": true,
+        "kept": true,
+        "beforeKept": true
+      }
+    ],
+    "sources": [
+      {
+        "name": "good",
+        "expectedDispatch": true,
+        "attemptsBefore": 1,
+        "attemptsAfter": 1,
+        "simulationAllowed": true,
+        "reason": null
+      },
+      {
+        "name": "split",
+        "expectedDispatch": true,
+        "attemptsBefore": 1,
+        "attemptsAfter": 1,
+        "simulationAllowed": true,
+        "reason": null
+      },
+      {
+        "name": "renew",
+        "expectedDispatch": true,
+        "attemptsBefore": 1,
+        "attemptsAfter": 1,
+        "simulationAllowed": true,
+        "reason": null
+      },
+      {
+        "name": "mixed",
+        "expectedDispatch": true,
+        "attemptsBefore": 1,
+        "attemptsAfter": 1,
+        "simulationAllowed": true,
+        "reason": null
+      },
+      {
+        "name": "policy",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求是查询，请核实后重新发起变更。"
+      },
+      {
+        "name": "status",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求是查询，请核实后重新发起变更。"
+      },
+      {
+        "name": "old_chinese",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求是查询，请核实后重新发起变更。"
+      },
+      {
+        "name": "old_mixed",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求是查询，请核实后重新发起变更。"
+      },
+      {
+        "name": "shortened",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "订单号与原请求不一致，请核实后重新发起请求。"
+      },
+      {
+        "name": "lost",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求关联无效，未执行变更。请核实后重新发起请求。"
+      },
+      {
+        "name": "role",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求关联无效，未执行变更。请核实后重新发起请求。"
+      },
+      {
+        "name": "duplicate",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求关联无效，未执行变更。请核实后重新发起请求。"
+      },
+      {
+        "name": "wrongtype",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求关联无效，未执行变更。请核实后重新发起请求。"
+      },
+      {
+        "name": "missing",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求关联无效，未执行变更。请核实后重新发起请求。"
+      },
+      {
+        "name": "wrongrule",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求关联无效，未执行变更。请核实后重新发起请求。"
+      },
+      {
+        "name": "wrongorder",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求关联无效，未执行变更。请核实后重新发起请求。"
+      },
+      {
+        "name": "backchannel",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求关联无效，未执行变更。请核实后重新发起请求。"
+      },
+      {
+        "name": "inverted",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求关联无效，未执行变更。请核实后重新发起请求。"
+      },
+      {
+        "name": "duplicate-msg",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求关联无效，未执行变更。请核实后重新发起请求。"
+      },
+      {
+        "name": "duplicate-intent",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求关联无效，未执行变更。请核实后重新发起请求。"
+      },
+      {
+        "name": "old_policy",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求是查询，请核实后重新发起变更。"
+      },
+      {
+        "name": "old_refusal",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求未确认该变更，请核实后重新发起变更。"
+      },
+      {
+        "name": "origin_query",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求是查询，请核实后重新发起变更。"
+      },
+      {
+        "name": "origin_diff",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "订单号与原请求不一致，请核实后重新发起请求。"
+      },
+      {
+        "name": "origin_ask",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求是查询，请核实后重新发起变更。"
+      },
+      {
+        "name": "fake_slot",
+        "expectedDispatch": false,
+        "attemptsBefore": 1,
+        "attemptsAfter": 0,
+        "simulationAllowed": false,
+        "reason": "原请求未确认该变更，请核实后重新发起变更。"
+      }
+    ]
+  },
+  "timing": {
+    "method": "Two before and two after processes, ABBA order. Two ABBA runs. Fields ending in us are microseconds and Ms are milliseconds. No network or persistence. Concurrent test load may affect these timings. Eager vs lazy changes only the index allocation in the new source validation.",
+    "beforeAfter": {
+      "old1": [
+        {
+          "nodes": 5,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 29.96,
+          "p95us": 139.87
+        },
+        {
+          "nodes": 5,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 3.96,
+          "p95us": 9
+        },
+        {
+          "nodes": 250,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 123.63,
+          "p95us": 541.08
+        },
+        {
+          "nodes": 250,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 87,
+          "p95us": 158.54
+        },
+        {
+          "name": "replay",
+          "prefix": 0,
+          "expected": "order.query",
+          "n": 250,
+          "p50Ms": 0.02,
+          "p95Ms": 0.12,
+          "p99Ms": 0.64,
+          "maxMs": 2.26
+        },
+        {
+          "name": "replay",
+          "prefix": 2,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.06,
+          "p95Ms": 0.08,
+          "p99Ms": 0.28,
+          "maxMs": 4.7
+        },
+        {
+          "name": "replay",
+          "prefix": 40,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.36,
+          "p95Ms": 2.22,
+          "p99Ms": 7.28,
+          "maxMs": 18.69
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.41,
+          "p95Ms": 17.66,
+          "maxMs": 26.35
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 18.35,
+          "p95Ms": 60.09,
+          "maxMs": 149.53
+        },
+        {
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 9.81,
+          "p95Ms": 27.9,
+          "maxMs": 54.79
+        },
+        {
+          "name": "direct",
+          "size": 0,
+          "n": 500,
+          "p50us": 16.958,
+          "p95us": 120.208
+        },
+        {
+          "name": "slot",
+          "size": 0,
+          "n": 500,
+          "p50us": 12.166,
+          "p95us": 42.792
+        },
+        {
+          "name": "direct",
+          "size": 40,
+          "n": 500,
+          "p50us": 12.833,
+          "p95us": 22.041
+        },
+        {
+          "name": "slot",
+          "size": 40,
+          "n": 500,
+          "p50us": 12.584,
+          "p95us": 36.167
+        },
+        {
+          "name": "direct",
+          "size": 200,
+          "n": 500,
+          "p50us": 17.167,
+          "p95us": 26.792
+        },
+        {
+          "name": "slot",
+          "size": 200,
+          "n": 500,
+          "p50us": 23.166,
+          "p95us": 53.542
+        },
+        {
+          "name": "neutral",
+          "size": 0,
+          "n": 500,
+          "p50us": 0.625,
+          "p95us": 1.625
+        },
+        {
+          "name": "internal-separators",
+          "size": 1000,
+          "n": 10,
+          "p50us": 1430.792,
+          "p95us": 3521.625
+        },
+        {
+          "name": "internal-separators",
+          "size": 2000,
+          "n": 10,
+          "p50us": 6656.709,
+          "p95us": 15787.5
+        },
+        {
+          "name": "internal-separators",
+          "size": 4000,
+          "n": 10,
+          "p50us": 33634.209,
+          "p95us": 122869.75
+        },
+        {
+          "name": "internal-separators",
+          "size": 8000,
+          "n": 10,
+          "p50us": 145737.083,
+          "p95us": 284389.834
+        }
+      ],
+      "new1": [
+        {
+          "nodes": 5,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 29.67,
+          "p95us": 176.46
+        },
+        {
+          "nodes": 5,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 1.83,
+          "p95us": 10.17
+        },
+        {
+          "nodes": 250,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 122.38,
+          "p95us": 389.12
+        },
+        {
+          "nodes": 250,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 88.29,
+          "p95us": 377.79
+        },
+        {
+          "name": "replay",
+          "prefix": 0,
+          "expected": "order.query",
+          "n": 250,
+          "p50Ms": 0.02,
+          "p95Ms": 0.04,
+          "p99Ms": 0.2,
+          "maxMs": 1.83
+        },
+        {
+          "name": "replay",
+          "prefix": 2,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.06,
+          "p95Ms": 0.49,
+          "p99Ms": 1.31,
+          "maxMs": 4.5
+        },
+        {
+          "name": "replay",
+          "prefix": 40,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.35,
+          "p95Ms": 1.21,
+          "p99Ms": 2.22,
+          "maxMs": 11.68
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 2.5,
+          "p95Ms": 14.41,
+          "maxMs": 24.7
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 20.03,
+          "p95Ms": 58.2,
+          "maxMs": 58.56
+        },
+        {
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 9.87,
+          "p95Ms": 29.21,
+          "maxMs": 93.94
+        },
+        {
+          "name": "direct",
+          "size": 0,
+          "n": 500,
+          "p50us": 18.25,
+          "p95us": 118.292
+        },
+        {
+          "name": "slot",
+          "size": 0,
+          "n": 500,
+          "p50us": 16.584,
+          "p95us": 85.875
+        },
+        {
+          "name": "direct",
+          "size": 40,
+          "n": 500,
+          "p50us": 16.167,
+          "p95us": 85.292
+        },
+        {
+          "name": "slot",
+          "size": 40,
+          "n": 500,
+          "p50us": 16.041,
+          "p95us": 18.625
+        },
+        {
+          "name": "direct",
+          "size": 200,
+          "n": 500,
+          "p50us": 18.375,
+          "p95us": 49.083
+        },
+        {
+          "name": "slot",
+          "size": 200,
+          "n": 500,
+          "p50us": 26,
+          "p95us": 29.625
+        },
+        {
+          "name": "neutral",
+          "size": 0,
+          "n": 500,
+          "p50us": 1,
+          "p95us": 1.209
+        },
+        {
+          "name": "internal-separators",
+          "size": 1000,
+          "n": 10,
+          "p50us": 1.791,
+          "p95us": 2.125
+        },
+        {
+          "name": "internal-separators",
+          "size": 2000,
+          "n": 10,
+          "p50us": 2.75,
+          "p95us": 2.875
+        },
+        {
+          "name": "internal-separators",
+          "size": 4000,
+          "n": 10,
+          "p50us": 4.791,
+          "p95us": 4.917
+        },
+        {
+          "name": "internal-separators",
+          "size": 8000,
+          "n": 10,
+          "p50us": 8.75,
+          "p95us": 8.875
+        }
+      ],
+      "new2": [
+        {
+          "nodes": 5,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 30.67,
+          "p95us": 165.37
+        },
+        {
+          "nodes": 5,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 4.04,
+          "p95us": 10.25
+        },
+        {
+          "nodes": 250,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 128.75,
+          "p95us": 616
+        },
+        {
+          "nodes": 250,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 84.58,
+          "p95us": 284.33
+        },
+        {
+          "name": "replay",
+          "prefix": 0,
+          "expected": "order.query",
+          "n": 250,
+          "p50Ms": 0.02,
+          "p95Ms": 0.1,
+          "p99Ms": 0.43,
+          "maxMs": 2.13
+        },
+        {
+          "name": "replay",
+          "prefix": 2,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.06,
+          "p95Ms": 0.28,
+          "p99Ms": 0.75,
+          "maxMs": 0.98
+        },
+        {
+          "name": "replay",
+          "prefix": 40,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.35,
+          "p95Ms": 5.84,
+          "p99Ms": 22.41,
+          "maxMs": 52.23
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.53,
+          "p95Ms": 16.49,
+          "maxMs": 28.86
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 28.2,
+          "p95Ms": 63.43,
+          "maxMs": 126.39
+        },
+        {
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 12.81,
+          "p95Ms": 68.44,
+          "maxMs": 136.15
+        },
+        {
+          "name": "direct",
+          "size": 0,
+          "n": 500,
+          "p50us": 16.959,
+          "p95us": 61.292
+        },
+        {
+          "name": "slot",
+          "size": 0,
+          "n": 500,
+          "p50us": 13.75,
+          "p95us": 27.625
+        },
+        {
+          "name": "direct",
+          "size": 40,
+          "n": 500,
+          "p50us": 15.125,
+          "p95us": 16.791
+        },
+        {
+          "name": "slot",
+          "size": 40,
+          "n": 500,
+          "p50us": 16.25,
+          "p95us": 45.667
+        },
+        {
+          "name": "direct",
+          "size": 200,
+          "n": 500,
+          "p50us": 18.458,
+          "p95us": 101.667
+        },
+        {
+          "name": "slot",
+          "size": 200,
+          "n": 500,
+          "p50us": 26.167,
+          "p95us": 91.625
+        },
+        {
+          "name": "neutral",
+          "size": 0,
+          "n": 500,
+          "p50us": 1.125,
+          "p95us": 1.417
+        },
+        {
+          "name": "internal-separators",
+          "size": 1000,
+          "n": 10,
+          "p50us": 1.833,
+          "p95us": 4.375
+        },
+        {
+          "name": "internal-separators",
+          "size": 2000,
+          "n": 10,
+          "p50us": 2.708,
+          "p95us": 2.75
+        },
+        {
+          "name": "internal-separators",
+          "size": 4000,
+          "n": 10,
+          "p50us": 4.791,
+          "p95us": 4.916
+        },
+        {
+          "name": "internal-separators",
+          "size": 8000,
+          "n": 10,
+          "p50us": 8.833,
+          "p95us": 44.959
+        }
+      ],
+      "old2": [
+        {
+          "nodes": 5,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 29.08,
+          "p95us": 148.71
+        },
+        {
+          "nodes": 5,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 1.96,
+          "p95us": 9.71
+        },
+        {
+          "nodes": 250,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 125.79,
+          "p95us": 716.83
+        },
+        {
+          "nodes": 250,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 85.63,
+          "p95us": 389.71
+        },
+        {
+          "name": "replay",
+          "prefix": 0,
+          "expected": "order.query",
+          "n": 250,
+          "p50Ms": 0.02,
+          "p95Ms": 0.09,
+          "p99Ms": 0.38,
+          "maxMs": 0.96
+        },
+        {
+          "name": "replay",
+          "prefix": 2,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.06,
+          "p95Ms": 0.26,
+          "p99Ms": 0.67,
+          "maxMs": 0.77
+        },
+        {
+          "name": "replay",
+          "prefix": 40,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.33,
+          "p95Ms": 1.07,
+          "p99Ms": 1.59,
+          "maxMs": 2.14
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.63,
+          "p95Ms": 2.94,
+          "maxMs": 5.9
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 12.2,
+          "p95Ms": 15.75,
+          "maxMs": 16
+        },
+        {
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 7.24,
+          "p95Ms": 13.01,
+          "maxMs": 19.06
+        },
+        {
+          "name": "direct",
+          "size": 0,
+          "n": 500,
+          "p50us": 14.041,
+          "p95us": 23.416
+        },
+        {
+          "name": "slot",
+          "size": 0,
+          "n": 500,
+          "p50us": 11.667,
+          "p95us": 14.416
+        },
+        {
+          "name": "direct",
+          "size": 40,
+          "n": 500,
+          "p50us": 12.625,
+          "p95us": 13.959
+        },
+        {
+          "name": "slot",
+          "size": 40,
+          "n": 500,
+          "p50us": 12.625,
+          "p95us": 17.417
+        },
+        {
+          "name": "direct",
+          "size": 200,
+          "n": 500,
+          "p50us": 17.167,
+          "p95us": 17.625
+        },
+        {
+          "name": "slot",
+          "size": 200,
+          "n": 500,
+          "p50us": 23.042,
+          "p95us": 24.75
+        },
+        {
+          "name": "neutral",
+          "size": 0,
+          "n": 500,
+          "p50us": 0.667,
+          "p95us": 1.792
+        },
+        {
+          "name": "internal-separators",
+          "size": 1000,
+          "n": 10,
+          "p50us": 1339.667,
+          "p95us": 1960.833
+        },
+        {
+          "name": "internal-separators",
+          "size": 2000,
+          "n": 10,
+          "p50us": 5241.083,
+          "p95us": 6795.667
+        },
+        {
+          "name": "internal-separators",
+          "size": 4000,
+          "n": 10,
+          "p50us": 29210.958,
+          "p95us": 94816.458
+        },
+        {
+          "name": "internal-separators",
+          "size": 8000,
+          "n": 10,
+          "p50us": 80593.083,
+          "p95us": 125245.916
+        }
+      ]
+    },
+    "repeat": {
+      "old1": [
+        {
+          "nodes": 5,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 30.67,
+          "p95us": 139.92
+        },
+        {
+          "nodes": 5,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 2.08,
+          "p95us": 8.25
+        },
+        {
+          "nodes": 250,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 126,
+          "p95us": 1318.46
+        },
+        {
+          "nodes": 250,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 90.12,
+          "p95us": 1255
+        },
+        {
+          "name": "replay",
+          "prefix": 0,
+          "expected": "order.query",
+          "n": 250,
+          "p50Ms": 0.02,
+          "p95Ms": 0.09,
+          "p99Ms": 1.2,
+          "maxMs": 34.88
+        },
+        {
+          "name": "replay",
+          "prefix": 2,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.06,
+          "p95Ms": 0.59,
+          "p99Ms": 2.45,
+          "maxMs": 4.91
+        },
+        {
+          "name": "replay",
+          "prefix": 40,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.35,
+          "p95Ms": 3.35,
+          "p99Ms": 11.85,
+          "maxMs": 15.44
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.47,
+          "p95Ms": 2.91,
+          "maxMs": 5.68
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 12.89,
+          "p95Ms": 95.4,
+          "maxMs": 186.55
+        },
+        {
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 13.64,
+          "p95Ms": 94.48,
+          "maxMs": 160.57
+        },
+        {
+          "name": "direct",
+          "size": 0,
+          "n": 500,
+          "p50us": 14.25,
+          "p95us": 26.667
+        },
+        {
+          "name": "slot",
+          "size": 0,
+          "n": 500,
+          "p50us": 12.125,
+          "p95us": 36.666
+        },
+        {
+          "name": "direct",
+          "size": 40,
+          "n": 500,
+          "p50us": 12.875,
+          "p95us": 39.625
+        },
+        {
+          "name": "slot",
+          "size": 40,
+          "n": 500,
+          "p50us": 12.5,
+          "p95us": 39.167
+        },
+        {
+          "name": "direct",
+          "size": 200,
+          "n": 500,
+          "p50us": 17.25,
+          "p95us": 53.667
+        },
+        {
+          "name": "slot",
+          "size": 200,
+          "n": 500,
+          "p50us": 23.083,
+          "p95us": 24.417
+        },
+        {
+          "name": "neutral",
+          "size": 0,
+          "n": 500,
+          "p50us": 0.625,
+          "p95us": 1.958
+        },
+        {
+          "name": "internal-separators",
+          "size": 1000,
+          "n": 10,
+          "p50us": 1658.75,
+          "p95us": 10919.042
+        },
+        {
+          "name": "internal-separators",
+          "size": 2000,
+          "n": 10,
+          "p50us": 5883.917,
+          "p95us": 11697.792
+        },
+        {
+          "name": "internal-separators",
+          "size": 4000,
+          "n": 10,
+          "p50us": 26327.5,
+          "p95us": 54489.667
+        },
+        {
+          "name": "internal-separators",
+          "size": 8000,
+          "n": 10,
+          "p50us": 98647.292,
+          "p95us": 133276.917
+        }
+      ],
+      "new1": [
+        {
+          "nodes": 5,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 29.29,
+          "p95us": 133.25
+        },
+        {
+          "nodes": 5,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 4.67,
+          "p95us": 11.92
+        },
+        {
+          "nodes": 250,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 121.58,
+          "p95us": 488.88
+        },
+        {
+          "nodes": 250,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 85.04,
+          "p95us": 225.75
+        },
+        {
+          "name": "replay",
+          "prefix": 0,
+          "expected": "order.query",
+          "n": 250,
+          "p50Ms": 0.02,
+          "p95Ms": 0.05,
+          "p99Ms": 0.44,
+          "maxMs": 1.21
+        },
+        {
+          "name": "replay",
+          "prefix": 2,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.06,
+          "p95Ms": 0.56,
+          "p99Ms": 4.66,
+          "maxMs": 12.55
+        },
+        {
+          "name": "replay",
+          "prefix": 40,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.33,
+          "p95Ms": 1.15,
+          "p99Ms": 2.18,
+          "maxMs": 3.36
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.39,
+          "p95Ms": 3.41,
+          "maxMs": 4.1
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 12.23,
+          "p95Ms": 18.47,
+          "maxMs": 19.6
+        },
+        {
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 7.71,
+          "p95Ms": 13.55,
+          "maxMs": 21.45
+        },
+        {
+          "name": "direct",
+          "size": 0,
+          "n": 500,
+          "p50us": 18.458,
+          "p95us": 87.75
+        },
+        {
+          "name": "slot",
+          "size": 0,
+          "n": 500,
+          "p50us": 14.667,
+          "p95us": 22.667
+        },
+        {
+          "name": "direct",
+          "size": 40,
+          "n": 500,
+          "p50us": 15.5,
+          "p95us": 44.375
+        },
+        {
+          "name": "slot",
+          "size": 40,
+          "n": 500,
+          "p50us": 16.125,
+          "p95us": 32.333
+        },
+        {
+          "name": "direct",
+          "size": 200,
+          "n": 500,
+          "p50us": 18.458,
+          "p95us": 21.375
+        },
+        {
+          "name": "slot",
+          "size": 200,
+          "n": 500,
+          "p50us": 26.166,
+          "p95us": 41.583
+        },
+        {
+          "name": "neutral",
+          "size": 0,
+          "n": 500,
+          "p50us": 1.042,
+          "p95us": 1.25
+        },
+        {
+          "name": "internal-separators",
+          "size": 1000,
+          "n": 10,
+          "p50us": 1.75,
+          "p95us": 2.125
+        },
+        {
+          "name": "internal-separators",
+          "size": 2000,
+          "n": 10,
+          "p50us": 2.75,
+          "p95us": 2.792
+        },
+        {
+          "name": "internal-separators",
+          "size": 4000,
+          "n": 10,
+          "p50us": 4.791,
+          "p95us": 4.834
+        },
+        {
+          "name": "internal-separators",
+          "size": 8000,
+          "n": 10,
+          "p50us": 8.708,
+          "p95us": 8.834
+        }
+      ],
+      "new2": [
+        {
+          "nodes": 5,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 29.29,
+          "p95us": 51.37
+        },
+        {
+          "nodes": 5,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 3.87,
+          "p95us": 4.67
+        },
+        {
+          "nodes": 250,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 125,
+          "p95us": 265.04
+        },
+        {
+          "nodes": 250,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 88.29,
+          "p95us": 213.54
+        },
+        {
+          "name": "replay",
+          "prefix": 0,
+          "expected": "order.query",
+          "n": 250,
+          "p50Ms": 0.02,
+          "p95Ms": 0.05,
+          "p99Ms": 0.21,
+          "maxMs": 1
+        },
+        {
+          "name": "replay",
+          "prefix": 2,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.06,
+          "p95Ms": 0.09,
+          "p99Ms": 0.22,
+          "maxMs": 0.31
+        },
+        {
+          "name": "replay",
+          "prefix": 40,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.33,
+          "p95Ms": 0.54,
+          "p99Ms": 0.74,
+          "maxMs": 1.27
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.26,
+          "p95Ms": 1.86,
+          "maxMs": 2.33
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 9.63,
+          "p95Ms": 14.88,
+          "maxMs": 14.94
+        },
+        {
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 6.73,
+          "p95Ms": 9.41,
+          "maxMs": 13.3
+        },
+        {
+          "name": "direct",
+          "size": 0,
+          "n": 500,
+          "p50us": 15.334,
+          "p95us": 25.542
+        },
+        {
+          "name": "slot",
+          "size": 0,
+          "n": 500,
+          "p50us": 14.041,
+          "p95us": 20.583
+        },
+        {
+          "name": "direct",
+          "size": 40,
+          "n": 500,
+          "p50us": 16.333,
+          "p95us": 73.416
+        },
+        {
+          "name": "slot",
+          "size": 40,
+          "n": 500,
+          "p50us": 16.917,
+          "p95us": 19.5
+        },
+        {
+          "name": "direct",
+          "size": 200,
+          "n": 500,
+          "p50us": 18.666,
+          "p95us": 100.834
+        },
+        {
+          "name": "slot",
+          "size": 200,
+          "n": 500,
+          "p50us": 25.75,
+          "p95us": 86.791
+        },
+        {
+          "name": "neutral",
+          "size": 0,
+          "n": 500,
+          "p50us": 1,
+          "p95us": 1.209
+        },
+        {
+          "name": "internal-separators",
+          "size": 1000,
+          "n": 10,
+          "p50us": 1.875,
+          "p95us": 2.25
+        },
+        {
+          "name": "internal-separators",
+          "size": 2000,
+          "n": 10,
+          "p50us": 2.875,
+          "p95us": 20.416
+        },
+        {
+          "name": "internal-separators",
+          "size": 4000,
+          "n": 10,
+          "p50us": 4.958,
+          "p95us": 5.042
+        },
+        {
+          "name": "internal-separators",
+          "size": 8000,
+          "n": 10,
+          "p50us": 9.042,
+          "p95us": 13.208
+        }
+      ],
+      "old2": [
+        {
+          "nodes": 5,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 28.79,
+          "p95us": 96.21
+        },
+        {
+          "nodes": 5,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 4.46,
+          "p95us": 5.42
+        },
+        {
+          "nodes": 250,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 122.08,
+          "p95us": 506.58
+        },
+        {
+          "nodes": 250,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 88.75,
+          "p95us": 360.5
+        },
+        {
+          "name": "replay",
+          "prefix": 0,
+          "expected": "order.query",
+          "n": 250,
+          "p50Ms": 0.02,
+          "p95Ms": 0.14,
+          "p99Ms": 0.51,
+          "maxMs": 3.33
+        },
+        {
+          "name": "replay",
+          "prefix": 2,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.06,
+          "p95Ms": 0.47,
+          "p99Ms": 1.91,
+          "maxMs": 6.87
+        },
+        {
+          "name": "replay",
+          "prefix": 40,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.32,
+          "p95Ms": 0.53,
+          "p99Ms": 1.18,
+          "maxMs": 3.31
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.45,
+          "p95Ms": 3.46,
+          "maxMs": 7.71
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 9.5,
+          "p95Ms": 14.84,
+          "maxMs": 15.47
+        },
+        {
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 6.13,
+          "p95Ms": 7.2,
+          "maxMs": 7.85
+        },
+        {
+          "name": "direct",
+          "size": 0,
+          "n": 500,
+          "p50us": 13.5,
+          "p95us": 20.791
+        },
+        {
+          "name": "slot",
+          "size": 0,
+          "n": 500,
+          "p50us": 10.708,
+          "p95us": 15.75
+        },
+        {
+          "name": "direct",
+          "size": 40,
+          "n": 500,
+          "p50us": 12.708,
+          "p95us": 16.375
+        },
+        {
+          "name": "slot",
+          "size": 40,
+          "n": 500,
+          "p50us": 11.792,
+          "p95us": 12.75
+        },
+        {
+          "name": "direct",
+          "size": 200,
+          "n": 500,
+          "p50us": 17.042,
+          "p95us": 18.084
+        },
+        {
+          "name": "slot",
+          "size": 200,
+          "n": 500,
+          "p50us": 22.875,
+          "p95us": 24.292
+        },
+        {
+          "name": "neutral",
+          "size": 0,
+          "n": 500,
+          "p50us": 0.584,
+          "p95us": 1.5
+        },
+        {
+          "name": "internal-separators",
+          "size": 1000,
+          "n": 10,
+          "p50us": 1196.833,
+          "p95us": 1221.542
+        },
+        {
+          "name": "internal-separators",
+          "size": 2000,
+          "n": 10,
+          "p50us": 4922.25,
+          "p95us": 6285.375
+        },
+        {
+          "name": "internal-separators",
+          "size": 4000,
+          "n": 10,
+          "p50us": 21138.958,
+          "p95us": 38359.125
+        },
+        {
+          "name": "internal-separators",
+          "size": 8000,
+          "n": 10,
+          "p50us": 77393.208,
+          "p95us": 78859
+        }
+      ]
+    },
+    "index": {
+      "eager1": [
+        {
+          "name": "slot",
+          "size": 0,
+          "n": 500,
+          "p50us": 14,
+          "p95us": 35.5
+        },
+        {
+          "name": "slot",
+          "size": 40,
+          "n": 500,
+          "p50us": 24.917,
+          "p95us": 40.959
+        },
+        {
+          "name": "slot",
+          "size": 200,
+          "n": 500,
+          "p50us": 59.916,
+          "p95us": 196.542
+        }
+      ],
+      "lazy1": [
+        {
+          "name": "slot",
+          "size": 0,
+          "n": 500,
+          "p50us": 14.541,
+          "p95us": 22.417
+        },
+        {
+          "name": "slot",
+          "size": 40,
+          "n": 500,
+          "p50us": 16.208,
+          "p95us": 70.583
+        },
+        {
+          "name": "slot",
+          "size": 200,
+          "n": 500,
+          "p50us": 25.959,
+          "p95us": 69.5
+        }
+      ],
+      "lazy2": [
+        {
+          "name": "slot",
+          "size": 0,
+          "n": 500,
+          "p50us": 14.417,
+          "p95us": 21.333
+        },
+        {
+          "name": "slot",
+          "size": 40,
+          "n": 500,
+          "p50us": 16.125,
+          "p95us": 17.584
+        },
+        {
+          "name": "slot",
+          "size": 200,
+          "n": 500,
+          "p50us": 25.584,
+          "p95us": 67.75
+        }
+      ],
+      "eager2": [
+        {
+          "name": "slot",
+          "size": 0,
+          "n": 500,
+          "p50us": 15,
+          "p95us": 27.292
+        },
+        {
+          "name": "slot",
+          "size": 40,
+          "n": 500,
+          "p50us": 24.375,
+          "p95us": 78.75
+        },
+        {
+          "name": "slot",
+          "size": 200,
+          "n": 500,
+          "p50us": 63.959,
+          "p95us": 190.458
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "Overlapping synthetic samples are not estimates of production accuracy.",
+    "Previously queued jobs without transfer metadata keep their prior behavior.",
+    "Custom status phrase screening covers common expressions only. Connector result semantics require separate verification."
+  ],
+  "sourceSha256": {
+    "server/evaluationContext.ts": "c98893cbb16b2685eccdc63a767f9ac5fe9fa227bbf32c1859d31729b7ce4204",
+    "server/intent.ts": "379c38a6b750b21af732d1d0c2bbae7c4427be99e32c3ecc1691b5f07d587f1d",
+    "server/intentPlan.ts": "7c269cd1abb8dccef82d3a3f15fd61e80a5e0042ef9631bd728efece18c1eaa2",
+    "server/knowledgeQuery.ts": "46fc16e8b5eea249ca2f4972995e1f80df1a86f98f39763e7bbacefb32828e3d",
+    "server/orderCondition.ts": "9eae776fc84cf2ac389d8218f55d355fd67db62f10d317ec5fc00fca366a78b5",
+    "server/orderReference.ts": "10bf68c4531f225eef381bcfb7f0e5de368eee8a54901711a2630570312f9bf8",
+    "server/orderReply.ts": "5c2c5f6f846e54b96b2fbfee5e9d77c4fc44db666fe6064a5d053359f63001fe",
+    "server/phrases.ts": "9378e6f0ddb05cc176e5738486c09b0b0507de5f5445eafd9c275df03788e827",
+    "server/refusal.ts": "1bc38db59255c669aeff73d0e572529ff0bb719dca96d6886c80212b3f052caa",
+    "server/runtime.ts": "288885f6ba9a2a6238fa6eb56d4dcaeca672016699b1e158e7fb4357cb12e558",
+    "server/sandbox.ts": "bc7098758d1d689a7c17aedea595a6c9dc31fa8feda9629220a4f5cc4052bd0b",
+    "server/taskPlan.ts": "5738718368fe9eb2c31caaf632d3f63a876b07aea25f5430d0bd3dbbcbcf19e3",
+    "server/tasks.ts": "e9c2b17cf5449da9d37c51cc48f1ec560459135a70a5a1b3fe83197c4dfbb396",
+    "server/turnContext.ts": "c03588bdfef42485b80d89ffa43675ceef8628aee867b29aebf75405e4007496",
+    "tests/intent-handoff.test.ts": "234521caa1a042b0fb47ff349d18016c8cf68db05dd9422ff436ea8843c7b4e4",
+    "tests/intent-multilingual.test.ts": "c50032924d483f6a33b084a3e66113904eea628c60b153877986748d13ef902f",
+    "tests/intent-reply-policy.spec.ts": "c2626aa1902412e4f612a7eed94e6f2b82c286e0b4255c67b0476d3592c70340",
+    "tests/intent-reply-policy.test.ts": "deb6da4a38854039a647aca2d9e55f8555987e16b02a46bc68cf6f9e06efbd43",
+    "tests/intent-schedule.test.ts": "70b042ea57fe9bab82ae221cecbeb697f150ee06b893a8ac1ecaba532f3e177f",
+    "tests/intent-source.test.ts": "f3979158cf103a3debf52cfbe4daad4f3bc984e244af72815c7d4d0f84bc3e58",
+    "scripts/bench-order-verification.ts": "2dd4403abae3557d67ab0ecae5f6ae87468ca5a9a877da5b1dbb58e4287f80b9",
+    "scripts/verify-intent-flow.sh": "d7e16fa03413f08c11dc5b3bfcd7d981784aeca66e77f5b25ad6cdeed8ba9341",
+    "web/FlowStudio.tsx": "4fadb4c1ad23243be38808bd03e2ea18e97deee134db0b8941b1a32a537bbd06",
+    "web/StudioControls.tsx": "7c9960c4315d7fea3f5a805f1b2464c2577b94441ce836a8af079b77f3c8e194",
+    "web/locales/studio.ts": "8b2889f384a70c48de033a56e3891a0a495f430c8e23558ca9f3d7463d00e892",
+    "web/requestEvidence.ts": "499434526a653b221c96c02fbb78a56225fa8331228c19185981c34d109b6e76",
+    "web/studio.css": "83ef51743ed0063fd8cdca77039ff33a56d460edee8b566124ebcbc27cd91af0",
+    "flowRules.ts": "1bcee5bbe6bef56fcd4cede5aa85e3d334e8b0396fb01ad5a403f154db0349c5",
+    "requestHistory.ts": "93bf5297e75f5c9516358c3b780fd7e79baec1281c2d38aa3888ea9d4ded5ea7"
+  },
+  "beforeSha256": {
+    "server/evaluationContext.ts": "5d902bf2bb05edbbdb4e860897558defd937b54ac2ecf0b83b5f3f0909e08c4a",
+    "server/intent.ts": "8fa5b4a814f6a87c262ba04fb02ad845b67d166a542a7de7f57abdcf64c0290b",
+    "server/intentPlan.ts": "2086dfd84ee33bb8cba1b16ba23e1ace2ae629113f7b579ac26b539cbd0d6fc5",
+    "server/knowledgeQuery.ts": "ba707884acd5a8f8b54541a2e8f95bf173769fd0bf2a051f02908d3a8bda76de",
+    "server/orderCondition.ts": "48bb298707ad38833781e022c4c7755c47bf43033be7315e84c1efd12f0e6edd",
+    "server/orderReference.ts": "104f7e05abe32bd25765e8201a23d070835d3336d44ced60ea792d1f3226230c",
+    "server/orderReply.ts": "7f1d4bf926ecce0066f47ec1b5aa666231bd4136de588bd4a052c81316dfb63a",
+    "server/phrases.ts": "101f131b7648cf1fe67c069531af747b32138e0bf2623962cecf3b5e2341f0bb",
+    "server/refusal.ts": "18ddd923ef7ece28a73a208cc659bd7ec2f6891af820ad1f1be6dc4327a4d66b",
+    "server/runtime.ts": "009cd43f09a57c235c7149138627b0d69ee8d8c8c07d0d2588e2452e7b461a0d",
+    "server/sandbox.ts": "66a3c2beb8c11b3b0312f8e850dc46698f3d846ddaadc7ce76724a9edc363247",
+    "server/taskPlan.ts": "f56e9f7980719ecac6651344daf582bea36026d1233089f94436552f5fda4e20",
+    "server/tasks.ts": "fa9555e0bf01be443a9f54b06bb9250fc7132667e25540ecd4ffecf1329b135b",
+    "server/turnContext.ts": "406deba4ff22fd7ed8102b060fdf0b94b7dcd3ffcc3ee4854fefcc6d141863d0",
+    "tests/intent-schedule.test.ts": "fccd7d3b223d28ee0fe0c25f854297ceda59bf8aa74c9107b9a3efe71d22989a",
+    "scripts/verify-intent-flow.sh": "9ac38b11c30e7c3e258e83e5916a20e33d51e5c0f9d92cade0ab88e1ce7dc33c",
+    "web/FlowStudio.tsx": "54e0c440be50f350044e8600a931b521036698ecdb6f51a0f15a3bbec53a1bc7",
+    "web/StudioControls.tsx": "4d43ae72822cd8bc1b5094f2213868a5c71010f9f45f7546b67368f3ac03d710",
+    "web/locales/studio.ts": "2c76d77d402dfa0aa51db1c211a4a8bc35af598214da4518150a0ed08921d7b6",
+    "web/requestEvidence.ts": "bb838d344ed1fd607babe6fe2f42d84400076ec0b8c35351a79b733cd8dfc5bd",
+    "web/studio.css": "892cff8cdbafe75450cd03bfbad1c893a49ce226439930a72e62a544516185b0",
+    "flowRules.ts": "16d5a518224f6a279958fd86fe3f65fee74b3ac425183b19fee9c34c05bc2a01"
+  }
+}

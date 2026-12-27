@@ -1,0 +1,124 @@
+{
+  "date": "2026-12-25",
+  "base": "4203879",
+  "source": "Local worktree with pending changes",
+  "environment": {
+    "os": "macOS arm64",
+    "browser": "Chrome",
+    "node": "v25.8.0",
+    "dataset": "synthetic loopback fixture"
+  },
+  "entry": {
+    "command": "node --import tsx scripts/bench-entry.ts",
+    "units": "Unique requested JavaScript files, file bytes, sum of gzip bytes per file",
+    "control": "Same worktree with web/i18n.ts, web/Preferences.tsx and vite.config.ts from 4203879",
+    "baseline": {
+      "viewport": {
+        "width": 360,
+        "height": 720
+      },
+      "overview": {
+        "files": 36,
+        "bytes": 789100,
+        "gzipBytes": 279589
+      },
+      "chat": {
+        "login": {
+          "files": 26,
+          "bytes": 708397,
+          "gzipBytes": 251430
+        },
+        "guest": {
+          "files": 34,
+          "bytes": 738838,
+          "gzipBytes": 264826
+        },
+        "english": {
+          "files": 34,
+          "bytes": 738838,
+          "gzipBytes": 264826
+        }
+      }
+    },
+    "current": {
+      "viewport": {
+        "width": 360,
+        "height": 720
+      },
+      "overview": {
+        "files": 14,
+        "bytes": 488830,
+        "gzipBytes": 165434
+      },
+      "chat": {
+        "login": {
+          "files": 8,
+          "bytes": 408111,
+          "gzipBytes": 137669
+        },
+        "guest": {
+          "files": 12,
+          "bytes": 437055,
+          "gzipBytes": 149971
+        },
+        "english": {
+          "files": 13,
+          "bytes": 750378,
+          "gzipBytes": 265432
+        }
+      }
+    }
+  },
+  "regression": {
+    "command": "node --import tsx scripts/bench-regression.ts 100",
+    "measurement": "Click until response and enabled save control plus two frames, one warm-up per size. Concurrent browser suite.",
+    "batchSize": 30,
+    "current": {
+      "node": "v25.8.0",
+      "single": {
+        "n": 100,
+        "p50Ms": 46.7,
+        "p95Ms": 63.5,
+        "p99Ms": 70.5,
+        "maxMs": 70.5
+      },
+      "batch": {
+        "n": 100,
+        "p50Ms": 46.7,
+        "p95Ms": 62.3,
+        "p99Ms": 83.1,
+        "maxMs": 92.9
+      },
+      "saved": 30,
+      "tasks": 0
+    }
+  },
+  "events": {
+    "command": "npm run bench:events -- 60",
+    "current": {
+      "node": "v25.8.0",
+      "sessionCount": 60,
+      "attachmentBytes": 49152,
+      "measurement": "UTF-8 JSON bytes per SSE event. Excludes framing, attachment downloads and heartbeat/termination events.",
+      "initial": {
+        "event": "snapshot",
+        "jsonBytes": 445309,
+        "threshold": 0.012
+      },
+      "message": {
+        "event": "patch",
+        "jsonBytes": 8074
+      },
+      "config": {
+        "event": "patch",
+        "jsonBytes": 1499,
+        "threshold": 0.05
+      },
+      "verified": {
+        "attachments": 60,
+        "messages": 122,
+        "threshold": 0.05
+      }
+    }
+  }
+}

@@ -198,31 +198,129 @@
 .mg-presets {
   margin-top: 30px;
 }
-.mg-presets > div {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(144px, 1fr));
-  gap: 10px;
-  margin-top: 14px;
+.mg-presets header {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-bottom: 12px;
 }
-.mg-presets button {
+.mg-presets h2 {
+  flex-wrap: wrap;
+}
+.mg-catalog {
+  display: flex;
+}
+.mg-groups {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 20px;
+}
+.mg-group {
+  display: grid;
+  grid-template-columns: 106px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 16px;
+  padding-block: 14px;
+}
+.mg-group + .mg-group {
+  border-top: 1px solid var(--line);
+}
+.mg-group h3,
+.mg-services,
+.mg-services button {
   display: flex;
   align-items: center;
-  gap: 9px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 15px 13px;
-  transition:
-    border-color 0.15s,
-    color 0.15s;
+  gap: 8px;
 }
-.mg-presets button svg:last-child {
-  margin-left: auto;
+.mg-group h3 {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--secondary);
+}
+.mg-group svg,
+.mg-services small {
   color: var(--muted);
 }
-.mg-presets button:hover {
+.mg-services {
+  flex-wrap: wrap;
+}
+.mg-services small {
+  font-size: 12px;
+  margin-inline-start: 4px;
+}
+.mg-services button {
+  min-height: 36px;
+  padding: 6px 12px;
+  gap: 15px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    color 0.15s;
+}
+.mg-page .mg-services button:is(:hover, :focus-visible) {
   border-color: var(--accent);
+  background: var(--tint);
   color: var(--accent);
+}
+.mg-services button:is(:hover, :focus-visible) svg {
+  color: inherit;
+}
+.mg-settings-heading {
+  font-size: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.mg-add {
+  gap: 10px;
+}
+.mg-kind-arrow {
+  display: none;
+}
+@media (min-width: 991px) {
+  .mg-catalog .mg-kinds {
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    width: 176px;
+    padding: 14px;
+    border-right: 1px solid var(--line);
+    background: color-mix(in srgb, var(--soft) 42%, transparent);
+    border-radius: 8px 0 0 8px;
+  }
+  .mg-catalog .mg-kinds button {
+    flex: none;
+    justify-content: flex-start;
+    padding: 11px 12px;
+    gap: 10px;
+    text-align: left;
+    color: var(--secondary);
+  }
+  .mg-catalog .mg-kind-arrow {
+    display: block;
+    margin-left: auto;
+  }
+  :lang(en) .mg-catalog .mg-kinds {
+    width: 220px;
+  }
+  .mg-catalog .mg-kinds button:hover {
+    background: var(--soft);
+  }
+  .mg-catalog .mg-kinds button[aria-pressed='true'] {
+    color: var(--accent);
+    background: var(--tint);
+    box-shadow: none;
+    font-weight: 650;
+  }
+}
+@media (min-width: 681px) {
+  :lang(en) .mg-group {
+    grid-template-columns: 128px minmax(0, 1fr);
+  }
+}
+.mg-discover .btn {
+  flex-shrink: 0;
 }
 .mg-help {
   color: var(--muted);
@@ -239,7 +337,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 18px 0 0;
+  margin: 12px 0 0;
 }
 .mg-presets .mg-help svg {
   flex-shrink: 0;
@@ -325,6 +423,10 @@
   height: 15px;
   accent-color: var(--accent);
   margin: 0;
+}
+.mg-vision-note {
+  grid-column: 1 / -1;
+  margin-top: 2px;
 }
 .mg-editor .mg-clear {
   margin-top: 9px;
@@ -416,8 +518,14 @@
   .mg-route-label strong {
     font-size: 13px;
   }
-  .mg-presets > div {
-    grid-template-columns: repeat(3, 1fr);
+  .mg-catalog {
+    display: block;
+  }
+  .mg-catalog .mg-kinds {
+    margin: 12px 14px 0;
+  }
+  .mg-groups {
+    padding-inline: 14px;
   }
 }
 @media (max-width: 680px) {
@@ -458,13 +566,14 @@
   .mg-actions .btn:nth-child(2) {
     margin-right: auto;
   }
-  .mg-presets > div {
-    grid-template-columns: repeat(2, 1fr);
+  .mg-group {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .mg-presets button {
-    padding: 13px 10px;
+  .mg-services button {
+    gap: 8px;
+    padding-inline: 10px;
   }
-  .mg-editor .mg-kinds button svg {
+  .mg-kinds button svg {
     display: none;
   }
   .mg-editor footer {
@@ -511,19 +620,22 @@
   .mg-editor footer {
     flex-wrap: wrap;
   }
-  .mg-presets > div {
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  .mg-services:has(button + button) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mg-services:has(button + button) button {
+    justify-content: space-between;
+    text-align: left;
+    height: 100%;
   }
 }
 .mg-route-label > span,
-.mg-presets button,
+.mg-services button,
 .mg-kinds button,
 .mg-actions {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.mg-presets button svg {
-  flex-shrink: 0;
 }
 .mg-route-label strong {
   min-width: 0;

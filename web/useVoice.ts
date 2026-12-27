@@ -22,8 +22,17 @@ type VoiceOptions = {
   session?: Session
   delivering: boolean
   onPartial: Capture['partial']
-  onFinal: Capture['final']
+  onFinal: (text: string, speechId: string, echoed: () => boolean) => Promise<boolean | undefined>
   clientMessageId?: string
+}
+
+type Final = { text: string; id: string; ack?: boolean; interrupts?: boolean; hasDraft?: boolean }
+type Receipt = {
+  id: string
+  sessionId: string
+  status: Session['status']
+  interrupts?: boolean
+  accept: () => void
 }
 
 interface Recognition {
@@ -263,7 +272,9 @@ export function useVoice(options: VoiceOptions) {
   const holdPlayback = useRef(false)
   const interruptedMessage = useRef<string | undefined>(undefined)
   const level = useRef(0)
-  const deferred = useRef<{ text: string; speechId?: string }[]>([])
+  const deferred = useRef<Final[]>([])
+  const inTransit = useRef<Receipt | undefined>(undefined)
+  const following = useRef<Final[]>([])
   const awaitingEcho = useRef<{ id: string; deadline?: number } | undefined>(undefined)
   const [queueRevision, queueChanged] = useReducer((n: number) => n + 1, 0)
   const echoed =
@@ -368,6 +379,7 @@ export function useVoice(options: VoiceOptions) {
     capture.current?.abort()
     capture.current = null
     deferred.current = []
+    following.current = []
     awaitingEcho.current = undefined
     level.current = 0
     holdPlayback.current = false
@@ -379,15 +391,97 @@ export function useVoice(options: VoiceOptions) {
   }, [])
 
   const stop = useCallback(() => {
+    inTransit.current = undefined
     silence()
     mute()
     clearError()
   }, [mute, silence, clearError])
 
-  // A late transcript must never be delivered into another session or to a new provider.
-  useEffect(() => {
+  // Final transcripts arrive in capture order, but concurrent HTTP requests
+  // can reach the server in reverse. Release the next one as soon as this
+  // user message is durable, even while the assistant is still streaming.
+  const submit = useCallback(
+    function submit(turn: Final, typed?: () => Promise<unknown>): Promise<unknown> | undefined {
+      const { session, onFinal } = current.current
+      if (!session || (!capture.current && !typed)) return typed?.()
+      if (inTransit.current) {
+        if (typed) throw new Error('正在处理')
+        if (following.current.length >= 128) {
+          mute()
+          setError('网络传输积压，已暂停麦克风')
+        } else following.current.push(turn)
+        return
+      }
+      const receipts = acknowledgements.current
+      if (turn.ack) {
+        receipts.add(turn.id)
+        if (receipts.size > receiptWindow) receipts.delete(receipts.values().next().value!)
+      } else receipts.clear()
+      let accepted = false
+      let received: (() => void) | undefined
+      const receipt: Receipt = {
+        sessionId: session.id,
+        status: session.status,
+        id: turn.id,
+        interrupts: turn.interrupts,
+        accept: () => finish(true),
+      }
+      inTransit.current = receipt
+      function finish(ok?: boolean) {
+        if (receipt !== inTransit.current) return
+        inTransit.current = undefined
+        const live = current.current.session
+        if (live?.id !== receipt.sessionId || live.status !== receipt.status) return
+        if (!ok) {
+          // Delivery timed out or failed without a durable echo. Never send
+          // later fragments against a different order or an unknown context.
+          if (turn.hasDraft && live.status === 'active') current.current.onPartial('', turn.id)
+          if (capture.current) {
+            mute()
+            setError('连接中断，请检查网络后重试')
+          }
+          return
+        }
+        accepted = true
+        received?.()
+        const next = following.current.shift()
+        if (next) submit(next)
+      }
+      if (typed) {
+        // Text and microphone share a conversation. Reserve the text receipt
+        // before issuing its POST, and release the composer on either echo.
+        const echo = new Promise<void>((resolve) => {
+          received = resolve
+        })
+        const http = typed().then(
+          () => finish(true),
+          (error) => {
+            finish(false)
+            throw error
+          },
+        )
+        return Promise.race([echo, http])
+      }
+      void onFinal(turn.text, turn.id, () => accepted).then(finish, () => finish(false))
+    },
+    [mute],
+  )
+
+  // Invalidate the old capture before processing an echo on a replacement
+  // session or provider, even if both changes arrive in the same SSE patch.
+  useLayoutEffect(() => {
     return stop
   }, [sessionId, status, asr?.id, asr?.baseUrl, asr?.model, tts?.id, tts?.baseUrl, tts?.model, stop])
+  useLayoutEffect(() => {
+    const receipt = inTransit.current
+    if (
+      receipt &&
+      sessionId === receipt.sessionId &&
+      status === receipt.status &&
+      messages?.some((m) => m.role === 'user' && m.clientMessageId === receipt.id)
+    )
+      receipt.accept()
+  }, [sessionId, status, messages])
 
   // Let the owner's auto-read effect claim playback first. Dispatch exactly one
   // final per idle turn, including its original ASR receipt. The HTTP request
@@ -403,7 +497,7 @@ export function useVoice(options: VoiceOptions) {
     if (!deferred.current.length) return
     const delay = echo?.deadline ? Math.max(0, echo.deadline - performance.now()) : 0
     const timer = window.setTimeout(() => {
-      const { session, delivering, onFinal } = current.current
+      const { session, delivering } = current.current
       if (
         owner.signal.aborted ||
         owner !== capture.current ||
@@ -418,13 +512,12 @@ export function useVoice(options: VoiceOptions) {
         return
       const next = deferred.current.shift()
       if (!next) return
-      const id = next.speechId ?? crypto.randomUUID()
-      awaitingEcho.current = { id }
-      onFinal(next.text, id)
+      awaitingEcho.current = { id: next.id }
+      submit(next)
       if (deferred.current.length) queueChanged()
     }, delay)
     return () => clearTimeout(timer)
-  }, [busyGenerating, speaking, sessionId, status, queueRevision, echoed])
+  }, [busyGenerating, speaking, sessionId, status, queueRevision, echoed, submit])
 
   const speak = useCallback(
     async (value: string, messageId?: string, source: 'auto' | 'manual' = 'auto') => {
@@ -433,7 +526,9 @@ export function useVoice(options: VoiceOptions) {
       if (
         source === 'auto' &&
         messageId &&
-        (messageId === interruptedMessage.current ||
+        (inTransit.current?.interrupts ||
+          following.current.some((turn) => turn.interrupts) ||
+          messageId === interruptedMessage.current ||
           current.current.session?.messages.findLast((m) => m.id === messageId)?.interrupted)
       )
         return
@@ -526,17 +621,20 @@ export function useVoice(options: VoiceOptions) {
     }
     function handleText(text: string, confirmed: boolean, speechId?: string) {
       if (signal.aborted) return
-      const { session, onPartial, onFinal } = current.current
+      const { session, onPartial } = current.current
       if (!session || session.id !== sessionId) return
       setInterim(confirmed ? '' : text)
       setRecognizing(outstanding || (!confirmed && !!text))
       const strategy = mode()
+      const hasDraft = !!publishedDraft && publishedDraft.speechId === speechId
       if (confirmed && phoneExit(session.phone, text)) {
         deferred.current = []
+        following.current = []
+        inTransit.current = undefined
         awaitingEcho.current = undefined
         publishedDraft = undefined
         silence()
-        onFinal(text, speechId)
+        submit({ text, id: speechId ?? crypto.randomUUID(), hasDraft })
         return
       }
       if (
@@ -549,7 +647,7 @@ export function useVoice(options: VoiceOptions) {
           if (!outstanding) interrupted = false
           publishedDraft = undefined
           if (text.trim()) {
-            deferred.current.push({ text: text.trim(), speechId })
+            deferred.current.push({ text: text.trim(), id: speechId ?? crypto.randomUUID(), hasDraft })
             queueChanged()
           }
         }
@@ -569,15 +667,15 @@ export function useVoice(options: VoiceOptions) {
         if (!outstanding) interrupted = false
         publishedDraft = undefined
         if (text.trim()) {
-          if (kind === 'backchannel' && strategy === 'semantic' && session.status === 'active') {
-            speechId ??= crypto.randomUUID()
-            const receipts = acknowledgements.current
-            receipts.add(speechId)
-            if (receipts.size > receiptWindow) receipts.delete(receipts.values().next().value!)
-          } else acknowledgements.current.clear()
-          onFinal(text, speechId)
+          submit({
+            text,
+            id: speechId ?? crypto.randomUUID(),
+            hasDraft,
+            ack: kind === 'backchannel' && strategy === 'semantic' && session.status === 'active',
+            interrupts: action === 'interrupt',
+          })
         }
-      } else if (kind !== 'pending') {
+      } else if (kind !== 'pending' && !inTransit.current) {
         publishedDraft = text ? { speechId } : undefined
         onPartial(text, speechId)
       }
@@ -701,7 +799,18 @@ export function useVoice(options: VoiceOptions) {
         fail('麦克风不可用，请检查设备是否被占用后重试')
       else fail(reason instanceof Error ? reason.message : '麦克风启动失败')
     }
-  }, [asr?.id, asr?.baseUrl, asr?.model, sessionId, status, silence, mute, clearError, requestInterrupt])
+  }, [
+    asr?.id,
+    asr?.baseUrl,
+    asr?.model,
+    sessionId,
+    status,
+    silence,
+    mute,
+    clearError,
+    requestInterrupt,
+    submit,
+  ])
 
   return {
     latest,
@@ -718,6 +827,9 @@ export function useVoice(options: VoiceOptions) {
     mute,
     stop,
     speak,
+    deliverText(session: string, id: string, text: string, post: () => Promise<unknown>) {
+      return session === current.current.session?.id ? submit({ id, text }, post) : post()
+    },
     silence,
     interrupt() {
       silence()

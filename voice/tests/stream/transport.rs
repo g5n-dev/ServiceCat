@@ -269,3 +269,64 @@ async fn hard_limit_preserves_pcm_and_preview_sequence_across_turns() {
     assert_eq!(recording(&mut ws).await.len(), 22400);
     fence(&mut ws).await;
 }
+
+async fn endpoint_stream(server: &Server) -> Client {
+    let mut request = format!("ws://{}/stream?rate=16000", server.addr)
+        .into_client_request()
+        .unwrap();
+    request
+        .headers_mut()
+        .insert("x-servicecat-endpoints", "1".parse().unwrap());
+    let tcp = TcpStream::connect(server.addr).await.unwrap();
+    let (mut ws, response) = client_async(request, tcp).await.unwrap();
+    assert_eq!(response.headers()["x-servicecat-endpoints"], "1");
+    configure(&mut ws, 20, 200).await;
+    ws
+}
+
+#[tokio::test]
+async fn negotiated_turns_wait_for_quiet_and_preserve_the_legacy_split() {
+    let server = Server::launch().await;
+    let mut ws = endpoint_stream(&server).await;
+    let mut old = server.open("rate=16000").await.unwrap();
+    configure(&mut old, 20, 200).await;
+    for client in [&mut ws, &mut old] {
+        samples(client, 20 * 16000, 2000).await;
+        assert_eq!(read(client).await, Message::text("start"));
+    }
+    assert_eq!(recording(&mut old).await.len(), 20 * 16000);
+    fence(&mut ws).await;
+    samples(&mut ws, 16000, 3500).await;
+    samples(&mut ws, 3200, 0).await;
+    let wave = recording(&mut ws).await;
+    assert_eq!(wave.len(), 21 * 16000 + 3200);
+    assert!(wave[..20 * 16000].iter().all(|&x| x == 2000));
+    assert!(wave[20 * 16000..21 * 16000].iter().all(|&x| x == 3500));
+    fence(&mut ws).await;
+    // A true endpoint on the last allowed frame is still a complete turn.
+    samples(&mut ws, 60 * 16000 - 3200, 2100).await;
+    samples(&mut ws, 3200, 0).await;
+    assert_eq!(read(&mut ws).await, Message::text("start"));
+    assert_eq!(recording(&mut ws).await.len(), 60 * 16000);
+}
+
+#[tokio::test]
+async fn overlong_or_abandoned_turn_never_sends_a_final() {
+    let server = Server::launch().await;
+    let mut ws = endpoint_stream(&server).await;
+    samples(&mut ws, 60 * 16000, 2200).await;
+    assert_eq!(read(&mut ws).await, Message::text("start"));
+    assert!(
+        matches!(read(&mut ws).await, Message::Close(Some(msg)) if msg.code == CloseCode::Size && msg.reason == "utterance too long")
+    );
+    let mut second = endpoint_stream(&server).await;
+    samples(&mut second, 22 * 16000, 2300).await;
+    assert_eq!(read(&mut second).await, Message::text("start"));
+    fence(&mut second).await;
+    drop(second);
+    let mut last = endpoint_stream(&server).await;
+    samples(&mut last, 320, 2400).await;
+    samples(&mut last, 3200, 0).await;
+    assert_eq!(read(&mut last).await, Message::text("start"));
+    assert_eq!(recording(&mut last).await.len(), 3520);
+}

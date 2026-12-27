@@ -71,6 +71,9 @@ export function Studio(props: StudioProps) {
     // Reuse an existing list visit where possible, preserving its searches and scroll.
     if (
       (props.page === 'intents' && previous?.startsWith('#quality/') && previous.endsWith('?tab=metrics')) ||
+      (props.page === 'intents' &&
+        previous?.startsWith('#evaluations') &&
+        previous.endsWith('?tab=evidence')) ||
       (props.page === 'intents' && previous === '#insights?tab=discovery') ||
       previous === '#' + list ||
       (!props.sub && previous?.startsWith('#' + props.page + '?tab='))
@@ -359,7 +362,9 @@ function AgentEditor({
   const [base] = useState(previous)
   const [tab, setTab] = useState(focusCapability ? 'access' : 'base')
   const { run, busy, alert, isCurrent } = useMutation()
-  const exists = state.agents.some((a) => a.id === agent.id)
+  // A list update can precede the DELETE response. Keep the original
+  // editor and its mutation mounted until the receipt closes this visit.
+  const removed = !!base && !state.agents.some((a) => a.id === agent.id)
   const update = (data: Partial<Agent>) => set({ ...draft, ...data })
   const active = state.models.find((m) => m.kind === 'chat' && m.active)
   const selectedFlow = state.flows.find((f) => f.id === draft.flowId)
@@ -368,13 +373,14 @@ function AgentEditor({
     (n) => n.type === 'capability' && n.value && !draft.capabilityIds.includes(n.value),
   )
   return (
-    <Modal title={exists ? tr('智能体配置') : tr('新建智能体')} width={610} onClose={onClose}>
+    <Modal title={base ? tr('智能体配置') : tr('新建智能体')} width={610} onClose={onClose}>
       <form
         className="st st-form"
         aria-busy={busy}
         inert={busy}
         onSubmit={(e) => {
           e.preventDefault()
+          if (removed) return
           if (!draft.name.trim()) {
             setTab('base')
             return
@@ -561,13 +567,19 @@ function AgentEditor({
         )}
         {alert}
         <footer className="st-submit">
-          {exists && (
-            <Remove path={'/agents/' + encodeURIComponent(agent.id)} name={agent.name} onClose={onClose} />
+          {removed && <span role="status">{tr('智能体已移除')}</span>}
+          {base && (
+            <Remove
+              path={'/agents/' + encodeURIComponent(agent.id)}
+              name={agent.name}
+              onClose={onClose}
+              disabled={removed}
+            />
           )}
           <button type="button" className="btn" onClick={onClose}>
             {tr('取消')}
           </button>
-          <button className="btn primary" disabled={busy || !draft.name.trim() || !!invalidTopic}>
+          <button className="btn primary" disabled={busy || removed || !draft.name.trim() || !!invalidTopic}>
             <Save size={15} />
             {tr('保存智能体')}
           </button>
@@ -877,7 +889,11 @@ function RuleEditor({
   const [words, setWords] = useState(() => initial.join('，'))
   const { busy, alert, run, isCurrent } = useMutation()
   const live = state.rules.find((r) => r.id === rule.id)
-  const exists = !!live
+  // SSE can remove the row before the DELETE receipt arrives. Keep
+  // this visit in edit mode and the requesting button mounted until
+  // its receipt returns, without allowing the old form to recreate it.
+  const [exists] = useState(!!live)
+  const removed = !discovery && exists && !live
   const updating = discovery ? !!rule.type : exists
   const stale = !!discovery && updating && JSON.stringify(live) !== JSON.stringify(rule)
   const outdated =
@@ -916,7 +932,7 @@ function RuleEditor({
         }}
         onSubmit={(e) => {
           e.preventDefault()
-          if (stale || outdated || tooMany || needsExpression) return
+          if (removed || stale || outdated || tooMany || needsExpression) return
           run(async () => {
             if (!keywords.length) throw Error('请添加至少一个关键词')
             if (state.rules.some((r) => r.id !== draft.id && r.type === draft.type.trim()))
@@ -1110,13 +1126,22 @@ function RuleEditor({
         )}
         {alert}
         <footer className="st-submit">
+          {removed && <span role="status">{tr('意图已移除')}</span>}
           {exists && !discovery && (
-            <Remove name={rule.name} path={'/rules/' + encodeURIComponent(rule.id)} onClose={onClose} />
+            <Remove
+              name={rule.name}
+              path={'/rules/' + encodeURIComponent(rule.id)}
+              onClose={onClose}
+              disabled={removed}
+            />
           )}
           <button className="btn" type="button" onClick={onClose}>
             {tr('取消')}
           </button>
-          <button className="btn primary" disabled={busy || stale || outdated || tooMany || needsExpression}>
+          <button
+            className="btn primary"
+            disabled={busy || removed || stale || outdated || tooMany || needsExpression}
+          >
             <Check size={16} />
             {tr('保存意图')}
           </button>
@@ -1392,7 +1417,7 @@ function Deployment({ state, go, id }: StudioProps) {
   async function writeVersion<T>(path: string, data: object) {
     setIssue('')
     try {
-      return await api<T>(path, data)
+      return await api<T>(path, { ...data, evaluationVersion: state.evaluationVersion })
     } catch (err) {
       if (isCurrent() && err instanceof ApiError && err.badCaseId) setIssue(err.badCaseId)
       throw err

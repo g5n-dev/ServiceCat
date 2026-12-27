@@ -1,4 +1,11 @@
-import { useState } from 'react'
+import { FeeClarification, useFeeLinks } from './FeeClarification'
+import { useLookupHistory } from './lookupHistory'
+import { KnowledgeCitation } from './KnowledgeCitation'
+import { receiptTitles } from './OrderFlowOutcome'
+import { BranchReplay } from './BranchReplay'
+import { combinedTurnIntents, continuationIntents } from '../conversation'
+import { Regression } from './Regression'
+import { useLayoutEffect, useState } from 'react'
 import {
   ArrowUpRight,
   Clock3,
@@ -29,6 +36,12 @@ type Props = Pick<PageProps, 'go' | 'state'> & {
 }
 export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }: Props) {
   const tr = useT()
+  const lookup = useLookupHistory(t.session, state.tasks).get(t.input.id)
+  const feeLinks = useFeeLinks(t.session, state.tasks)
+  // Restoring a visit can reopen a child dialog. Let the parent finish
+  // showModal first so it cannot cover a restored editor in the top layer.
+  const [mounted, setMounted] = useState(false)
+  useLayoutEffect(() => setMounted(true), [])
   const received = t.events.find((e) => e.type === 'message.received' || e.type === 'message.user')
   const metrics = turnTimings(t)
   const interrupted = interruptedTurn(t)
@@ -41,6 +54,9 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
   const [trial, result] = useState<Intent[]>()
   const [loading, wait] = useState(false)
   const [error, fail] = useState('')
+  const historyIntents = t.input.caseInfo?.continuedFrom
+    ? combinedTurnIntents(ordered(t), continuationIntents(t.input.caseInfo, t.session.intents))
+    : ordered(t)
   const fingerprint = (items: Intent[]) => items.map((i) => i.type).join(' → ')
   async function preview() {
     wait(true)
@@ -62,7 +78,9 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
   function tune() {
     const scene = t.intents.some((i) => i.status === 'blocked')
       ? 'blocked'
-      : t.intents.some((i) => i.status === 'missing')
+      : t.input.caseInfo?.feeClarification ||
+          t.input.caseInfo?.feeWithoutOrder ||
+          t.intents.some((i) => i.status === 'missing')
         ? 'missing'
         : t.jobs.some((j) => j.status === 'waiting_approval')
           ? 'approval'
@@ -119,13 +137,22 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
           <time>{stamp(t.input.createdAt, true)}</time>
         </div>
         <div className="tm-copy">{messageText(t.input)}</div>
+        {(t.input.caseInfo?.feeClarification || t.input.caseInfo?.feeWithoutOrder) && (
+          <FeeClarification
+            input={t.input}
+            session={t.session}
+            link={feeLinks.get(t.input.id)}
+            state={state}
+            open={(id) => go('executions', id)}
+          />
+        )}
         {t.responses.map((m) => (
           <div className="tm-answer" key={m.id}>
             <div className="td-sender" style={{ flexWrap: 'wrap' }}>
               {m.role === 'assistant' ? <Avatar size={23} /> : <FileText size={16} />}
               <b>
                 {m.role === 'system'
-                  ? tr('执行反馈')
+                  ? tr(m.outcome ? receiptTitles[m.outcome] : '执行反馈')
                   : m.role === 'operator'
                     ? tr('人工回复')
                     : agent?.name || tr('智能体')}
@@ -135,10 +162,13 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
             </div>
             <div className="td-bubble">
               {m.streaming && !m.text && !m.interrupted ? tr('生成中') : messageText(m)}
-              {m.source && (
-                <small>
-                  {tr('知识来源')} · {m.source.title}
-                </small>
+              {(m.source || lookup?.follow) && (
+                <KnowledgeCitation
+                  reply={m}
+                  session={t.session}
+                  lookup={m.turnId === t.input.id ? lookup : undefined}
+                  quality
+                />
               )}
             </div>
           </div>
@@ -186,6 +216,44 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
               {tr('本体标签')}
             </button>
           )}
+          {mounted &&
+            t.input.text.trim() &&
+            !busy &&
+            !t.input.streaming &&
+            t.session.pendingReply?.turnId !== t.input.id &&
+            !t.responses.some((m) => m.streaming) && (
+              <>
+                {agent?.enabled &&
+                  !t.input.phoneControl &&
+                  !t.input.caseInfo?.playbackPause &&
+                  !t.input.caseInfo?.backchannel && (
+                    <BranchReplay key={'branch.' + t.input.id} turn={t} state={state} go={go} />
+                  )}
+                <Regression
+                  key={t.input.id}
+                  state={state}
+                  go={go}
+                  groups={[
+                    {
+                      source: { kind: 'turn', sessionId: t.session.id },
+                      agent: t.session.agentId,
+                      title: t.session.name + ' · ' + tr('轮次') + ' ' + t.ordinal,
+                      samples: [
+                        {
+                          id: t.input.id,
+                          sources: ['studio'],
+                          data: {
+                            userText: t.input.text,
+                            intent: fingerprint(historyIntents),
+                            expectedIntent: issue?.expected,
+                          },
+                        },
+                      ],
+                    },
+                  ]}
+                />
+              </>
+            )}
           {agent && t.input.text && !issue && (
             <button
               className="btn sm"
@@ -222,7 +290,7 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
             </button>
           </div>
           <small>
-            {tr('原始意图')} · {fingerprint(ordered(t)) || '—'}
+            {tr('原始意图')} · {fingerprint(historyIntents) || '—'}
           </small>
           {trial.map((intent, index) => (
             <div className="td-trial-row" key={intent.id}>
@@ -234,7 +302,7 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
             </div>
           ))}
           <small>
-            {tr(fingerprint(trial) === fingerprint(ordered(t)) ? '意图顺序一致' : '意图顺序有变化')} ·{' '}
+            {tr(fingerprint(trial) === fingerprint(historyIntents) ? '意图顺序一致' : '意图顺序有变化')} ·{' '}
             {tr('未带入前文，未执行业务')}
           </small>
         </section>

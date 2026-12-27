@@ -1,3 +1,4 @@
+import type { KnowledgeSearch } from './knowledgeQuery.ts'
 import { Router } from 'express'
 import { z } from 'zod'
 import type { ExplorationConfig, ExplorationResult, ExplorationState } from '../exploration.ts'
@@ -44,7 +45,11 @@ type Ticket = {
   controller: AbortController
 }
 
-export function createExploration(store: ReturnType<typeof openStore>, generate: Generate) {
+export function createExploration(
+  store: ReturnType<typeof openStore>,
+  generate: Generate,
+  search?: KnowledgeSearch,
+) {
   const router = Router()
   const { state } = store
   const current = () => state.exploration ?? defaults
@@ -73,7 +78,7 @@ export function createExploration(store: ReturnType<typeof openStore>, generate:
     if (
       result.status === 'ready' &&
       pending(job) &&
-      (!selected || snapshot !== stamp([binding(selected), simulate(state, job).snapshot]))
+      (!selected || snapshot !== stamp([binding(selected), simulate(state, job, search).snapshot]))
     )
       return { ...result, status: 'expired' as const, reason: changed, findings: undefined }
     return result
@@ -87,7 +92,7 @@ export function createExploration(store: ReturnType<typeof openStore>, generate:
       current().revision === t.revision &&
       selected &&
       binding(selected) === binding(t.model) &&
-      stamp([binding(selected), simulate(state, t.job).snapshot]) === t.snapshot
+      stamp([binding(selected), simulate(state, t.job, search).snapshot]) === t.snapshot
     )
   }
   function finish(t: Ticket, output?: Generation) {
@@ -171,7 +176,7 @@ export function createExploration(store: ReturnType<typeof openStore>, generate:
     if (!selected || binding(selected) !== before.binding) throw Error(unavailable)
     const { used } = config()
     if (used >= before.dailyLimit || running.size >= 100) throw Error(exhausted)
-    const { checks, summary, snapshot: plan } = simulate(state, job)
+    const { checks, summary, snapshot: plan } = simulate(state, job, search)
     const snapshot = stamp([binding(selected), plan])
     const result: ExplorationResult = {
       ...(job.receipt && { postAction: true }),

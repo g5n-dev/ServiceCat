@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import {
   caseCauses,
+  caseEvaluationId,
   caseOrigin,
   caseStatuses,
   matchingCase,
@@ -45,7 +46,6 @@ const fresh: CaseFields = { cause: 'intent', expected: '', status: 'open', owner
 const causes = Object.keys(caseCauses) as BadCase['cause'][]
 const statuses = Object.keys(caseStatuses) as BadCase['status'][]
 const defaults = { q: '', status: '', owner: '', agent: '', cause: '', metric: '' }
-const evaluationId = (item: BadCase) => 'bc-' + item.id
 
 function Result({ item }: { item: BadCase }) {
   const tr = useT()
@@ -78,7 +78,7 @@ export function BadCases(props: PageProps) {
       key: 'promoted',
       label: '已转正式用例',
       icon: FlaskConical,
-      match: (c: BadCase) => promoted.has(evaluationId(c)),
+      match: (c: BadCase) => promoted.has(caseEvaluationId(c)),
     },
   ]
   const keyword = filters.q.trim().toLowerCase()
@@ -353,7 +353,7 @@ function CaseEditor({ state, user, go, id, item, source, created, close }: Edito
     ? JSON.stringify(fields(base)) !== JSON.stringify(values)
     : !!draft.text || JSON.stringify(initialFields) !== JSON.stringify(values)
   const stale = item && base && item.updatedAt > base.updatedAt
-  const formal = !!base && (linked || state.evaluations.some((e) => e.id === evaluationId(base)))
+  const formal = !!base && (linked || state.evaluations.some((e) => e.id === caseEvaluationId(base)))
   const locked = busy || !!stale
   useEffect(() => {
     if (saved || error || stale || duplicate) {
@@ -768,7 +768,7 @@ function CaseEditor({ state, user, go, id, item, source, created, close }: Edito
           )}
           {base &&
             (formal ? (
-              <button className="btn" type="button" onClick={() => go('evaluations', evaluationId(base))}>
+              <button className="btn" type="button" onClick={() => go('evaluations', caseEvaluationId(base))}>
                 <SquareArrowOutUpRight size={14} />
                 {tr('查看正式用例')}
               </button>

@@ -1,0 +1,45 @@
+{
+  "banner": "未运行官方云端榜单：本结果来自本地确定性适配器与模拟环境/模拟用户，不构成 τ²-bench 官方分数。",
+  "source": "/Users/frank/workplace/service_cat/docs/tau2-audit/results/servicecat-integration.json",
+  "total": 2,
+  "sourceLinkVerified": 2,
+  "replayed": 2,
+  "cases": [
+    {
+      "taskId": "create_task_1_nl_eval",
+      "cause": "db_mismatch",
+      "reward": 0,
+      "source": {
+        "kind": "turn",
+        "sessionId": "SC-D0C60BE9",
+        "messageId": "c7395b47-4e99-4e72-b84c-d7ff69daf736"
+      },
+      "expected": "unknown",
+      "replay": {
+        "evaluationId": "34c69a33-eede-4d40-9a7f-ea8e6a2df069",
+        "actual": "knowledge.query",
+        "passed": false,
+        "status": "matched"
+      },
+      "sourceLinkVerified": true
+    },
+    {
+      "taskId": "update_task_with_history_and_env_assertions",
+      "cause": "success",
+      "reward": 0,
+      "source": {
+        "kind": "turn",
+        "sessionId": "SC-4255E975",
+        "messageId": "757bf30b-40e1-426e-93fa-8d85976492d3"
+      },
+      "expected": "unknown",
+      "replay": {
+        "evaluationId": "f51fe311-b24a-4f37-a663-258796295924",
+        "actual": "knowledge.query",
+        "passed": false,
+        "status": "matched"
+      },
+      "sourceLinkVerified": true
+    }
+  ]
+}

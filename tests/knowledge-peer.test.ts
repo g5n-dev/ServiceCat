@@ -331,3 +331,44 @@ test('版本读取后连续变更挤掉整个窗口，不能漏掉读取前已�
   one(reader, first)
   one(reader, last)
 })
+
+test('回放缓存保持知识命中、暂停标记和解释一致，调用方修改不污染重用结果', (t) => {
+  const { dir, open, track, now } = workspace(t)
+  const peer = open('platform')
+  const store = track(openStore(dir, false))
+  const service = track(knowledgeService(dir, open('platform'), false, store))
+  peer.save(
+    [
+      article('active', '星光积分'),
+      {
+        ...article('due', '星光积分'),
+        pauseWhenDue: true,
+        reviewAfterDays: 1,
+        sourceUpdatedAt: now - 2 * day,
+      },
+      article('alias', '工作时间'),
+    ],
+    true,
+  )
+  const read = service.replayRead()
+  for (const text of ['星光积分', '营业时间', '未命中', '很长'.repeat(300)]) {
+    for (const initial of [false, false, true]) {
+      const expected = { found: initial }
+      const actual = { found: initial }
+      const hits = read.search(text, now, actual)
+      assert.deepEqual(hits, service.search(text, now, expected))
+      assert.deepEqual(actual, expected)
+      if (hits.length) hits[0].passage = '篡改结果'
+      hits.length = 0
+    }
+    const expected = new Map<string, PausedMatch>()
+    const actual = new Map<string, PausedMatch>()
+    assert.deepEqual(read.search(text, now, actual), service.search(text, now, expected))
+    assert.deepEqual(actual, expected)
+    if (text === '星光积分') assert.equal(actual.size, 1)
+  }
+  assert.ok(read.current())
+  peer.remove('active', true)
+  assert.equal(read.current(), false)
+  assert.deepEqual(service.replayRead().search('星光积分'), [])
+})

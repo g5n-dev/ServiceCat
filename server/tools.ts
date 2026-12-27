@@ -1,5 +1,6 @@
 import { Ajv, type ValidateFunction } from 'ajv'
 import addFormats from 'ajv-formats'
+import { checkOrderBinding, checkOrderResult, type OrderScope } from './orderConnector.ts'
 import { overridesMethod } from '../capabilityRules.ts'
 import type { Capability, Connection } from '../shared.ts'
 import { agentCard, a2aRequest, a2aResponse } from './a2a.ts'
@@ -74,7 +75,7 @@ function parameters(cap: Capability, input: Values): Values {
   return payload as Values
 }
 
-export function prepare(cap: Capability, input: Values) {
+export function prepare(cap: Capability, input: Values, scope?: OrderScope) {
   const payload = parameters(cap, input)
   const url = validateUrl(cap.url || '', input, !!cap.connectionId && cap.kind === 'http')
   if (cap.kind === 'a2a' && (typeof payload.text !== 'string' || !payload.text.trim()))
@@ -86,6 +87,7 @@ export function prepare(cap: Capability, input: Values) {
         url.searchParams.set(key, typeof value === 'string' ? value : JSON.stringify(value))
     }
   }
+  checkOrderBinding(cap, input, url, payload, scope)
   return { url, payload }
 }
 
@@ -267,19 +269,20 @@ export async function callTool(
   signal: AbortSignal,
   connection?: Connection,
   purpose?: 'evidence',
+  scope?: OrderScope,
 ) {
   if (purpose === 'evidence' && (cap.kind !== 'http' || cap.method !== 'GET'))
     throw new ToolError('请选择可用的低风险只读 HTTP GET 能力')
   if (cap.connectionId !== undefined && cap.connectionId !== connection?.id)
     throw new ToolError('绑定的连接不可用')
-  const { url, payload } = prepare(cap, input)
+  const { url, payload } = prepare(cap, input, scope)
   if (purpose === 'evidence' && [...url.searchParams.keys()].some(overridesMethod))
     throw new ToolError('请选择可用的低风险只读 HTTP GET 能力')
   if (connection) checkTarget(connection, cap.kind, url)
   if (cap.kind === 'mcp') {
     const rpc = await mcp(url, token, signal, connection)
     const res = await rpc('tools/call', { name: cap.tool, arguments: payload }, false, key)
-    return res.structuredContent ?? res.content
+    return checkOrderResult(cap, input, res.structuredContent ?? res.content, 200, scope)
   }
   const { headers: h, secrets } = credentials(token, connection)
   if (cap.kind === 'a2a') {
@@ -292,7 +295,7 @@ export async function callTool(
     const response = await remote(url, { method: 'POST', headers: h, signal, body: JSON.stringify(body) })
     const result = a2aResponse(version, await read(response, secrets, body.id))
     if ('error' in result) throw new ToolError(result.error, result.uncertain)
-    return result
+    return checkOrderResult(cap, input, result, 200, scope)
   }
   const method = cap.method || 'POST'
   h.set('Idempotency-Key', key)
@@ -305,7 +308,10 @@ export async function callTool(
   })
   const result = await read(response, secrets, undefined, purpose === 'evidence')
   if (purpose === 'evidence' && result == null) throw new ToolError('接口未返回有效的评测数据')
-  return httpResult(result, response.status)
+  return httpResult(
+    purpose === 'evidence' ? result : checkOrderResult(cap, input, result, response.status, scope),
+    response.status,
+  )
 }
 
 export function httpResult(result: unknown, status = 200) {

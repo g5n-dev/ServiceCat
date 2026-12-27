@@ -177,6 +177,8 @@ export function cardForTask(
         ? { text: result.find((r) => r?.type === 'text')?.text }
         : result
   if (!data || typeof data !== 'object') return
+  // Receipt reads share the order read permission, never its shipment card.
+  if (task.capabilityId === 'order.query' && 'inquiryResult' in data) return
   const card = renderCard(design, data as Record<string, unknown>)
   return card.blocks.length ? card : undefined
 }

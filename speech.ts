@@ -184,12 +184,29 @@ export function phoneConfirmation(text: string) {
   )
 }
 
+// Normalize configured phrases once, never cache customer utterances.
+// The editor and tuning candidates may mutate a list in place, including
+// replacing a word without changing its length or the profile identity.
+const lexicons = new WeakMap<string[], { source: string[]; keys: string[]; exact: Set<string> }>()
+function lexicon(words: string[]) {
+  const cached = lexicons.get(words)
+  if (cached && cached.source.length === words.length) {
+    let i = 0
+    while (i < words.length && cached.source[i] === words[i]) i++
+    if (i === words.length) return cached
+  }
+  const keys = words.map(speechKey)
+  const next = { source: words.slice(), keys, exact: new Set(keys) }
+  lexicons.set(words, next)
+  return next
+}
+
 export function classifySpeech(text: string, cfg: Interruption = defaultInterruption) {
   const value = speechKey(text)
   if (!value) return 'normal'
-  if (cfg.stops.some((w) => value === speechKey(w))) return 'stop'
-  if (cfg.corrections.some((w) => value.startsWith(speechKey(w)))) return 'correct'
-  if (cfg.backchannels.some((w) => value === speechKey(w))) return 'backchannel'
+  if (lexicon(cfg.stops).exact.has(value)) return 'stop'
+  if (lexicon(cfg.corrections).keys.some((word) => value.startsWith(word))) return 'correct'
+  if (lexicon(cfg.backchannels).exact.has(value)) return 'backchannel'
   return 'normal'
 }
 
@@ -199,7 +216,7 @@ export function speechEvidence(text: string, cfg: Interruption, partial = false)
   const kind = classifySpeech(text, cfg)
   if (partial && kind === 'normal') {
     const key = speechKey(text)
-    if (key && cfg.backchannels.some((word) => speechKey(word).startsWith(key))) return 'pending'
+    if (key && lexicon(cfg.backchannels).keys.some((word) => word.startsWith(key))) return 'pending'
   }
   return kind
 }

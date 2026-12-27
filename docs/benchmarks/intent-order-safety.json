@@ -1,0 +1,468 @@
+{
+  "localTime": "2026-12-27T01:55:56+08:00",
+  "host": {
+    "cpu": "Apple M2 Pro",
+    "node": "v25.8.0",
+    "macOS": "26.3"
+  },
+  "checks": {
+    "nodeAll": {
+      "tests": 1004,
+      "pass": 1004,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "nodeFocusedSubset": {
+      "tests": 200,
+      "pass": 200,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "chromeGate": 33,
+    "chromeAdditional": 15,
+    "chromeUnique": 48,
+    "bySpec": {
+      "badcases": 4,
+      "branch-replay": 2,
+      "flow-save": 3,
+      "flow-traces": 5,
+      "intent-discovery": 5,
+      "intent-priority": 3,
+      "intent-sequence": 1,
+      "regression-flow": 6,
+      "sandbox-evaluation": 1,
+      "session-apm-return": 1,
+      "studio": 3,
+      "turn-continuation": 1,
+      "ui-local-voice": 1,
+      "ui-operations-chain": 10,
+      "voice-whisper-interruption": 2
+    },
+    "architectureViolations": 0,
+    "architectureCycles": 0,
+    "buildWarning": "react-compiler-runtime use no memo",
+    "asr": "local Rust + Whisper base with synthetic speech",
+    "llm": "local Ollama qwen2.5:0.5b",
+    "externalOrders": false,
+    "carrierPhone": false
+  },
+  "performance": {
+    "batchScript": "scripts/bench-intent-batch.ts",
+    "sha256": "1448363d84ff809b29ff31d0516a88f4e8cd1ba6bfbf60bc61ac50da4d1adb0f",
+    "warmupBatches": 5,
+    "measuredBatches": 30,
+    "batchSize": 30,
+    "flowWarmup": 100,
+    "flowSamples": 1000,
+    "variants": ["before", "unoptimized", "final", "final", "unoptimized", "before"],
+    "intentSha256": {
+      "before": "e9b874fa17b8f01afc63f3b2ff6a2fe14f3f9daf91a9fab0c721184e61a42b7d",
+      "unoptimized": "deb21dce99e4c5c5251590fb5bf0a06837e1414cdca501830fcd6a87d4f6f3ed",
+      "final": "d947204fae158da4c94203c13d94a3065f6ee32246fa353d831d4e48356e477a"
+    },
+    "rows": [
+      {
+        "variant": "before",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 2,
+        "n": 30,
+        "p50Ms": 2.7,
+        "p95Ms": 3.27,
+        "maxMs": 3.32
+      },
+      {
+        "variant": "before",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 40,
+        "n": 30,
+        "p50Ms": 31.41,
+        "p95Ms": 32.21,
+        "maxMs": 33.04
+      },
+      {
+        "variant": "before",
+        "nodes": 5,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 40.12,
+        "p95us": 54.79
+      },
+      {
+        "variant": "before",
+        "nodes": 5,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 1.92,
+        "p95us": 5.17
+      },
+      {
+        "variant": "before",
+        "nodes": 250,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 128.67,
+        "p95us": 174.79
+      },
+      {
+        "variant": "before",
+        "nodes": 250,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 83.12,
+        "p95us": 147.25
+      },
+      {
+        "variant": "unoptimized",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 2,
+        "n": 30,
+        "p50Ms": 2.61,
+        "p95Ms": 2.9,
+        "maxMs": 3.24
+      },
+      {
+        "variant": "unoptimized",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 40,
+        "n": 30,
+        "p50Ms": 29.87,
+        "p95Ms": 31.31,
+        "maxMs": 31.31
+      },
+      {
+        "variant": "unoptimized",
+        "nodes": 5,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 42.42,
+        "p95us": 59.58
+      },
+      {
+        "variant": "unoptimized",
+        "nodes": 5,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 1.88,
+        "p95us": 4.79
+      },
+      {
+        "variant": "unoptimized",
+        "nodes": 250,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 132.04,
+        "p95us": 183.58
+      },
+      {
+        "variant": "unoptimized",
+        "nodes": 250,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 87.08,
+        "p95us": 140.71
+      },
+      {
+        "variant": "final",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 2,
+        "n": 30,
+        "p50Ms": 1.76,
+        "p95Ms": 2.27,
+        "maxMs": 2.56
+      },
+      {
+        "variant": "final",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 40,
+        "n": 30,
+        "p50Ms": 19.25,
+        "p95Ms": 21.44,
+        "maxMs": 21.57
+      },
+      {
+        "variant": "final",
+        "nodes": 5,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 32.17,
+        "p95us": 47.33
+      },
+      {
+        "variant": "final",
+        "nodes": 5,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 1.88,
+        "p95us": 4.37
+      },
+      {
+        "variant": "final",
+        "nodes": 250,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 121.83,
+        "p95us": 168.92
+      },
+      {
+        "variant": "final",
+        "nodes": 250,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 84.04,
+        "p95us": 145.75
+      },
+      {
+        "variant": "final",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 2,
+        "n": 30,
+        "p50Ms": 1.82,
+        "p95Ms": 2.18,
+        "maxMs": 2.2
+      },
+      {
+        "variant": "final",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 40,
+        "n": 30,
+        "p50Ms": 19.47,
+        "p95Ms": 21.21,
+        "maxMs": 21.4
+      },
+      {
+        "variant": "final",
+        "nodes": 5,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 32.54,
+        "p95us": 50.21
+      },
+      {
+        "variant": "final",
+        "nodes": 5,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 2,
+        "p95us": 4.5
+      },
+      {
+        "variant": "final",
+        "nodes": 250,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 120.54,
+        "p95us": 162
+      },
+      {
+        "variant": "final",
+        "nodes": 250,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 83.17,
+        "p95us": 136.25
+      },
+      {
+        "variant": "unoptimized",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 2,
+        "n": 30,
+        "p50Ms": 2.62,
+        "p95Ms": 2.95,
+        "maxMs": 2.99
+      },
+      {
+        "variant": "unoptimized",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 40,
+        "n": 30,
+        "p50Ms": 29.55,
+        "p95Ms": 33.31,
+        "maxMs": 53.45
+      },
+      {
+        "variant": "unoptimized",
+        "nodes": 5,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 42.42,
+        "p95us": 56.58
+      },
+      {
+        "variant": "unoptimized",
+        "nodes": 5,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 1.83,
+        "p95us": 4.5
+      },
+      {
+        "variant": "unoptimized",
+        "nodes": 250,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 134.87,
+        "p95us": 185.96
+      },
+      {
+        "variant": "unoptimized",
+        "nodes": 250,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 87.5,
+        "p95us": 143.17
+      },
+      {
+        "variant": "before",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 2,
+        "n": 30,
+        "p50Ms": 2.72,
+        "p95Ms": 2.99,
+        "maxMs": 3.06
+      },
+      {
+        "variant": "before",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 40,
+        "n": 30,
+        "p50Ms": 32.24,
+        "p95Ms": 33.77,
+        "maxMs": 35.27
+      },
+      {
+        "variant": "before",
+        "nodes": 5,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 38.33,
+        "p95us": 53.46
+      },
+      {
+        "variant": "before",
+        "nodes": 5,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 1.96,
+        "p95us": 4.96
+      },
+      {
+        "variant": "before",
+        "nodes": 250,
+        "name": "plan",
+        "samples": 1000,
+        "p50us": 126.83,
+        "p95us": 171.29
+      },
+      {
+        "variant": "before",
+        "nodes": 250,
+        "name": "validate",
+        "samples": 1000,
+        "p50us": 82.25,
+        "p95us": 141.54
+      }
+    ],
+    "singleModuleComparison": {
+      "variedFile": "server/intent.ts",
+      "isolate": "unoptimized intent module in final workspace",
+      "rows": [
+        {
+          "variant": "isolate",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 2.66,
+          "p95Ms": 2.99,
+          "maxMs": 3.03
+        },
+        {
+          "variant": "isolate",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 30.46,
+          "p95Ms": 31.62,
+          "maxMs": 31.7
+        },
+        {
+          "variant": "final",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.79,
+          "p95Ms": 2.02,
+          "maxMs": 2.09
+        },
+        {
+          "variant": "final",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 19.06,
+          "p95Ms": 20.34,
+          "maxMs": 21.65
+        },
+        {
+          "variant": "final",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.84,
+          "p95Ms": 2.04,
+          "maxMs": 2.31
+        },
+        {
+          "variant": "final",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 19.17,
+          "p95Ms": 20.5,
+          "maxMs": 21.57
+        },
+        {
+          "variant": "isolate",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 2.71,
+          "p95Ms": 3.25,
+          "maxMs": 3.29
+        },
+        {
+          "variant": "isolate",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 29.5,
+          "p95Ms": 32,
+          "maxMs": 33.07
+        }
+      ]
+    }
+  }
+}

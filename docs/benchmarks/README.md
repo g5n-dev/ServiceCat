@@ -2,6 +2,14 @@
 
 [简体中文](../../README.md#性能实测) · [English](../../README.en.md) · [日本語](../../README.ja.md) · [原始结果](local.json) · [重新计算汇总](summarize.mjs)
 
+[订单写入与评测报告](../intent-mixed.md)附有[正式评测分段计时与 Chrome 传输对照](intent-mixed.json)，包含并发运行和其他验收结束后的两组结果。
+
+第 10 轮新增[批量共享指代真实规划基准](../intent-batch.md)与[三轮原始/中位数结果](intent-batch.json)，覆盖展开、歧义、在途竞争和 5/50/200 条历史，并带正确性哨兵。
+
+粒子专项[三轮浏览器与 Node 原始结果](particle-perf.json)记录 120 帧前段、1,080 帧排空、120 帧后段、longtask 归因、GC 后堆和清理快照。Node 纯数学基准与真实 Chrome RAF 分开列示；复跑入口为 `scripts/bench-particles.ts` 和 `tests/particle-perf.spec.ts`，通过 `PARTICLE_PERF_ARCHIVE=docs/benchmarks/particle-perf.json` 写入归档。
+
+12 月 26 日新增[远端语音和并发对照](../voice-remote-review.md)与[分组计时](voice-remote.json)。以下保留初版基线。
+
 这 18 组性能数据随[首版公开代码](https://github.com/g5n-dev/ServiceCat/commit/8b74b5f7f44b7fabcdbe7055d855351f6509d8dc)发布。加入训练标注后，另用 [`7d25ecb`](https://github.com/g5n-dev/ServiceCat/commit/7d25ecbc1e7258d657b2385cfd257becaede1e39) 的干净副本做了构建、架构、Node 和浏览器测试。[验证记录](verification.json)包含环境、命令、通过和跳过项、构建警告及训练模块覆盖率。性能图表由原始结果复算，本次验证没有重新压测。
 
 2026-12-16 在同一台 Apple M2 Pro 上依次测量 HTTP、语音识别和浏览器交互。机器有 10 核 CPU、32 GiB 内存，运行 macOS 26.3 arm64、Node.js 25.8.0、Chrome 159.0.8154.59、Rust 1.98.0。每个条件独立运行三轮。首页中每列都取三个单轮统计值的中位数。每轮的分位数采用[最近秩](../../scripts/bench-stats.ts)。未混合不同层级的延迟。

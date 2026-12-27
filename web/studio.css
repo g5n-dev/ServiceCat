@@ -554,12 +554,65 @@ button.st-cap:hover,
   border-top: 1px solid var(--line);
   padding-top: 14px;
 }
-.st-result > .st-line:first-child > * {
+.st-path-picker {
+  margin: 0 0 14px;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.st-path-picker legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.st-path-picker label {
+  flex-direction: row;
+  align-items: center;
+  border-radius: 7px;
+  padding: 7px;
+  min-height: 38px;
+  cursor: pointer;
+}
+.st-path-picker label:hover {
+  background: var(--soft);
+}
+.st-path-picker label:has(:checked) {
+  background: var(--tint);
+}
+.st-path-picker label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+.st-path-picker input {
+  flex-shrink: 0;
+  margin: 0;
+}
+.st-path-picker code {
+  color: var(--text);
+  flex: 1;
+}
+.st-trace-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.st-trace-detail .st-line:first-child > * {
   font-weight: 600;
   color: var(--accent);
 }
-.st-result .st-muted {
-  margin-top: 5px;
+.st-trace-detail .st-line > span {
+  flex-shrink: 0;
+}
+.st-trace-detail h4,
+.st-trace-detail details {
+  margin-top: 6px;
+}
+.st-trace-detail summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
 }
 .st-result ol {
   list-style: none;
@@ -1032,6 +1085,9 @@ button.st-cap:hover,
     bottom: 0;
     box-shadow: -3px 0 12px #10182807;
   }
+  .st-debug .st-inspector {
+    position: relative;
+  }
   .st-cap {
     padding-inline: 16px;
   }
@@ -1047,6 +1103,49 @@ button.st-cap:hover,
   }
   .st-flow > header .st-actions {
     gap: 2px;
+  }
+}
+@media (max-width: 700px) {
+  /* Keep the selected branch in view while inspecting a trace. */
+  .st-debug {
+    flex-direction: column;
+  }
+  .st-debug .st-inspector {
+    height: 56%;
+    width: 100%;
+    max-width: none;
+    overflow: hidden;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 0;
+  }
+  .st-debug .st-inspector-close {
+    top: 8px;
+    z-index: 2;
+  }
+  .st-debug .st-canvas .react-flow__minimap,
+  .st-debug .st-canvas-caption {
+    display: none;
+  }
+  .st-debug .st-preview {
+    height: 100%;
+    overflow: auto;
+    padding: 0 18px 14px;
+    scroll-padding-block-start: 46px;
+    gap: 10px;
+  }
+  .st-debug .st-preview > * {
+    flex-shrink: 0;
+  }
+  .st-debug .st-preview h3 {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--panel);
+    padding-block: 12px 9px;
+  }
+  .st-path-picker label {
+    min-height: 44px;
   }
 }
 @media (max-width: 1040px) {
@@ -1294,4 +1393,44 @@ button.st-cap:hover,
   .st-node .st-no {
     left: 72%;
   }
+}
+
+.st-reply-policy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  margin-block: 4px;
+  border-inline-start: 3px solid var(--orange);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--orange) 8%, var(--panel));
+  padding: 10px 12px 6px;
+  line-height: 1.5;
+  color: var(--secondary);
+}
+.st-reply-policy strong,
+.st-reply-policy button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.st-reply-policy strong {
+  color: var(--text);
+  font-size: 13px;
+}
+.st-reply-policy strong svg {
+  color: var(--orange);
+}
+.st-reply-policy svg {
+  flex-shrink: 0;
+}
+.st-reply-policy button {
+  min-height: 32px;
+  color: var(--accent);
+}
+.st-reply-policy button:hover {
+  text-decoration: underline;
 }

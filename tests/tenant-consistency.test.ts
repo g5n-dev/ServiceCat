@@ -110,3 +110,28 @@ test('停用提交失败保留登录，停用后清理中断也不得在重启�
     auth.close()
   }
 })
+
+test('停用后最终保存遇到写锁仍回执已停用，重启保留已提交的审批和唯一审计', async (t) => {
+  const { tenant, patch, env, client } = await setup(t)
+  const { id } = await client.call('/sessions', { agentId: 'mia' }, 201)
+  await client.call('/sessions/' + id + '/messages', { text: '取消订单 SC20260518' })
+  const { tasks } = await client.call('/state')
+  assert.equal(tasks[0].status, 'waiting_approval')
+  tenant.exec('BEGIN IMMEDIATE')
+  try {
+    const disabled = await patch({ enabled: false }, 202)
+    assert.equal(disabled.enabled, false)
+    assert.equal(disabled.closeFailed, true)
+    await client.call('/state', undefined, 404)
+    assert.equal(env.store.state.events.filter((e) => e.type === 'platform.tenant.disabled').length, 1)
+  } finally {
+    tenant.exec('ROLLBACK')
+  }
+  assert.equal((await patch({ enabled: true })).enabled, true)
+  const read = () =>
+    JSON.parse(String(tenant.prepare('SELECT body FROM jobs WHERE id=?').get(tasks[0].id)?.body))
+  assert.deepEqual(read(), tasks[0])
+  await env.reopenWorkspace()
+  assert.deepEqual(read(), tasks[0])
+  assert.equal(env.store.state.events.filter((e) => e.type === 'platform.tenant.disabled').length, 1)
+})

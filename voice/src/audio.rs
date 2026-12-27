@@ -40,6 +40,7 @@ pub enum Event {
     Start,
     Preview(Vec<u8>),
     End(Vec<u8>),
+    TooLong,
 }
 
 #[derive(serde::Deserialize, Clone, Copy)]
@@ -129,6 +130,7 @@ pub struct Voice {
     // A hard WAV split does not end acoustic activity. Wait for actual
     // continuation before announcing another segment to the recognizer.
     announced: bool,
+    endpoints_only: bool,
     previews: bool,
     next: usize,
 }
@@ -157,9 +159,15 @@ impl Voice {
             activity: Activity::Quiet,
             pause_rms: [0.; MAX_PAUSE_FRAMES],
             announced: false,
+            endpoints_only: false,
             previews,
             next: HZ,
         })
+    }
+    // Opt in only when the caller can receive a 60 s WAV and understands
+    // overflow. Older clients expect an independent WAV every 20 seconds.
+    pub fn require_endpoint(&mut self) {
+        self.endpoints_only = true;
     }
     pub fn configure(&mut self, gate: Gate) -> bool {
         if !(0.003..=0.2).contains(&gate.threshold)
@@ -307,7 +315,12 @@ impl Voice {
             emit(Event::Start);
         }
         let ended = silence * 20 >= self.gate.end_ms;
-        if ended || self.speech.len() >= 20 * HZ {
+        if self.endpoints_only && !ended && self.speech.len() >= 60 * HZ {
+            self.speech.clear();
+            self.announced = false;
+            self.activity = Activity::Quiet;
+            emit(Event::TooLong);
+        } else if ended || (!self.endpoints_only && self.speech.len() >= 20 * HZ) {
             if self.announced {
                 emit(Event::End(wav(&self.speech)));
                 self.announced = false;
@@ -318,7 +331,11 @@ impl Voice {
             } else if self.rate != HZ {
                 self.after_split = true;
             }
-        } else if self.previews && self.speech.len() >= self.next && silence < 8 {
+        } else if self.previews
+            && self.speech.len() < 20 * HZ
+            && self.speech.len() >= self.next
+            && silence < 8
+        {
             self.next = self.speech.len() + HZ;
             emit(Event::Preview(wav(&self.speech)));
         }

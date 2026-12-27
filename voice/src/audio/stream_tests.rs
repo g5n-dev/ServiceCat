@@ -70,6 +70,7 @@ fn segment(hz: usize, bytes: &[u8], packets: &[usize]) -> Vec<Vec<u8>> {
         v.ingest(block, |event| {
             output.push(match event {
                 Event::Start => Vec::new(),
+                Event::TooLong => panic!("legacy streams split at the WAV limit"),
                 Event::Preview(data) | Event::End(data) => data,
             })
         });

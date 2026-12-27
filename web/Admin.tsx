@@ -76,6 +76,8 @@ const statuses: Record<Bucket, string> = {
   failed: '执行失败',
   missed: '未承接',
   interrupted: '已打断',
+  partial: '部分完成',
+  uncertain: '待核实',
 }
 const share = (n: number, base: number) =>
   base ? ((100 * n) / base).toFixed(1).replace(/\.0$/, '') + '%' : '暂无'
@@ -555,7 +557,7 @@ function Insights({ state, rows, go, scopeKey }: ReportProps) {
     key,
     label: tr(statuses[key]),
     size: rows.filter((r) => r.bucket === key).length,
-    color: [palette[0], palette[1], 'var(--red)', palette[2], palette[3]][i],
+    color: [palette[0], palette[1], 'var(--red)', palette[2], palette[3], 'var(--orange)', 'var(--muted)'][i],
   }))
   const complete = totals[0].size
   let used = 0
@@ -619,7 +621,7 @@ function Insights({ state, rows, go, scopeKey }: ReportProps) {
             </div>
           </div>
           <p className="ad-hint">
-            {tr('已承接包括处理中、已打断、已完成和执行失败。全部意图完成率为')}{' '}
+            {tr('已承接包括处理中、待核实、已打断、部分完成、已完成和执行失败。全部意图完成率为')}{' '}
             {tr(share(complete, rows.length))}
             {tr('。')}
           </p>
@@ -720,7 +722,7 @@ function Insights({ state, rows, go, scopeKey }: ReportProps) {
                   <span>{question(session, intent) || tr('无文字输入')}</span>
                   <small>
                     {mapped?.name || intent.type} ·{' '}
-                    {intent.reason ||
+                    {(intent.reason && tr(intent.reason)) ||
                       (['blocked', 'missing', 'failed', 'unknown'].includes(intent.status)
                         ? tr(reasonFor(intent))
                         : intent.type)}

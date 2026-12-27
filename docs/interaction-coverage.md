@@ -1,7 +1,7 @@
 # 浏览器交互路径记录
 
-Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨迹中，201/201 类页面 HTTP 请求收到 2xx。
-已排除 3765 次无页面来源的请求和 94 次模拟、中断或缺少连接证据的请求。另有 0 次页面请求未列入清单。
+Chrome 轨迹共 499 份，其中 0 份包含测试失败。在未报错的轨迹中，204/204 类页面 HTTP 请求收到 2xx。
+已排除 3879 次无页面来源的请求和 96 次模拟、中断或缺少连接证据的请求。另有 0 次页面请求未列入清单。
 
 按方法与路径模板统计，省略租户前缀和 /api，客户入口保留 /client。同一路径上的多个按钮、请求体、权限和错误分支合并统计。
 表内文件用于定位调用页面的测试。路径命中不能单独证明每一项业务结果正确。WebSocket 与纯前端操作需另查场景断言。
@@ -26,6 +26,8 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 窄屏英文编辑器可用，远端编辑冲突保护本地内容 | 11 | 7 | 4 | [badcases.spec.ts:59](../tests/badcases.spec.ts#L59) |
 | 通过 | 从事件还原历史轮次，手动复测和修正，正式用例与重复收录互联 | 19 | 17 | 7 | [badcases.spec.ts:6](../tests/badcases.spec.ts#L6) |
 | 通过 | 从轮次、会话和事件取消收录后回到来源，直接打开链接则回列表 | 11 | 15 | 3 | [badcases.spec.ts:97](../tests/badcases.spec.ts#L97) |
+| 通过 | 对照原轮和改写，插问查单后接回原审批，编辑规则往返保留草稿且无业务写入 | 11 | 22 | 4 | [branch-replay.spec.ts:41](../tests/branch-replay.spec.ts#L41) |
+| 通过 | 窄屏回放失败可重试，转人工后停止追问，还原并移除追问清除结果 | 9 | 11 | 4 | [branch-replay.spec.ts:80](../tests/branch-replay.spec.ts#L80) |
 | 通过 | 手机卡片画布和属性面板可以切换，预览进度与字段不超出可视宽度 | 4 | 4 | 3 | [cards.spec.ts:107](../tests/cards.spec.ts#L107) |
 | 通过 | 物流卡支持实时字段绑定、修改进度、拖动排序、复制、删除与恢复模板 | 13 | 16 | 3 | [cards.spec.ts:4](../tests/cards.spec.ts#L4) |
 | 通过 | 保存知识卡草稿、发布到访客会话、停用后保留历史消息卡片 | 30 | 16 | 13 | [cards.spec.ts:40](../tests/cards.spec.ts#L40) |
@@ -43,11 +45,13 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 只有心跳没有首个快照时保留握手时限，重连成功后再显示工作空间 | 0 | 4 | 3 | [connection-recovery.spec.ts:183](../tests/connection-recovery.spec.ts#L183) |
 | 通过 | 首次获取身份遇到临时故障，不误退登录，自动恢复原链接 | 0 | 4 | 3 | [connection-recovery.spec.ts:4](../tests/connection-recovery.spec.ts#L4) |
 | 通过 | 访问不存在的租户时说明原因，不展示登录或反复请求 | 1 | 2 | 0 | [connection-recovery.spec.ts:66](../tests/connection-recovery.spec.ts#L66) |
-| 通过 | 通过界面创建共享连接器，两个函数分别授权并触发，修改一次连接器后同时换到新地址和凭据 | 62 | 15 | 9 | [connection-reuse.spec.ts:8](../tests/connection-reuse.spec.ts#L8) |
+| 通过 | 通过界面创建共享连接器，两个函数分别授权并触发，修改一次连接器后同时换到新地址和凭据 | 62 | 15 | 10 | [connection-reuse.spec.ts:8](../tests/connection-reuse.spec.ts#L8) |
 | 通过 | 窄屏管理 MCP 与 A2A 端点，显示引用、停用和重新启用，解除关联后才可删除 | 20 | 17 | 5 | [connections.spec.ts:140](../tests/connections.spec.ts#L140) |
 | 通过 | 管理员轮换连接器凭据、切换认证并清除，真实本地 HTTP 请求只携带当前凭据 | 36 | 18 | 4 | [connections.spec.ts:43](../tests/connections.spec.ts#L43) |
+| 通过 | 直达能力配置保存后保留分类，直接启用已绑定的意图，无需新建重复规则 | 4 | 6 | 5 | [connector-onboarding.spec.ts:170](../tests/connector-onboarding.spec.ts#L170) |
+| 通过 | 注册能力、授权指定智能体并绑定多个意图，沙盒试聊由用户发送且不访问外部服务 | 35 | 40 | 8 | [connector-onboarding.spec.ts:8](../tests/connector-onboarding.spec.ts#L8) |
 | 通过 | MCP 从发现工具到 Schema 校验、确认试调和保存，试调不落库 | 15 | 8 | 6 | [connector-setup.spec.ts:177](../tests/connector-setup.spec.ts#L177) |
-| 通过 | 管理员从 A2A 发现、试调、授权和意图映射到会话审批，GET 草稿试调不保存 | 35 | 13 | 13 | [connector-setup.spec.ts:8](../tests/connector-setup.spec.ts#L8) |
+| 通过 | 管理员从 A2A 发现、试调、授权和意图映射到会话审批，GET 草稿试调不保存 | 35 | 13 | 14 | [connector-setup.spec.ts:8](../tests/connector-setup.spec.ts#L8) |
 | 通过 | 本机模型在当前上线页生成门禁建议，仅人工确认后保存 | 7 | 3 | 5 | [copilot-local.spec.ts:4](../tests/copilot-local.spec.ts#L4) |
 | 通过 | 模型接入引导到运营助手，不传递套餐密钥，剪贴板写入失败可手动复制 | 6 | 7 | 6 | [copilot.spec.ts:113](../tests/copilot.spec.ts#L113) |
 | 通过 | 通知、候选策略和质检建议分别进入目标编辑器，不自动保存或试发 | 14 | 40 | 8 | [copilot.spec.ts:148](../tests/copilot.spec.ts#L148) |
@@ -65,6 +69,13 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 320 像素英文窄屏能直接重新转人工，按钮可触达且不截断 | 8 | 6 | 5 | [customer-handoff.spec.ts:183](../tests/customer-handoff.spec.ts#L183) |
 | 通过 | 访客发给人工的消息尚未到达时恢复 AI，保留原稿和附件，重新转人工后只送达一次 | 14 | 19 | 13 | [customer-handoff.spec.ts:7](../tests/customer-handoff.spec.ts#L7) |
 | 通过 | 人工接待期间编辑的草稿在恢复 AI 后必须确认接收方，发送过程中切换回人工也不能误投 | 7 | 11 | 6 | [customer-handoff.spec.ts:95](../tests/customer-handoff.spec.ts#L95) |
+| 通过 | 保存连接中断后草稿可继续编辑并重试，迟到的写入回包不会重复提交 | 6 | 9 | 4 | [dashboard-editor.spec.ts:119](../tests/dashboard-editor.spec.ts#L119) |
+| 通过 | 另一窗口切换了同角色账号，即使版本相同也不能把原草稿写入新账号 | 5 | 5 | 4 | [dashboard-editor.spec.ts:157](../tests/dashboard-editor.spec.ts#L157) |
+| 通过 | 仅修改大盘指标不会把本次筛选写入个人默认时间，也不重置当前筛选 | 4 | 8 | 5 | [dashboard-editor.spec.ts:16](../tests/dashboard-editor.spec.ts#L16) |
+| 通过 | 个人大盘移除所有指标时提示如何恢复，重新添加一项后可以保存 | 9 | 7 | 5 | [dashboard-editor.spec.ts:181](../tests/dashboard-editor.spec.ts#L181) |
+| 通过 | 另一窗口已保存，退出冲突预览再编辑会读到新版本，仍可正常提交 | 11 | 9 | 5 | [dashboard-editor.spec.ts:33](../tests/dashboard-editor.spec.ts#L33) |
+| 通过 | 冲突重载失败保留草稿并阻止覆盖，重试成功后才替换为最新布局 | 6 | 10 | 4 | [dashboard-editor.spec.ts:63](../tests/dashboard-editor.spec.ts#L63) |
+| 通过 | 历史前进后退只恢复当前访问的草稿，其他窗口已改动时不允许用旧草稿提交 | 6 | 10 | 4 | [dashboard-editor.spec.ts:91](../tests/dashboard-editor.spec.ts#L91) |
 | 通过 | 服务质量、渠道和时段筛选直达参与统计的业务记录，回退保留图表选择 | 9 | 18 | 4 | [dashboard-links.spec.ts:113](../tests/dashboard-links.spec.ts#L113) |
 | 通过 | 大盘按智能体过滤后下钻意图，重复原话精确定位，返回保留归因、搜索和原筛选 | 11 | 27 | 4 | [dashboard-links.spec.ts:40](../tests/dashboard-links.spec.ts#L40) |
 | 通过 | 空沙盒下钻不回退到无关客户或任务，清除大盘条件后才显示工作区记录 | 11 | 20 | 5 | [dashboard-links.spec.ts:78](../tests/dashboard-links.spec.ts#L78) |
@@ -79,7 +90,7 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 触屏 › 沿用原生日期输入，不叠加第二个日历按钮 | 2 | 3 | 3 | [date-fields.spec.ts:278](../tests/date-fields.spec.ts#L278) |
 | 通过 | 自定义日期按本地日历天筛选轮次与实验，支持单边、纠错、清除和返回 | 17 | 25 | 4 | [date-fields.spec.ts:41](../tests/date-fields.spec.ts#L41) |
 | 通过 | 320 像素下四套皮肤的明暗日期控件可操作，切至英文保持日期、样式和键盘焦点 | 58 | 30 | 4 | [date-fields.spec.ts:98](../tests/date-fields.spec.ts#L98) |
-| 通过 | 已收到服务端回执且任务仍在执行时延长等待，不自动重放或中断 | 2 | 4 | 4 | [delivery-resilience.spec.ts:123](../tests/delivery-resilience.spec.ts#L123) |
+| 通过 | 已收到服务端回执且任务仍在执行时延长等待，不自动重放或中断 | 2 | 4 | 5 | [delivery-resilience.spec.ts:123](../tests/delivery-resilience.spec.ts#L123) |
 | 通过 | 工作台与语音文字输入遇到挂起请求时释放发送锁，原稿、回执保留到手动重试 | 7 | 6 | 3 | [delivery-resilience.spec.ts:40](../tests/delivery-resilience.spec.ts#L40) |
 | 通过 | 访客和坐席双方在响应挂起后都能手动重试，已落库的消息只出现一次 | 13 | 7 | 12 | [delivery-resilience.spec.ts:77](../tests/delivery-resilience.spec.ts#L77) |
 | 通过 | 坐席发送中切换客户再返回，发送锁不会丢失，失败后可原样重试 | 23 | 27 | 12 | [desk-continuity.spec.ts:121](../tests/desk-continuity.spec.ts#L121) |
@@ -98,6 +109,9 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 旧报告只供查看，重扫后可新建停用草稿；英文窄屏仅显示当前标注与真实差异 | 9 | 10 | 6 | [discovery-corrections.spec.ts:170](../tests/discovery-corrections.spec.ts#L170) |
 | 通过 | 标注是实际序列的前缀时提示多识别，错序重扫不沿用同名意图或旧选择，人工归类不改规则 | 11 | 21 | 8 | [discovery-corrections.spec.ts:72](../tests/discovery-corrections.spec.ts#L72) |
 | 通过 | 重扫后的归类档案可从规则反查、比对原轮、回放当前路由并保留筛选 | 33 | 32 | 8 | [discovery-library.spec.ts:5](../tests/discovery-library.spec.ts#L5) |
+| 通过 | 首次加载英语包断网可恢复中文，已有中文页面切换失败会保留草稿 | 6 | 5 | 3 | [english-entry.spec.ts:44](../tests/english-entry.spec.ts#L44) |
+| 通过 | 窄屏英语包延迟时保留中文界面与客户草稿，撤回切换不会被迟到的英语包改回 | 7 | 8 | 3 | [english-entry.spec.ts:5](../tests/english-entry.spec.ts#L5) |
+| 通过 | 客户偏好英语时刷新不显示中文登录、加载提示或咨询编辑器 | 4 | 1 | 3 | [english-entry.spec.ts:63](../tests/english-entry.spec.ts#L63) |
 | 通过 | 管理员在独立租户启用对外服务，四类调用示例可用，密钥只显示一次、更换和关闭立即生效 | 20 | 16 | 5 | [entry-setup.spec.ts:5](../tests/entry-setup.spec.ts#L5) |
 | 通过 | 窄屏用键盘区分同名实体，只列当前样本生效的别名，退出后回到原徽标 | 12 | 29 | 10 | [evidence-alias-ui.spec.ts:129](../tests/evidence-alias-ui.spec.ts#L129) |
 | 通过 | 英文窄屏实体筛选的类型和短编号可区分，可按完整编号与短编号检索，别名不跨侧 | 16 | 19 | 10 | [evidence-alias-ui.spec.ts:174](../tests/evidence-alias-ui.spec.ts#L174) |
@@ -286,7 +300,7 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 桌面与手机的链路、任务和评估页面保持在可视宽度内 | 0 | 6 | 4 | [operations.spec.ts:77](../tests/operations.spec.ts#L77) |
 | 通过 | 通话记录筛选方向后进入未接通呼出，返回保留筛选，手机页面可以挂断 | 8 | 8 | 6 | [phone-flow.spec.ts:123](../tests/phone-flow.spec.ts#L123) |
 | 通过 | 电话呼出必须先接通再确认，呼入先受理，拒接未接和退订各自保留 | 26 | 32 | 7 | [phone-flow.spec.ts:22](../tests/phone-flow.spec.ts#L22) |
-| 通过 | 从呼出仿真进入阶段策略，修改声学和语义后返回，确认切换策略并支持恢复继承 | 19 | 9 | 7 | [phone-flow.spec.ts:81](../tests/phone-flow.spec.ts#L81) |
+| 通过 | 从呼出仿真进入阶段策略，修改声学和语义后返回，确认切换策略并支持恢复继承 | 19 | 9 | 8 | [phone-flow.spec.ts:81](../tests/phone-flow.spec.ts#L81) |
 | 通过 | 策略管理带入草稿，定位回退用例，拒绝过期报告，再评测应用并保留原策略备份 | 19 | 18 | 6 | [policy-comparison.spec.ts:27](../tests/policy-comparison.spec.ts#L27) |
 | 通过 | 320px 策略评测可打开 Badcase 和切换英文，表单、结果与历史均可操作 | 10 | 6 | 5 | [policy-comparison.spec.ts:84](../tests/policy-comparison.spec.ts#L84) |
 | 通过 | 切换语音不会自动提交文字附件，返回文字保留草稿，新咨询不继承附件 | 6 | 6 | 4 | [portal-attachments.spec.ts:123](../tests/portal-attachments.spec.ts#L123) |
@@ -296,25 +310,33 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 登录前偏好按租户继承一次，客户偏好不影响员工和登录页 | 10 | 11 | 6 | [preferences.spec.ts:156](../tests/preferences.spec.ts#L156) |
 | 通过 | 客服喵可跟随主题或独立换色，头像、耳麦、虚拟形象与标签页同步 | 9 | 25 | 4 | [preferences.spec.ts:41](../tests/preferences.spec.ts#L41) |
 | 通过 | 旧主题沿用，系统变化、快捷开关与跨标签页切换保持一致 | 8 | 14 | 4 | [preferences.spec.ts:7](../tests/preferences.spec.ts#L7) |
-| 通过 | 并发修改不覆盖本地编辑，核对版本后可继续保存 | 5 | 3 | 5 | [prompt-studio.spec.ts:127](../tests/prompt-studio.spec.ts#L127) |
+| 通过 | 并发修改不覆盖本地编辑，核对版本后可继续保存 | 5 | 3 | 6 | [prompt-studio.spec.ts:127](../tests/prompt-studio.spec.ts#L127) |
 | 通过 | 模型对比由用户明确发起，向本地兼容接口分别提交线上与草稿系统提示词 | 7 | 8 | 5 | [prompt-studio.spec.ts:151](../tests/prompt-studio.spec.ts#L151) |
-| 通过 | 等待承接超过两秒才展示个性化话术，正式回复后消失且不写入消息记录 | 2 | 5 | 4 | [prompt-studio.spec.ts:245](../tests/prompt-studio.spec.ts#L245) |
+| 通过 | 等待承接超过两秒才展示个性化话术，正式回复后消失且不写入消息记录 | 2 | 5 | 5 | [prompt-studio.spec.ts:245](../tests/prompt-studio.spec.ts#L245) |
 | 通过 | 话术校验、变量插入、离线对比、草稿、发布与历史恢复 | 25 | 25 | 7 | [prompt-studio.spec.ts:32](../tests/prompt-studio.spec.ts#L32) |
 | 通过 | 能力中心快速接入 · 测试草稿后可仅保存，也可将手填模型启用为默认 | 27 | 21 | 6 | [quick-model.spec.ts:7](../tests/quick-model.spec.ts#L7) |
 | 通过 | 百炼语音识别 · 地域校验、测试、保留密钥和语音台导入录音 | 18 | 20 | 9 | [qwen-asr.spec.ts:8](../tests/qwen-asr.spec.ts#L8) |
+| 通过 | 移动端沙盒故障重试，修改使试跑结果失效，原批次变化后拒绝写入 | 11 | 7 | 9 | [regression-flow.spec.ts:103](../tests/regression-flow.spec.ts#L103) |
+| 通过 | 轮次复盘预填原话，未知预期需人选定，重复加入不增加权重，Esc 仅关闭最上层 | 9 | 8 | 5 | [regression-flow.spec.ts:130](../tests/regression-flow.spec.ts#L130) |
+| 通过 | 漏识别时从样本修改并保存关键词，返回原处验证修复，复测本批不改动其他结果 | 18 | 11 | 12 | [regression-flow.spec.ts:164](../tests/regression-flow.spec.ts#L164) |
+| 通过 | 规则改坏后标出新增失败，移动端修改输入不沿用上一次判定 | 14 | 9 | 10 | [regression-flow.spec.ts:197](../tests/regression-flow.spec.ts#L197) |
+| 通过 | CSV 原话批量转回归，脱敏后试跑、跳意图返回、仅收录确认项、运行正式回归并重载 | 22 | 22 | 11 | [regression-flow.spec.ts:40](../tests/regression-flow.spec.ts#L40) |
 | 通过 | 确认上线期间撤销并重提，不会把旧确认框移到新申请 | 3 | 5 | 5 | [release-continuity.spec.ts:118](../tests/release-continuity.spec.ts#L118) |
 | 通过 | 长实验名在窄屏审批与确认窗口中完整换行，申请编号可见 | 1 | 4 | 4 | [release-continuity.spec.ts:138](../tests/release-continuity.spec.ts#L138) |
 | 通过 | 从默认上线页核查详情时有新实验，返回后说明仍绑定原报告 | 5 | 9 | 7 | [release-continuity.spec.ts:29](../tests/release-continuity.spec.ts#L29) |
 | 通过 | 查看已撤销的申请，经指标观测回到发布仍是该申请，不切换到同报告的新申请 | 6 | 16 | 4 | [release-continuity.spec.ts:54](../tests/release-continuity.spec.ts#L54) |
 | 通过 | 审批核查实验后返回保留意见，原申请被替换时不沿用意见 | 2 | 5 | 6 | [release-continuity.spec.ts:92](../tests/release-continuity.spec.ts#L92) |
-| 通过 | 提交管理员不能自审，另一位管理员批准后允许上线，刷新保留审批记录 | 9 | 12 | 7 | [release.spec.ts:193](../tests/release.spec.ts#L193) |
-| 通过 | 提交管理员不能自审，另一位管理员驳回后禁止上线，刷新保留审批记录 | 9 | 12 | 7 | [release.spec.ts:193](../tests/release.spec.ts#L193) |
-| 通过 | 撤销待上线申请后旧页面不能发布，重新申请使用新编号，原策略和版本不变 | 11 | 6 | 7 | [release.spec.ts:258](../tests/release.spec.ts#L258) |
-| 通过 | 流程引导保留候选参数，策略配置经评测回到门禁，查看实验后可返回 | 11 | 8 | 8 | [release.spec.ts:289](../tests/release.spec.ts#L289) |
-| 通过 | 上线门禁按真实样本拦截，修改门槛后提交、确认、复验并恢复对应备份 | 18 | 15 | 9 | [release.spec.ts:77](../tests/release.spec.ts#L77) |
+| 通过 | 确认上线时另一窗口保存意图规则，旧确认失效且不能沿用原报告 | 10 | 6 | 7 | [release.spec.ts:149](../tests/release.spec.ts#L149) |
+| 通过 | 上线门禁按真实样本拦截，修改门槛后提交、确认、复验并恢复对应备份 | 18 | 15 | 9 | [release.spec.ts:179](../tests/release.spec.ts#L179) |
+| 通过 | 提交管理员不能自审，另一位管理员批准后允许上线，刷新保留审批记录 | 9 | 12 | 7 | [release.spec.ts:295](../tests/release.spec.ts#L295) |
+| 通过 | 提交管理员不能自审，另一位管理员驳回后禁止上线，刷新保留审批记录 | 9 | 12 | 7 | [release.spec.ts:295](../tests/release.spec.ts#L295) |
+| 通过 | 撤销待上线申请后旧页面不能发布，重新申请使用新编号，原策略和版本不变 | 11 | 6 | 7 | [release.spec.ts:360](../tests/release.spec.ts#L360) |
+| 通过 | 流程引导保留候选参数，策略配置经评测回到门禁，查看实验后可返回 | 11 | 8 | 8 | [release.spec.ts:391](../tests/release.spec.ts#L391) |
+| 通过 | 另一窗口修改同一用例时上线门禁立即失效，旧检查回执不能恢复通过 | 16 | 16 | 7 | [release.spec.ts:78](../tests/release.spec.ts#L78) |
 | 通过 | 普通批量质检先核对淘汰影响，取消无写入，并发改变范围后需重新预览 | 7 | 46 | 9 | [review-retention.spec.ts:196](../tests/review-retention.spec.ts#L196) |
 | 通过 | 新增两条刚好达到 500 条，预览无替换，不要求额外确认 | 2 | 5 | 9 | [review-retention.spec.ts:225](../tests/review-retention.spec.ts#L225) |
 | 通过 | 改版核查在窄屏下逐层退出，确认后仅替换预览的历史记录且不重新绑定文档 | 10 | 37 | 13 | [review-retention.spec.ts:239](../tests/review-retention.spec.ts#L239) |
+| 通过 | 已登录工作台不加载客户及登录入口，访客模块下载失败可手动刷新恢复会话 | 4 | 5 | 9 | [role-entry.spec.ts:7](../tests/role-entry.spec.ts#L7) |
 | 通过 | 企业管理员调整运营角色，员工实时退出，权限交接后仅剩的管理员受保护 | 21 | 18 | 8 | [roles.spec.ts:4](../tests/roles.spec.ts#L4) |
 | 通过 | 从轮次列表限定范围，跨会话保留最多四个案例并更换基准 | 13 | 7 | 4 | [rule-cases.spec.ts:161](../tests/rule-cases.spec.ts#L161) |
 | 通过 | 规则、提示词与知识星图双向定位轮次，跨维度对比、人工增删本体标签、返回与窄屏 | 45 | 44 | 9 | [rule-cases.spec.ts:6](../tests/rule-cases.spec.ts#L6) |
@@ -331,10 +353,10 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 从轮次进入对比，按原话筛选并查看耗时，实时更新保留列顺序并对齐新消息 | 10 | 30 | 3 | [session-compare.spec.ts:171](../tests/session-compare.spec.ts#L171) |
 | 通过 | 从当前会话选择对比，搜索保留已选项，扩至四列后切换基准、移除并打开原会话 | 12 | 23 | 3 | [session-compare.spec.ts:63](../tests/session-compare.spec.ts#L63) |
 | 通过 | 窄屏失效会话入口可返回列表，筛选清空后能继续，返回不产生循环 | 7 | 7 | 3 | [session-continuity.spec.ts:107](../tests/session-continuity.spec.ts#L107) |
-| 通过 | 选中的会话不符合列表筛选时提供原地恢复入口 | 3 | 3 | 3 | [session-continuity.spec.ts:127](../tests/session-continuity.spec.ts#L127) |
+| 通过 | 选中的会话不符合列表筛选时提供原地恢复入口 | 3 | 3 | 4 | [session-continuity.spec.ts:127](../tests/session-continuity.spec.ts#L127) |
 | 通过 | 搜索历史消息准确定位，链接只带编号，回退恢复上下文，失效链接可恢复 | 7 | 11 | 3 | [session-continuity.spec.ts:64](../tests/session-continuity.spec.ts#L64) |
 | 通过 | 工作台创建和消息提交收到损坏响应，重试不重复建会话、消息或审批 | 13 | 10 | 6 | [session-continuity.spec.ts:7](../tests/session-continuity.spec.ts#L7) |
-| 通过 | 会话及接管身份隔离文字和附件，返回时恢复消息滚动位置 | 8 | 10 | 5 | [session-return.spec.ts:28](../tests/session-return.spec.ts#L28) |
+| 通过 | 会话及接管身份隔离文字和附件，返回时恢复消息滚动位置 | 8 | 10 | 6 | [session-return.spec.ts:28](../tests/session-return.spec.ts#L28) |
 | 通过 | 卡片可跳转到关联任务、模板与链路，返回时保留筛选和草稿 | 7 | 12 | 4 | [session-return.spec.ts:5](../tests/session-return.spec.ts#L5) |
 | 通过 | 运营直达设置子页均不得加载管理员账户或表单 | 0 | 6 | 3 | [settings-sections.spec.ts:126](../tests/settings-sections.spec.ts#L126) |
 | 通过 | 工作空间独立配置，返回恢复未保存输入，仅提交改动的字段 | 8 | 11 | 5 | [settings-sections.spec.ts:20](../tests/settings-sections.spec.ts#L20) |
@@ -348,9 +370,9 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 搜索打开的智能体关闭后可重新搜索，返回列表保留筛选且无重复历史 | 12 | 13 | 4 | [studio-navigation.spec.ts:4](../tests/studio-navigation.spec.ts#L4) |
 | 通过 | 跳转模型配置后返回智能体草稿，取消后不保留输入 | 7 | 6 | 3 | [studio-navigation.spec.ts:56](../tests/studio-navigation.spec.ts#L56) |
 | 通过 | creates a version after evaluation and restores the prior policy through the UI | 7 | 3 | 6 | [studio.spec.ts:147](../tests/studio.spec.ts#L147) |
-| 通过 | binds an editable workflow, previews without side effects, persists and runs an agent | 28 | 15 | 9 | [studio.spec.ts:4](../tests/studio.spec.ts#L4) |
+| 通过 | binds an editable workflow, previews without side effects, persists and runs an agent | 28 | 15 | 10 | [studio.spec.ts:4](../tests/studio.spec.ts#L4) |
 | 通过 | 通过 OpenAPI 配置能力和意图，未授权时预览，解除关联并删除后刷新核对 | 18 | 13 | 8 | [studio.spec.ts:95](../tests/studio.spec.ts#L95) |
-| 通过 | 平台更名部分成功后重载页面能发现待同步，并以同名重试直至工作空间落库 | 7 | 6 | 6 | [tenant-consistency.spec.ts:5](../tests/tenant-consistency.spec.ts#L5) |
+| 通过 | 平台更名部分成功后重载页面能发现待同步，并以同名重试直至工作空间落库 | 7 | 6 | 5 | [tenant-consistency.spec.ts:5](../tests/tenant-consistency.spec.ts#L5) |
 | 通过 | 手机租户管理 · 长名称和入口不溢出，深色模式下可编辑 | 9 | 7 | 5 | [tenants.spec.ts:115](../tests/tenants.spec.ts#L115) |
 | 通过 | 平台创建租户、复制两个入口、租户登录与访客咨询、重命名和启停 | 32 | 28 | 13 | [tenants.spec.ts:4](../tests/tenants.spec.ts#L4) |
 | 通过 | 统计加载重试、服务端自然日跨度、筛选交集、窄屏深色英文与键盘趋势提示 | 12 | 12 | 3 | [token-usage.spec.ts:100](../tests/token-usage.spec.ts#L100) |
@@ -371,7 +393,7 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 轮次筛选证据、试跑和下钻，返回恢复事件与阅读位置，复制直链和按键翻轮 | 13 | 15 | 4 | [turn-drilldown.spec.ts:5](../tests/turn-drilldown.spec.ts#L5) |
 | 通过 | 320px 内联归因、连续收录与查看 Badcase，保留原话、来源和多行期望 | 20 | 38 | 4 | [turn-review.spec.ts:111](../tests/turn-review.spec.ts#L111) |
 | 通过 | 全部轮次中跳过已复核和已收录的轮次，保存失败时保留当前轮且允许手动重试 | 16 | 33 | 5 | [turn-review.spec.ts:182](../tests/turn-review.spec.ts#L182) |
-| 通过 | 回看上一条可复测路由，核对案例后携带原话进入话术调优并回到原轮 | 16 | 27 | 7 | [turn-review.spec.ts:225](../tests/turn-review.spec.ts#L225) |
+| 通过 | 回看上一条可复测路由，核对案例后携带原话进入话术调优并回到原轮 | 16 | 27 | 6 | [turn-review.spec.ts:225](../tests/turn-review.spec.ts#L225) |
 | 通过 | 键盘跳过、标记和通过，编辑时字母和方向键仅影响草稿 | 11 | 16 | 5 | [turn-review.spec.ts:285](../tests/turn-review.spec.ts#L285) |
 | 通过 | 从中段通过，按筛选顺序前进并回绕，最后一轮停留；通过和撤销在刷新后可核验 | 11 | 30 | 4 | [turn-review.spec.ts:71](../tests/turn-review.spec.ts#L71) |
 | 通过 | 原轮修正规则后复测由失败转通过，未重办或审批原任务 | 13 | 3 | 6 | [turn-tree.spec.ts:113](../tests/turn-tree.spec.ts#L113) |
@@ -389,7 +411,7 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 客户用账户登录、结束后开启新咨询，重新登录可看历史，停用后两个窗口同步退出 | 25 | 15 | 13 | [ui-conversation-chain.spec.ts:15](../tests/ui-conversation-chain.spec.ts#L15) |
 | 通过 | 访客语音提交临时转写和终稿，工作台收到同一轮次，打断后回到文字并刷新核对 | 6 | 13 | 12 | [ui-conversation-chain.spec.ts:190](../tests/ui-conversation-chain.spec.ts#L190) |
 | 通过 | 关闭打断时，播报结束后 20 ms 到达的新终稿不能抢在已排队的终稿前面 | 4 | 6 | 7 | [ui-conversation-chain.spec.ts:229](../tests/ui-conversation-chain.spec.ts#L229) |
-| 通过 | 访客在工作台消息送达前转人工，服务端拒绝过期身份，切回 AI 后按原身份重试 | 10 | 13 | 13 | [ui-conversation-chain.spec.ts:75](../tests/ui-conversation-chain.spec.ts#L75) |
+| 通过 | 访客在工作台消息送达前转人工，服务端拒绝过期身份，切回 AI 后按原身份重试 | 10 | 13 | 14 | [ui-conversation-chain.spec.ts:75](../tests/ui-conversation-chain.spec.ts#L75) |
 | 通过 | 访客申请取消后尚待审批，工作台导入不能把未派发的任务算成已执行工具 | 7 | 5 | 12 | [ui-evaluation-chain.spec.ts:101](../tests/ui-evaluation-chain.spec.ts#L101) |
 | 通过 | 粘贴绝对时间事件，按识别阶段差值评估 P95，重载后核对链路节点和快照 | 17 | 9 | 10 | [ui-evaluation-chain.spec.ts:111](../tests/ui-evaluation-chain.spec.ts#L111) |
 | 通过 | 回复检查按适用意图批量保存，人工复核后重载保留原判与复核理由 | 22 | 17 | 13 | [ui-evaluation-chain.spec.ts:152](../tests/ui-evaluation-chain.spec.ts#L152) |
@@ -408,7 +430,7 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 画布创建和修改流程，智能体授权、复制和启停，客户实跑后解除删除限制 | 40 | 21 | 13 | [ui-operations-chain.spec.ts:51](../tests/ui-operations-chain.spec.ts#L51) |
 | 通过 | 同一评审的两个窗口发生冲突后重新加载，交换批次及改判均仅保留一票 | 35 | 17 | 11 | [ui-preference-chain.spec.ts:149](../tests/ui-preference-chain.spec.ts#L149) |
 | 通过 | 运营纠正留出题后重训，管理员发布并恢复排序，未投票者主动揭示建议 | 49 | 31 | 14 | [ui-preference-chain.spec.ts:85](../tests/ui-preference-chain.spec.ts#L85) |
-| 通过 | 智能体主题约束保存后生效，主题外连续两轮分别提示边界和引导且不执行额外任务 | 25 | 10 | 6 | [ui-topic-chain.spec.ts:5](../tests/ui-topic-chain.spec.ts#L5) |
+| 通过 | 智能体主题约束保存后生效，主题外连续两轮分别提示边界和引导且不执行额外任务 | 25 | 10 | 7 | [ui-topic-chain.spec.ts:5](../tests/ui-topic-chain.spec.ts#L5) |
 | 通过 | 重复访问能力中心或打开已失效的能力链接，新能力保存后仍可授权与绑定意图 | 16 | 15 | 4 | [ux-connectors.spec.ts:31](../tests/ux-connectors.spec.ts#L31) |
 | 通过 | 窄屏注册中新增、纠错和启停连接器不丢能力草稿，独立令牌不随绑定转移 | 32 | 31 | 6 | [ux-connectors.spec.ts:57](../tests/ux-connectors.spec.ts#L57) |
 | 通过 | 更换模型服务后清空草稿密钥，获取新地址的列表与保存都不携带原密钥 | 8 | 3 | 5 | [ux-forms.spec.ts:108](../tests/ux-forms.spec.ts#L108) |
@@ -430,8 +452,8 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 小屏切换仿真频道保留输入草稿，反复切换沙盒后仍可恢复模型设置 | 11 | 4 | 3 | [ux-sandbox.spec.ts:90](../tests/ux-sandbox.spec.ts#L90) |
 | 通过 | 通知区分同一能力下两位客户的沙盒和非沙盒任务，点开后核对任务编号 | 2 | 5 | 4 | [ux-shell.spec.ts:125](../tests/ux-shell.spec.ts#L125) |
 | 通过 | 自定义意图分类可用 audio、history、interruptions，不会跳到语音设置 | 3 | 6 | 3 | [ux-shell.spec.ts:163](../tests/ux-shell.spec.ts#L163) |
-| 通过 | 触屏导航 › 触摸菜单、任务状态、清除筛选和遮罩，切换方向时输入区仍可点按 | 10 | 8 | 4 | [ux-shell.spec.ts:192](../tests/ux-shell.spec.ts#L192) |
-| 通过 | 外观设置关闭后立即转到知识星图的下拉框，下一帧不会抢回焦点 | 3 | 3 | 5 | [ux-shell.spec.ts:222](../tests/ux-shell.spec.ts#L222) |
+| 通过 | 触屏导航 › 触摸菜单、任务状态、清除筛选和遮罩，切换方向时输入区仍可点按 | 10 | 15 | 4 | [ux-shell.spec.ts:192](../tests/ux-shell.spec.ts#L192) |
+| 通过 | 外观设置关闭后立即转到知识星图的下拉框，下一帧不会抢回焦点 | 3 | 3 | 5 | [ux-shell.spec.ts:234](../tests/ux-shell.spec.ts#L234) |
 | 通过 | 不预先点输入框，快捷键可直接输入、选择并返回，注册表单按 Esc 恢复焦点 | 9 | 7 | 3 | [ux-shell.spec.ts:48](../tests/ux-shell.spec.ts#L48) |
 | 通过 | 搜索能定位连接器管理和沙盒评估，关闭后不自动执行，返回原页 | 8 | 9 | 4 | [ux-shell.spec.ts:69](../tests/ux-shell.spec.ts#L69) |
 | 通过 | 手机收起的导航不接收 Tab，展开后焦点只在菜单内循环，横竖屏切换解除遮罩 | 9 | 15 | 3 | [ux-shell.spec.ts:8](../tests/ux-shell.spec.ts#L8) |
@@ -465,9 +487,9 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 访客浏览器识别的迟到临时稿不覆盖下一段 | 3 | 1 | 7 | [voice-partial-identity.spec.ts:10](../tests/voice-partial-identity.spec.ts#L10) |
 | 通过 | 访客语音桥的迟到临时稿不覆盖下一段 | 2 | 1 | 6 | [voice-partial-identity.spec.ts:10](../tests/voice-partial-identity.spec.ts#L10) |
 | 通过 | 浏览器一直不回应授权时退出等待，迟到授权不抢占文字会话 | 5 | 5 | 5 | [voice-recovery.spec.ts:122](../tests/voice-recovery.spec.ts#L122) |
-| 通过 | 已提交但响应丢失，重试复用会话和消息编号，新输入重新分配 | 8 | 7 | 4 | [voice-recovery.spec.ts:140](../tests/voice-recovery.spec.ts#L140) |
+| 通过 | 已提交但响应丢失，重试复用会话和消息编号，新输入重新分配 | 8 | 7 | 3 | [voice-recovery.spec.ts:140](../tests/voice-recovery.spec.ts#L140) |
 | 通过 | 真实网关收到转写取消，识别故障后重试，连接中止与迟到字幕不污染后续对话 | 14 | 15 | 9 | [voice-recovery.spec.ts:185](../tests/voice-recovery.spec.ts#L185) |
-| 通过 | 慢建连只发起一次，取消迟到授权、拒绝后重试、语音和文字草稿并存、切页释放 | 10 | 18 | 5 | [voice-recovery.spec.ts:68](../tests/voice-recovery.spec.ts#L68) |
+| 通过 | 慢建连只发起一次，取消迟到授权、拒绝后重试、语音和文字草稿并存、切页释放 | 10 | 18 | 6 | [voice-recovery.spec.ts:68](../tests/voice-recovery.spec.ts#L68) |
 | 通过 | 消息尚未送达时点打断，收到会话回执后只打断同一输入，再次提问不重复处理 | 6 | 3 | 6 | [voice-replay.spec.ts:159](../tests/voice-replay.spec.ts#L159) |
 | 通过 | 打断的回复不会自动播报，下一轮手动朗读该片段仍归原轮次 | 17 | 21 | 14 | [voice-replay.spec.ts:8](../tests/voice-replay.spec.ts#L8) |
 | 通过 | 呼出语音在开场关闭打断时仍允许终稿退订，不等待播报结束 | 4 | 6 | 6 | [voice-ui.spec.ts:126](../tests/voice-ui.spec.ts#L126) |
@@ -486,8 +508,8 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 通过 | 从通话记录打开文本任务异常，清除旧筛选且能返回原列表 | 3 | 13 | 3 | [workspace-menu.spec.ts:237](../tests/workspace-menu.spec.ts#L237) |
 | 通过 | 数据管理收拢会话，策略中的打断和虚拟形象设置可直达并保留返回路径 | 7 | 32 | 3 | [workspace-menu.spec.ts:261](../tests/workspace-menu.spec.ts#L261) |
 | 通过 | 虚拟形象按智能体保存并同步两端，预览不触发收音、建会或播报请求，过期草稿不可覆盖 | 9 | 20 | 4 | [workspace-menu.spec.ts:282](../tests/workspace-menu.spec.ts#L282) |
-| 通过 | 运营直接编辑卡片、话术，质检和开发单独导航，搜索与旧链接可往返 | 11 | 34 | 7 | [workspace-menu.spec.ts:345](../tests/workspace-menu.spec.ts#L345) |
-| 通过 | 垫词别名直达同一场景，运营菜单和编辑器切换后按智能体共享草稿，回退不复活旧内容 | 19 | 61 | 5 | [workspace-menu.spec.ts:385](../tests/workspace-menu.spec.ts#L385) |
+| 通过 | 运营直接编辑卡片、话术，质检和开发单独导航，搜索与旧链接可往返 | 11 | 34 | 6 | [workspace-menu.spec.ts:345](../tests/workspace-menu.spec.ts#L345) |
+| 通过 | 垫词别名直达同一场景，运营菜单和编辑器切换后按智能体共享草稿，回退不复活旧内容 | 19 | 61 | 6 | [workspace-menu.spec.ts:385](../tests/workspace-menu.spec.ts#L385) |
 | 通过 | 业务操作可用旧名称搜索，原审批链接与中英文导航一致 | 6 | 23 | 3 | [workspace-menu.spec.ts:68](../tests/workspace-menu.spec.ts#L68) |
 | 通过 | 窄侧栏可直接选择子页，浮层支持键盘、焦点回退、外部关闭与窗口底部定位 | 14 | 23 | 3 | [workspace-menu.spec.ts:91](../tests/workspace-menu.spec.ts#L91) |
 
@@ -503,7 +525,7 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 员工 | `POST /sessions` | [ui-commit-chain.spec.ts](../tests/ui-commit-chain.spec.ts)、[ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[ui-local-voice.spec.ts](../tests/ui-local-voice.spec.ts) |
 | 员工 | `POST /models/speech` | [ui-local-voice.spec.ts](../tests/ui-local-voice.spec.ts)、[sandbox-simulation.spec.ts](../tests/sandbox-simulation.spec.ts)、[voice-replay.spec.ts](../tests/voice-replay.spec.ts) |
 | 员工 | `POST /sessions/:id/messages` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[ui-local-voice.spec.ts](../tests/ui-local-voice.spec.ts)、[ui-topic-chain.spec.ts](../tests/ui-topic-chain.spec.ts) |
-| 员工 | `POST /sessions/:id/partial` | [session-return.spec.ts](../tests/session-return.spec.ts)、[voice-overlap.spec.ts](../tests/voice-overlap.spec.ts)、[voice-partial-identity.spec.ts](../tests/voice-partial-identity.spec.ts) |
+| 员工 | `POST /sessions/:id/partial` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[ui-topic-chain.spec.ts](../tests/ui-topic-chain.spec.ts)、[connection-reuse.spec.ts](../tests/connection-reuse.spec.ts) |
 | 员工 | `POST /sessions/:id/interrupt` | [voice-backchannel.spec.ts](../tests/voice-backchannel.spec.ts)、[voice-context.spec.ts](../tests/voice-context.spec.ts)、[voice-overlap.spec.ts](../tests/voice-overlap.spec.ts) |
 | 员工 | `POST /sessions/:id/takeover` | [desk.spec.ts](../tests/desk.spec.ts)、[interaction-concurrency.spec.ts](../tests/interaction-concurrency.spec.ts)、[portal-attachments.spec.ts](../tests/portal-attachments.spec.ts) |
 | 员工 | `POST /sessions/:id/end` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[desk-continuity.spec.ts](../tests/desk-continuity.spec.ts)、[desk.spec.ts](../tests/desk.spec.ts) |
@@ -535,7 +557,7 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 运营助手 | `POST /copilot/suggest` | [copilot-local.spec.ts](../tests/copilot-local.spec.ts)、[dashboard.spec.ts](../tests/dashboard.spec.ts)、[token-usage.spec.ts](../tests/token-usage.spec.ts) |
 | 管理 | `GET /tenants` | [tenant-consistency.spec.ts](../tests/tenant-consistency.spec.ts)、[tenants.spec.ts](../tests/tenants.spec.ts) |
 | 管理 | `GET /auth/users` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[admin.spec.ts](../tests/admin.spec.ts)、[challenge-review.spec.ts](../tests/challenge-review.spec.ts) |
-| 管理 | `GET /auth/dashboard` | [copilot.spec.ts](../tests/copilot.spec.ts)、[dashboard-links.spec.ts](../tests/dashboard-links.spec.ts)、[dashboard.spec.ts](../tests/dashboard.spec.ts) |
+| 管理 | `GET /auth/dashboard` | [copilot.spec.ts](../tests/copilot.spec.ts)、[dashboard-editor.spec.ts](../tests/dashboard-editor.spec.ts)、[dashboard-links.spec.ts](../tests/dashboard-links.spec.ts) |
 | 管理 | `GET /auth/directory` | [directory-setup.spec.ts](../tests/directory-setup.spec.ts) |
 | 管理 | `GET /scim/v2/Users` | [directory-setup.spec.ts](../tests/directory-setup.spec.ts) |
 | 管理 | `GET /entry-settings` | [entry-setup.spec.ts](../tests/entry-setup.spec.ts) |
@@ -546,7 +568,7 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 管理 | `POST /entry-settings` | [entry-setup.spec.ts](../tests/entry-setup.spec.ts) |
 | 管理 | `POST /settings` | [ui-commit-chain.spec.ts](../tests/ui-commit-chain.spec.ts)、[admin.spec.ts](../tests/admin.spec.ts)、[settings-sections.spec.ts](../tests/settings-sections.spec.ts) |
 | 管理 | `PUT /auth/users/:id` | [ui-conversation-chain.spec.ts](../tests/ui-conversation-chain.spec.ts)、[admin.spec.ts](../tests/admin.spec.ts)、[roles.spec.ts](../tests/roles.spec.ts) |
-| 管理 | `PUT /auth/dashboard` | [dashboard.spec.ts](../tests/dashboard.spec.ts) |
+| 管理 | `PUT /auth/dashboard` | [dashboard-editor.spec.ts](../tests/dashboard-editor.spec.ts)、[dashboard.spec.ts](../tests/dashboard.spec.ts) |
 | 管理 | `PATCH /tenants/:id` | [tenant-consistency.spec.ts](../tests/tenant-consistency.spec.ts)、[tenants.spec.ts](../tests/tenants.spec.ts) |
 | 任务 | `POST /tasks/:id/approve` | [ui-commit-chain.spec.ts](../tests/ui-commit-chain.spec.ts)、[ui-operations-chain.spec.ts](../tests/ui-operations-chain.spec.ts)、[connector-setup.spec.ts](../tests/connector-setup.spec.ts) |
 | 任务 | `POST /tasks/:id/pause` | [ui-operations-chain.spec.ts](../tests/ui-operations-chain.spec.ts) |
@@ -566,15 +588,18 @@ Chrome 轨迹共 477 份，其中 0 份包含测试失败。在未报错的轨�
 | 模型与语音 | `PUT /models/:id` | [models.spec.ts](../tests/models.spec.ts)、[qwen-asr.spec.ts](../tests/qwen-asr.spec.ts)、[ux-forms.spec.ts](../tests/ux-forms.spec.ts) |
 | 模型与语音 | `DELETE /models/:id` | [models.spec.ts](../tests/models.spec.ts) |
 | 配置 | `POST /agents` | [ui-operations-chain.spec.ts](../tests/ui-operations-chain.spec.ts)、[ui-topic-chain.spec.ts](../tests/ui-topic-chain.spec.ts)、[connection-reuse.spec.ts](../tests/connection-reuse.spec.ts) |
-| 配置 | `POST /rules` | [connection-reuse.spec.ts](../tests/connection-reuse.spec.ts)、[connector-setup.spec.ts](../tests/connector-setup.spec.ts)、[discovery-corrections.spec.ts](../tests/discovery-corrections.spec.ts) |
+| 配置 | `POST /rules` | [connection-reuse.spec.ts](../tests/connection-reuse.spec.ts)、[connector-onboarding.spec.ts](../tests/connector-onboarding.spec.ts)、[connector-setup.spec.ts](../tests/connector-setup.spec.ts) |
 | 配置 | `POST /flows` | [ui-operations-chain.spec.ts](../tests/ui-operations-chain.spec.ts)、[flow-save.spec.ts](../tests/flow-save.spec.ts)、[studio.spec.ts](../tests/studio.spec.ts) |
 | 配置 | `POST /connections` | [connection-reuse.spec.ts](../tests/connection-reuse.spec.ts)、[connections.spec.ts](../tests/connections.spec.ts)、[ux-connectors.spec.ts](../tests/ux-connectors.spec.ts) |
-| 配置 | `POST /capabilities` | [connection-binding.spec.ts](../tests/connection-binding.spec.ts)、[connection-reuse.spec.ts](../tests/connection-reuse.spec.ts)、[connector-setup.spec.ts](../tests/connector-setup.spec.ts) |
+| 配置 | `POST /capabilities` | [connection-binding.spec.ts](../tests/connection-binding.spec.ts)、[connection-reuse.spec.ts](../tests/connection-reuse.spec.ts)、[connector-onboarding.spec.ts](../tests/connector-onboarding.spec.ts) |
 | 配置 | `POST /capabilities/test` | [connection-binding.spec.ts](../tests/connection-binding.spec.ts)、[connector-setup.spec.ts](../tests/connector-setup.spec.ts)、[interaction-sandbox-isolation.spec.ts](../tests/interaction-sandbox-isolation.spec.ts) |
 | 配置 | `POST /mcp/discover` | [connection-binding.spec.ts](../tests/connection-binding.spec.ts)、[connector-setup.spec.ts](../tests/connector-setup.spec.ts) |
 | 配置 | `POST /a2a/discover` | [connection-binding.spec.ts](../tests/connection-binding.spec.ts)、[connector-setup.spec.ts](../tests/connector-setup.spec.ts) |
-| 配置 | `POST /evaluations` | [operations.spec.ts](../tests/operations.spec.ts)、[sandbox-evaluation.spec.ts](../tests/sandbox-evaluation.spec.ts) |
+| 配置 | `POST /evaluations` | [operations.spec.ts](../tests/operations.spec.ts)、[release.spec.ts](../tests/release.spec.ts)、[sandbox-evaluation.spec.ts](../tests/sandbox-evaluation.spec.ts) |
 | 配置 | `POST /evaluations/run` | [interaction-knowledge.spec.ts](../tests/interaction-knowledge.spec.ts)、[interaction-sandbox-isolation.spec.ts](../tests/interaction-sandbox-isolation.spec.ts)、[operations.spec.ts](../tests/operations.spec.ts) |
+| 配置 | `POST /evaluations/rehearse` | [regression-flow.spec.ts](../tests/regression-flow.spec.ts) |
+| 配置 | `POST /evaluations/collect` | [regression-flow.spec.ts](../tests/regression-flow.spec.ts) |
+| 配置 | `POST /evaluations/branch` | [branch-replay.spec.ts](../tests/branch-replay.spec.ts) |
 | 配置 | `POST /preview` | [intent-sequence.spec.ts](../tests/intent-sequence.spec.ts)、[operations.spec.ts](../tests/operations.spec.ts)、[studio.spec.ts](../tests/studio.spec.ts) |
 | 配置 | `POST /rules/priority/apply` | [intent-priority.spec.ts](../tests/intent-priority.spec.ts) |
 | 配置 | `POST /rules/priority/preview` | [discovery-corrections.spec.ts](../tests/discovery-corrections.spec.ts)、[intent-priority.spec.ts](../tests/intent-priority.spec.ts) |

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="#快速开始"><b>快速开始</b></a> · <a href="#设计说明">设计说明</a> · <a href="#人工审批">人工审批</a> · <a href="#工作台">工作台</a> · <a href="#指标与对比">指标与对比</a> · <a href="#训练标注">训练标注</a> · <a href="#性能实测">性能实测</a> · <a href="#验证结果">验证结果</a>
+  <a href="#快速开始"><b>快速开始</b></a> · <a href="#设计说明">设计说明</a> · <a href="#人工审批">人工审批</a> · <a href="#从通话到回归">从通话到回归</a> · <a href="#工作台">工作台</a> · <a href="#指标与对比">指标与对比</a> · <a href="#训练标注">训练标注</a> · <a href="#性能实测">性能实测</a> · <a href="#验证结果">验证结果</a>
   <br><sub><a href="docs/metrics.md">11 层评测 · 43 项指标</a>　·　<a href="docs/training.md">8 种训练标注 · 10 种 JSONL 格式</a>　·　<a href="docs/guide.md">完整手册</a></sub>
 </p>
 
@@ -24,6 +24,16 @@
 
 ## 快速开始
 
+本轮 Harness / Ontology / UI 验收记录见 [十轮优化与验证记录](docs/harness-iterations.md)，代码差异、批判复审、测试命令和限制逐项可查。共享对象、动作权限、审计血缘、ERP 与模型主权边界见[决策闭环契约](docs/harness-ontology.md)。
+
+### τ²-bench Standard 客服模型矩阵
+
+当前官方 Standard 主榜的 **7 个去重模型、8 条提交均可配置映射**：OpenAI、Anthropic、Qwen（vLLM / DashScope 兼容）、GLM（Zhipu 兼容）与 Gemini（Vertex OpenAI 兼容）支持可编辑模型 ID 和 Base URL，GPT-5.2 也可独立配置为评测用户模拟器。七模型五族 loopback 契约已通过；真实云凭据联通和官方榜单运行均未执行。官方 Pass^1–4 仅作参考，不是 ServiceCat 自测成绩。
+
+![τ²-bench Standard 客服模型矩阵](docs/screenshots/harness-round10/tau2-standard-matrix.png)
+
+[榜单来源与排除规则](docs/tau2-audit/leaderboard.md) · [真实对话、审批、回执与失败回归](docs/tau2-audit/audit.md) · [同任务竞跑与密封回放](docs/race-closure.md)
+
 文字演示只需 **Node.js 22.16 或更高版本** 和 npm。以下命令适用于 macOS 和 Linux，首次启动关闭 Ollama 探测，使用内置规则和示例订单，无需 API 密钥。
 
 ```sh
@@ -32,6 +42,8 @@ cd ServiceCat
 npm ci
 SERVICECAT_DETECT=0 npm run dev
 ```
+
+同一个数据目录只能由一个服务写入。升级前请先停止旧版服务。运行时保留 `studio-writer.sqlite`，进程退出后锁自动释放。[工作区与审批验证](docs/intent-mixed.md)
 
 打开两个标签页，体验一笔需要人工确认的业务。
 
@@ -76,6 +88,22 @@ SERVICECAT_DETECT=0 npm run dev
 
 [分支图大图](docs/showcase/branches.png) · [访客回执](docs/showcase/result.png) · [审批与沙箱探索](docs/human-review.md) · [端侧回执协议](sdk/action-receipts.md)
 
+## 从通话到回归
+
+客户问“这副耳机还在质保期吗？”，系统没有识别出知识查询。在轮次复盘或分层评测点 **转回归用例**，就能从这句原话开始修复。
+
+1. 筛选原始异常，核对并脱敏原话，选定智能体和预期意图。每批最多 30 条，缺失的预期由人补充。
+2. 点 **沙盒试跑**，查看路由和模拟工具步骤。从失败项跳到意图规则，返回时保留草稿。保存规则立即生效，返回后需要重新试跑。
+3. 确认收录后点 **查看本次用例 → 只运行本批**。正式回归按已保存的路由规则判断，不调用外部业务服务。保存版本仍需通过全量回归。
+
+[![六条合成样本中一条质保咨询未通过，可直接查看对应规则](docs/screenshots/regression-review.png)](docs/voice-agent-review.md)
+
+涉及前文时，在轮次详情点 **分支回放**，改写这句话并追加追问。下图中，原话接回第一笔订单的审批，改写后查询另一笔订单。两条分支都使用示例订单和模拟回复，不改动真实任务。
+
+[![分支回放对照待审批的撤单和另一笔订单的查询](docs/screenshots/branch-replay.png)](docs/voice-remote-review.md#分支回放)
+
+[从 PostgreSQL 或 MySQL 只读视图导入](docs/database-import.md)默认只演练，显式添加 `--apply` 才会写入评测批次。两种数据库也可单独保存[个人大盘](docs/dashboard.md)。核心会话与业务任务继续使用 SQLite。
+
 ## 工作台
 
 | **知识星图** · 从实体追溯知识来源 | **会话对比** · 按轮次或原话对齐 2–4 段会话 |
@@ -83,6 +111,8 @@ SERVICECAT_DETECT=0 npm run dev
 | [![知识星图](docs/screenshots/knowledge-map.png)](docs/knowledge.md) | [![多会话对比](docs/screenshots/session-compare.png)](docs/quality.md#多会话对比) |
 | **分层评测** · 按已有证据计算指标 | **策略对比** · 用同一批样本核对变化 |
 | [![分层评测](docs/screenshots/evidence.png)](docs/evidence.md) | [![策略对比](docs/screenshots/policy-comparison.png)](docs/strategy-workflow.md) |
+| **能力接入** · 授权智能体、绑定意图后试聊 | **个人大盘** · 确认指标与时间范围后保存 |
+| [![能力接入](docs/screenshots/connector-rehearsal.png)](docs/connectors.md) | [![个人大盘](docs/screenshots/dashboard-preview.png)](docs/dashboard.md) |
 
 - **接待与转人工**　语音和文字共享意图规则。可配置父子意图、优先级、等待话术，以及声学和语义联合打断。[打断策略](docs/agent-evolution.md) · [卡片设计](docs/screenshots/cards.png)
 - **复盘与标注**　会话 APM 串起识别、意图、模型和工具调用。将异常轮次收录为 Badcase，分发给员工独立标注，分歧交给人工裁决。[轮次复核](docs/quality.md) · [标注统计](docs/quality.md#标注统计)
@@ -165,6 +195,8 @@ node --import tsx docs/examples/compare.mjs
 | 访客与坐席互发消息到对端可见 | 每个方向每轮 100 次 | 访客发出 P95 **57.7 ms**，坐席发出 P95 **55.3 ms** |
 | Rust + Whisper base · Metal | 3 句合成中文短句，单并发，45 次转写均与预期一致 | 服务端处理中位数 **96 ms**，不含采音、断句或回复 |
 
+[Rust 语音并发实测](docs/voice-remote-review.md) · 本地默认启用两个共享权重的 Whisper 解码器。四并发下整批完成更快，单请求中位数有所上升。单访客可设置 `SERVICECAT_ASR_WORKERS=1`。
+
 [测量方法与复跑命令](docs/benchmarks/README.md) · [18 组原始结果](docs/benchmarks/local.json) · [历史长会话测试](docs/performance-2026-12-15.md)
 
 ## 架构与验证
@@ -177,6 +209,14 @@ node --import tsx docs/examples/compare.mjs
 | [接入工具](sdk/) | 评测数据采集、目录同步、操作回执和运营助手 |
 
 ### 验证结果
+
+2026-12-27 · 最终全量 Node 共 1,735 项（1,721 通过、14 跳过、0 失败）；完整 Chrome 共 714 项（707 通过、7 跳过、0 失败）。另有同一构建的媒体采集 7/7 和 τ²／竞跑干净导出 80/80。跳过项需要相应外部集成，不代表已验证真实云服务或电话线路。
+
+[语音 Agent 设计审查与本轮实测](docs/voice-agent-review.md) · [逐场景浏览器轨迹](docs/interaction-coverage.md) · [数据库接入验收](docs/database-import.md#可选的本机集成验收)
+
+`npm run verify:interactions` 构建应用并从 Chrome 轨迹检查页面请求。构建后可用 `npm run screenshots -- --workflows` 在临时租户重拍上面四张工作流截图。
+
+#### 历史基线
 
 从 [`7d25ecb`](https://github.com/g5n-dev/ServiceCat/commit/7d25ecbc1e7258d657b2385cfd257becaede1e39) 导出干净副本，安装锁定依赖后验证。[查看环境、命令、构建警告和逐项记录](docs/benchmarks/verification.json)
 

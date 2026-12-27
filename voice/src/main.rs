@@ -1,5 +1,6 @@
 mod analyze;
 mod audio;
+mod ffmpeg;
 mod providers;
 #[cfg(test)]
 mod socket_tests;
@@ -11,7 +12,7 @@ use axum::{
         Query, Request, State,
         ws::{CloseFrame, Message, WebSocketUpgrade, close_code},
     },
-    http::{StatusCode, header},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::get,
@@ -29,6 +30,7 @@ use tokio::{
 const MAX_STREAMS: usize = 64;
 const PCM_PACKET_LIMIT: usize = 16384;
 const AUDIO_IDLE: Duration = Duration::from_secs(20);
+const ENDPOINTS: &str = "x-servicecat-endpoints";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -41,19 +43,31 @@ async fn connect(
     State(slots): State<Arc<Semaphore>>,
     ws: WebSocketUpgrade,
     Query(q): Query<AudioFormat>,
+    headers: HeaderMap,
 ) -> Response {
     let Ok(slot) = slots.try_acquire_owned() else {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
-    let Some(stream) = Voice::new(q.rate, q.preview) else {
+    let Some(mut stream) = Voice::new(q.rate, q.preview) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    ws.max_frame_size(PCM_PACKET_LIMIT)
+    let endpoints = headers.get(ENDPOINTS).is_some_and(|value| value == "1");
+    if endpoints {
+        stream.require_endpoint();
+    }
+    let mut response = ws
+        .max_frame_size(PCM_PACKET_LIMIT)
         .max_message_size(PCM_PACKET_LIMIT)
         .on_upgrade(move |socket| async move {
             let _slot = slot;
             receive(socket, stream).await
-        })
+        });
+    if endpoints {
+        response
+            .headers_mut()
+            .insert(ENDPOINTS, HeaderValue::from_static("1"));
+    }
+    response
 }
 
 // Control messages share the write deadline with PCM replies. Even a tiny
@@ -124,6 +138,9 @@ async fn receive(
         for event in pending.drain(..) {
             let frame = match event {
                 Event::Start => Message::Text("start".into()),
+                Event::TooLong => {
+                    return close(&mut socket, close_code::SIZE, "utterance too long").await;
+                }
                 Event::End(wav) => Message::Binary(wav.into()),
                 Event::Preview(wav) => {
                     if !write_frame(&mut socket, Message::Text("preview".into())).await {

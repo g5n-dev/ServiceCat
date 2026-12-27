@@ -14,12 +14,37 @@ export function openRequests(session?: Session) {
     if (i.contextClosed) continue
     if (i.status === 'missing') rows.push(i)
   }
+  if (rows.length < 2) return rows
   return rows.sort((a, b) => (a.messageId === b.messageId ? (a.rank ?? 0) - (b.rank ?? 0) : 0))
+}
+
+function linkPrior(i: Intent, open: Intent[]) {
+  if (!open.length) return
+  const prior = open.find(
+    (p) =>
+      p.type === i.type &&
+      p.inquiryFor === i.inquiryFor &&
+      (!p.ruleId || p.ruleId === i.ruleId) &&
+      (!p.entities.orderId || !i.entities.orderId || p.entities.orderId === i.entities.orderId),
+  )
+  if (prior) i.resumesId = prior.id
 }
 
 // A dependency exists only between two explicit matches in this turn. A
 // priority setting must never manufacture a second (possibly write) action.
 export function arrange(state: State, plans: Plan[], open: Intent[], text: string) {
+  // A single plan has no siblings to sort. Keep the same resume,
+  // interruption and invalid self-dependency checks without building a DAG.
+  if (plans.length === 1) {
+    const i = plans[0].intent
+    const rule = i.ruleId && state.rules.findLast((r) => r.id === i.ruleId)
+    if (rule && rule.parentId && rule.parentId === i.ruleId) throw new Error('意图不能循环嵌套')
+    i.priority = (rule && rule.priority) || 0
+    i.rank = 1
+    linkPrior(i, open)
+    if (open.length && i.type !== 'unknown' && !i.resumesId) i.interruptedId = open[0].id
+    return plans
+  }
   const rules = new Map(state.rules.map((r) => [r.id, r]))
   const children = new Map<Plan, Plan[]>()
   const roots: Plan[] = []
@@ -45,13 +70,7 @@ export function arrange(state: State, plans: Plan[], open: Intent[], text: strin
       list.push(plan)
       children.set(parent, list)
     } else roots.push(plan)
-    const prior = open.find(
-      (p) =>
-        p.type === i.type &&
-        (!p.ruleId || p.ruleId === i.ruleId) &&
-        (!p.entities.orderId || !i.entities.orderId || p.entities.orderId === i.entities.orderId),
-    )
-    if (prior) i.resumesId = prior.id
+    linkPrior(i, open)
   }
   const ordered: Plan[] = []
   function visit(group: Plan[], parent?: Plan) {
@@ -67,8 +86,14 @@ export function arrange(state: State, plans: Plan[], open: Intent[], text: strin
         // A model or a text reply is not a verified result. Only task chains
         // have durable completion signals that a dependent action can await.
         const incomplete = parent.intent.status === 'missing'
-        if (!parent.calls.length || (!plan.calls.length && i.status === 'matched')) {
+        if (
+          parent.intent.inquiryFor ||
+          i.inquiryFor ||
+          !parent.calls.length ||
+          (!plan.calls.length && i.status === 'matched')
+        ) {
           i.status = incomplete ? 'missing' : 'blocked'
+          if (i.inquiryFor) i.inquiryResult = incomplete ? 'missing_order' : 'unavailable'
           i.reason = incomplete ? '请先补充前置业务所需信息。' : '前置业务未通过或缺少可验证的执行步骤。'
           plan.calls = []
           plan.waitMs = 0

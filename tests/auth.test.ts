@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { once } from 'node:events'
+import { EventEmitter, once } from 'node:events'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import express from 'express'
+import { dashboardDefaults } from '../dashboard.ts'
 import { createAuth } from '../server/auth.ts'
+import type { LayoutStore } from '../server/dashboard.ts'
 
 const randomPassword = () => randomBytes(18).toString('base64url')
 
@@ -57,9 +59,9 @@ async function fixture(t: TestContext) {
     client,
     path,
     initial,
-    restart() {
+    restart(layoutStore?: LayoutStore) {
       auth.close()
-      auth = createAuth(dir)
+      auth = createAuth(dir, 'default', undefined, undefined, layoutStore)
     },
   }
 }
@@ -154,4 +156,94 @@ test('account management is admin-only, supports operators, service agents and c
   const users = await admin('/users')
   assert.equal(users.body.length, 4)
   for (const u of users.body) assert.deepEqual(Object.keys(u).sort(), ['enabled', 'id', 'name', 'role'])
+})
+
+test('外部看板独立按角色存取，连接故障不泄漏驱动信息、不读写同版本本地布局', async (t) => {
+  const { client, initial, restart } = await fixture(t)
+  const admin = client()
+  const { id } = (await admin('/login', { name: 'admin', password: initial })).body.user
+  const local = { range: 'day', metrics: ['active'] }
+  assert.equal((await admin('/dashboard', { ...local, version: 0 }, 'PUT')).code, 200)
+  const remote = { range: 'week', metrics: ['tokens'] }
+  let row: { body: string; version: number } | undefined
+  let online = true
+  const calls: unknown[][] = []
+  restart({
+    async read(...args) {
+      calls.push(args)
+      if (!online) throw Error('driver details')
+      return row
+    },
+    async write(...args) {
+      calls.push(args)
+      if (!online) throw Error('driver details')
+      const [, , version, body] = args
+      if (version !== (row?.version ?? 0)) return false
+      row = { body, version: version + 1 }
+      return true
+    },
+  })
+  assert.deepEqual((await admin('/dashboard')).body, { ...dashboardDefaults('admin'), version: 0 })
+  const input = { ...remote, version: 0, metrics: ['tokens', 'tokens'] }
+  assert.deepEqual((await admin('/dashboard', input, 'PUT')).body, { ...remote, version: 1 })
+  assert.deepEqual(calls, [
+    [id, 'admin'],
+    [id, 'admin', 0, JSON.stringify(remote)],
+  ])
+  assert.equal((await admin('/dashboard', input, 'PUT')).code, 409)
+  assert.deepEqual((await admin('/dashboard')).body, { ...remote, version: 1 })
+  online = false
+  for (const response of [
+    await admin('/dashboard'),
+    await admin('/dashboard', { ...remote, version: 1 }, 'PUT'),
+  ]) {
+    assert.equal(response.code, 503)
+    assert.doesNotMatch(JSON.stringify(response.body), /driver details/)
+  }
+  restart()
+  assert.deepEqual((await admin('/dashboard')).body, { ...local, version: 1 })
+})
+
+test('外部看板读写等待期间撤销运营权限，旧登录不能再收到布局或保存确认', async (t) => {
+  const { client, initial, restart } = await fixture(t)
+  const admin = client(),
+    operator = client()
+  await admin('/login', { name: 'admin', password: initial })
+  const login = { name: 'operator', password: randomPassword() }
+  const { id } = (await admin('/users', { ...login, role: 'operator' })).body
+  await operator('/login', login)
+  const gate = new EventEmitter()
+  const released = once(gate, 'release')
+  const body = JSON.stringify({ range: 'week', metrics: ['tasks'] })
+  restart({
+    async read(...args) {
+      gate.emit('reading', ...args)
+      await released
+      return { body, version: 2 }
+    },
+    async write(...args) {
+      gate.emit('writing', ...args)
+      await released
+      return true
+    },
+  })
+  const signal = AbortSignal.timeout(5000)
+  const entered = Promise.all([once(gate, 'reading', { signal }), once(gate, 'writing', { signal })])
+  const pending = Promise.all([
+    operator('/dashboard'),
+    operator('/dashboard', { range: 'week', metrics: ['tasks'], version: 1 }, 'PUT'),
+  ])
+  try {
+    assert.deepEqual(await entered, [
+      [id, 'operator'],
+      [id, 'operator', 1, body],
+    ])
+    assert.equal((await admin('/users/' + id, { enabled: false }, 'PUT')).code, 200)
+  } finally {
+    gate.emit('release')
+  }
+  for (const response of await pending) {
+    assert.equal(response.code, 401)
+    assert.deepEqual(response.body, { error: '请先登录' })
+  }
 })

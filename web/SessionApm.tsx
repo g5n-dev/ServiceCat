@@ -1,3 +1,4 @@
+import { receiptTitles } from './OrderFlowOutcome'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -98,6 +99,14 @@ function subtitle(n: ApmNode, state: State, tr: (s: string) => string) {
 function nodeLabel(n: ApmNode) {
   if (n.kind === 'tool') {
     const type = n.events.findLast((e) => e.type.startsWith('execution.'))?.type
+    const resolution = n.events.findLast((e) => e.type === 'execution.reconciled')?.data.outcome
+    if (
+      (resolution === 'executed' && type === 'execution.completed') ||
+      (resolution === 'not_executed' && type === 'execution.failed')
+    )
+      return receiptTitles[resolution]
+    if (type === 'execution.uncertain') return '待核实'
+    if (type === 'execution.reconciled') return '已人工核实'
     if (type === 'execution.waiting_approval') return '待审批'
     if (type === 'execution.cancelled') return '已取消'
     if (type === 'execution.queued') return '排队中'

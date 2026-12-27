@@ -302,8 +302,8 @@ export function TrainingLibrary({ board, user, reload, onEdit, onRemoved }: Prop
           >
             {tr(selected.length ? '取消全选' : rows.length > 100 ? '选择前 100 条' : '全选')}
           </button>
-          <span>
-            {tr('已选')} {selected.length} / 100
+          <span className="ta-count" aria-live="polite">
+            {tr('已选')} <b key={selected.length}>{selected.length}</b> / 100
           </span>
           <select
             aria-label={tr('导出格式')}
@@ -332,7 +332,7 @@ export function TrainingLibrary({ board, user, reload, onEdit, onRemoved }: Prop
         <Empty>{tr('当前来源和条件下还没有标注')}</Empty>
       ) : (
         current.map((row) => (
-          <div className="ta-line" key={row.id}>
+          <div className="ta-line" key={row.id} data-checked={admin && ids.includes(row.id)}>
             {admin && (
               <input
                 type="checkbox"

@@ -222,6 +222,14 @@
 .ta-line input {
   flex: none;
 }
+.ta-line[data-checked='true'] {
+  background: var(--tint);
+}
+.ta-count b {
+  font: 600 13px var(--mono);
+  color: var(--accent);
+  display: inline-block;
+}
 .ta-summary {
   flex: 1;
   min-width: 0;

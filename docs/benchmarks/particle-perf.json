@@ -1,0 +1,3822 @@
+{
+  "measuredAt": "2026-12-27T16:42:31.442Z",
+  "browserRuns": [
+    {
+      "measuredAt": "2026-12-27T16:43:12.213Z",
+      "early": {
+        "frames": 120,
+        "meanMs": 16.667,
+        "p95Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames": 0
+      },
+      "late": {
+        "frames": 120,
+        "meanMs": 16.666,
+        "p95Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames": 0
+      },
+      "earlySnap": {
+        "elements": 568,
+        "canvases": 1,
+        "soundField": 1,
+        "engineCanvases": 0,
+        "anchors": 1,
+        "hidden": false
+      },
+      "lateSnap": {
+        "elements": 558,
+        "canvases": 1,
+        "soundField": 1,
+        "engineCanvases": 0,
+        "anchors": 0,
+        "hidden": false
+      },
+      "longtasks": [],
+      "earlyGaps": [
+        {
+          "t": 1078,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1094.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1111.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1128,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1144.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1161.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1178,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1194.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1211.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1228,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1244.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1261.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1278,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1294.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1311.4,
+          "delta": 16.800000000000182,
+          "kind": "suspended"
+        },
+        {
+          "t": 1328,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1344.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1361.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1378,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1394.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1411.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1428,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1444.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1461.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1477.9,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1494.7,
+          "delta": 16.799999999999955,
+          "kind": "suspended"
+        },
+        {
+          "t": 1511.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1528,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1544.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1561.4,
+          "delta": 16.800000000000182,
+          "kind": "suspended"
+        },
+        {
+          "t": 1578,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1594.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1611.4,
+          "delta": 16.800000000000182,
+          "kind": "suspended"
+        },
+        {
+          "t": 1628,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1644.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1661.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1678,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1694.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1711.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1728,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1744.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1761.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1778,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1794.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1811.4,
+          "delta": 16.800000000000182,
+          "kind": "suspended"
+        },
+        {
+          "t": 1828,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1844.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1861.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1878,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1894.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1911.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1928,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1944.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1961.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1978,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1994.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2011.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 2028,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 2044.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2061.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2077.9,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2094.7,
+          "delta": 16.799999999999727,
+          "kind": "suspended"
+        },
+        {
+          "t": 2111.3,
+          "delta": 16.600000000000364,
+          "kind": "suspended"
+        },
+        {
+          "t": 2128,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2144.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2161.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2177.9,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2194.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2211.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2228,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2244.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2261.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2277.9,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2294.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2311.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2328,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2344.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2361.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2378,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2394.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2411.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2427.9,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2444.7,
+          "delta": 16.799999999999727,
+          "kind": "suspended"
+        },
+        {
+          "t": 2461.2,
+          "delta": 16.5,
+          "kind": "suspended"
+        },
+        {
+          "t": 2477.9,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2494.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2511.2,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2527.9,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2544.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2561.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2577.9,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2594.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2611.2,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2627.9,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2644.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2661.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2677.9,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2694.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2711.2,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2727.9,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2744.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2761.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2777.9,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2794.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2811.2,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2828,
+          "delta": 16.800000000000182,
+          "kind": "suspended"
+        },
+        {
+          "t": 2844.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2861.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2877.9,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2894.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2911.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2928,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2944.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2961.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2977.9,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2994.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 3011.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 3027.9,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 3044.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 3061.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        }
+      ],
+      "lateGaps": [
+        {
+          "t": 21093.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21110.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21127.3,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 21143.8,
+          "delta": 16.5,
+          "kind": "suspended"
+        },
+        {
+          "t": 21160.6,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 21177.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21193.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21210.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21227.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21243.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21260.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21277.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21293.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21310.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21327.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21343.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21360.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21377.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21393.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21410.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21427.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21443.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21460.6,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 21477.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21493.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21510.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21527.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21543.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21560.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21577.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21593.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21610.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21627.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21643.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21660.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21677.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21693.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21710.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21727.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21743.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21760.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21777.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21793.9,
+          "delta": 16.80000000000291,
+          "kind": "suspended"
+        },
+        {
+          "t": 21810.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21827.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21843.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21860.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21877.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21893.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21910.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21927.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21943.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21960.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21977.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21993.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22010.6,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 22027.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22043.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22060.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22077.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22093.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22110.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22127.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22143.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22160.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22177.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22193.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22210.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22227.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22243.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22260.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22277.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22293.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22310.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22327.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22343.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22360.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22377.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22393.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22410.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22427.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22443.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22460.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22477.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22493.9,
+          "delta": 16.80000000000291,
+          "kind": "suspended"
+        },
+        {
+          "t": 22510.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22527.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22543.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22560.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22577.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22593.9,
+          "delta": 16.80000000000291,
+          "kind": "suspended"
+        },
+        {
+          "t": 22610.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22627.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22643.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22660.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22677.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22693.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22710.4,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22727.1,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 22743.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22760.4,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22777.1,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 22793.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22810.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22827.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22843.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22860.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22877.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22893.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22910.4,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22927.1,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 22943.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22960.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22977.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22993.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 23010.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 23027.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 23043.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 23060.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 23077.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        }
+      ],
+      "rafCount": 1322,
+      "earlyLen": 120,
+      "lateLen": 120,
+      "hidden": false,
+      "heapGrowth": 0,
+      "heap": {
+        "earlyUsed": 6807154,
+        "lateUsed": 6807154
+      },
+      "postCleanup": {
+        "canvases": 1,
+        "engineCanvases": 0,
+        "anchors": 0
+      },
+      "errors": []
+    },
+    {
+      "measuredAt": "2026-12-27T16:44:32.822Z",
+      "early": {
+        "frames": 120,
+        "meanMs": 16.666,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "longFrames": 0
+      },
+      "late": {
+        "frames": 120,
+        "meanMs": 16.666,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "longFrames": 0
+      },
+      "earlySnap": {
+        "elements": 568,
+        "canvases": 1,
+        "soundField": 1,
+        "engineCanvases": 0,
+        "anchors": 1,
+        "hidden": false
+      },
+      "lateSnap": {
+        "elements": 558,
+        "canvases": 1,
+        "soundField": 1,
+        "engineCanvases": 0,
+        "anchors": 0,
+        "hidden": false
+      },
+      "longtasks": [],
+      "earlyGaps": [
+        {
+          "t": 868.7,
+          "delta": 16.600000000000023,
+          "kind": "suspended"
+        },
+        {
+          "t": 885.4,
+          "delta": 16.699999999999932,
+          "kind": "suspended"
+        },
+        {
+          "t": 902.1,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 918.8,
+          "delta": 16.699999999999932,
+          "kind": "suspended"
+        },
+        {
+          "t": 935.4,
+          "delta": 16.600000000000023,
+          "kind": "suspended"
+        },
+        {
+          "t": 952.1,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 968.8,
+          "delta": 16.699999999999932,
+          "kind": "suspended"
+        },
+        {
+          "t": 985.3,
+          "delta": 16.5,
+          "kind": "suspended"
+        },
+        {
+          "t": 1002.1,
+          "delta": 16.800000000000068,
+          "kind": "suspended"
+        },
+        {
+          "t": 1018.7,
+          "delta": 16.600000000000023,
+          "kind": "suspended"
+        },
+        {
+          "t": 1035.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1052,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1068.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1085.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1102.1,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 1118.7,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1135.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1152.1,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 1168.7,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1185.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1202.1,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 1218.7,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1235.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1252,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1268.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1285.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1302.1,
+          "delta": 16.799999999999955,
+          "kind": "suspended"
+        },
+        {
+          "t": 1318.7,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1335.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1352,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1368.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1385.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1402.1,
+          "delta": 16.799999999999955,
+          "kind": "suspended"
+        },
+        {
+          "t": 1418.7,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1435.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1452.1,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 1468.7,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1485.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1502.1,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 1518.7,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1535.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1552.1,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 1568.7,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1585.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1602,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1618.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1635.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1652.1,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 1668.7,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1685.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1702.1,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 1718.7,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1735.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1752,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1768.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1785.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1802,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1818.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1835.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1852,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1868.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1885.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1902,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1918.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1935.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1952.1,
+          "delta": 16.799999999999955,
+          "kind": "suspended"
+        },
+        {
+          "t": 1968.7,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1985.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 2002,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2018.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 2035.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 2052.1,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2068.6,
+          "delta": 16.5,
+          "kind": "suspended"
+        },
+        {
+          "t": 2085.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2102,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2118.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2135.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2152,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2168.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2185.4,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2202,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2218.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2235.3,
+          "delta": 16.600000000000364,
+          "kind": "suspended"
+        },
+        {
+          "t": 2252,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2268.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2285.3,
+          "delta": 16.600000000000364,
+          "kind": "suspended"
+        },
+        {
+          "t": 2302,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2318.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2335.4,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2352,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2368.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2385.4,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2402,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2418.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2435.3,
+          "delta": 16.600000000000364,
+          "kind": "suspended"
+        },
+        {
+          "t": 2452,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2468.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2485.3,
+          "delta": 16.600000000000364,
+          "kind": "suspended"
+        },
+        {
+          "t": 2502,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2518.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2535.4,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2552,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2568.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2585.3,
+          "delta": 16.600000000000364,
+          "kind": "suspended"
+        },
+        {
+          "t": 2602,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2618.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2635.4,
+          "delta": 16.800000000000182,
+          "kind": "suspended"
+        },
+        {
+          "t": 2652,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2668.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2685.3,
+          "delta": 16.600000000000364,
+          "kind": "suspended"
+        },
+        {
+          "t": 2702,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2718.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2735.3,
+          "delta": 16.600000000000364,
+          "kind": "suspended"
+        },
+        {
+          "t": 2752,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2768.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2785.3,
+          "delta": 16.600000000000364,
+          "kind": "suspended"
+        },
+        {
+          "t": 2802,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2818.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2835.3,
+          "delta": 16.600000000000364,
+          "kind": "suspended"
+        },
+        {
+          "t": 2852,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        }
+      ],
+      "lateGaps": [
+        {
+          "t": 20884.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 20901.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 20917.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 20934.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 20951.3,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 20967.9,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 20984.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21001.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21018,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 21034.6,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21051.3,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21067.9,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21084.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21101.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21117.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21134.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21151.3,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21167.9,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21184.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21201.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21217.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21234.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21251.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21267.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21284.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21301.3,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21317.9,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21334.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21351.3,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21367.9,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21384.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21401.3,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21417.9,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21434.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21451.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21468,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 21484.6,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21501.3,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21517.9,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21534.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21551.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21568,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 21584.6,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21601.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21617.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21634.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21651.3,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21667.9,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21684.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21701.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21717.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21734.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21751.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21767.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21784.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21801.3,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21817.9,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21834.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21851.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21867.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21884.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21901.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21917.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21934.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21951.3,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 21967.9,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21984.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 22001.3,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22017.9,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22034.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22051.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22067.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22084.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 22101.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22117.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22134.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 22151.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22167.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22184.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 22201.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22217.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22234.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 22251.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22267.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22284.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22301.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22317.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22334.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22351.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22367.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22384.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 22401.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22417.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22434.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 22451.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22467.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22484.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22501.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22517.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22534.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22551.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22567.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22584.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 22601.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22617.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22634.6,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 22651.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22667.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22684.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 22701.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22717.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22734.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22751.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22767.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22784.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22801.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22817.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22834.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22851.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22867.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        }
+      ],
+      "rafCount": 1322,
+      "earlyLen": 120,
+      "lateLen": 120,
+      "hidden": false,
+      "heapGrowth": 0,
+      "heap": {
+        "earlyUsed": 6767551,
+        "lateUsed": 6767551
+      },
+      "postCleanup": {
+        "canvases": 1,
+        "engineCanvases": 0,
+        "anchors": 0
+      },
+      "errors": []
+    },
+    {
+      "measuredAt": "2026-12-27T16:45:27.321Z",
+      "early": {
+        "frames": 120,
+        "meanMs": 16.667,
+        "p95Ms": 16.7,
+        "maxMs": 16.8,
+        "longFrames": 0
+      },
+      "late": {
+        "frames": 120,
+        "meanMs": 16.666,
+        "p95Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames": 0
+      },
+      "earlySnap": {
+        "elements": 568,
+        "canvases": 1,
+        "soundField": 1,
+        "engineCanvases": 0,
+        "anchors": 1,
+        "hidden": false
+      },
+      "lateSnap": {
+        "elements": 558,
+        "canvases": 1,
+        "soundField": 1,
+        "engineCanvases": 0,
+        "anchors": 0,
+        "hidden": false
+      },
+      "longtasks": [],
+      "earlyGaps": [
+        {
+          "t": 947.4,
+          "delta": 16.799999999999955,
+          "kind": "suspended"
+        },
+        {
+          "t": 964,
+          "delta": 16.600000000000023,
+          "kind": "suspended"
+        },
+        {
+          "t": 980.6,
+          "delta": 16.600000000000023,
+          "kind": "suspended"
+        },
+        {
+          "t": 997.4,
+          "delta": 16.799999999999955,
+          "kind": "suspended"
+        },
+        {
+          "t": 1014,
+          "delta": 16.600000000000023,
+          "kind": "suspended"
+        },
+        {
+          "t": 1030.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1047.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1064,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1080.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1097.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1114,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1130.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1147.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1164,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1180.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1197.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1214,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1230.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1247.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1264,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1280.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1297.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1314,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1330.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1347.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1363.9,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1380.7,
+          "delta": 16.799999999999955,
+          "kind": "suspended"
+        },
+        {
+          "t": 1397.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1414,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1430.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1447.4,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1464,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1480.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1497.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1514,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1530.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1547.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1564,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1580.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1597.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1614,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1630.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1647.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1664,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1680.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1697.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1713.9,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1730.7,
+          "delta": 16.799999999999955,
+          "kind": "suspended"
+        },
+        {
+          "t": 1747.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1764,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1780.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1797.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1813.9,
+          "delta": 16.600000000000136,
+          "kind": "suspended"
+        },
+        {
+          "t": 1830.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 1847.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1864,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1880.7,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1897.3,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1914,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1930.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1947.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1964,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 1980.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 1997.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 2014,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 2030.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2047.3,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 2064,
+          "delta": 16.700000000000045,
+          "kind": "suspended"
+        },
+        {
+          "t": 2080.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2097.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2114,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2130.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2147.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2163.9,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2180.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2197.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2214,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2230.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2247.3,
+          "delta": 16.600000000000364,
+          "kind": "suspended"
+        },
+        {
+          "t": 2264,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2280.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2297.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2314,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2330.7,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2347.3,
+          "delta": 16.600000000000364,
+          "kind": "suspended"
+        },
+        {
+          "t": 2364,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2380.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2397.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2414,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2430.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2447.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2463.9,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2480.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2497.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2514,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2530.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2547.2,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2563.9,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2580.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2597.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2613.9,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2630.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2647.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2664,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2680.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2697.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2714,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2730.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2747.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2763.9,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2780.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2797.3,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2814,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        },
+        {
+          "t": 2830.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2847.2,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2864,
+          "delta": 16.800000000000182,
+          "kind": "suspended"
+        },
+        {
+          "t": 2880.6,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2897.2,
+          "delta": 16.59999999999991,
+          "kind": "suspended"
+        },
+        {
+          "t": 2913.9,
+          "delta": 16.700000000000273,
+          "kind": "suspended"
+        },
+        {
+          "t": 2930.6,
+          "delta": 16.699999999999818,
+          "kind": "suspended"
+        }
+      ],
+      "lateGaps": [
+        {
+          "t": 20963.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 20979.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 20996.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21013.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21029.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21046.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21063.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21079.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21096.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21113.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21129.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21146.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21163.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21179.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21196.6,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 21213.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21229.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21246.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21263.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21279.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21296.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21313.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21329.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21346.6,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 21363.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21379.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21396.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21413.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21429.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21446.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21463.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21479.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21496.6,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 21513.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21529.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21546.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21563.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21579.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21596.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21613.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21629.9,
+          "delta": 16.80000000000291,
+          "kind": "suspended"
+        },
+        {
+          "t": 21646.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21663.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21679.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21696.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21713.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21729.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21746.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21763.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21779.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21796.6,
+          "delta": 16.69999999999709,
+          "kind": "suspended"
+        },
+        {
+          "t": 21813.2,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 21829.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21846.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21863.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21879.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21896.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21913.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21929.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21946.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21963.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 21979.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 21996.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22013.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22029.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22046.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22063.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22079.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22096.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22113.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22129.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22146.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22163.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22179.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22196.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22213.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22229.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22246.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22263.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22279.9,
+          "delta": 16.80000000000291,
+          "kind": "suspended"
+        },
+        {
+          "t": 22296.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22313.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22329.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22346.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22363.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22379.9,
+          "delta": 16.80000000000291,
+          "kind": "suspended"
+        },
+        {
+          "t": 22396.5,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22413.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22429.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22446.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22463.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22479.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22496.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22513.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22529.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22546.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22563.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22579.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22596.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22613.1,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22629.8,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22646.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22663.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22679.9,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22696.4,
+          "delta": 16.5,
+          "kind": "suspended"
+        },
+        {
+          "t": 22713.2,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 22729.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22746.4,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22763.2,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 22779.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22796.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22813.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22829.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22846.4,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        },
+        {
+          "t": 22863.2,
+          "delta": 16.799999999999272,
+          "kind": "suspended"
+        },
+        {
+          "t": 22879.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22896.5,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22913.2,
+          "delta": 16.700000000000728,
+          "kind": "suspended"
+        },
+        {
+          "t": 22929.8,
+          "delta": 16.599999999998545,
+          "kind": "suspended"
+        },
+        {
+          "t": 22946.4,
+          "delta": 16.600000000002183,
+          "kind": "suspended"
+        }
+      ],
+      "rafCount": 1322,
+      "earlyLen": 120,
+      "lateLen": 120,
+      "hidden": false,
+      "heapGrowth": 0,
+      "heap": {
+        "earlyUsed": 6801144,
+        "lateUsed": 6801144
+      },
+      "postCleanup": {
+        "canvases": 1,
+        "engineCanvases": 0,
+        "anchors": 0
+      },
+      "errors": []
+    }
+  ],
+  "nodeBench": {
+    "measuredAt": "2026-12-27T16:46:16.103Z",
+    "host": {
+      "cpu": "Apple M2 Pro",
+      "os": "darwin",
+      "arch": "arm64",
+      "node": "v22.23.2"
+    },
+    "methodology": {
+      "script": "scripts/bench-particles.ts",
+      "timing": "elapsed around paintCloud only; StubPath2D no-op, no canvas fillPath",
+      "frames": 600,
+      "repeats": 3
+    },
+    "specks": 4800,
+    "density": 1,
+    "frames": 600,
+    "repeats": 3,
+    "repeatRuns": [
+      {
+        "frames": 600,
+        "meanUs": 236.75,
+        "p95Us": 262.5,
+        "minUs": 205.17,
+        "maxUs": 2686.63
+      },
+      {
+        "frames": 600,
+        "meanUs": 225.39,
+        "p95Us": 256.04,
+        "minUs": 203.25,
+        "maxUs": 458.67
+      },
+      {
+        "frames": 600,
+        "meanUs": 275.5,
+        "p95Us": 499.54,
+        "minUs": 204.67,
+        "maxUs": 2120.42
+      }
+    ],
+    "repeatMeanUs": 245.88
+  },
+  "host": {
+    "cpu": "Apple M2 Pro",
+    "os": "darwin",
+    "arch": "arm64",
+    "node": "v22.23.2"
+  },
+  "methodology": {
+    "browserProbe": "tests/particle-perf.spec.ts",
+    "nodeBench": "scripts/bench-particles.ts",
+    "earlyFrames": 120,
+    "drainFrames": 1080,
+    "lateFrames": 120,
+    "longtaskRule": "gap >50ms overlapping a longtask interval => blocked; otherwise suspended",
+    "heap": "HeapProfiler.collectGarbage twice before each post-GC sample; growth = late - early"
+  }
+}

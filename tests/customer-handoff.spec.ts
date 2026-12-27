@@ -202,7 +202,11 @@ test('320 像素英文窄屏能直接重新转人工，按钮可触达且不截�
     'keeps your draft unsent',
   )
   const buttons = page.locator('.portal-recipient-actions button, .portal-tools button, .portal form button')
-  await page.evaluate(() => document.fonts.ready)
+  // Measure the final touch targets, not the scaled opening frame.
+  await page.getByRole('dialog', { name: 'Confirm recipient' }).evaluate(async (dialog) => {
+    await document.fonts.ready
+    await Promise.all(dialog.getAnimations().map((animation) => animation.finished))
+  })
   expect(
     await buttons.evaluateAll((items) =>
       items

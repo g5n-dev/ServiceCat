@@ -157,7 +157,7 @@ test('OpenAI 兼容 · 发现、跨字节 SSE、多模态、Token 用量、测�
     })
   })
   assert.deepEqual((await call('/discover', { ...config, model: '' })).models, ['a', 'b'])
-  const saved = await call('', { ...config, baseUrl: config.baseUrl + '/' }, 'POST', 201)
+  const saved = await call('', { ...config, baseUrl: config.baseUrl + '/', vision: true }, 'POST', 201)
   const tokens: string[] = []
   const result = await gateway.generate({ ...turn(), images: [image], onToken: (t) => tokens.push(t) })
   assert.deepEqual(result, { text: '你好！', inputTokens: 20, outputTokens: 3 })
@@ -184,7 +184,7 @@ test('Anthropic · 分离系统消息，跳过推理片段，读取最终用量'
     ]
     res.end(events.map((e) => 'event: ' + e.type + '\ndata: ' + JSON.stringify(e) + '\n\n').join(''))
   })
-  await call('', { ...config, provider: 'anthropic', apiKey: 'test-only' }, 'POST', 201)
+  await call('', { ...config, provider: 'anthropic', apiKey: 'test-only', vision: true }, 'POST', 201)
   const result = await gateway.generate({ ...turn(), images: [image] })
   assert.equal(request.key, 'test-only')
   assert.equal(request.body.system, '接待客户')
@@ -202,7 +202,7 @@ test('Ollama · 原生列表、图片与 NDJSON 流解析', async (t) => {
       .type('application/x-ndjson')
       .end('{"message":{"content":"收到"},"done":false}\n{"done":true,"prompt_eval_count":10,"eval_count":1}')
   })
-  const { id } = await call('', { ...config, provider: 'ollama' }, 'POST', 201)
+  const { id } = await call('', { ...config, provider: 'ollama', vision: true }, 'POST', 201)
   assert.deepEqual(await call('/discover', { id }), { models: ['local:small'] })
   assert.deepEqual(await gateway.generate({ ...turn(), images: [image] }), {
     text: '收到',

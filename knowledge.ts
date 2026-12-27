@@ -36,6 +36,7 @@ export type Match = {
   freshnessDays?: number
   freshnessPenalty?: number
   rankScore?: number
+  pauseAt?: number
 }
 export type LibraryView = {
   indexVersion?: string
@@ -51,6 +52,8 @@ export type PausedMatch = Pick<Match, 'id' | 'entityId' | 'liveRevision' | 'titl
   freshnessDays: number
 }
 export type SearchExplanation = {
+  feeQuery?: true
+  feeIssue?: 'scope' | 'conflict'
   matchedAlias?: string
   indexVersion?: string
   hits: Match[]

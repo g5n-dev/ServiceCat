@@ -71,7 +71,12 @@ export function SandboxPanel({ capabilities, value, onChange, disabled, required
   const previous = useRef<SandboxDraft | undefined>(undefined)
   const removed = useRef(new Map<string, DraftTool>())
   const external = capabilities.filter((cap) => cap.kind !== 'builtin')
-  const id = external.find((cap) => cap.id === selected)?.id ?? external[0]?.id
+  const available = new Set(external.map((cap) => cap.id))
+  const unavailable = value && Object.keys(value.tools).filter((key) => !available.has(key))
+  const id =
+    external.find((cap) => cap.id === selected)?.id ??
+    external.find((cap) => value && Object.hasOwn(value.tools, cap.id))?.id ??
+    external[0]?.id
   const mock = value && Object.hasOwn(value.tools, id) ? value.tools[id] : undefined
   const invalid = issue instanceof ToolDraftError && issue.toolId === id
   useEffect(() => {
@@ -85,6 +90,8 @@ export function SandboxPanel({ capabilities, value, onChange, disabled, required
     const tools = { ...value.tools }
     if (next) onChange({ ...value, tools: { ...tools, [id]: next } })
     else {
+      // Keep the preselected tool visible even after removing its only mock.
+      select(id)
       if (mock) removed.current.set(id, mock)
       delete tools[id]
       onChange({ ...value, tools })
@@ -108,6 +115,25 @@ export function SandboxPanel({ capabilities, value, onChange, disabled, required
       {value && (
         <>
           <small>{tr('仅使用模拟结果。未配置时阻止调用，请勿填写真实凭据或客户资料。')}</small>
+          {unavailable?.map((key) => (
+            <div className="between" key={key}>
+              <small>
+                {tr('模拟能力已移除')} · {key}
+              </small>
+              <button
+                type="button"
+                className="btn sm"
+                aria-label={tr('移除模拟配置') + ' ' + key}
+                onClick={() => {
+                  const tools = { ...value.tools }
+                  delete tools[key]
+                  onChange({ ...value, tools })
+                }}
+              >
+                {tr('移除模拟配置')}
+              </button>
+            </div>
+          ))}
           {id && (
             <>
               <div className="sandbox-options">

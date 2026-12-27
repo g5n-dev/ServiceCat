@@ -34,6 +34,7 @@ import {
   type StudioProps,
 } from './StudioControls'
 import { importOperations, type ImportedOperation } from './openapi'
+import { emptySandbox } from './Sandbox'
 import { ConnectorTest } from './ConnectorTest'
 import { ConnectionForm, Connections } from './Connections'
 import { EntrySettings } from './EntrySettings'
@@ -88,13 +89,7 @@ export function Capabilities({
   const [importing, setImporting] = useState(false)
   const [serving, setServing] = useState(false)
   const [savedId, setSavedId] = useVisitState('connector.saved', '')
-  const [agentId, setAgentId] = useVisitState('connector.agent', '')
-  const saved = state.capabilities.find((c) => c.id === savedId)
-  const selected =
-    state.agents.find((a) => a.id === agentId) ??
-    state.agents.find((a) => a.id === state.policy.agentId) ??
-    state.agents[0]
-  const linked = saved && selected?.capabilityIds.includes(saved.id)
+  const saved = state.capabilities.find((c) => c.id === savedId && c.kind !== 'builtin')
   function closeEditor() {
     setEditing(undefined)
     dismissDetail()
@@ -162,56 +157,14 @@ export function Capabilities({
         </nav>
       )}
       {admin && saved && (
-        <section className="connector-next panel">
-          <div>
-            <b>{saved.name}</b>
-            <p>{tr('先在智能体中勾选并保存授权，再将意图映射到此能力。')}</p>
-          </div>
-          {!!selected && (
-            <select
-              aria-label={tr('选择智能体')}
-              value={selected.id}
-              onChange={(e) => setAgentId(e.target.value)}
-            >
-              {state.agents.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                  {a.capabilityIds.includes(saved.id) ? ' · ' + tr('已授权') : ''}
-                </option>
-              ))}
-            </select>
-          )}
-          <button
-            type="button"
-            className={linked ? 'btn sm' : 'btn primary sm'}
-            onClick={() => {
-              go('agents', selected?.id)
-              if (selected) seedVisitState('connector.capability', saved.id)
-            }}
-          >
-            <KeyRound size={14} />
-            {tr('能力授权')}
-          </button>
-          <button
-            type="button"
-            className={linked ? 'btn primary sm' : 'btn sm'}
-            onClick={() => {
-              go('intents')
-              seedVisitState('connector.capability', saved.id)
-            }}
-          >
-            <Network size={14} />
-            {tr('绑定意图')}
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={tr('收起接入指引')}
-            onClick={() => setSavedId('')}
-          >
-            <X size={15} />
-          </button>
-        </section>
+        <SetupGuide
+          key={saved.id}
+          state={state}
+          go={go}
+          saved={saved}
+          configure={() => setEditing(saved)}
+          close={() => setSavedId('')}
+        />
       )}
       <div className="st-toolbar">
         <div className="st-tabs">
@@ -247,9 +200,7 @@ export function Capabilities({
           const { icon: Icon, title } = kinds[c.kind]
           // Only administrators receive the connector list. Other roles cannot
           // infer an outage from its absence in their projected workspace.
-          const connector =
-            admin && c.connectionId && state.connections?.find((item) => item.id === c.connectionId)
-          const unavailable = admin && c.connectionId && c.enabled && (!connector || !connector.enabled)
+          const unavailable = admin && c.enabled && connectorIssue(c, state.connections)
           return (
             <button className="st-cap" key={c.id} onClick={() => setEditing(c)}>
               <span className="st-identity">
@@ -275,11 +226,7 @@ export function Capabilities({
                 <Risk value={c.risk} />
               </span>
               <span className={unavailable ? 'st-off connector-off' : c.enabled ? 'st-on' : 'st-off'}>
-                {unavailable
-                  ? tr(connector ? '连接器已停用' : '连接器不可用')
-                  : c.enabled
-                    ? tr('已启用')
-                    : tr('已停用')}
+                {unavailable ? tr(unavailable) : c.enabled ? tr('已启用') : tr('已停用')}
               </span>
               <ChevronRight size={15} />
             </button>
@@ -306,7 +253,7 @@ export function Capabilities({
                   .includes(q.trim().toLowerCase())
               )
                 setQ('')
-              if (!detail && saved.kind !== 'builtin') {
+              if (saved.kind !== 'builtin') {
                 setSavedId(saved.id)
                 seedVisitState('connector.saved', saved.id)
               }
@@ -355,6 +302,161 @@ export function Capabilities({
           onClose={() => setImporting(false)}
         />
       )}
+    </section>
+  )
+}
+
+function connectorIssue(cap: Capability, connections?: Connection[]) {
+  if (!cap.connectionId) return
+  const connector = connections?.find((c) => c.id === cap.connectionId && c.kind === cap.kind)
+  if (!connector) return '连接器不可用'
+  if (!connector.enabled) return '连接器已停用'
+}
+
+function SetupGuide({
+  state,
+  go,
+  saved,
+  configure,
+  close,
+}: Pick<StudioProps, 'state' | 'go'> & { saved: Capability; configure: () => void; close: () => void }) {
+  const tr = useT()
+  const [agentId, chooseAgent] = useVisitState(
+    'connector.agent',
+    () =>
+      (
+        state.agents.find((a) => a.id === state.policy.agentId && a.enabled) ??
+        state.agents.find((a) => a.enabled) ??
+        state.agents[0]
+      )?.id ?? '',
+  )
+  const [ruleId, chooseRule] = useVisitState('connector.rule.' + saved.id, '')
+  const selected = state.agents.find((a) => a.id === agentId)
+  const linked = selected?.capabilityIds.includes(saved.id)
+  const mapped = state.rules.filter((r) => r.capabilityId === saved.id)
+  const available = mapped.filter((r) => r.enabled && r.keywords.some((word) => word.trim()))
+  // Never silently switch an explicit choice when another editor disables it.
+  const rule = ruleId ? available.find((r) => r.id === ruleId) : available[0]
+  const keyword = rule?.keywords.find((word) => word.trim())?.trim()
+  const toolIssue = !saved.enabled ? '能力已停用' : connectorIssue(saved, state.connections)
+  const flowDisabled = selected?.flowId && !state.flows.some((f) => f.id === selected.flowId && f.enabled)
+  function nextStep() {
+    if (toolIssue) return { action: 'configure', hint: toolIssue }
+    if (!selected) return { action: 'agent', hint: '请选择可用的智能体' }
+    if (!selected.enabled) return { action: 'agent', hint: '智能体已停用，请启用或切换智能体。' }
+    if (flowDisabled) return { action: 'agent', hint: '智能体绑定的流程未启用' }
+    if (!linked) return { action: 'agent', hint: '请先为所选智能体授权。' }
+    if (!mapped.length) return { action: 'map', hint: '已授权，请绑定意图并填写关键词。' }
+    if (!available.length) return { action: 'map', hint: '请启用已绑定的意图或绑定新意图。' }
+    if (!rule) return { action: 'select', hint: '原意图已失效，请重新选择试聊意图。' }
+    return { action: 'sandbox', hint: '已授权并绑定意图。沙盒将预填关键词和模拟结果，确认后再发送。' }
+  }
+  const { action, hint } = nextStep()
+  const button = (target: string) => (action === target ? 'btn primary sm' : 'btn sm')
+  function rehearse() {
+    if (action !== 'sandbox' || !selected || !keyword) return
+    const sandbox = emptySandbox({
+      tools: { [saved.id]: { kind: 'success', result: { message: tr('沙盒返回示例') } } },
+    })
+    go('simulator', undefined, 'voice')
+    seedVisitState('voice.sandbox', sandbox)
+    seedVisitState('voice.agent', selected.id)
+    seedVisitState('voice.draft', keyword)
+    seedVisitState('voice.read', false)
+  }
+  return (
+    <section className="connector-next panel">
+      <div>
+        <b>{saved.name}</b>
+        <p role="status">{tr(hint)}</p>
+      </div>
+      {!!state.agents.length && (
+        <select
+          aria-label={tr('选择智能体')}
+          value={selected?.id ?? ''}
+          onChange={(e) => chooseAgent(e.target.value)}
+        >
+          {!selected && (
+            <option value="" disabled>
+              {tr('选择智能体')}
+            </option>
+          )}
+          {state.agents.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+              {!a.enabled
+                ? ' · ' + tr('已停用')
+                : a.capabilityIds.includes(saved.id)
+                  ? ' · ' + tr('已授权')
+                  : ''}
+            </option>
+          ))}
+        </select>
+      )}
+      {!!available.length && (
+        <select
+          aria-label={tr('试聊意图')}
+          value={rule?.id ?? ''}
+          onChange={(e) => chooseRule(e.target.value)}
+        >
+          {!rule && (
+            <option value="" disabled>
+              {tr('试聊意图')}
+            </option>
+          )}
+          {available.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name} · {r.type}
+            </option>
+          ))}
+        </select>
+      )}
+      {!!toolIssue && (
+        <button type="button" className="btn sm primary" onClick={configure}>
+          {tr('配置能力')}
+        </button>
+      )}
+      <button
+        type="button"
+        className={button('agent')}
+        onClick={() => {
+          go('agents', selected?.id)
+          if (selected) seedVisitState('connector.capability', saved.id)
+        }}
+      >
+        <KeyRound size={14} />
+        {tr('能力授权')}
+      </button>
+      <button
+        type="button"
+        className={button('map')}
+        onClick={() => {
+          go('intents')
+          seedVisitState('connector.capability', saved.id)
+        }}
+      >
+        <Network size={14} />
+        {tr('绑定意图')}
+      </button>
+      {!available.length && mapped.length === 1 && (
+        <button
+          type="button"
+          className="btn sm"
+          onClick={() => {
+            go('intents', mapped[0].id)
+            seedVisitState('connector.capability', saved.id)
+          }}
+        >
+          {tr('编辑意图')}
+        </button>
+      )}
+      <button type="button" className={button('sandbox')} disabled={action !== 'sandbox'} onClick={rehearse}>
+        <FlaskConical size={14} />
+        {tr('沙盒试聊')}
+      </button>
+      <button type="button" className="icon-btn" aria-label={tr('收起接入指引')} onClick={close}>
+        <X size={15} />
+      </button>
     </section>
   )
 }

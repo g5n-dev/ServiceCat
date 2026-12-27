@@ -1,21 +1,51 @@
+import { clarifyFeeOrder } from './feeDecision.ts'
+import { staleQuote, replacedQuote } from './feeQuote.ts'
+import { unresolvedFee, unresolvedCombined } from './feeRestriction.ts'
+import { unavailableInquiry } from './receiptInquiry.ts'
 import { responseText, systemPrompt, digest, content } from './phrases.ts'
-import { resolveResume, turnContext } from './turnResume.ts'
+import {
+  addressConflict,
+  recordContinuation,
+  resolveResume,
+  reusePendingWrite,
+  turnContext,
+  unavailableContinuation,
+} from './turnResume.ts'
+import {
+  classifyInput,
+  closeContext,
+  contextChange,
+  guardClarification,
+  recordIntent,
+  restateCondition,
+} from './turnContext.ts'
+import { fragmentQuestion } from './refusal.ts'
+import { attemptOperation } from '../receiptHistory.ts'
+import { retentionStatus } from './mixedWithdrawal.ts'
+import { withdrawalChoices } from './withdrawalChoice.ts'
+import { refundRefusal } from './feeAuthorization.ts'
+import { isOrderWrite } from './orderWritePolicy.ts'
+import { unsupportedCondition, externalCondition, conditionChanged } from './orderCondition.ts'
+import {
+  modelOrderReply,
+  unverifiedQueryReply,
+  unverifiedOrderReply,
+  missingPriorRequest,
+} from './orderReply.ts'
 import { answerDecision, phoneDecision } from './phone.ts'
-import { interruptionFor, speechKey } from '../speech.ts'
+import { interruptionFor } from '../speech.ts'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Attachment, Intent, Message, Session } from '../shared.ts'
 import { generationFields, type Generate } from '../models.ts'
+import { isWrite } from '../capabilityRules.ts'
 import { cardForTask } from '../cards.ts'
 import {
   checkDirectAnswer,
   dialogueAct,
-  isCorrection,
-  orderNumbers,
   effectivePolicy,
+  planResolvedInquiry,
   planTurn,
-  refusedIntents,
-  revisedText,
   type Plan,
 } from './intent.ts'
 import {
@@ -26,9 +56,9 @@ import {
   toolAnswer,
   type RuntimeContext,
 } from './tasks.ts'
-import { turnModelPlan } from './intentPlan.ts'
+import { predictionMode, turnModelPlan } from './intentPlan.ts'
 import { interpolate } from './tools.ts'
-import { switchesTopic, topicTaskAllowed } from './topic.ts'
+import { topicTaskAllowed } from './topic.ts'
 import type { openStore } from './store.ts'
 import { unconfirmedAnswer } from './knowledgeQuery.ts'
 
@@ -54,6 +84,7 @@ function history(session: Session, filter: (message: Message) => string) {
   let interrupted = false
   for (let n = session.messages.length - 1; n >= 0 && considered < 16; n--) {
     const m = session.messages[n]
+    if (m.caseInfo?.humanOnly) break
     if (m.role === 'system' || !(m.text || m.attachments?.length)) continue
     // Controls stay in the transcript without crowding the original question
     // out of the model window. Filtered knowledge still counts toward the limit.
@@ -67,6 +98,7 @@ function history(session: Session, filter: (message: Message) => string) {
       role: m.role === 'user' ? 'user' : 'assistant',
       content: m.interrupted ? content + '\n[回复被打断]' : content,
     })
+    if (m.caseInfo?.aiResumed) break
   }
   return { messages: history.reverse(), interrupted }
 }
@@ -74,6 +106,7 @@ function history(session: Session, filter: (message: Message) => string) {
 export function createRuntime(
   ctx: RuntimeContext & {
     generate: Generate
+    invalidQuoteTurn?: (messageId: string) => ReadonlySet<string> | undefined
     commitSession?: ReturnType<typeof openStore>['commitSession']
     saveReply?: ReturnType<typeof openStore>['saveReply']
     stream?: (sessionId: string, messageId: string, text: string) => void
@@ -85,6 +118,76 @@ export function createRuntime(
   const streaming = new Map<string, Message>()
   const tasks = createTasks(ctx, sessions)
   let closed = false
+  // A failed final reply or interrupted process must not replay the turn.
+  // Reconstruct only outcomes tied to the original input and write ledger.
+  function withdrawalOutcome(session: Session, turnId: string) {
+    if (session.simulation?.sandbox) return ''
+    const input = session.messages.findLast((m) => m.id === turnId && m.role === 'user')
+    if (!input || input.caseInfo?.humanOnly) return ''
+    const results: string[] = []
+    const choices =
+      input.caseInfo?.retainedWithdrawal || input.caseInfo?.retainedWithdrawals
+        ? withdrawalChoices(session)
+        : undefined
+    const owners = new Map(session.intents.map((i) => [i.id, i]))
+    for (const job of tasks.receiptJobs(session)) {
+      const op = attemptOperation(job)
+      if (
+        !op ||
+        job.sessionId !== session.id ||
+        job.sandbox ||
+        job.attempts ||
+        job.receipt ||
+        job.reconciliation ||
+        !job.input.orderId
+      )
+        continue
+      const request = job.withdrawalRequest
+      const cancelled =
+        job.status === 'cancelled' && request?.messageId === turnId && request.at === input.createdAt
+      if (!cancelled && ((job.status !== 'waiting_approval' && job.status !== 'paused') || request)) continue
+      const owner = owners.get(job.intentId)
+      const attempt = owner?.orderAttempt
+      if (
+        !attempt ||
+        attempt.taskId !== job.id ||
+        attempt.operation !== op ||
+        attempt.capabilityId !== job.capabilityId ||
+        owner.entities.orderId !== job.input.orderId
+      )
+        continue
+      if (!cancelled) {
+        // No cancellation was committed. Only report a dispatch veto when
+        // the original refusal is proven to be this very customer input.
+        if (op === 'order.refund' && /撤回|撤销|撤掉|取消/.test(input.text)) {
+          const veto = refundRefusal(state, session, owner)
+          if (veto) {
+            if (veto.messageId === turnId && veto.at === input.createdAt)
+              results.push(
+                '订单 ' +
+                  job.input.orderId +
+                  ' 的退款撤回要求已记录，原申请不会执行，待办尚未取消。请核对业务和完整订单号。',
+              )
+            continue
+          }
+        }
+        if (choices?.get(job.intentId)?.withdrawalChoiceVersion !== 'retained:' + turnId) continue
+      }
+      const name = op === 'order.refund' ? '退款' : op === 'order.cancel' ? '取消订单' : '修改地址'
+      results.push(
+        '订单 ' +
+          job.input.orderId +
+          ' 的' +
+          name +
+          '申请' +
+          (cancelled
+            ? '已撤回，未执行。'
+            : '已确认保留，' + retentionStatus(session, owner, tasks.receiptJobs, true)),
+      )
+    }
+    return results.join('\n')
+  }
+
   function getSession(id: string) {
     const cached = sessions.get(id)
     if (cached) return cached
@@ -161,17 +264,20 @@ export function createRuntime(
     messageId?: string,
     provisional?: Intent,
     cutting?: ReturnType<typeof prepareInterrupt>,
+    batch?: ReturnType<typeof tasks.receiptWithdrawal>,
   ) {
     const write = () => {
       cutting?.stage()
       stage()
     }
-    if (ctx.commitSession) ctx.commitSession(session, write, messageId, provisional, cutting?.related)
+    if (ctx.commitSession)
+      ctx.commitSession(session, write, messageId, provisional, cutting?.related, batch?.candidates)
     else {
       write()
       save()
     }
     cutting?.finish()
+    batch?.finish()
   }
 
   function interrupt(id: string, transition?: () => void, closeTurn = false) {
@@ -205,7 +311,19 @@ export function createRuntime(
     const cutting =
       turns.has(id) && policy.allowInterrupt && allowBargeIn ? prepareInterrupt(session) : undefined
     const draft = lastDraft(session)
-    const [{ intent, calls }] = planTurn(state, session.agentId, text, turnContext(session).planning)
+    const context = turnContext(session)
+    // A number may still select a receipt or a withdrawal. Don't show
+    // ordinary shipping information while that choice is being dictated.
+    const question = context.previous?.caseInfo?.orderClarification
+    if (
+      (question && question.kind !== 'condition' && question.intentIds && /\p{N}/u.test(text)) ||
+      fragmentQuestion(session.channel, context.fragment, text, state.rules)
+    ) {
+      if (draft) commitInput(session, () => stopDraft(session), undefined, draft)
+      return null
+    }
+    const [plan] = planTurn(state, session.agentId, text, context.planning)
+    const { intent, calls } = plan
     if (draft) {
       intent.id = draft.id
       intent.revision = draft.revision + 1
@@ -229,11 +347,9 @@ export function createRuntime(
           undefined,
           intent.id,
         )
-        if (policy.allowPredict && calls.length) {
-          const read = calls.find(
-            (step) => ['order.query', 'logistics.query'].includes(step.id) && !step.approval,
-          )
-          if (read && state.capabilities.some((c) => c.id === read.id && c.kind === 'builtin')) {
+        const prediction = predictionMode(state, plan, policy.allowPredict)
+        if (prediction) {
+          if (prediction === 'order') {
             const order = sessionOrders(state, session)?.find((o) => o.id === intent.entities.orderId)
             if (order) {
               intent.preview = { orderId: order.id, status: order.status }
@@ -295,15 +411,9 @@ export function createRuntime(
     const text = raw.trim()
     if (!text && !attachments.length) throw new Error('消息不能为空')
     const speech = interruptionFor(state.interruption, session.phone)
-    const act = dialogueAct(text, speech)
-    const switching = agent.topic?.enabled && switchesTopic(text)
+    const input = classifyInput(agent, text, speech, !!attachments.length, state.rules)
+    const { act, switching, acknowledgement, playbackPause, control } = input
     const started = Date.now()
-    const acknowledgement = act === 'backchannel' && !attachments.length
-    // A spoken request to pause the answer is not authorization to withdraw
-    // orders, discard a pending slot or switch topics.
-    const playbackPause =
-      !attachments.length && act === 'stop' && ['停一下', '别说了'].includes(speechKey(text))
-    const control = acknowledgement || playbackPause
     const policy = effectivePolicy(state, agent.id)
     let cutting: ReturnType<typeof prepareInterrupt> | undefined
     if (!acknowledgement && turns.has(id)) {
@@ -320,6 +430,24 @@ export function createRuntime(
     const context = turnContext(session)
     const phrase = (scene: import('../quality.ts').Scene, reason?: string, service?: string) =>
       responseText(agent, session, scene, reason, service)
+    const approvalDetail = (intent: Intent, job: Parameters<typeof toolAnswer>[0]) => {
+      if (job.status !== 'waiting_approval') return ''
+      const write = tasks.pendingCapabilities(session, intent.id)?.find(isOrderWrite)
+      if (!write) return ''
+      const follow =
+        write !== job.capabilityId && write !== job.orderOperation
+          ? '后续步骤“' + (state.capabilities.find((cap) => cap.id === write)?.name ?? write) + '”尚未执行。'
+          : ''
+      const required = intent.entities.shipping_status
+      return (
+        follow +
+        (required === 'not_shipped'
+          ? '仅在订单未发货时执行变更。'
+          : required === 'shipped'
+            ? '仅在订单已发货时执行变更。'
+            : '')
+      )
+    }
     // Accept the input before creating tasks, withdrawing earlier requests or
     // contacting a model. A failed receipt must leave no runnable work behind.
     const messageId = receipt?.id ?? randomUUID()
@@ -331,8 +459,48 @@ export function createRuntime(
           promptVersion: digest(content(agent)).slice(0, 12),
           policyVersion: digest(policy).slice(0, 12),
         }
+    const decide = (): ReturnType<typeof contextChange> =>
+      contextChange(
+        session,
+        context,
+        agent,
+        text,
+        input,
+        speech,
+        tasks.pendingCapabilities,
+        caseInfo,
+        tasks.withdrawalStatus,
+        tasks.receiptJobs,
+      )
+
+    // Dedupe starts at message.received. A process may exit immediately
+    // after that COMMIT, before planning a reply. A scoped veto on pending
+    // writes must already be durable there. No new work runs in this stage.
+    const batch =
+      ctx.commitSession &&
+      !control &&
+      !input.attached &&
+      !switching &&
+      /撤|取消|保留|不要退|继续办理|留着|withdraw|revoke|cancel/i.test(text)
+        ? tasks.receiptWithdrawal(session)
+        : undefined
+    let receiptDecision: ReturnType<typeof decide>
+    let stopped: Set<string> | undefined
+    function resolveChange(): ReturnType<typeof contextChange> {
+      return batch ? receiptDecision : decide()
+    }
+    function retain(change: ReturnType<typeof decide>) {
+      if (change && 'retained' in change && change.retained?.length) {
+        if (change.retained.length === 1) caseInfo.retainedWithdrawal = change.retained[0]
+        else caseInfo.retainedWithdrawals = change.retained
+      }
+    }
     const accept = () => {
       if (control) stopDraft(session)
+      else if (session.awaitingAiTurn) {
+        caseInfo.aiResumed = true
+        delete session.awaitingAiTurn
+      }
       append(session, 'user', text, {
         ...receipt,
         caseInfo,
@@ -351,9 +519,30 @@ export function createRuntime(
         attachments: attachments.length,
         ...caseInfo,
       })
+      if (batch) {
+        receiptDecision = decide()
+        if (
+          receiptDecision &&
+          'scoped' in receiptDecision &&
+          receiptDecision.scoped &&
+          !receiptDecision.all
+        ) {
+          stopped = batch.stage(receiptDecision.scoped, messageId)
+          if (stopped || !receiptDecision.scoped.size) retain(receiptDecision)
+        }
+        batch.review(
+          messageId,
+          caseInfo.retainedWithdrawal ? [caseInfo.retainedWithdrawal] : (caseInfo.retainedWithdrawals ?? []),
+          receiptDecision &&
+            'vetoIntentId' in receiptDecision &&
+            typeof receiptDecision.vetoIntentId === 'string'
+            ? receiptDecision.vetoIntentId
+            : undefined,
+        )
+      }
     }
     if (ctx.commitSession || control || cutting)
-      commitInput(session, accept, messageId, control ? lastDraft(session) : undefined, cutting)
+      commitInput(session, accept, messageId, control ? lastDraft(session) : undefined, cutting, batch)
     else accept() // An in-memory turn without a receipt store flushes with its plan.
     if (control) return
     const controller = new AbortController()
@@ -361,6 +550,7 @@ export function createRuntime(
     turns.set(id, controller)
     let draft: Message | undefined
     let plans: Plan[] = []
+    const withdrawals: string[] = []
     let rejected = false
     const provisional = lastDraft(session)
     const saveReply = () => {
@@ -374,9 +564,17 @@ export function createRuntime(
           for (const intent of session.intents)
             if (intent.messageId === messageId && intent.status === 'matched') intent.status = 'cancelled'
           delete session.pendingReply
-          const message = append(session, 'system', '回复保存失败，请联系人工客服核实处理结果。', {
-            turnId: messageId,
-          })
+          const outcome = withdrawalOutcome(session, messageId)
+          const message = append(
+            session,
+            'system',
+            outcome
+              ? '回复保存失败。已保存的办理结果如下。\n' + outcome
+              : '回复保存失败，请联系人工客服核实处理结果。',
+            {
+              turnId: messageId,
+            },
+          )
           emit('response.failed', id, { messageId: message.id, turnId: messageId })
         })
       } catch (error) {
@@ -385,31 +583,79 @@ export function createRuntime(
       }
     }
     try {
-      const scoped =
-        !switching && (act === 'correct' || act === 'normal') ? refusedIntents(text, session) : undefined
-      if (act === 'stop' || act === 'correct' || switching || scoped) {
-        const correcting = !switching && !scoped && act === 'correct' && isCorrection(text, speech)
-        const prior = correcting ? context.focus() : undefined
-        const target = scoped ?? (prior ? new Set(prior.map((i) => i.id)) : undefined)
-        if (!switching && act === 'correct' && revisedText(text, speech)) {
-          // Even a blocked turn carries a topic boundary. Narrow only the
-          // revocation targets when that boundary owns the planning context.
-          const source = prior && !agent.topic?.enabled ? { ...session, intents: prior } : context.planning
-          plans = planTurn(state, agent.id, text, source, ctx.search)
-        }
-        const reported = tasks.revoke(session, act === 'stop' || !!switching, target)
-        let unconfirmed = false
-        for (const i of session.intents) {
-          if (target && !target.has(i.id)) continue
-          if (i.status === 'missing') i.status = 'cancelled'
-          // A context boundary would also hide earlier, unrelated requests.
-          if (scoped) {
-            if (i.status !== 'cancelled') unconfirmed = true
-            continue
+      const change = resolveChange()
+      const choice = caseInfo.orderClarification
+      if (
+        choice?.kind === 'withdraw' &&
+        !choice.sourceId &&
+        choice !== context.previous?.caseInfo?.orderClarification
+      )
+        caseInfo.orderClarification = { ...choice, sourceId: messageId }
+      if (change?.clarification !== undefined) {
+        if ('withdrawalNotice' in change && typeof change.withdrawalNotice === 'string')
+          tasks.recordWithdrawal(session, change.withdrawalNotice, messageId)
+        stopDraft(session)
+        const reply = append(session, 'assistant', change.clarification, { turnId: messageId })
+        caseInfo.latency = Date.now() - started
+        emit('response.generated', id, {
+          messageId: reply.id,
+          turnId: messageId,
+          durationMs: caseInfo.latency,
+          scene: 'missing',
+        })
+        return
+      }
+      if (change && 'inquiry' in change) {
+        plans = planResolvedInquiry(state, context.planning, text, change.inquiry)
+        if (context.previous?.caseInfo?.orderClarification?.kind !== 'repeat')
+          withdrawals.push('本次未撤回或重新提交申请。')
+      } else if (change) {
+        const { target, scoped, replacement, all, withdrawalSummary: summary } = change
+        if (summary) withdrawals.push(summary)
+        if ('readAfterDecision' in change && change.readAfterDecision)
+          plans = planResolvedInquiry(state, context.planning, text, change.readAfterDecision)
+        if (replacement) plans = planTurn(state, agent.id, text, replacement, ctx.search, undefined, input)
+        const withdrawing =
+          scoped?.size &&
+          (plans.length ||
+            scoped.size === 1 ||
+            'retained' in change ||
+            context.previous?.caseInfo?.orderClarification?.kind === 'withdraw')
+            ? session.intents.filter(
+                (intent) =>
+                  scoped.has(intent.id) &&
+                  intent.entities.orderId &&
+                  (stopped?.has(intent.id) ||
+                    tasks.pendingCapabilities(session, intent.id)?.some(isOrderWrite)),
+              )
+            : []
+        // A failed sibling can leave the aggregate intent in 'failed' even
+        // after withdrawing a never-dispatched write. Use dispatch evidence.
+        const { reported, inFlight } = stopped
+          ? { reported: false, inFlight: false }
+          : tasks.revoke(session, all, target, scoped?.size ? messageId : undefined)
+        // A failed task commit must leave the sibling review open.
+        if (!stopped) retain(change)
+        closeContext(session, change)
+        if (reported) withdrawals.push('已收到端侧执行回执，无法确认是否撤回，请联系人工核实。')
+        else if (scoped && inFlight) withdrawals.push('操作已提交，暂时无法确认是否撤回，请联系人工核实。')
+        else
+          for (const intent of withdrawing) {
+            // In a query-then-write chain the first cancelled job may be
+            // the lookup. Confirm the mutation itself was never dispatched.
+            const cancelled = state.tasks.some(
+              (job) =>
+                job.sessionId === session.id &&
+                job.intentId === intent.id &&
+                job.input.orderId === intent.entities.orderId &&
+                (job.orderOperation || isOrderWrite(job.capabilityId)) &&
+                job.status === 'cancelled' &&
+                !job.attempts,
+            )
+            if (!cancelled) continue
+            const name = state.rules.find((r) => r.id === intent.ruleId)?.name ?? '变更'
+            withdrawals.push('已撤回尚未执行的请求（订单 ' + intent.entities.orderId + '，' + name + '）。')
           }
-          i.contextClosed = true
-          if (i.topic && (switching || act === 'stop')) i.topicClosed = true
-        }
         emit('intent.' + (switching ? 'topic_changed' : act === 'stop' ? 'stopped' : 'corrected'), id, {
           text,
         })
@@ -421,11 +667,20 @@ export function createRuntime(
           const confirmation = reported
             ? '已收到端侧执行回执，无法确认是否撤回，请联系人工核实。'
             : scoped?.size === 0
-              ? '没有匹配的待处理请求，其他任务保持不变。'
-              : unconfirmed
+              ? (summary ?? '没有匹配的待处理请求，其他任务保持不变。')
+              : scoped && inFlight
                 ? '操作已提交，暂时无法确认是否撤回，请联系人工核实。'
-                : phrase(act === 'stop' ? 'stopped' : 'corrected')
-          const reply = append(session, 'assistant', confirmation, {
+                : caseInfo.orderClarification?.kind === 'condition'
+                  ? '已撤回尚未执行的请求。' + restateCondition
+                  : 'retained' in change && withdrawals.length
+                    ? withdrawals.join('\n')
+                    : (withdrawals[0] ?? phrase(act === 'stop' ? 'stopped' : 'corrected'))
+          const denied = plans[0]?.intent
+          const additional =
+            denied?.reason === staleQuote && denied.entities.orderId
+              ? ' 订单 ' + denied.entities.orderId + '，' + staleQuote
+              : ''
+          const reply = append(session, 'assistant', confirmation + additional, {
             turnId: messageId,
           })
           caseInfo.latency = Date.now() - started
@@ -437,9 +692,38 @@ export function createRuntime(
           return
         }
       }
-      if (!plans.length) plans = planTurn(state, agent.id, text, context.planning, ctx.search)
-      if (!attachments.length && !switching && act === 'normal' && !scoped) {
-        const resume = resolveResume(session, context, text, plans, orderNumbers(text))
+      if (!plans.length)
+        plans = planTurn(
+          state,
+          agent.id,
+          text,
+          context.planning,
+          ctx.search,
+          attachments.length ? undefined : context.previous?.caseInfo?.continuationChoice,
+          input,
+        )
+      guardClarification(
+        session,
+        context,
+        plans,
+        caseInfo,
+        text,
+        tasks.writeStatus,
+        state.rules,
+        state,
+        ctx.search,
+        ctx.invalidQuoteTurn?.(messageId),
+      )
+      for (const plan of plans) {
+        if (!plan.intent.feeQuote) continue
+        const prior = replacedQuote(state, session, plan)
+        if (prior) {
+          tasks.revoke(session, false, new Set([prior]))
+          withdrawals.push('原报价对应的待审申请已撤回。')
+        }
+      }
+      if (!attachments.length && act === 'normal' && !change) {
+        const resume = resolveResume(session, context, text, plans, tasks.writeStatus)
         const finish = (text: string, extra: Pick<Message, 'card' | 'source'> = {}) => {
           stopDraft(session)
           const reply = append(session, 'assistant', text, { turnId: messageId, ...extra })
@@ -454,13 +738,17 @@ export function createRuntime(
             }),
           })
         }
+        if (resume.kind === 'closed') return finish(unavailableContinuation)
         if (resume.kind === 'split') return finish('请把要继续的业务和其他问题分开说明。本次未发起新的操作。')
         if (resume.kind === 'clarify') {
-          caseInfo.continuationChoice = { type: resume.type, ruleId: resume.ruleId }
+          caseInfo.continuationChoice = resume.choice
           return finish('请指定要继续的订单号。确认前不会新建或撤回业务。')
         }
         if (resume.kind === 'reuse') {
-          const outcomes = resume.intents.map((intent) => ({ intent, job: tasks.resultFor(session, intent) }))
+          const outcomes = resume.intents.map((intent) => ({
+            intent,
+            job: tasks.resultFor(session, intent, true),
+          }))
           // Mixed model + business turns continue through the model with
           // their retained transcript. No task is cloned onto the new turn.
           if (outcomes.every(({ intent, job }) => job || intent.status === 'missing')) {
@@ -475,16 +763,26 @@ export function createRuntime(
               if (!job) return phrase('missing', intent.reason!)
               card = cardForTask(state, job) ?? card
               source = knowledgeSource(job) ?? source
-              return toolAnswer(job)
+              return tasks.receiptText(job) + approvalDetail(intent, job)
             })
-            caseInfo.continuedFrom = resume.intents[0].messageId
-            caseInfo.continuedIntentIds = resume.intents.map((i) => i.id)
+            recordContinuation(caseInfo, resume)
             return finish([...new Set(replies)].join('\n'), { card, source })
           }
+          if (resume.intents.some((i) => isWrite(i.type))) return finish(unavailableContinuation)
         }
       }
+      reusePendingWrite(
+        session,
+        plans,
+        caseInfo,
+        (intent) => {
+          const job = tasks.resultFor(session, intent, true)
+          return !!job && topicTaskAllowed(state, agent, intent, job.capabilityId)
+        },
+        tasks.writeStatus,
+      )
       if (provisional) session.intents.pop()
-      if (provisional) {
+      if (provisional && !plans[0].reused) {
         const first = plans[0].intent
         for (const { intent } of plans)
           if (intent.parentIntentId === first.id) intent.parentIntentId = provisional.id
@@ -493,42 +791,26 @@ export function createRuntime(
       }
       const groups = plans.map((plan) => {
         const { intent, steps } = plan
-        intent.messageId = messageId
-        if (intent.resumesId) {
-          const previous = session.intents.findLast(
-            (p) => p.id === intent.resumesId && p.status === 'missing',
-          )
-          if (previous) {
-            if (previous.competing && !intent.competing) {
-              for (const other of session.intents) {
-                if (
-                  other.id === previous.id ||
-                  !other.competing ||
-                  other.status !== 'missing' ||
-                  other.messageId !== previous.messageId
-                )
-                  continue
-                other.status = 'cancelled'
-                emit(
-                  'intent.superseded',
-                  id,
-                  { revision: other.revision, replacement: intent.id },
-                  undefined,
-                  other.id,
-                )
-              }
-            }
-            previous.status = 'cancelled'
-            emit(
-              'intent.superseded',
-              id,
-              { revision: previous.revision, replacement: intent.id },
-              undefined,
-              previous.id,
-            )
-          }
-        }
-        session.intents.push(intent)
+        if (plan.reused) return { plan, jobs: [] }
+        // A direct DSL reply has no task to index. Preserve that fact so
+        // a later application cannot be mistaken for a missing old job.
+        if (
+          !plan.calls.length &&
+          intent.status === 'matched' &&
+          !intent.inquiryFor &&
+          intent.entities.orderId &&
+          intent.risk === 'high'
+        )
+          intent.orderAttemptAbsent = true
+        recordIntent(session, intent, messageId, (prior) =>
+          emit(
+            'intent.superseded',
+            id,
+            { revision: prior.revision, replacement: intent.id },
+            undefined,
+            prior.id,
+          ),
+        )
         emit(
           'intent.recognized',
           id,
@@ -542,6 +824,7 @@ export function createRuntime(
             interruptedId: intent.interruptedId,
             confidence: intent.confidence,
             entities: intent.entities,
+            ...(intent.inquiryFor && { inquiryFor: intent.inquiryFor }),
             revision: intent.revision,
           },
           undefined,
@@ -550,7 +833,23 @@ export function createRuntime(
         emit(
           'policy.evaluated',
           id,
-          { status: intent.status, reason: intent.reason, risk: intent.risk, steps },
+          {
+            status: intent.status,
+            reason: intent.reason,
+            risk: intent.risk,
+            steps,
+            ...(plan.nodeIds && {
+              flowId: agent.flowId,
+              nodeIds: plan.nodeIds,
+              edgeIds: plan.edgeIds ?? [],
+              branches:
+                plan.conditions?.map(({ nodeId, branch, evaluatedRisk }) => ({
+                  nodeId,
+                  branch,
+                  ...(evaluatedRisk && { evaluatedRisk }),
+                })) ?? [],
+            }),
+          },
           undefined,
           intent.id,
         )
@@ -562,7 +861,12 @@ export function createRuntime(
             undefined,
             intent.id,
           )
-        return { plan, jobs: tasks.create(session, plan, plan.inputText || text) }
+        const jobs = tasks.create(session, plan, plan.inputText || text)
+        const grant =
+          intent.inquiryFor && !jobs.length && (plans.length > 1 || plan.waitMs)
+            ? tasks.inquiryGrant(session, intent)
+            : undefined
+        return { plan, jobs, grant }
       })
       const scheduled = groups.flatMap((g) => g.jobs)
       if (scheduled.length) await tasks.wait(scheduled, signal)
@@ -572,11 +876,38 @@ export function createRuntime(
         saveReply()
         await delay(wait, null, { signal })
       }
-      const responses: string[] = []
+      const responses: string[] = [...withdrawals]
+      const mixed = plans.length > 1 || withdrawals.length > 0
       let card: Message['card'], source: Message['source']
-      let controlled = false
-      for (const { plan, jobs } of groups) {
+      let controlled = withdrawals.length > 0
+      for (const { plan, jobs, grant } of groups) {
         const { intent } = plan
+        if (
+          intent.inquiryFor &&
+          intent.type === 'order.query' &&
+          !jobs.length &&
+          intent.status === 'matched'
+        ) {
+          controlled = true
+          responses.push(tasks.readInquiry(session, intent, false, grant, plan.inputText))
+          intent.status = intent.inquiryResult === 'unavailable' ? 'blocked' : 'completed'
+          continue
+        }
+        if (plan.reused) {
+          const job = tasks.resultFor(session, intent, true)
+          controlled = true
+          const name = state.rules.find((r) => r.id === intent.ruleId)?.name ?? '变更'
+          const prefix =
+            mixed && job?.status === 'waiting_approval'
+              ? '订单 ' + intent.entities.orderId + ' · ' + name + ' · '
+              : ''
+          responses.push(
+            job && topicTaskAllowed(state, agent, intent, job.capabilityId)
+              ? prefix + tasks.receiptText(job) + approvalDetail(intent, job)
+              : unavailableContinuation,
+          )
+          continue
+        }
         if (!jobs.length && intent.status === 'failed' && intent.reason) {
           controlled = true
           responses.push(intent.reason)
@@ -597,7 +928,38 @@ export function createRuntime(
         }
         if (intent.status === 'blocked' || intent.status === 'missing') {
           controlled = true
-          responses.push(intent.status === 'missing' ? phrase('missing', intent.reason!) : phrase('blocked'))
+          // Keep the persisted condition reason stable for alias and
+          // replay guards. Only tailor the customer's recovery guidance.
+          if (intent.reason === unsupportedCondition && /免(?:手续|服务)?费/.test(plan.inputText ?? text)) {
+            responses.push('无法核实这项费用条件，未提交变更。请转人工核实是否可以免收费用。')
+            continue
+          }
+          if (intent.feeDecision && intent.entities.orderId && intent.reason) {
+            responses.push('订单 ' + intent.entities.orderId + ' · ' + intent.reason)
+            continue
+          }
+          responses.push(
+            intent.status === 'missing'
+              ? phrase('missing', intent.reason!)
+              : intent.inquiryFor
+                ? unavailableInquiry
+                : [
+                      addressConflict,
+                      unsupportedCondition,
+                      externalCondition,
+                      conditionChanged,
+                      restateCondition,
+                      unresolvedFee,
+                      unresolvedCombined,
+                      staleQuote,
+                      clarifyFeeOrder,
+                      unverifiedOrderReply,
+                      unverifiedQueryReply,
+                      missingPriorRequest,
+                    ].includes(intent.reason ?? '')
+                  ? intent.reason!
+                  : phrase('blocked'),
+          )
           continue
         }
         const pending = jobs.find((j) => j.status !== 'completed')
@@ -610,7 +972,9 @@ export function createRuntime(
               : pending.status === 'failed' && agent.phrases
                 ? [toolAnswer(pending), phrase('failure')].join(' ')
                 : pending.status === 'waiting_approval'
-                  ? phrase('approval', toolAnswer(pending), name || pending.capabilityId)
+                  ? (mixed && pending.input.orderId ? '订单 ' + pending.input.orderId + ' · ' : '') +
+                    phrase('approval', toolAnswer(pending), name || pending.capabilityId) +
+                    approvalDetail(intent, pending)
                   : (name ? name + ' · ' : '') + toolAnswer(pending),
           )
           continue
@@ -671,7 +1035,7 @@ export function createRuntime(
       if (sandbox && decision && !decision.error) {
         // A sandbox never reaches the provider or emits a billable model.completed event.
         const text = sandbox.model?.trim()
-        const reply = text || '沙盒未配置模拟模型回复。'
+        const reply = text ? modelOrderReply(decision.node, text) : '沙盒未配置模拟模型回复。'
         for (const p of modelNodes) {
           if (p.intent.status !== 'matched') continue
           p.intent.status = text ? 'completed' : 'failed'
@@ -730,9 +1094,14 @@ export function createRuntime(
               Buffer.from(file.url.split(',')[1], 'base64').toString('utf8').slice(0, 12000)
           }
         }
-        const images = files.filter((a) => a.mime.startsWith('image/')).map((a) => a.url)
+        // Text-only models never receive an image data URL; keep the existing
+        // attachment chain only for models declared vision-capable.
+        const images = model.vision
+          ? files.filter((a) => a.mime.startsWith('image/')).map((a) => a.url)
+          : []
         emit('model.started', id, { modelId: model.id, model: model.model }, undefined, node.intent.id)
         const prefix = controlled ? compose('') : ''
+        const guarded = node.replyPolicy === 'guard'
         draft = append(session, 'assistant', prefix, {
           streaming: true,
           model: model.model,
@@ -754,6 +1123,7 @@ export function createRuntime(
             images,
             onToken(token, mode) {
               if (signal.aborted || !draft) return
+              if (guarded) return
               if (mode === 'stream' && draft.text.length === prefix.length && token) {
                 caseInfo.firstToken = elapsed()
                 emit('model.first_token', id, { durationMs: caseInfo.firstToken }, undefined, node.intent.id)
@@ -765,7 +1135,7 @@ export function createRuntime(
           })
           signal.throwIfAborted()
           caseInfo.model = { id: model.id, name: model.model, failed: false }
-          draft.text = compose(output.text)
+          draft.text = compose(modelOrderReply(node, output.text))
           draft.streaming = false
           emit(
             'model.completed',
@@ -883,7 +1253,10 @@ export function createRuntime(
               .map((t) => toolAnswer(deliveryJob(t, ctx)))
               .join(' ')
           : '上次回复因服务重启中断，原问题已保留。'
-        append(session, 'system', feedback, { turnId: interrupted.turnId })
+        const outcome = withdrawalOutcome(session, interrupted.turnId)
+        append(session, 'system', outcome ? feedback + '\n' + outcome : feedback, {
+          turnId: interrupted.turnId,
+        })
       }
       emit('runtime.recovered', session.id, { turnId: interrupted.turnId, generation: true })
       save()
@@ -899,6 +1272,7 @@ export function createRuntime(
     partial,
     interrupt,
     task: tasks.task,
+    reconcile: tasks.reconcile,
     reportReceipt: tasks.reportReceipt,
     close() {
       closed = true

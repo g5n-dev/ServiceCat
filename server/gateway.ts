@@ -33,6 +33,7 @@ const inputSchema = z.object({
     .transform((value) => value ?? undefined),
   voice: z.string().trim().min(1).max(128).default('alloy'),
   stream: z.boolean().default(true),
+  vision: z.boolean().optional(),
   active: z.boolean().optional(),
   apiKey: z
     .string()
@@ -170,6 +171,7 @@ export function createGateway({
     const parsed = inputSchema.safeParse(values)
     if (!parsed.success) throw new ModelError('请检查模型参数 · ' + parsed.error.issues[0].path.join('.'))
     const { apiKey, clearKey, active, ...data } = parsed.data
+    if (saved && data.vision === undefined) data.vision = saved.vision
     data.baseUrl = checkUrl(data.baseUrl)
     if (data.provider === 'dashscope') {
       if (discovery) throw new ModelError('百炼语音识别使用固定模型，不支持获取模型列表')

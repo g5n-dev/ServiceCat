@@ -1,0 +1,1104 @@
+{
+  "date": "2026-12-26",
+  "remote": "37e33802b91c449ef81b784a32686f8172f278fb",
+  "local": "4203879bdf37ac407279d4ebe93ea39f06ae7a5c + worktree before decoder pool port",
+  "pathComparison": {
+    "base": "c3ab9e80a0e945ef2717707ab0dfcafc43c23679",
+    "local": "Worktree after port",
+    "method": "Paths touched on both sides. git merge-file -p --diff3 for regular text at the same path. No rename detection or application.",
+    "paths": {
+      "overlap": [
+        "README.en.md",
+        "README.ja.md",
+        "README.md",
+        "conversation.ts",
+        "docs/acceptance.md",
+        "docs/benchmarks/README.md",
+        "docs/dashboard.md",
+        "docs/guide.md",
+        "docs/models.md",
+        "package.json",
+        "server/access.ts",
+        "server/app.ts",
+        "server/index.ts",
+        "server/intent.ts",
+        "server/runtime.ts",
+        "server/store.ts",
+        "server/tasks.ts",
+        "server/voice.ts",
+        "speech.ts",
+        "tests/topic.test.ts",
+        "tests/voice-overlap.spec.ts",
+        "voice/src/audio.rs",
+        "voice/src/providers.rs",
+        "voice/src/providers/provider_tests.rs",
+        "web/Access.tsx",
+        "web/Customer.tsx",
+        "web/Dashboard.tsx",
+        "web/Preferences.tsx",
+        "web/Sessions.tsx",
+        "web/TrainingDesk.tsx",
+        "web/TurnDetail.tsx",
+        "web/TurnDialogue.tsx",
+        "web/TurnEvidence.tsx",
+        "web/TurnMetrics.tsx",
+        "web/Voice.tsx",
+        "web/Workspace.tsx",
+        "web/i18n.ts",
+        "web/locales/common.ts",
+        "web/main.tsx",
+        "web/pcm.ts",
+        "web/useVoice.ts"
+      ],
+      "text-auto": [
+        "docs/agent-evolution.md",
+        "docs/connectors.md",
+        "docs/design.md",
+        "docs/training.md",
+        "package-lock.json",
+        "routing.ts",
+        "server/config.ts",
+        "server/gateway.ts",
+        "server/intentOrder.ts",
+        "tests/realtime.test.ts",
+        "tests/training.test.ts",
+        "tests/voice-replay.spec.ts",
+        "tests/voice-ui.spec.ts",
+        "turns.ts",
+        "voice/src/audio/stream_tests.rs",
+        "voice/src/main.rs",
+        "web/Admin.tsx",
+        "web/Capabilities.tsx",
+        "web/Knowledge.tsx",
+        "web/SessionApm.tsx",
+        "web/SystemApm.tsx",
+        "web/TrainingFields.tsx",
+        "web/connector.css",
+        "web/eventLabels.ts",
+        "web/locales/admin.ts",
+        "web/locales/connectors.ts",
+        "web/locales/studio.ts",
+        "web/locales/support.ts",
+        "web/trainingDraft.ts",
+        "web/ui.tsx"
+      ],
+      "binary": [
+        "docs/screenshots/dashboard-preview.png"
+      ],
+      "add-add": [
+        "tests/scoped-save-and-broadcast.test.ts",
+        "web/english.ts"
+      ],
+      "identical": [
+        "voice/src/analyze.rs",
+        "voice/src/ffmpeg.rs",
+        "voice/src/providers/cancellation.rs",
+        "voice/src/providers/cancellation_tests.rs"
+      ],
+      "modify-delete": [
+        "web/Operations.tsx",
+        "web/Studio.tsx"
+      ]
+    }
+  },
+  "preemption": {
+    "baselineCommit": "da74ea9331c49aa187b13937f4a9f24964d5ffac",
+    "warmupsPerEngine": 1,
+    "runsPerEngine": 5,
+    "node": "v25.8.0",
+    "speechMs": 1000,
+    "attackMs": 60,
+    "silenceMs": 480,
+    "frameMs": 20,
+    "scope": "SIM frame admission to loopback provider. Medians exclude warmups. No cloud inference or handset.",
+    "baseline": {
+      "onsetToAudioMs": 1421.416,
+      "endpointToCommitMs": 1.834,
+      "beforeEndpoint": 0,
+      "cancels": 5,
+      "pcmBytesPerTurn": 47360
+    },
+    "current": {
+      "onsetToAudioMs": 1.329,
+      "endpointToCommitMs": 0.242,
+      "beforeEndpoint": 5,
+      "cancels": 5,
+      "pcmBytesPerTurn": 47360
+    },
+    "samples": {
+      "baseline": [
+        {
+          "onsetToAudioMs": 1421.1157919999996,
+          "endpointToCommitMs": 2.046499999999469,
+          "beforeEndpoint": false,
+          "cancels": 1,
+          "pcmBytes": 47360
+        },
+        {
+          "onsetToAudioMs": 1421.1027079999994,
+          "endpointToCommitMs": 1.9981250000000728,
+          "beforeEndpoint": false,
+          "cancels": 1,
+          "pcmBytes": 47360
+        },
+        {
+          "onsetToAudioMs": 1421.4163339999996,
+          "endpointToCommitMs": 1.8335420000003069,
+          "beforeEndpoint": false,
+          "cancels": 1,
+          "pcmBytes": 47360
+        },
+        {
+          "onsetToAudioMs": 1422.327707999999,
+          "endpointToCommitMs": 1.636625000001004,
+          "beforeEndpoint": false,
+          "cancels": 1,
+          "pcmBytes": 47360
+        },
+        {
+          "onsetToAudioMs": 1421.6461249999993,
+          "endpointToCommitMs": 1.6054999999978463,
+          "beforeEndpoint": false,
+          "cancels": 1,
+          "pcmBytes": 47360
+        }
+      ],
+      "current": [
+        {
+          "onsetToAudioMs": 2.0961660000002666,
+          "endpointToCommitMs": 0.27149999999983265,
+          "beforeEndpoint": true,
+          "cancels": 1,
+          "pcmBytes": 47360
+        },
+        {
+          "onsetToAudioMs": 1.328750000000582,
+          "endpointToCommitMs": 0.2407920000005106,
+          "beforeEndpoint": true,
+          "cancels": 1,
+          "pcmBytes": 47360
+        },
+        {
+          "onsetToAudioMs": 1.171249999999418,
+          "endpointToCommitMs": 0.2424170000012964,
+          "beforeEndpoint": true,
+          "cancels": 1,
+          "pcmBytes": 47360
+        },
+        {
+          "onsetToAudioMs": 1.4839589999992313,
+          "endpointToCommitMs": 0.4984999999996944,
+          "beforeEndpoint": true,
+          "cancels": 1,
+          "pcmBytes": 47360
+        },
+        {
+          "onsetToAudioMs": 1.1639579999991838,
+          "endpointToCommitMs": 0.21433300000353483,
+          "beforeEndpoint": true,
+          "cancels": 1,
+          "pcmBytes": 47360
+        }
+      ]
+    }
+  },
+  "concurrent": {
+    "method": "scripts/verify-concurrent-voice.ts, 6 sessions per batch, pooled median and nearest-rank p95 per side, Apple M2 Pro, Metal, Whisper Base. See voice-remote-review.md for scope.",
+    "columns": [
+      "queueMs",
+      "providerMs",
+      "speechEndToFinalMs",
+      "exact"
+    ],
+    "before": {
+      "batches": 4,
+      "verified": 24,
+      "exact": 20,
+      "speechEndToFinalMs": {
+        "median": 1357.0,
+        "p95": 1766,
+        "max": 1796
+      },
+      "providerMs": {
+        "median": 431.0,
+        "p95": 531,
+        "max": 539
+      },
+      "queueMs": {
+        "median": 86.5,
+        "p95": 534,
+        "max": 537
+      }
+    },
+    "remote": {
+      "batches": 4,
+      "verified": 24,
+      "exact": 20,
+      "speechEndToFinalMs": {
+        "median": 1341.5,
+        "p95": 1578,
+        "max": 1580
+      },
+      "providerMs": {
+        "median": 346.0,
+        "p95": 544,
+        "max": 563
+      },
+      "queueMs": {
+        "median": 108.0,
+        "p95": 485,
+        "max": 542
+      }
+    },
+    "runs": [
+      {
+        "side": "local",
+        "verified": 6,
+        "exact": 5,
+        "rows": [
+          [
+            0,
+            175,
+            957,
+            true
+          ],
+          [
+            0,
+            477,
+            1261,
+            true
+          ],
+          [
+            0,
+            332,
+            1116,
+            true
+          ],
+          [
+            332,
+            485,
+            1600,
+            false
+          ],
+          [
+            173,
+            430,
+            1387,
+            true
+          ],
+          [
+            477,
+            505,
+            1766,
+            true
+          ]
+        ]
+      },
+      {
+        "side": "remote",
+        "verified": 6,
+        "exact": 5,
+        "rows": [
+          [
+            0,
+            333,
+            1119,
+            true
+          ],
+          [
+            328,
+            394,
+            1513,
+            true
+          ],
+          [
+            479,
+            256,
+            1526,
+            true
+          ],
+          [
+            0,
+            563,
+            1355,
+            false
+          ],
+          [
+            242,
+            234,
+            1270,
+            true
+          ],
+          [
+            0,
+            247,
+            1033,
+            true
+          ]
+        ]
+      },
+      {
+        "side": "remote",
+        "verified": 6,
+        "exact": 5,
+        "rows": [
+          [
+            0,
+            374,
+            1157,
+            true
+          ],
+          [
+            0,
+            489,
+            1274,
+            true
+          ],
+          [
+            240,
+            387,
+            1416,
+            true
+          ],
+          [
+            368,
+            382,
+            1539,
+            false
+          ],
+          [
+            0,
+            245,
+            1029,
+            true
+          ],
+          [
+            485,
+            304,
+            1578,
+            true
+          ]
+        ]
+      },
+      {
+        "side": "local",
+        "verified": 6,
+        "exact": 5,
+        "rows": [
+          [
+            0,
+            217,
+            1005,
+            true
+          ],
+          [
+            0,
+            370,
+            1157,
+            true
+          ],
+          [
+            0,
+            515,
+            1304,
+            true
+          ],
+          [
+            215,
+            445,
+            1449,
+            false
+          ],
+          [
+            514,
+            409,
+            1712,
+            true
+          ],
+          [
+            367,
+            432,
+            1589,
+            true
+          ]
+        ]
+      },
+      {
+        "side": "remote",
+        "verified": 6,
+        "exact": 5,
+        "rows": [
+          [
+            0,
+            311,
+            1093,
+            true
+          ],
+          [
+            0,
+            544,
+            1328,
+            true
+          ],
+          [
+            287,
+            341,
+            1415,
+            true
+          ],
+          [
+            0,
+            288,
+            1073,
+            false
+          ],
+          [
+            308,
+            451,
+            1544,
+            true
+          ],
+          [
+            542,
+            252,
+            1580,
+            true
+          ]
+        ]
+      },
+      {
+        "side": "local",
+        "verified": 6,
+        "exact": 5,
+        "rows": [
+          [
+            0,
+            199,
+            984,
+            true
+          ],
+          [
+            0,
+            361,
+            1148,
+            true
+          ],
+          [
+            360,
+            508,
+            1659,
+            true
+          ],
+          [
+            0,
+            531,
+            1327,
+            false
+          ],
+          [
+            537,
+            470,
+            1796,
+            true
+          ],
+          [
+            195,
+            506,
+            1489,
+            true
+          ]
+        ]
+      },
+      {
+        "side": "local",
+        "verified": 6,
+        "exact": 5,
+        "rows": [
+          [
+            0,
+            210,
+            993,
+            true
+          ],
+          [
+            0,
+            539,
+            1325,
+            true
+          ],
+          [
+            0,
+            389,
+            1175,
+            true
+          ],
+          [
+            534,
+            398,
+            1723,
+            false
+          ],
+          [
+            384,
+            404,
+            1578,
+            true
+          ],
+          [
+            203,
+            470,
+            1463,
+            true
+          ]
+        ]
+      },
+      {
+        "side": "remote",
+        "verified": 6,
+        "exact": 5,
+        "rows": [
+          [
+            0,
+            351,
+            1133,
+            true
+          ],
+          [
+            459,
+            295,
+            1537,
+            true
+          ],
+          [
+            350,
+            366,
+            1499,
+            true
+          ],
+          [
+            216,
+            383,
+            1382,
+            false
+          ],
+          [
+            0,
+            216,
+            999,
+            true
+          ],
+          [
+            0,
+            459,
+            1242,
+            true
+          ]
+        ]
+      }
+    ],
+    "afterPortSmoke": {
+      "concurrency": 6,
+      "verified": 6,
+      "exactIgnoringPunctuationAndSpaces": 5,
+      "finalEvents": 6,
+      "previewEvents": 13,
+      "cpu": "Apple M2 Pro",
+      "node": "v25.8.0",
+      "model": "Whisper base",
+      "source": "macOS Tingting, PCM16 mono 16 kHz",
+      "frameMs": 20,
+      "endMs": 800,
+      "queueMs": {
+        "min": 0,
+        "median": 116.5,
+        "max": 450
+      },
+      "providerMs": {
+        "min": 231,
+        "median": 311.5,
+        "max": 449
+      },
+      "speechEndToFinalMs": {
+        "min": 1016,
+        "median": 1284,
+        "max": 1526
+      },
+      "limits": "本机回环单批次，独立客户 WebSocket。按语义、实体和业务结果验收，逐字匹配另计。排队仅计 Node 入口等待，识别耗时包括 Rust 内部等待。使用合成语音与本机业务样例，不含真人麦克风、电话网络、回复合成或播放。"
+    }
+  },
+  "isolatedAsr": {
+    "method": "scripts/bench-asr-pool.ts. Remote main1 built with ASR_WORKERS=1, main2 uses the default 2. Nearest-rank p50 and p95 in each run. RSS snapshots exclude GPU allocations.",
+    "runs": [
+      {
+        "binary": "main1",
+        "cpu": "Apple M2 Pro",
+        "source": "Tingting zh-CN PCM16 16 kHz",
+        "rounds": 12,
+        "warmup": 4,
+        "initialRssMiB": 272.1,
+        "results": [
+          {
+            "concurrency": 1,
+            "request": {
+              "n": 12,
+              "p50Ms": 138.15,
+              "p95Ms": 191.7,
+              "maxMs": 191.7
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 138.2,
+              "p95Ms": 191.74,
+              "maxMs": 191.74
+            },
+            "rssMiB": 293.4
+          },
+          {
+            "concurrency": 2,
+            "request": {
+              "n": 24,
+              "p50Ms": 156.92,
+              "p95Ms": 294.41,
+              "maxMs": 295.29
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 292.46,
+              "p95Ms": 295.53,
+              "maxMs": 295.53
+            },
+            "rssMiB": 294.4
+          },
+          {
+            "concurrency": 4,
+            "request": {
+              "n": 48,
+              "p50Ms": 303.99,
+              "p95Ms": 595.26,
+              "maxMs": 625.64
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 570.36,
+              "p95Ms": 625.95,
+              "maxMs": 625.95
+            },
+            "rssMiB": 296.8
+          }
+        ]
+      },
+      {
+        "binary": "main2",
+        "cpu": "Apple M2 Pro",
+        "source": "Tingting zh-CN PCM16 16 kHz",
+        "rounds": 12,
+        "warmup": 4,
+        "initialRssMiB": 307.1,
+        "results": [
+          {
+            "concurrency": 1,
+            "request": {
+              "n": 12,
+              "p50Ms": 141.58,
+              "p95Ms": 187.37,
+              "maxMs": 187.37
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 141.61,
+              "p95Ms": 187.4,
+              "maxMs": 187.4
+            },
+            "rssMiB": 337.9
+          },
+          {
+            "concurrency": 2,
+            "request": {
+              "n": 24,
+              "p50Ms": 232.03,
+              "p95Ms": 255.32,
+              "maxMs": 257.84
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 246.97,
+              "p95Ms": 257.89,
+              "maxMs": 257.89
+            },
+            "rssMiB": 342.9
+          },
+          {
+            "concurrency": 4,
+            "request": {
+              "n": 48,
+              "p50Ms": 337.56,
+              "p95Ms": 491.29,
+              "maxMs": 494
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 483.67,
+              "p95Ms": 494.29,
+              "maxMs": 494.29
+            },
+            "rssMiB": 346.2
+          }
+        ]
+      },
+      {
+        "binary": "main2",
+        "cpu": "Apple M2 Pro",
+        "source": "Tingting zh-CN PCM16 16 kHz",
+        "rounds": 12,
+        "warmup": 4,
+        "initialRssMiB": 307.1,
+        "results": [
+          {
+            "concurrency": 1,
+            "request": {
+              "n": 12,
+              "p50Ms": 147.34,
+              "p95Ms": 174.62,
+              "maxMs": 174.62
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 147.45,
+              "p95Ms": 174.66,
+              "maxMs": 174.66
+            },
+            "rssMiB": 339.7
+          },
+          {
+            "concurrency": 2,
+            "request": {
+              "n": 24,
+              "p50Ms": 241.51,
+              "p95Ms": 274.37,
+              "maxMs": 282.48
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 243.5,
+              "p95Ms": 282.55,
+              "maxMs": 282.55
+            },
+            "rssMiB": 347.3
+          },
+          {
+            "concurrency": 4,
+            "request": {
+              "n": 48,
+              "p50Ms": 356.01,
+              "p95Ms": 508.99,
+              "maxMs": 543.29
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 466.04,
+              "p95Ms": 544.18,
+              "maxMs": 544.18
+            },
+            "rssMiB": 348.8
+          }
+        ]
+      },
+      {
+        "binary": "main1",
+        "cpu": "Apple M2 Pro",
+        "source": "Tingting zh-CN PCM16 16 kHz",
+        "rounds": 12,
+        "warmup": 4,
+        "initialRssMiB": 272.9,
+        "results": [
+          {
+            "concurrency": 1,
+            "request": {
+              "n": 12,
+              "p50Ms": 140.62,
+              "p95Ms": 160.01,
+              "maxMs": 160.01
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 140.66,
+              "p95Ms": 160.04,
+              "maxMs": 160.04
+            },
+            "rssMiB": 293.3
+          },
+          {
+            "concurrency": 2,
+            "request": {
+              "n": 24,
+              "p50Ms": 168.96,
+              "p95Ms": 315.54,
+              "maxMs": 317.56
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 295.05,
+              "p95Ms": 317.6,
+              "maxMs": 317.6
+            },
+            "rssMiB": 296.1
+          },
+          {
+            "concurrency": 4,
+            "request": {
+              "n": 48,
+              "p50Ms": 308.87,
+              "p95Ms": 591.34,
+              "maxMs": 616.47
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 563.26,
+              "p95Ms": 616.96,
+              "maxMs": 616.96
+            },
+            "rssMiB": 296.2
+          }
+        ]
+      }
+    ],
+    "afterPortRuns": [
+      {
+        "binary": "servicecat-voice",
+        "requestedWorkers": 1,
+        "cpu": "Apple M2 Pro",
+        "source": "Tingting zh-CN PCM16 16 kHz",
+        "rounds": 12,
+        "warmup": 4,
+        "initialRssMiB": 272.2,
+        "results": [
+          {
+            "concurrency": 1,
+            "request": {
+              "n": 12,
+              "p50Ms": 107.75,
+              "p95Ms": 136,
+              "maxMs": 136
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 107.79,
+              "p95Ms": 136.05,
+              "maxMs": 136.05
+            },
+            "rssMiB": 291.4
+          },
+          {
+            "concurrency": 2,
+            "request": {
+              "n": 24,
+              "p50Ms": 119.57,
+              "p95Ms": 222.85,
+              "maxMs": 223.55
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 214.4,
+              "p95Ms": 223.78,
+              "maxMs": 223.78
+            },
+            "rssMiB": 292.3
+          },
+          {
+            "concurrency": 4,
+            "request": {
+              "n": 48,
+              "p50Ms": 216.08,
+              "p95Ms": 425.59,
+              "maxMs": 430.54
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 415.39,
+              "p95Ms": 430.85,
+              "maxMs": 430.85
+            },
+            "rssMiB": 293
+          }
+        ]
+      },
+      {
+        "binary": "servicecat-voice",
+        "requestedWorkers": 2,
+        "cpu": "Apple M2 Pro",
+        "source": "Tingting zh-CN PCM16 16 kHz",
+        "rounds": 12,
+        "warmup": 4,
+        "initialRssMiB": 307,
+        "results": [
+          {
+            "concurrency": 1,
+            "request": {
+              "n": 12,
+              "p50Ms": 100.4,
+              "p95Ms": 116.01,
+              "maxMs": 116.01
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 100.44,
+              "p95Ms": 116.05,
+              "maxMs": 116.05
+            },
+            "rssMiB": 338
+          },
+          {
+            "concurrency": 2,
+            "request": {
+              "n": 24,
+              "p50Ms": 170.49,
+              "p95Ms": 187.05,
+              "maxMs": 190.33
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 182.6,
+              "p95Ms": 190.37,
+              "maxMs": 190.37
+            },
+            "rssMiB": 344.4
+          },
+          {
+            "concurrency": 4,
+            "request": {
+              "n": 48,
+              "p50Ms": 265,
+              "p95Ms": 377.07,
+              "maxMs": 403
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 355.77,
+              "p95Ms": 403.72,
+              "maxMs": 403.72
+            },
+            "rssMiB": 346.8
+          }
+        ]
+      },
+      {
+        "binary": "servicecat-voice",
+        "requestedWorkers": 2,
+        "cpu": "Apple M2 Pro",
+        "source": "Tingting zh-CN PCM16 16 kHz",
+        "rounds": 12,
+        "warmup": 4,
+        "initialRssMiB": 307.3,
+        "results": [
+          {
+            "concurrency": 1,
+            "request": {
+              "n": 12,
+              "p50Ms": 101.39,
+              "p95Ms": 116.09,
+              "maxMs": 116.09
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 101.42,
+              "p95Ms": 116.13,
+              "maxMs": 116.13
+            },
+            "rssMiB": 338.2
+          },
+          {
+            "concurrency": 2,
+            "request": {
+              "n": 24,
+              "p50Ms": 171.9,
+              "p95Ms": 186.85,
+              "maxMs": 201.01
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 180.1,
+              "p95Ms": 201.18,
+              "maxMs": 201.18
+            },
+            "rssMiB": 341.1
+          },
+          {
+            "concurrency": 4,
+            "request": {
+              "n": 48,
+              "p50Ms": 254.97,
+              "p95Ms": 384.33,
+              "maxMs": 386.36
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 371.24,
+              "p95Ms": 386.85,
+              "maxMs": 386.85
+            },
+            "rssMiB": 343.8
+          }
+        ]
+      },
+      {
+        "binary": "servicecat-voice",
+        "requestedWorkers": 1,
+        "cpu": "Apple M2 Pro",
+        "source": "Tingting zh-CN PCM16 16 kHz",
+        "rounds": 12,
+        "warmup": 4,
+        "initialRssMiB": 273.3,
+        "results": [
+          {
+            "concurrency": 1,
+            "request": {
+              "n": 12,
+              "p50Ms": 102.08,
+              "p95Ms": 116.82,
+              "maxMs": 116.82
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 102.11,
+              "p95Ms": 116.87,
+              "maxMs": 116.87
+            },
+            "rssMiB": 291.9
+          },
+          {
+            "concurrency": 2,
+            "request": {
+              "n": 24,
+              "p50Ms": 115.57,
+              "p95Ms": 216.12,
+              "maxMs": 216.59
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 212.68,
+              "p95Ms": 216.78,
+              "maxMs": 216.78
+            },
+            "rssMiB": 293.2
+          },
+          {
+            "concurrency": 4,
+            "request": {
+              "n": 48,
+              "p50Ms": 217.37,
+              "p95Ms": 427.78,
+              "maxMs": 431.39
+            },
+            "batch": {
+              "n": 12,
+              "p50Ms": 413.86,
+              "p95Ms": 431.67,
+              "maxMs": 431.67
+            },
+            "rssMiB": 293.9
+          }
+        ]
+      }
+    ]
+  }
+}

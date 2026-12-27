@@ -38,7 +38,9 @@ test(
       aborted = r
     })
     let hold = false
+    let transcriptions = 0
     const engine = createServer((req, res) => {
+      transcriptions++
       req.resume()
       if (hold) {
         res.on('close', () => {
@@ -54,14 +56,14 @@ test(
     process.env.SERVICECAT_VOICE_PORT = String(port)
     const ws = new WebSocketServer({ server: engine, autoPong: false })
     const clients: WebSocket[] = []
-    let fault: 'config' | 'pong' | 'none' = 'none'
+    let fault: 'config' | 'pong' | 'legacySplit' | 'none' = 'none'
     ws.on('connection', (peer) => {
       const mode = fault
       peer.on('ping', (data) => {
         if (mode !== 'pong') peer.pong(data)
       })
       peer.on('message', (data, binary) => {
-        if (binary) peer.send(data)
+        if (binary) peer.send(mode === 'legacySplit' ? Buffer.alloc(44 + 20 * 32000) : data)
         else if (mode !== 'config') peer.send('configured')
       })
     })
@@ -121,6 +123,14 @@ test(
       else assert.equal((await next()).type, 'ready')
       return { socket, next, closed }
     }
+    const legacy = await connect('legacySplit')
+    legacy.socket.send(Buffer.alloc(640))
+    const refused = await legacy.next()
+    assert.equal(refused.type, 'error')
+    assert.match(refused.text, /无法确认长句结束/)
+    await legacy.closed
+    assert.equal(transcriptions, 0)
+    assert.equal(service.store.speechListeners.size, 0)
     const start = performance.now()
     const config = await connect('config')
     const hung = await connect('pong')

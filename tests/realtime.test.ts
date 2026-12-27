@@ -5,6 +5,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { WebSocket } from 'ws'
@@ -233,6 +234,7 @@ const live = { skip: process.env.SERVICECAT_TEST_VOICE !== '1', timeout: 15000 }
 async function voiceCases(
   t: import('node:test').TestContext,
   decode: (peak: number, response: import('node:http').ServerResponse) => void,
+  model = 'whisper-fixture',
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'sc-voice-queue-'))
   const password = credential()
@@ -269,7 +271,7 @@ async function voiceCases(
   await admin.call('/auth/login', { name: 'admin', password })
   await admin.call('/models', {
     kind: 'asr',
-    model: 'whisper-fixture',
+    model,
     name: '受控转写',
     baseUrl: asr + '/v1',
     provider: 'openai',
@@ -313,7 +315,7 @@ async function voiceCases(
     }
     return { socket, next, say, id, ready }
   }
-  return { connect, open, admin, listeners: () => service.store.speechListeners.size }
+  return { connect, open, admin, dir, listeners: () => service.store.speechListeners.size }
 }
 
 test('外呼确认后同一语音连接切换 Rust 噪声门限和语义词表，按阶段保留生效回执', live, async (t) => {
@@ -555,4 +557,112 @@ test('an unresponsive recognizer cannot grow the final queue without bound', liv
   const overload = state.events.find((e) => e.type === 'asr.overloaded')
   assert.equal(overload?.data.queued, 24)
   assert.ok(Number(overload.data.queuedBytes) <= 2 * 1024 * 1024)
+})
+
+test('语音事件拒写不发送成功回执、不污染下一次提交，重连后可以继续识别', live, async (t) => {
+  const { admin, open, dir, listeners } = await voiceCases(t, (peak, res) => {
+    if (peak === 2500) res.writeHead(500).end()
+    else res.end(JSON.stringify({ text: '重连成功' }))
+  })
+  const db = new DatabaseSync(join(dir, 'studio.sqlite'))
+  t.after(() => db.close())
+  const applied = db.prepare(
+    "SELECT COUNT(*) n FROM events WHERE json_extract(body,'$.type')=? AND json_extract(body,'$.sessionId')=?",
+  )
+  for (const type of [
+    'audio.configured',
+    'audio.speech.started',
+    'asr.preview',
+    'asr.completed',
+    'asr.failed',
+  ]) {
+    const { id } = await admin.call('/sessions', { channel: 'voice', agentId: 'mia' })
+    const { socket, say, next } = await open(id)
+    const count = applied.get(type, id)?.n
+    db.exec(
+      `CREATE TRIGGER reject_voice BEFORE INSERT ON events WHEN json_extract(NEW.body,'$.type')='${type}' BEGIN SELECT RAISE(IGNORE); END`,
+    )
+    try {
+      const closed = once(socket, 'close', { signal: AbortSignal.timeout(3000) })
+      if (type === 'audio.configured') {
+        const { interruption } = await admin.call('/state')
+        await admin.call('/interruption', { ...interruption, threshold: 0.02 })
+      } else {
+        if (type === 'asr.preview') frames(socket, 62, 2200)
+        else say(type === 'asr.failed' ? 2500 : 2200)
+        if (type !== 'audio.speech.started') assert.equal((await next()).type, 'start')
+      }
+      const error = await next(true)
+      assert.equal(error.type, 'error')
+      assert.match(error.text, /语音记录保存失败/)
+      await closed
+      assert.equal(listeners(), 0)
+    } finally {
+      db.exec('DROP TRIGGER reject_voice')
+    }
+    await admin.call('/sessions/' + id + '/read', {})
+    const state: State = await admin.call('/state')
+    assert.equal(applied.get(type, id)?.n, count)
+    assert.equal(state.events.filter((e) => e.sessionId === id && e.type === type).length, count)
+    assert.ok(!state.events.some((e) => e.sessionId === id && e.type === 'asr.failed'))
+  }
+  const { id } = await admin.call('/sessions', { channel: 'voice', agentId: 'mia' })
+  const retry = await open(id)
+  retry.say(2200)
+  assert.equal((await retry.next()).type, 'start')
+  assert.equal((await retry.next()).text, '重连成功')
+  assert.equal(applied.get('asr.completed', id)?.n, 1)
+})
+
+test('超过旧 20 秒切片只在真实停顿后交付一次，超限和断线不提交片段', live, async (t) => {
+  const peaks: number[] = []
+  const { admin, open, listeners } = await voiceCases(
+    t,
+    (peak, res) => {
+      peaks.push(peak)
+      res.end(JSON.stringify({ text: peak === 3500 ? '查询订单 SC20260519' : '取消订单 SC20260518' }))
+    },
+    'fixture-final-only',
+  )
+  async function input(socket: WebSocket, count: number) {
+    for (let i = 0; i < count; i += 50) {
+      frames(socket, Math.min(count - i, 50), 2100)
+      await delay(4)
+    }
+  }
+  const { id } = await admin.call('/sessions', { channel: 'voice', agentId: 'mia' })
+  const first = await open(id)
+  await input(first.socket, 1000)
+  assert.equal((await first.next()).type, 'start')
+  first.say(3500)
+  const final = await first.next()
+  assert.equal(final.type, 'final')
+  assert.ok(final.speechId)
+  assert.deepEqual(peaks, [3500])
+  await admin.call('/sessions/' + id + '/messages', { text: final.text, clientMessageId: final.speechId })
+  const state: State = await admin.call('/state')
+  assert.deepEqual(
+    state.tasks.map((j) => j.capabilityId),
+    ['order.query'],
+  )
+  assert.equal(state.events.filter((e) => e.type === 'asr.completed').length, 1)
+  const overflow = once(first.socket, 'close')
+  await input(first.socket, 3000)
+  assert.equal((await first.next()).type, 'start')
+  const error = await first.next(true)
+  assert.equal(error.type, 'error')
+  assert.match(error.text, /连续讲话过长/)
+  await overflow
+  assert.equal(listeners(), 0)
+  const second = await open(id)
+  await input(second.socket, 1100)
+  assert.equal((await second.next()).type, 'start')
+  second.socket.terminate()
+  const deadline = performance.now() + 1500
+  while (listeners() && performance.now() < deadline) await delay(10)
+  assert.equal(listeners(), 0)
+  assert.deepEqual(peaks, [3500])
+  const last: State = await admin.call('/state')
+  assert.equal(last.events.filter((e) => e.type === 'asr.completed').length, 1)
+  assert.equal(last.tasks.length, 1)
 })

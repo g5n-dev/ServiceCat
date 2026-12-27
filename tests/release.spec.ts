@@ -70,9 +70,111 @@ async function workspace(page: Page) {
     initial,
     candidate,
     report,
+    evaluation,
     url,
   }
 }
+
+test('另一窗口修改同一用例时上线门禁立即失效，旧检查回执不能恢复通过', async ({ page }) => {
+  const { studio, release, state, configure, button, evaluation, initial } = await workspace(page)
+  const check = release + 'check'
+  const fresh = page.locator('.rp-checks [data-gate="fresh"]')
+  const submit = button('提交上线申请')
+  let probes = 0
+  page.on('request', (request) => {
+    if (request.url().endsWith(check)) probes++
+  })
+  await page.goto(studio + '#policies?tab=release')
+  await configure(1)
+  await page.getByLabel('上线说明').fill('核对同一批样本')
+  await expect(fresh).toContainText('通过')
+  await expect(submit).toBeEnabled()
+  const start = probes
+  const editor = await page.context().newPage()
+  let releaseCheck!: () => void
+  const paused = new Promise<void>((resolve) => (releaseCheck = resolve))
+  try {
+    await editor.goto(studio + '#evaluations')
+    await editor.getByRole('button', { name: '运行全部测试' }).click()
+    await expect(editor.locator('.op-example').filter({ hasText: evaluation.text })).toContainText('已通过')
+    async function edit(text: string, next: string) {
+      await editor.getByRole('button', { name: '编辑 ' + text, exact: true }).click()
+      const dialog = editor.getByRole('dialog', { name: '编辑测试用例' })
+      await dialog.getByLabel('用户输入').fill(next)
+      await dialog.getByRole('button', { name: '保存用例' }).click()
+      await expect(dialog).toHaveCount(0)
+    }
+    const changed = '改查快递 SC20260518'
+    await edit(evaluation.text, changed)
+    await expect(fresh).toContainText('未达标')
+    await expect(submit).toBeDisabled()
+    await expect(page.locator('.rp-checks [data-gate="regression"]')).toContainText('通过')
+    // Running the same cases only changes scores and timestamps.
+    expect(probes).toBe(start + 1)
+
+    let held = false
+    await page.route(
+      '**' + check,
+      async (route) => {
+        const response = await route.fetch()
+        const { checks }: { checks: ReleaseCheck[] } = await response.json()
+        held = checks.every((c) => c.passed)
+        await paused
+        await route.fulfill({ response })
+      },
+      { times: 1 },
+    )
+    await edit(changed, evaluation.text)
+    await expect.poll(() => held).toBe(true)
+    await expect(fresh).toHaveCount(0)
+    await expect(submit).toBeDisabled()
+    await edit(evaluation.text, '查订单 SC20260519')
+    await expect(page.locator('.rp-checks [data-gate="regression"]')).toContainText('未达标')
+    releaseCheck()
+    await page.unrouteAll({ behavior: 'wait' })
+    await expect(fresh).toContainText('未达标')
+    await expect(submit).toBeDisabled()
+    await expect(page.getByLabel('上线说明')).toHaveValue('核对同一批样本')
+    expect(probes).toBe(start + 3)
+    const latest = await state()
+    expect(latest.policy).toEqual(initial.policy)
+    expect(latest.release?.requests).toEqual([])
+    expect(latest.evaluations).toHaveLength(initial.evaluations.length + 1)
+  } finally {
+    releaseCheck()
+    await editor.close()
+  }
+})
+
+test('确认上线时另一窗口保存意图规则，旧确认失效且不能沿用原报告', async ({ page }) => {
+  const { studio, state, configure, button, perform, initial } = await workspace(page)
+  await page.goto(studio + '#policies?tab=release')
+  await configure(1)
+  await page.getByLabel('上线说明').fill('发布前再检查规则')
+  await perform('submit', '提交上线申请')
+  const confirm = button('确认上线')
+  await confirm.click()
+  const modal = page.getByRole('dialog', { name: '确认上线' })
+  await expect(modal).toBeVisible()
+  const editor = await page.context().newPage()
+  try {
+    const rule = initial.rules.find((r) => r.type === 'logistics.query')!
+    await editor.goto(studio + '#intents/' + rule.id)
+    const form = editor.getByRole('dialog', { name: '编辑意图' })
+    const words = form.getByLabel('关键词')
+    await words.fill((await words.inputValue()) + '，送达日期')
+    await form.getByRole('button', { name: '保存意图' }).click()
+    await expect(form).toHaveCount(0)
+    await expect(modal).toHaveCount(0)
+    await expect(page.locator('.rp-checks [data-gate="fresh"]')).toContainText('未达标')
+    await expect(confirm).toBeDisabled()
+    const latest = await state()
+    expect(latest.policy).toEqual(initial.policy)
+    expect(latest.release?.requests[0].status).toBe('approved')
+  } finally {
+    await editor.close()
+  }
+})
 
 test('上线门禁按真实样本拦截，修改门槛后提交、确认、复验并恢复对应备份', async ({ page }) => {
   const {

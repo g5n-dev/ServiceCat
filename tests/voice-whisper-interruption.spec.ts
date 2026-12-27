@@ -37,25 +37,67 @@ async function setupVoice(page: Page) {
       await ctx.resume()
       const mic = ctx.createMediaStreamDestination()
       window.addEventListener('play-sample', async (e) => {
-        const sample = ctx.createBufferSource()
-        const data = Uint8Array.from(atob((e as CustomEvent<string>).detail), (c) => c.charCodeAt(0))
-        sample.buffer = await ctx.decodeAudioData(data.buffer)
-        sample.connect(mic)
-        sample.start()
+        const { clips, gap } = (e as CustomEvent<{ clips: string[]; gap: number }>).detail
+        const sounds = await Promise.all(
+          clips.map((clip) => {
+            const data = Uint8Array.from(atob(clip), (c) => c.charCodeAt(0))
+            return ctx.decodeAudioData(data.buffer)
+          }),
+        )
+        // Schedule against one audio clock. HTTP response time must not
+        // determine whether the gate splits a negation from its verb.
+        let start = ctx.currentTime + 0.05
+        for (const sound of sounds) {
+          const sample = ctx.createBufferSource()
+          sample.buffer = sound
+          sample.connect(mic)
+          if (sounds.length === 1) return sample.start(start)
+          const pcm = sound.getChannelData(0)
+          const first = pcm.findIndex((x) => Math.abs(x) > 0.012)
+          const last = pcm.findLastIndex((x) => Math.abs(x) > 0.012)
+          if (first < 0) throw Error('本地合成音频为空')
+          const offset = Math.max(0, first / sound.sampleRate - 0.02)
+          const duration = Math.min(sound.duration, last / sound.sampleRate + 0.02) - offset
+          sample.start(start, offset, duration)
+          start += duration + gap / 1000
+        }
       })
       return mic.stream
     }
   })
 
-  async function play(text: string) {
-    const audio = await post('/models/speech', { text })
-    await page.evaluate(
-      (detail) => window.dispatchEvent(new CustomEvent('play-sample', { detail })),
-      (await audio.body()).toString('base64'),
-    )
+  async function play(text: string | string[], gap = 0) {
+    const clips: string[] = []
+    for (const part of Array.isArray(text) ? text : [text]) {
+      const audio = await post('/models/speech', { text: part })
+      clips.push((await audio.body()).toString('base64'))
+    }
+    await page.evaluate((detail) => window.dispatchEvent(new CustomEvent('play-sample', { detail })), {
+      clips,
+      gap,
+    })
   }
   return { prefix, post, state, play }
 }
+test('连续语音里的否定和动作被分成两段时，保留两份终稿并先澄清', async ({ page }) => {
+  const { prefix, state, play } = await setupVoice(page)
+  await page.goto(prefix + '/studio#voice')
+  await page.getByRole('button', { name: '关闭自动朗读' }).click()
+  await page.getByRole('button', { name: '开始对话' }).click()
+  await expect(page.getByRole('button', { name: '关闭麦克风' })).toBeVisible()
+  await play(['不要。', '取消昨天的订单。'], 840)
+  const users = page.locator('.caption.user')
+  await expect(users.nth(0)).toContainText('不要', { timeout: 35000 })
+  await expect(users.nth(1)).toContainText(/取消.*昨天.*订单/, { timeout: 35000 })
+  await expect(page.locator('.caption.assistant').last()).toContainText('完整订单号')
+  const snapshot = await state()
+  const messages = snapshot.sessions[0].messages.filter((m) => m.role === 'user')
+  const finals = snapshot.events.filter((e) => e.type === 'asr.completed' && e.data.model === 'whisper-base')
+  expect(finals).toHaveLength(2)
+  expect(messages.map((m) => m.clientMessageId)).toEqual(finals.map((e) => e.data.speechId))
+  expect(snapshot.tasks).toEqual([])
+  expect(snapshot.sessions[0].intents.some((i) => i.status === 'provisional')).toBe(false)
+})
 test('流式回复中说话，Rust 分段和 Whisper 识别后原轮仍保留，插话只查单一次', async ({ page }) => {
   const { prefix, post, state, play } = await setupVoice(page)
   // Hold a local model stream open while the audio travels through

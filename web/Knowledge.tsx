@@ -1,7 +1,8 @@
 import { CopyButton } from './CopyButton'
 import { useT } from './i18n'
 import { useVisitState, visit } from './navigation'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useLayoutEffect } from 'react'
+import { useValidSearchOrigin, type SearchOrigin } from './KnowledgeCitation'
 import {
   ArrowRight,
   BookOpen,
@@ -243,23 +244,37 @@ function SearchActions({
 }
 
 function SearchTest({
+  state,
   library,
   recheck,
+  newArticle,
+  reviewLibrary,
 }: {
+  state: PageProps['state']
   library: LibraryView
   recheck: (signal: AbortSignal) => Promise<void>
+  newArticle: () => void
+  reviewLibrary: (scope: 'tenant' | 'platform') => void
 }) {
   const tr = useT()
 
   const [text, write] = useVisitState('knowledge.test', ''),
     [result, list] = useVisitState<SearchExplanation | Match[] | undefined>('knowledge.hits', undefined),
     [receivedAt, mark] = useVisitState('knowledge.receivedAt', 0)
+  const [origin, link] = useVisitState<SearchOrigin | 'invalid' | undefined>(
+    'knowledge.search-origin',
+    undefined,
+  )
+  const valid = useValidSearchOrigin(state, origin, text)
+  const [failure, report] = useState('')
+  const [cancelled, cancel] = useState(false)
   const [pending, set] = useState(false)
   const [checking, check] = useState(false)
   const [syncError, setSyncError] = useState(false)
   const active = useRef<AbortController | null>(null)
   useEffect(() => () => active.current?.abort(), [])
   const pausedList = useRef<HTMLElement>(null)
+  const question = useRef<HTMLTextAreaElement>(null)
   const details = Array.isArray(result) ? undefined : result
   const hits = Array.isArray(result) ? result : result?.hits
   // Advance the server's clock, rather than comparing raw timestamps
@@ -285,6 +300,10 @@ function SearchTest({
     (versionMismatch(details) ||
       details.hits.some((hit) => changed(hit, false)) ||
       details.paused.some((hit) => changed(hit, true)))
+  // A superseded price must not remain visible as a usable quote. Historical
+  // conversations retain their original replies independently of this test.
+  const hideFees = !!(details?.feeQuery || details?.feeIssue) && (stale || checking)
+  const conflict = details?.feeIssue === 'conflict'
   async function sync(signal: AbortSignal) {
     check(true)
     setSyncError(false)
@@ -303,6 +322,27 @@ function SearchTest({
     setSyncError(false)
     return active.current.signal
   }
+  function reset() {
+    active.current?.abort()
+    set(false)
+    check(false)
+    setSyncError(false)
+    list(undefined)
+    report('')
+    cancel(false)
+  }
+  useLayoutEffect(() => {
+    if (!valid) {
+      reset()
+      write('')
+      link('invalid')
+    }
+  }, [valid])
+  function stop() {
+    reset()
+    cancel(true)
+    question.current?.focus()
+  }
   return (
     <section className="kb-test panel">
       <h2>{tr('模拟客户提问')}</h2>
@@ -313,8 +353,11 @@ function SearchTest({
       <form
         onSubmit={async (e) => {
           e.preventDefault()
-          if (pending || !text.trim()) return
+          if (pending || !text.trim() || !valid || origin === 'invalid') return
           const signal = begin()
+          list(undefined)
+          report('')
+          cancel(false)
           set(true)
           try {
             const snapshot = await api<SearchExplanation | Match[]>(
@@ -330,33 +373,48 @@ function SearchTest({
             // Reconcile once per explicit query; never resubmit its text.
             if (!Array.isArray(snapshot) && versionMismatch(snapshot)) void sync(signal)
           } catch (e) {
-            if (!signal.aborted) failed(e)
+            if (!signal.aborted) report(e instanceof Error && e.message ? e.message : '操作失败')
           } finally {
             if (!signal.aborted) set(false)
           }
         }}
       >
-        <input
+        <textarea
+          ref={question}
+          rows={1}
           autoFocus
           aria-label={tr('模拟问题')}
           value={text}
           maxLength={500}
-          disabled={pending}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && pending && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              stop()
+              return
+            }
+            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            e.currentTarget.form?.requestSubmit()
+          }}
           onChange={(e) => {
-            active.current?.abort()
-            check(false)
-            setSyncError(false)
-            list(undefined)
+            reset()
+            link(undefined)
             write(e.target.value)
           }}
           placeholder={tr('例如，耳机保修期有多久？')}
         />
-        <button className="btn primary" disabled={!text.trim() || pending}>
-          <Search size={16} />
-          {tr('检索')}
-        </button>
+        {pending ? (
+          <button key="cancel" type="button" className="btn" onClick={stop}>
+            {tr('取消检索')}
+          </button>
+        ) : (
+          <button key="search" type="submit" className="btn primary" disabled={!text.trim()}>
+            <Search size={16} />
+            {tr('检索')}
+          </button>
+        )}
       </form>
-      {details && (
+      {details && !hideFees && (
         <div className="kb-search-summary" role="status">
           <span>
             {tr('检索时间')} {format(details.evaluatedAt)}
@@ -393,6 +451,14 @@ function SearchTest({
             {tr('重试核对')}
           </button>
         </p>
+      ) : hideFees ? (
+        <p className="kb-pause-note" role="status">
+          {tr('知识已更新或复核状态已变化，请重新检索收费条款。')}
+          <button type="button" className="btn sm" onClick={() => question.current?.form?.requestSubmit()}>
+            <Search size={14} />
+            {tr('重新检索')}
+          </button>
+        </p>
       ) : (
         stale && (
           <p className="kb-pause-note" role="status">
@@ -400,13 +466,67 @@ function SearchTest({
           </p>
         )
       )}
-      {hits === undefined ? (
+      {origin === 'invalid' ? (
+        <p className="kb-pause-note" role="alert">
+          <span>{tr('原轮次的检索依据已失效。请返回核对或重新输入问题。')}</span>
+          <button type="button" className="btn sm" onClick={() => history.back()}>
+            {tr('返回原轮次')}
+          </button>
+        </p>
+      ) : failure ? (
+        <p className="kb-pause-note" role="alert">
+          <span>{tr(failure)}</span>
+          <button type="button" className="btn sm" onClick={() => question.current?.form?.requestSubmit()}>
+            {tr('重试检索')}
+          </button>
+        </p>
+      ) : cancelled ? (
+        <p role="status">{tr('已取消检索。')}</p>
+      ) : hideFees ? null : pending && !hits ? (
+        <p role="status">{tr('正在检索…')}</p>
+      ) : hits === undefined ? (
         <div className="empty">
           <Library size={34} />
           <p>{tr('输入问题，查看命中片段和回答来源。')}</p>
         </div>
       ) : !hits.length && (stale || checking) ? (
         <p>{tr('上次检索没有可召回的内容。')}</p>
+      ) : !hits.length && details?.feeIssue && (conflict || !details.pausedCount) ? (
+        <div className="kb-fee-issue">
+          <div role="status">
+            <h3>{tr(conflict ? '生效的收费条款给出了不同报价' : '未找到适用于本次提问的收费条款')}</h3>
+            <p>
+              {tr(
+                conflict
+                  ? '请核对同一适用范围的条款，统一报价后重新检索。核实前请勿向客户报价。'
+                  : '请核对业务、门店和会员条件。确认适用范围前，请勿引用其他条款报价。',
+              )}
+            </p>
+          </div>
+          <div className="kb-hit-actions">
+            {conflict ? (
+              <>
+                <button className="btn sm" type="button" onClick={() => reviewLibrary('tenant')}>
+                  {tr('查看租户知识')}
+                </button>
+                <button className="btn sm" type="button" onClick={() => reviewLibrary('platform')}>
+                  {tr('查看平台知识')}
+                </button>
+              </>
+            ) : (
+              <>
+                <button className="btn sm" type="button" onClick={() => question.current?.focus()}>
+                  <PencilLine size={14} />
+                  {tr('调整问题')}
+                </button>
+                <button className="btn sm" type="button" onClick={newArticle}>
+                  <Plus size={14} />
+                  {tr('补充租户知识')}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
       ) : !hits.length && details?.pausedCount ? (
         <p>{tr('匹配的知识均已暂停。客服会建议人工核实，不会用内置说明或模型补答这个问题。')}</p>
       ) : !hits.length ? (
@@ -469,7 +589,7 @@ function SearchTest({
           </div>
         ))
       )}
-      {!!details?.pausedCount && (
+      {!hideFees && !!details?.pausedCount && (
         <section className="kb-paused" aria-label={tr('已暂停召回')} tabIndex={-1} ref={pausedList}>
           <div className="kb-paused-heading">
             <PauseCircle size={16} />
@@ -804,7 +924,13 @@ export function Knowledge({ user, sub, onSub, state }: PageProps) {
       ) : tab === 'integration' ? (
         <Integration view={view} admin={user?.role === 'admin'} refresh={load} />
       ) : tab === 'search' ? (
-        <SearchTest library={view} recheck={readLibrary} />
+        <SearchTest
+          state={state}
+          library={view}
+          recheck={readLibrary}
+          newArticle={() => open()}
+          reviewLibrary={(scope) => onSub?.(scope)}
+        />
       ) : (
         <section className="panel kb-index">
           <header>

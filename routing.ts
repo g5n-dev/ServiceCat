@@ -19,7 +19,52 @@ export type Policy = {
   maxConcurrent: number
   agentId?: string
 }
+export type FeeContext = {
+  service: '退款' | '退货' | '仅退款' | '退货退款' | '取消订单' | '修改收货地址'
+  place?: string
+  channel?: string
+  product?: string
+  audience?: string
+}
 export type Intent = {
+  // A completed knowledge turn may supply a fee subject, never an
+  // order or an authorization. A follow-up owns its own lookup and receipt.
+  // Only a reference to the visible quotation, never an instruction
+  // or an extra field in the connector's input.
+  /** One fully numbered, independently confirmed clause of a compound turn. */
+  feeDecision?: true
+  feeQuote?: { messageId: string; replyId: string; taskId: string; revision: string }
+  feeContext?: FeeContext
+  feeFollowUp?: { messageId: string; query: string }
+  /** Short input accepted by the planner, for matching a historical lookup to its original turn. */
+  feeFollowUpText?: string
+  orderAttemptAbsent?: true
+  orderHistoryGap?: boolean
+  orderAttempt?: {
+    ordinal: number
+    completeInput?: true
+    aliasTerms?: string[]
+    taskId: string
+    operation: NonNullable<import('./execution.ts').Task['orderOperation']>
+    capabilityId: string
+    ruleId: string
+    messageId: string
+  }
+  inquiryFor?: NonNullable<import('./execution.ts').Task['orderOperation']>
+  /** Auditable expansion of a shared batch pronoun; never replaces customer text. */
+  batchExpansion?: {
+    groupId: string
+    sourceMessageId?: string
+    sourceText: string
+    resolvedClause: string
+    orderId: string
+    operation: 'order.refund' | 'order.cancel'
+  }
+  inquiryIntentId?: string
+  inquiryTaskId?: string
+  inquiryRuleId?: string
+  inquiryOrdinal?: number
+  inquiryResult?: 'linked' | 'not_found' | 'unavailable' | 'address_mismatch' | 'missing_order'
   topic?: import('./topic.ts').TopicDecision
   ruleId?: string
   messageId?: string
@@ -40,11 +85,17 @@ export type Intent = {
   createdAt: number
   [key: string]: unknown
 }
+export type EvaluationOrigin =
+  | { kind: 'turn'; messageId: string; sessionId?: string }
+  | { kind: 'evidence'; runId: string; revision: string; sampleId: string }
+  | { kind: 'race'; reportId: string; outcomeId: string; modelId: string }
 export type Evaluation = {
+  origin?: EvaluationOrigin
   id: string
   text: string
   expected: string
   agentId: string
+  blockedReason?: string
   actual?: string
   passed?: boolean
   at?: number

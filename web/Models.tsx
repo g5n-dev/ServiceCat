@@ -1,15 +1,23 @@
+import {
+  initialService,
+  labels,
+  presets,
+  providerName,
+  template,
+  type Kind,
+  type Service,
+} from './modelPresets'
 import { useT } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
-  AudioLines,
-  Bot,
-  Braces,
   Cable,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   CircleAlert,
+  Cloud,
   Cpu,
   KeyRound,
   Loader2,
@@ -18,24 +26,20 @@ import {
   Mic,
   Pencil,
   Plus,
-  Radio,
   RefreshCw,
   Search,
-  Server,
   SlidersHorizontal,
   Trash2,
   Unplug,
   Volume2,
 } from 'lucide-react'
-import { DASHSCOPE_ASR_MODEL, type ModelConfig, type ModelDraft } from '../models.ts'
+import { type ModelConfig, type ModelDraft } from '../models.ts'
 import { api, Modal, toast, type PageProps } from './ui'
 import { useVisitState } from './navigation'
 import './models.css'
 
-type Kind = ModelConfig['kind']
 type Provider = ModelConfig['provider']
 const kinds: Kind[] = ['asr', 'chat', 'tts']
-const labels = { asr: '语音识别', chat: '对话模型', tts: '语音合成' }
 const fallback = { asr: '浏览器识别', chat: '本地规则', tts: '浏览器朗读' }
 const icons = { asr: Mic, chat: MessageSquareText, tts: Volume2 }
 const protocols = {
@@ -44,64 +48,109 @@ const protocols = {
   ollama: 'Ollama',
   dashscope: 'DashScope ASR',
 }
-const presets = [
-  {
-    title: '阿里云百炼',
-    provider: 'openai',
-    baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-    model: 'qwen-plus',
-    Icon: Braces,
-  },
-  {
-    title: 'Ollama',
-    provider: 'ollama',
-    baseUrl: 'http://127.0.0.1:11434',
-    model: 'qwen2.5:0.5b',
-    Icon: Cpu,
-  },
-  {
-    title: 'OpenAI',
-    provider: 'openai',
-    baseUrl: 'https://api.openai.com/v1',
-    model: 'gpt-4o-mini',
-    Icon: Bot,
-  },
-  {
-    title: 'Anthropic',
-    provider: 'anthropic',
-    baseUrl: 'https://api.anthropic.com/v1',
-    model: '',
-    Icon: Radio,
-  },
-  {
-    title: 'DeepSeek',
-    provider: 'openai',
-    baseUrl: 'https://api.deepseek.com/v1',
-    model: '',
-    Icon: AudioLines,
-  },
-  { title: '自定义服务', provider: 'openai', baseUrl: '', model: '', Icon: Server },
+function protocolLabel(provider: Provider, kind: Kind) {
+  return provider === 'dashscope' && kind === 'tts' ? 'DashScope TTS' : protocols[provider]
+}
+
+const groups = [
+  { id: 'cloud', title: '云端服务', Icon: Cloud },
+  { id: 'local', title: '本机部署', Icon: Cpu },
 ] as const
-type Preset = (typeof presets)[number]
-const localVoice = {
-  title: '本机 Rust 语音',
-  provider: 'openai',
-  baseUrl: 'http://127.0.0.1:4321/v1',
-  model: 'whisper-base',
-} as const
-const qwenVoice = {
-  title: '百炼语音识别',
-  provider: 'dashscope',
-  baseUrl: '',
-  model: DASHSCOPE_ASR_MODEL,
-} as const
-type Service = Preset | typeof localVoice | typeof qwenVoice
-const voiceProviders = (kind: Kind): Service[] => [
-  localVoice,
-  ...(kind === 'asr' ? [qwenVoice] : []),
-  presets[2],
-  presets[5],
-]
+const customProtocols: Provider[] = ['openai', 'anthropic', 'ollama']
+
+function KindPicker({
+  value,
+  options = kinds,
+  locked,
+  onChange,
+}: {
+  value: Kind
+  options?: Kind[]
+  locked?: boolean
+  onChange: (kind: Kind) => void
+}) {
+  const tr = useT()
+  return (
+    <div className="mg-kinds" role="group" aria-label={tr('模型用途')}>
+      {options.map((kind) => {
+        const Icon = icons[kind]
+        return (
+          <button
+            key={kind}
+            type="button"
+            disabled={locked && value !== kind}
+            aria-pressed={value === kind}
+            onClick={() => value !== kind && onChange(kind)}
+          >
+            <Icon size={15} />
+            {tr(labels[kind])}
+            {value === kind && <ChevronRight className="mg-kind-arrow" size={14} />}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function PresetBrowser({
+  kind,
+  options,
+  onChange,
+  open,
+}: {
+  kind: Kind
+  options: Kind[]
+  onChange: (kind: Kind) => void
+  open: (service: Service, kind: Kind) => void
+}) {
+  const tr = useT()
+  const catalog = presets[kind]
+  return (
+    <section className="mg-presets" aria-labelledby="mg-presets-heading">
+      <header className="between">
+        <h2 id="mg-presets-heading">
+          {tr('服务商预设')}
+          {options.length === 1 && <span>{tr(labels[kind])}</span>}
+        </h2>
+        <button type="button" className="btn sm" onClick={() => open(catalog.custom, kind)}>
+          <Plus size={14} />
+          {tr(catalog.custom.title)}
+        </button>
+      </header>
+      <div className="mg-catalog panel">
+        {options.length > 1 && <KindPicker value={kind} options={options} onChange={onChange} />}
+        <div className="mg-groups">
+          {groups.map(({ id, title, Icon }) => (
+            <div key={id} className="mg-group" role="group" aria-label={tr(title)}>
+              <h3>
+                <Icon size={16} />
+                {tr(title)}
+              </h3>
+              <div className="mg-services">
+                {catalog[id].map((service) => (
+                  <button
+                    key={service.title}
+                    type="button"
+                    aria-label={tr(service.title)}
+                    onClick={() => open(service, kind)}
+                  >
+                    {tr(providerName(service))}
+                    <Plus size={14} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="mg-help">
+        <LockKeyhole size={13} />
+        {tr('密钥由服务端加密保存。测试连接会实际调用所选服务，可能产生费用。')}
+      </p>
+    </section>
+  )
+}
+
 const workspacePattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 function endpoint(workspace: string, region: string) {
   return 'https://' + workspace + '.' + region + '.maas.aliyuncs.com/api/v1'
@@ -122,39 +171,6 @@ function readWorkspace(value: string) {
     url.href === endpoint(workspace, region)
   ) {
     return { local: false, workspace, region }
-  }
-}
-
-function template(preset: Service, kind: Kind, tr: ReturnType<typeof useT>): ModelDraft {
-  const { provider, baseUrl, model } = preset
-  const title = tr(preset.title)
-  const voiceService = kind !== 'chat'
-  const local = preset === localVoice
-  return {
-    name:
-      preset === qwenVoice
-        ? title
-        : preset.baseUrl
-          ? voiceService
-            ? title + ' ' + tr(labels[kind])
-            : title
-          : '',
-    model: voiceService
-      ? kind === 'asr'
-        ? local || preset === qwenVoice
-          ? model
-          : 'whisper-1'
-        : local
-          ? 'macos-say'
-          : 'tts-1'
-      : model,
-    baseUrl,
-    provider,
-    kind,
-    voice: local ? 'Tingting' : 'alloy',
-    stream: preset !== qwenVoice,
-    timeoutMs: 45000,
-    maxTokens: 1024,
   }
 }
 
@@ -216,11 +232,22 @@ function Editor({
   const [workspace, setWorkspace] = useState(address?.workspace ?? '')
   const saved = models.find((model) => model.id === draft.id)
   const hasKey = !!saved?.hasKey
-  const keyMatches =
-    hasKey && saved.provider === draft.provider && saved.baseUrl === draft.baseUrl.trim().replace(/\/+$/, '')
+  const baseUrl = draft.baseUrl.trim().replace(/\/+$/, '')
+  const keyMatches = hasKey && saved.provider === draft.provider && saved.baseUrl === baseUrl
   const blocked = draft.apiKey?.trim().startsWith('sk-sp-')
-  const choices = draft.kind === 'chat' ? presets : voiceProviders(draft.kind)
-  const preset = dash ? qwenVoice : choices.find((p) => p !== qwenVoice && p.baseUrl === draft.baseUrl)
+  const catalog = presets[draft.kind]
+  const choices = [...catalog.cloud, ...catalog.local, catalog.custom]
+  // Infer saved connections once. Pasting a known URL into a custom service
+  // must not silently pick a preset and lock its protocol.
+  const [preset, setPreset] = useState<Service>(
+    () =>
+      choices.find((service) => {
+        if (service.provider !== draft.provider) return false
+        if (dash) return true
+        return service.baseUrl === baseUrl
+      }) ?? catalog.custom,
+  )
+  const customChat = draft.kind === 'chat' && preset === catalog.custom
   const payload = {
     ...draft,
     temperature: draft.temperature ?? null,
@@ -228,7 +255,8 @@ function Editor({
     name: draft.name.trim() || draft.model.trim().slice(0, 80),
   }
   function change(fields: Partial<ModelDraft>) {
-    if ('baseUrl' in fields || 'apiKey' in fields || 'provider' in fields || 'clearKey' in fields) setIds([])
+    if ('baseUrl' in fields || 'apiKey' in fields || 'provider' in fields || 'clearKey' in fields)
+      setIds([])
     if ('baseUrl' in fields || 'provider' in fields) {
       if (draft.apiKey?.trim()) setKeyReset(true)
       fields = { ...fields, apiKey: '' }
@@ -241,12 +269,16 @@ function Editor({
     setError('')
   }
   function applyPreset(p: Service, kind: Kind) {
+    setPreset(p)
     setWorkspace('')
     setRegion('cn-beijing')
     change({
       ...template(p, kind, tr),
       clearKey: false,
       temperature: undefined,
+      // Presets never silently enable image input. Editing an existing model
+      // keeps its saved flag; a new draft starts text-only.
+      vision: draft.vision === true,
       active: kind === draft.kind ? draft.active : !models.some((m) => m.active && m.kind === kind),
     })
   }
@@ -257,13 +289,17 @@ function Editor({
       baseUrl: workspacePattern.test(id) && id !== 'token-plan' ? endpoint(id, zone) : '',
     })
   }
-  function editUrl(baseUrl: string) {
-    if (quick) return change({ baseUrl, model: '' })
-    if (!dash) return change({ baseUrl })
-    const parsed = readWorkspace(baseUrl)
-    if (parsed?.region) setRegion(parsed.region)
-    setWorkspace(parsed?.workspace ?? '')
-    change({ baseUrl })
+  function editUrl(next: string) {
+    if (quick) return change({ baseUrl: next, model: '' })
+    if (dash) {
+      const parsed = readWorkspace(next)
+      if (parsed?.region) setRegion(parsed.region)
+      setWorkspace(parsed?.workspace ?? '')
+    } else if (next.trim().replace(/\/+$/, '') !== preset.baseUrl) {
+      setPreset(catalog.custom)
+      return change({ baseUrl: next })
+    }
+    change({ baseUrl: next })
   }
   const canTest =
     !!draft.baseUrl.trim() &&
@@ -368,9 +404,7 @@ function Editor({
       </label>
       {hasKey && !keyMatches && !draft.apiKey && !draft.clearKey ? (
         <div className="mg-help mg-warning">
-          {dash
-            ? tr('地址或协议已更改，请重新填写密钥。')
-            : tr('更改服务地址或协议后，请重新输入密钥或选中移除密钥')}
+          {tr('更改服务地址或协议后，请重新输入密钥或选中移除密钥')}
         </div>
       ) : keyReset ? (
         <div className="mg-help mg-warning">{tr('地址或协议已更改，已清空本次输入的密钥。')}</div>
@@ -414,7 +448,7 @@ function Editor({
           )}
         </div>
       )}
-      {preset === localVoice && (
+      {catalog.local.includes(preset) && draft.kind !== 'chat' && (
         <div className="mg-help">
           {tr('在本机运行 Rust 语音服务，使用 Whisper 识别中文和 macOS 系统语音合成，无需密钥。')}
         </div>
@@ -448,7 +482,7 @@ function Editor({
         />
         {!dash && !quick && discoverButton}
       </div>
-      {dash && (
+      {dash && draft.kind === 'asr' && (
         <div className="mg-help mg-asr-note">
           {tr('按段识别中文语音，单段不超过 5 分钟、10 MB。测试会发送一段静音 WAV，可能产生费用。')}
         </div>
@@ -525,6 +559,17 @@ function Editor({
               />
               {tr('流式输出')}
             </label>
+            <label className="mg-check">
+              <input
+                type="checkbox"
+                checked={draft.vision === true}
+                onChange={(e) => change({ vision: e.target.checked })}
+              />
+              {tr('允许图片输入')}
+            </label>
+            <div className="mg-help mg-vision-note">
+              {tr('仅控制是否发送图片，不代表零留存/不训练')}
+            </div>
           </>
         )}
       </div>
@@ -676,66 +721,48 @@ function Editor({
         }}
       >
         <fieldset disabled={!!pending}>
-          <div className="mg-kinds">
-            {kinds.map((kind) => {
-              const Icon = icons[kind]
-              return (
-                <button
-                  key={kind}
-                  type="button"
-                  disabled={!!draft.id && draft.kind !== kind}
-                  aria-pressed={draft.kind === kind}
-                  onClick={() =>
-                    draft.kind !== kind && applyPreset(kind === 'chat' ? presets[0] : localVoice, kind)
-                  }
-                >
-                  <Icon size={15} />
-                  {tr(labels[kind])}
-                </button>
-              )
-            })}
-          </div>
+          <KindPicker
+            value={draft.kind}
+            locked={!!draft.id}
+            onChange={(kind) => applyPreset(initialService[kind], kind)}
+          />
           <div className="mg-grid">
             <label className="field">
               {tr('服务商预设')}
               <select
-                value={preset?.title ?? '自定义服务'}
+                value={preset.title}
                 onChange={(e) => {
-                  const next = choices.find((p) => p.title === e.target.value)
-                  if (next) applyPreset(next, draft.kind)
+                  const next = choices.find((p) => p.title === e.target.value) ?? catalog.custom
+                  applyPreset(next, draft.kind)
                 }}
               >
-                {choices.map((p) => (
-                  <option key={p.title} value={p.title}>
-                    {tr(p.title)}
-                  </option>
+                {groups.map(({ id, title }) => (
+                  <optgroup key={id} label={tr(title)}>
+                    {catalog[id].map((p) => (
+                      <option key={p.title} value={p.title}>
+                        {tr(p.title)}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
+                <option value={catalog.custom.title}>{tr(catalog.custom.title)}</option>
               </select>
             </label>
             <label className="field">
               {tr('协议')}
               <select
                 value={draft.provider}
-                disabled={draft.kind !== 'chat'}
-                onChange={(e) => {
-                  const provider = e.target.value as Provider
-                  applyPreset(
-                    presets.find((p) => p.provider === provider && p.title !== '阿里云百炼')!,
-                    draft.kind,
-                  )
-                }}
+                disabled={!customChat}
+                onChange={(e) => change({ provider: e.target.value as Provider, temperature: undefined })}
               >
-                {Object.entries(protocols)
-                  .filter(([id]) => (dash ? id === 'dashscope' : id !== 'dashscope'))
-                  .map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {tr(label)}
-                    </option>
-                  ))}
+                {(customChat ? customProtocols : [draft.provider]).map((id) => (
+                  <option key={id} value={id}>
+                    {tr(protocolLabel(id, draft.kind))}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
-          {nameField}
           {dash && (
             <div className="mg-workspace">
               <div className="mg-grid">
@@ -770,6 +797,8 @@ function Editor({
           )}
           {endpointField}
           {keyField}
+          <h3 className="mg-settings-heading">{tr('模型设置')}</h3>
+          {nameField}
           {modelField}
           {draft.kind === 'tts' && (
             <label className="field">
@@ -813,16 +842,27 @@ export function Models({ state, go, sub, user, onSub }: PageProps) {
   )
   const { models, agents } = state
   const admin = !user || user.role === 'admin'
-  const audioTab = sub === 'audio' || sub === 'tts' || sub === 'asr'
-  const matchesTab = (model: ModelConfig) =>
-    !sub || sub === 'all' || (sub === 'audio' ? model.kind !== 'chat' : model.kind === sub)
+  const presetKinds: Kind[] =
+    sub === 'audio' ? ['asr', 'tts'] : sub === 'chat' || sub === 'asr' || sub === 'tts' ? [sub] : kinds
+  const [presetKind, setPresetKind] = useVisitState<Kind>(
+    'models.presetKind',
+    presetKinds.includes('chat') ? 'chat' : presetKinds[0],
+  )
+  const matchesTab = (model: ModelConfig) => presetKinds.includes(model.kind)
   const matchesSearch = (model: ModelConfig) =>
-    [model.model, model.name, model.baseUrl, tr(labels[model.kind]), tr(protocols[model.provider])].some(
-      (value) => value.toLowerCase().includes(search.trim().toLowerCase()),
-    )
+    [
+      model.model,
+      model.name,
+      model.baseUrl,
+      tr(labels[model.kind]),
+      tr(protocolLabel(model.provider, model.kind)),
+    ].some((value) => value.toLowerCase().includes(search.trim().toLowerCase()))
   const visible = models.filter(matchesTab).filter(matchesSearch)
-  function open(preset: Service, kind: Kind = 'chat') {
-    setDraft({ ...template(preset, kind, tr), active: !models.some((m) => m.kind === kind && m.active) })
+  function open(preset: Service, kind: Kind) {
+    setDraft({
+      ...template(preset, kind, tr),
+      active: !models.some((m) => m.kind === kind && m.active),
+    })
   }
   async function action(item: ModelConfig, command: 'test' | 'activate' | 'deactivate' | 'delete') {
     if (pending) return
@@ -853,7 +893,7 @@ export function Models({ state, go, sub, user, onSub }: PageProps) {
       <Editor
         quick
         models={models}
-        initial={{ ...template(presets[5], 'chat', tr), active: false }}
+        initial={{ ...template(presets.chat.custom, 'chat', tr), active: false }}
         onClose={() => go('models', undefined, 'chat')}
       />
     )
@@ -905,13 +945,12 @@ export function Models({ state, go, sub, user, onSub }: PageProps) {
           </p>
         </div>
         {admin && (
-          <button
-            className="btn primary"
-            onClick={() => (audioTab ? open(localVoice, sub === 'tts' ? 'tts' : 'asr') : open(presets[0]))}
-          >
-            <Plus size={16} />
-            {tr('添加模型')}
-          </button>
+          <div className="row mg-add">
+            <button className="btn primary" onClick={() => open(initialService[presetKind], presetKind)}>
+              <Plus size={16} />
+              {tr('添加模型')}
+            </button>
+          </div>
         )}
       </div>
       <section className="mg-route panel">
@@ -925,7 +964,7 @@ export function Models({ state, go, sub, user, onSub }: PageProps) {
               onClick={() => {
                 if (!admin) return onSub?.(kind)
                 if (model) setDraft(model)
-                else open(kind === 'chat' ? presets[0] : localVoice, kind)
+                else open(initialService[kind], kind)
               }}
             >
               <span className={'mg-icon' + (model ? ' enabled' : '')}>
@@ -998,7 +1037,7 @@ export function Models({ state, go, sub, user, onSub }: PageProps) {
                 </div>
                 <div className="mg-endpoint">
                   <span>
-                    {tr(protocols[item.provider])}
+                    {tr(protocolLabel(item.provider, item.kind))}
                     {item.hasKey && <KeyRound size={13} aria-label={tr('密钥已保存')} />}
                   </span>
                   <small title={item.baseUrl}>{item.baseUrl || tr('服务地址由管理员维护')}</small>
@@ -1073,41 +1112,7 @@ export function Models({ state, go, sub, user, onSub }: PageProps) {
         </div>
       </section>
       {admin && (
-        <section className="mg-presets">
-          <h2>{tr('服务商预设')}</h2>
-          <div>
-            {audioTab
-              ? voiceProviders(sub === 'tts' ? 'tts' : 'asr').map((service) => (
-                  <button
-                    type="button"
-                    key={tr(service.title)}
-                    onClick={() => open(service, sub === 'tts' ? 'tts' : 'asr')}
-                  >
-                    <AudioLines size={17} />
-                    {tr(service.title)}
-                    <Plus size={14} />
-                  </button>
-                ))
-              : presets.map(({ title, Icon }, index) => (
-                  <button type="button" key={tr(title)} onClick={() => open(presets[index])}>
-                    <Icon size={17} />
-                    {tr(title)}
-                    <Plus size={14} />
-                  </button>
-                ))}
-            {!audioTab && (!sub || sub === 'all') && (
-              <button type="button" onClick={() => open(qwenVoice, 'asr')}>
-                <Mic size={17} />
-                {tr(qwenVoice.title)}
-                <Plus size={14} />
-              </button>
-            )}
-          </div>
-          <p className="mg-help">
-            <LockKeyhole size={13} />
-            {tr('密钥由服务端加密保存。测试连接会实际调用所选服务，可能产生费用。')}
-          </p>
-        </section>
+        <PresetBrowser kind={presetKind} options={presetKinds} onChange={setPresetKind} open={open} />
       )}
       {draft && (
         <Editor

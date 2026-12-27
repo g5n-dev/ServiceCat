@@ -192,6 +192,10 @@ test('否定仅排除对应的动作，后续请求、明确的否定规则和�
   assert.deepEqual(types('不要开票，发票如何下载'), ['invoice.download'])
   assert.deepEqual(types('不要再下载发票，还是下载发票吧'), ['invoice.download'])
   assert.deepEqual(types('能不能开票'), ['invoice.create'])
+  const [inquiry] = planTurn(state, 'mia', '能不能开票')
+  assert.equal(inquiry.intent.status, 'blocked')
+  assert.deepEqual(inquiry.calls, [])
+  assert.match(inquiry.intent.reason!, /业务咨询/)
   assert.deepEqual(types('分别下载发票'), ['invoice.download'])
   for (const [type, word] of [
     ['invoice.replace', '补开发票'],

@@ -1,15 +1,31 @@
 import { useT } from './i18n'
 import { PreferencesProvider } from './Preferences'
-import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import type { State } from '../shared'
 import type { Identity } from './workspaceIdentity'
 import type { PublicVoice, User, Token } from '../workspaceContracts'
 import { api, ApiError, apiRoot, failed, Notices, tenantPrefix } from './ui'
-import { Desk, Login } from './Access'
-import { Customer } from './Customer'
 import { ChallengeProvider } from './challengeHub'
 import { endNavigation, startNavigation } from './navigation'
 import { clearSessionMemory } from './sessionMemory'
+
+// A deployment may remove an older chunk. Reload the document only when
+// requested, so the browser can read the current asset manifest.
+function ReloadEntry() {
+  const tr = useT()
+  return (
+    <div className="splash connection-retry" role="alert">
+      {tr('操作未成功，请稍后重试')}
+      <button className="btn" onClick={() => window.location.reload()}>
+        {tr('刷新页面')}
+      </button>
+    </div>
+  )
+}
+const unavailable = () => ({ default: ReloadEntry })
+const Login = lazy(() => import('./Access').then((m) => ({ default: m.Login }), unavailable))
+const Desk = lazy(() => import('./Access').then((m) => ({ default: m.Desk }), unavailable))
+const Customer = lazy(() => import('./Customer').then((m) => ({ default: m.Customer }), unavailable))
 
 const quietLimit = 35_000 // Allow three missed 10-second heartbeats.
 type Row = Record<string, unknown>
@@ -363,6 +379,14 @@ export function Workspace({ Studio, Loading }: { Studio: ComponentType<Identity>
     }
   }, [user, epoch, problem])
   const account = tenantPrefix + '/' + (user?.id || 'guest')
+  // The guest and the returning account can prefer different languages.
+  // Avoid displaying the guest's language before identity is known.
+  if (user === undefined && online && !problem)
+    return (
+      <div className="splash" role="status">
+        ServiceCat
+      </div>
+    )
   if (problem || user === undefined || (user && !state))
     return (
       <PreferencesProvider key={account} account={account}>
@@ -372,13 +396,15 @@ export function Workspace({ Studio, Loading }: { Studio: ComponentType<Identity>
   if (!user || !state)
     return (
       <PreferencesProvider key={account} account={account}>
-        <Login
-          customer={customer}
-          onLogin={(identity) => {
-            connect(true)
-            identify(identity)
-          }}
-        />
+        <Suspense fallback={<Loading />}>
+          <Login
+            customer={customer}
+            onLogin={(identity) => {
+              connect(true)
+              identify(identity)
+            }}
+          />
+        </Suspense>
       </PreferencesProvider>
     )
   const props = { state, user, online, logout, leaving }
@@ -386,10 +412,20 @@ export function Workspace({ Studio, Loading }: { Studio: ComponentType<Identity>
     <PreferencesProvider key={account} account={account}>
       {!online && <ConnectionNotice inline retry={reconnect} />}
       {user.role === 'customer' ? (
-        state.voice && <Customer {...props} state={{ sessions: state.sessions, voice: state.voice }} />
+        state.voice && (
+          <Suspense fallback={<Loading />}>
+            <Customer {...props} state={{ sessions: state.sessions, voice: state.voice }} />
+          </Suspense>
+        )
       ) : (
         <ChallengeProvider manager={user.role !== 'agent'}>
-          {user.role === 'agent' ? <Desk {...props} /> : <Studio {...props} />}
+          {user.role === 'agent' ? (
+            <Suspense fallback={<Loading />}>
+              <Desk {...props} />
+            </Suspense>
+          ) : (
+            <Studio {...props} />
+          )}
         </ChallengeProvider>
       )}
       <Notices />

@@ -1,0 +1,268 @@
+{
+  "measuredAt": "2026-12-27T22:24:51+08:00",
+  "host": {
+    "cpu": "Apple M2 Pro",
+    "os": "macOS 26.3",
+    "arch": "arm64",
+    "node": "v22.23.2"
+  },
+  "methodology": {
+    "script": "scripts/bench-intent-batch.ts",
+    "planner": "server/intent.ts planTurn → server/batchReference.ts parseBatchReference/resolveBatchOrders → per-target planTurn",
+    "warmup": 5,
+    "timedRunsPerScenario": 30,
+    "statePerTurn": "fresh seed(false) state, one synthetic session",
+    "timing": "elapsed around planTurn only; no disk, transport, tool execution or model call",
+    "sentinels": [
+      "expansion plans: matched status, one approved write call per target, distinct targets",
+      "batchExpansion sourceText/sourceMessageId/operation/orderId/resolvedClause match source clause",
+      "reject plans: single missing plan, zero calls, no model/handoff step",
+      "planning leaves state.tasks and state.orders untouched"
+    ]
+  },
+  "scenarios": {
+    "countedRefund": {
+      "label": "counted-refund",
+      "text": "那两笔都退款",
+      "expect": "expand",
+      "targets": 2,
+      "p50Ms": 0.06,
+      "p95Ms": 0.2,
+      "turns": 30,
+      "plans": 60,
+      "runs": [
+        {
+          "p50Ms": 0.06,
+          "p95Ms": 0.17,
+          "turns": 30,
+          "plans": 60
+        },
+        {
+          "p50Ms": 0.07,
+          "p95Ms": 0.24,
+          "turns": 30,
+          "plans": 60
+        },
+        {
+          "p50Ms": 0.06,
+          "p95Ms": 0.2,
+          "turns": 30,
+          "plans": 60
+        }
+      ]
+    },
+    "countedCancel": {
+      "label": "counted-cancel",
+      "text": "那三笔都取消",
+      "expect": "expand",
+      "targets": 3,
+      "p50Ms": 0.12,
+      "p95Ms": 0.19,
+      "turns": 30,
+      "plans": 90,
+      "runs": [
+        {
+          "p50Ms": 0.12,
+          "p95Ms": 0.18,
+          "turns": 30,
+          "plans": 90
+        },
+        {
+          "p50Ms": 0.12,
+          "p95Ms": 0.19,
+          "turns": 30,
+          "plans": 90
+        },
+        {
+          "p50Ms": 0.13,
+          "p95Ms": 0.29,
+          "turns": 30,
+          "plans": 90
+        }
+      ]
+    },
+    "remainingCancel": {
+      "label": "remaining-cancel",
+      "text": "剩下的都取消",
+      "expect": "expand",
+      "targets": 4,
+      "p50Ms": 0.14,
+      "p95Ms": 0.25,
+      "turns": 30,
+      "plans": 120,
+      "runs": [
+        {
+          "p50Ms": 0.15,
+          "p95Ms": 0.25,
+          "turns": 30,
+          "plans": 120
+        },
+        {
+          "p50Ms": 0.14,
+          "p95Ms": 0.23,
+          "turns": 30,
+          "plans": 120
+        },
+        {
+          "p50Ms": 0.14,
+          "p95Ms": 0.27,
+          "turns": 30,
+          "plans": 120
+        }
+      ]
+    },
+    "ambiguous": {
+      "label": "ambiguous-operation",
+      "text": "那两笔退款和取消订单都办了",
+      "expect": "reject",
+      "targets": 0,
+      "p50Ms": 0.03,
+      "p95Ms": 0.12,
+      "turns": 30,
+      "plans": 30,
+      "runs": [
+        {
+          "p50Ms": 0.03,
+          "p95Ms": 0.12,
+          "turns": 30,
+          "plans": 30
+        },
+        {
+          "p50Ms": 0.02,
+          "p95Ms": 0.06,
+          "turns": 30,
+          "plans": 30
+        },
+        {
+          "p50Ms": 0.03,
+          "p95Ms": 0.18,
+          "turns": 30,
+          "plans": 30
+        }
+      ]
+    },
+    "inFlight": {
+      "label": "in-flight-contention",
+      "text": "那两笔都退款",
+      "expect": "reject",
+      "targets": 0,
+      "p50Ms": 0.03,
+      "p95Ms": 0.04,
+      "turns": 30,
+      "plans": 30,
+      "runs": [
+        {
+          "p50Ms": 0.03,
+          "p95Ms": 0.05,
+          "turns": 30,
+          "plans": 30
+        },
+        {
+          "p50Ms": 0.03,
+          "p95Ms": 0.04,
+          "turns": 30,
+          "plans": 30
+        },
+        {
+          "p50Ms": 0.03,
+          "p95Ms": 0.03,
+          "turns": 30,
+          "plans": 30
+        }
+      ]
+    },
+    "history5": {
+      "label": "history-scale-5",
+      "text": "那两笔都取消",
+      "expect": "expand",
+      "targets": 2,
+      "history": 5,
+      "p50Ms": 0.07,
+      "p95Ms": 0.08,
+      "turns": 30,
+      "plans": 60,
+      "runs": [
+        {
+          "p50Ms": 0.07,
+          "p95Ms": 0.08,
+          "turns": 30,
+          "plans": 60
+        },
+        {
+          "p50Ms": 0.07,
+          "p95Ms": 0.08,
+          "turns": 30,
+          "plans": 60
+        },
+        {
+          "p50Ms": 0.07,
+          "p95Ms": 0.75,
+          "turns": 30,
+          "plans": 60
+        }
+      ]
+    },
+    "history50": {
+      "label": "history-scale-50",
+      "text": "那两笔都取消",
+      "expect": "expand",
+      "targets": 2,
+      "history": 50,
+      "p50Ms": 0.08,
+      "p95Ms": 0.21,
+      "turns": 30,
+      "plans": 60,
+      "runs": [
+        {
+          "p50Ms": 0.08,
+          "p95Ms": 0.21,
+          "turns": 30,
+          "plans": 60
+        },
+        {
+          "p50Ms": 0.08,
+          "p95Ms": 0.32,
+          "turns": 30,
+          "plans": 60
+        },
+        {
+          "p50Ms": 0.08,
+          "p95Ms": 0.15,
+          "turns": 30,
+          "plans": 60
+        }
+      ]
+    },
+    "history200": {
+      "label": "history-scale-200",
+      "text": "那两笔都取消",
+      "expect": "expand",
+      "targets": 2,
+      "history": 200,
+      "p50Ms": 0.13,
+      "p95Ms": 0.22,
+      "turns": 30,
+      "plans": 60,
+      "runs": [
+        {
+          "p50Ms": 0.13,
+          "p95Ms": 0.22,
+          "turns": 30,
+          "plans": 60
+        },
+        {
+          "p50Ms": 0.14,
+          "p95Ms": 0.21,
+          "turns": 30,
+          "plans": 60
+        },
+        {
+          "p50Ms": 0.13,
+          "p95Ms": 0.24,
+          "turns": 30,
+          "plans": 60
+        }
+      ]
+    }
+  }
+}

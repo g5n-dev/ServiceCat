@@ -99,6 +99,15 @@ try {
         if (route === 'trace?view=apm') await page.locator('.apm-view').waitFor({ timeout: 6000 })
         if ((key === 'quality' && !sub) || sub === 'automation')
           await page.locator('.ps-page,.qa-page .qa-layout').first().waitFor()
+        // Reduced motion still runs a 1 ms entrance animation. Two animation
+        // frames can sample its initial 8 px offset before the compositor starts.
+        await page.waitForFunction(() =>
+          [...document.querySelectorAll('.content > *, .content > .page > *')].every((el) =>
+            el
+              .getAnimations()
+              .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
+          ),
+        )
         const metrics = await page.evaluate(
           async ({ locale, edge, side, headGap }) => {
             await document.fonts.ready

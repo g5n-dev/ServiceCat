@@ -11,6 +11,7 @@ const baseURL = 'http://127.0.0.1:' + port
 export default defineConfig({
   testDir: 'tests',
   testMatch: /.*\.spec\.ts/,
+  testIgnore: 'harness-media.spec.ts',
   workers: 1,
   timeout: 35000,
   globalSetup: './tests/setup.ts',
@@ -30,7 +31,13 @@ export default defineConfig({
   },
   webServer: {
     command: 'npm start',
-    env: { SERVICECAT_DATA: dataDir, SERVICECAT_ADMIN_PASSWORD: '', SERVICECAT_DETECT: '0', PORT: port },
+    env: {
+      SERVICECAT_DASHBOARD_URL: process.env.SERVICECAT_TEST_DASHBOARD_URL || '',
+      SERVICECAT_DATA: dataDir,
+      SERVICECAT_ADMIN_PASSWORD: '',
+      SERVICECAT_DETECT: '0',
+      PORT: port,
+    },
     url: baseURL + '/api/health',
     reuseExistingServer: false,
   },

@@ -1,0 +1,2274 @@
+{
+  "banner": "未运行官方云端榜单：本结果来自本地确定性适配器与模拟环境/模拟用户，不构成 τ²-bench 官方分数。",
+  "upstream": {
+    "sourceUrl": "https://github.com/sierra-research/tau2-bench",
+    "commit": "9daa383b5fe51615248e320759c86a9e100ba5fa",
+    "commitDate": "2026-12-18"
+  },
+  "isolation": "Official published reference scores only. Not a ServiceCat local run; not a pass/SOTA claim. Primary matrix = current Standard only; legacy/custom/partial-core/banking-only are listed separately in scanEntries/excluded. Scores are not compared across benchmark versions.",
+  "catalog": {
+    "key": "core",
+    "label": "τ²-bench",
+    "note": "Text · retail, airline, telecom",
+    "modality": "text",
+    "domains": [
+      "retail",
+      "airline",
+      "telecom"
+    ],
+    "groups": [
+      "current",
+      "legacy"
+    ],
+    "sourceUrl": "https://github.com/sierra-research/tau2-bench"
+  },
+  "auditDate": "2026-12-27",
+  "primaryStandard": [
+    {
+      "dirId": "qwen3.5-397b-a17b-think_sierra_2026-03-02",
+      "displayName": "Qwen3.5-397B-A17B",
+      "providerName": "Alibaba Cloud",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": "self-hosted vLLM",
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://www.alibabacloud.com/blog/qwen3-5-towards-native-multimodal-agents_602894",
+      "domains": {
+        "retail": {
+          "pass_1": 84.43,
+          "pass_2": 74.42,
+          "pass_3": 66.45,
+          "pass_4": 59.65,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 81.5,
+          "pass_2": 75.67,
+          "pass_3": 71.5,
+          "pass_4": 68,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 97.81,
+          "pass_2": 95.76,
+          "pass_3": 93.86,
+          "pass_4": 92.11,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 87.91333333333334,
+        "pass_2": 81.95,
+        "pass_3": 77.27,
+        "pass_4": 73.25333333333333,
+        "cost": null
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-02-27",
+        "submissionDate": "2026-03-02",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": 300,
+        "agentReasoningEffort": "low",
+        "temperature": 1,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using Qwen3.5-397B-A17B with thinking enabled. User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Seed: 300. Temperature: 1.0, top_p: 0.95. Self-hosted via vLLM. banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/qwen3.5-397b-a17b-think_sierra_2026-03-02/submission.json",
+      "sourceHash": "2cfb2c7d2a46e9f22154fa153dcdf155d50dbd5bf86233ecf564eccca1e5913e"
+    },
+    {
+      "dirId": "claude-opus-4-5_sierra_2026-02-26",
+      "displayName": "Claude Opus 4.5",
+      "providerName": "Anthropic",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://www.anthropic.com/news/claude-opus-4-5",
+      "domains": {
+        "retail": {
+          "pass_1": 79.61,
+          "pass_2": 67.4,
+          "pass_3": 58.77,
+          "pass_4": 51.75,
+          "cost": 0.38695
+        },
+        "airline": {
+          "pass_1": 84,
+          "pass_2": 77.67,
+          "pass_3": 73.5,
+          "pass_4": 70,
+          "cost": 0.39919
+        },
+        "telecom": {
+          "pass_1": 92.32,
+          "pass_2": 86.11,
+          "pass_3": 81.36,
+          "pass_4": 78.07,
+          "cost": 0.71992
+        }
+      },
+      "overall": {
+        "pass_1": 85.31,
+        "pass_2": 77.06,
+        "pass_3": 71.21,
+        "pass_4": 66.60666666666667,
+        "cost": 0.50202
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-05-05",
+        "submissionDate": "2026-02-26",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": 300,
+        "agentReasoningEffort": "low",
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using AllTools retrieval (BM25 + dense OpenAI text-embedding-3-large + sandboxed shell). User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Seed: 300. Banking_knowledge domain only — other domains intentionally excluded from this comparison; the AllTools setting standardizes retrieval across models. banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/claude-opus-4-5_sierra_2026-02-26/submission.json",
+      "sourceHash": "9c3b8b400e21d370cea27caec3643bfe6fd8385be9ed5135b585d0b976b6e34f"
+    },
+    {
+      "dirId": "gpt-5-2_sierra_2026-02-26",
+      "displayName": "GPT-5.2",
+      "providerName": "OpenAI",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://openai.com/index/introducing-gpt-5-2/",
+      "domains": {
+        "retail": {
+          "pass_1": 81.58,
+          "pass_2": 69.59,
+          "pass_3": 59.87,
+          "pass_4": 51.75,
+          "cost": 0.07156
+        },
+        "airline": {
+          "pass_1": 83,
+          "pass_2": 78.33,
+          "pass_3": 75,
+          "pass_4": 72,
+          "cost": 0.11379
+        },
+        "telecom": {
+          "pass_1": 89.69,
+          "pass_2": 82.46,
+          "pass_3": 76.75,
+          "pass_4": 71.93,
+          "cost": 0.09312
+        }
+      },
+      "overall": {
+        "pass_1": 84.75666666666666,
+        "pass_2": 76.79333333333334,
+        "pass_3": 70.54,
+        "pass_4": 65.22666666666667,
+        "cost": 0.09282333333333333
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-05-05",
+        "submissionDate": "2026-02-26",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": 300,
+        "agentReasoningEffort": "low",
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using AllTools retrieval (BM25 + dense OpenAI text-embedding-3-large + sandboxed shell). User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Seed: 300. Banking_knowledge domain only — other domains intentionally excluded from this comparison; the AllTools setting standardizes retrieval across models. banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/gpt-5-2_sierra_2026-02-26/submission.json",
+      "sourceHash": "343687b822edbcbff42a4d4632ecc6288a58d9817a7a02c8533081c5709c0ac6"
+    },
+    {
+      "dirId": "gemini-3-flash_sierra_2026-03-02",
+      "displayName": "Gemini 3 Flash",
+      "providerName": "Google",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": "vertex_ai/gemini-3-flash-preview",
+      "apiModelStatus": "explicit-id",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://blog.google/products/gemini/gemini-3-flash/",
+      "domains": {
+        "retail": {
+          "pass_1": 76.75,
+          "pass_2": 65.94,
+          "pass_3": 57.89,
+          "pass_4": 51.75,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 82.5,
+          "pass_2": 76.33,
+          "pass_3": 72,
+          "pass_4": 68,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 91.23,
+          "pass_2": 83.48,
+          "pass_3": 76.54,
+          "pass_4": 70.18,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 83.49333333333334,
+        "pass_2": 75.25,
+        "pass_3": 68.81,
+        "pass_4": 63.31,
+        "cost": null
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-03-02",
+        "submissionDate": "2026-03-02",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": 123,
+        "agentReasoningEffort": "high",
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using vertex_ai/gemini-3-flash-preview with reasoning_effort: high. User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Seed: 123. Telecom domain had 20 simulations terminated due to too_many_errors (all scored as 0). Banking domain had 52 simulations terminated due to max_steps (all scored as 0). Banking domain evaluated with terminal-based agentic search retrieval (terminal_use). banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/gemini-3-flash_sierra_2026-03-02/submission.json",
+      "sourceHash": "d1b7d1fc5d789662fb6eeb4a5ec01948295db397d2313df42c43c7fd8caf3637"
+    },
+    {
+      "dirId": "gemini-3-pro_sierra_2026-03-02",
+      "displayName": "Gemini 3 Pro",
+      "providerName": "Google",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": "vertex_ai/gemini-3-pro-preview",
+      "apiModelStatus": "explicit-id",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://blog.google/products/gemini/gemini-3/",
+      "domains": {
+        "retail": {
+          "pass_1": 75.88,
+          "pass_2": 63.45,
+          "pass_3": 54.39,
+          "pass_4": 47.37,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 80.5,
+          "pass_2": 74.67,
+          "pass_3": 70,
+          "pass_4": 66,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 91.01,
+          "pass_2": 84.5,
+          "pass_3": 79.17,
+          "pass_4": 74.56,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 82.46333333333332,
+        "pass_2": 74.20666666666666,
+        "pass_3": 67.85333333333334,
+        "pass_4": 62.64333333333334,
+        "cost": null
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-03-02",
+        "submissionDate": "2026-03-02",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": null,
+        "agentReasoningEffort": "high",
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using vertex_ai/gemini-3-pro-preview with reasoning_effort: high. User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Infrastructure errors treated as failures (reward 0): 3 in airline, 20 in retail, 2 in telecom. Banking domain had 42 simulations terminated due to max_steps (all scored as 0). Banking domain evaluated with terminal-based agentic search retrieval (terminal_use). banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/gemini-3-pro_sierra_2026-03-02/submission.json",
+      "sourceHash": "f5c7b2d432d4efc6d6c1533f87e61ae1673336579df9f5f5cf986c277f0afd18"
+    },
+    {
+      "dirId": "glm-5-think_sierra_2026-03-02",
+      "displayName": "GLM-5",
+      "providerName": "Zhipu AI",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://docs.z.ai/guides/llm/glm-5",
+      "domains": {
+        "retail": {
+          "pass_1": 73.68,
+          "pass_2": 60.38,
+          "pass_3": 51.1,
+          "pass_4": 43.86,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 82.5,
+          "pass_2": 76,
+          "pass_3": 72,
+          "pass_4": 70,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 86.84,
+          "pass_2": 76.32,
+          "pass_3": 68.2,
+          "pass_4": 62.28,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 81.00666666666667,
+        "pass_2": 70.89999999999999,
+        "pass_3": 63.76666666666667,
+        "pass_4": 58.71333333333333,
+        "cost": null
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-02-27",
+        "submissionDate": "2026-03-02",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": 300,
+        "agentReasoningEffort": "low",
+        "temperature": 1,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using GLM-5 with thinking enabled. User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Seed: 300. Temperature: 1.0, top_p: 0.95. Infrastructure errors treated as failures. banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/glm-5-think_sierra_2026-03-02/submission.json",
+      "sourceHash": "fa27b9a1a7a4c8b15517ec1329ef21fcc700be2ca12f21659b60aeda99c7de8f"
+    },
+    {
+      "dirId": "claude-sonnet-4-5_sierra_2026-02-26",
+      "displayName": "Claude Sonnet 4.5",
+      "providerName": "Anthropic",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": "claude-sonnet-4-5-20250929",
+      "apiModelStatus": "explicit-id",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://www.anthropic.com/news/claude-sonnet-4-5",
+      "domains": {
+        "retail": {
+          "pass_1": 72.37,
+          "pass_2": 57.46,
+          "pass_3": 47.37,
+          "pass_4": 39.47,
+          "cost": 0.25494
+        },
+        "airline": {
+          "pass_1": 72,
+          "pass_2": 62,
+          "pass_3": 54.5,
+          "pass_4": 48,
+          "cost": 0.29646
+        },
+        "telecom": {
+          "pass_1": 84.87,
+          "pass_2": 75.44,
+          "pass_3": 68.86,
+          "pass_4": 64.04,
+          "cost": 0.48769
+        }
+      },
+      "overall": {
+        "pass_1": 76.41333333333334,
+        "pass_2": 64.96666666666667,
+        "pass_3": 56.910000000000004,
+        "pass_4": 50.50333333333333,
+        "cost": 0.34636333333333336
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-02-24",
+        "submissionDate": "2026-02-26",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": 300,
+        "agentReasoningEffort": "low",
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using Claude Sonnet 4.5 (claude-sonnet-4-5-20250929) with extended thinking enabled. User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Seed: 300. Banking domain evaluated with terminal-based agentic search retrieval. banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/claude-sonnet-4-5_sierra_2026-02-26/submission.json",
+      "sourceHash": "e5ce9f12ab9e616db52e973e90b48144b7bafd29e35c4fd6c3e7fde573a9b8d8"
+    },
+    {
+      "dirId": "gpt-5-2-none_sierra_2026-02-26",
+      "displayName": "GPT-5.2",
+      "providerName": "OpenAI",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://openai.com/index/introducing-gpt-5-2/",
+      "domains": {
+        "retail": {
+          "pass_1": 75,
+          "pass_2": 62.13450292397662,
+          "pass_3": 53.07017543859649,
+          "pass_4": 45.614035087719294,
+          "cost": 0.048219267434210525
+        },
+        "airline": {
+          "pass_1": 52.5,
+          "pass_2": 35.66666666666667,
+          "pass_3": 27,
+          "pass_4": 22,
+          "cost": 0.053692803500000004
+        },
+        "telecom": {
+          "pass_1": 57.23684210526315,
+          "pass_2": 42.83625730994152,
+          "pass_3": 35.526315789473685,
+          "pass_4": 30.701754385964914,
+          "cost": 0.04937742280701755
+        }
+      },
+      "overall": {
+        "pass_1": 61.57894736842105,
+        "pass_2": 46.879142300194935,
+        "pass_3": 38.53216374269006,
+        "pass_4": 32.771929824561404,
+        "cost": 0.05042983124707603
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-05-26",
+        "submissionDate": "2026-02-26",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": 300,
+        "agentReasoningEffort": "none",
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using GPT-5.2 with reasoning_effort: none. User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Seed: 300. Banking domain evaluated with retrieval_config: qwen_embeddings. banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/gpt-5-2-none_sierra_2026-02-26/submission.json",
+      "sourceHash": "e1be4bac436e8115f9253697d68b71867f17cfcb2bef5dfa6a756c0a89a70dab"
+    }
+  ],
+  "scanEntries": [
+    {
+      "dirId": "claude-opus-4-5_sierra_2026-02-26",
+      "displayName": "Claude Opus 4.5",
+      "providerName": "Anthropic",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://www.anthropic.com/news/claude-opus-4-5",
+      "domains": {
+        "retail": {
+          "pass_1": 79.61,
+          "pass_2": 67.4,
+          "pass_3": 58.77,
+          "pass_4": 51.75,
+          "cost": 0.38695
+        },
+        "airline": {
+          "pass_1": 84,
+          "pass_2": 77.67,
+          "pass_3": 73.5,
+          "pass_4": 70,
+          "cost": 0.39919
+        },
+        "telecom": {
+          "pass_1": 92.32,
+          "pass_2": 86.11,
+          "pass_3": 81.36,
+          "pass_4": 78.07,
+          "cost": 0.71992
+        }
+      },
+      "overall": {
+        "pass_1": 85.31,
+        "pass_2": 77.06,
+        "pass_3": 71.21,
+        "pass_4": 66.60666666666667,
+        "cost": 0.50202
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-05-05",
+        "submissionDate": "2026-02-26",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": 300,
+        "agentReasoningEffort": "low",
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using AllTools retrieval (BM25 + dense OpenAI text-embedding-3-large + sandboxed shell). User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Seed: 300. Banking_knowledge domain only — other domains intentionally excluded from this comparison; the AllTools setting standardizes retrieval across models. banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/claude-opus-4-5_sierra_2026-02-26/submission.json",
+      "sourceHash": "9c3b8b400e21d370cea27caec3643bfe6fd8385be9ed5135b585d0b976b6e34f"
+    },
+    {
+      "dirId": "claude-sonnet-4-5_sierra_2026-02-26",
+      "displayName": "Claude Sonnet 4.5",
+      "providerName": "Anthropic",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": "claude-sonnet-4-5-20250929",
+      "apiModelStatus": "explicit-id",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://www.anthropic.com/news/claude-sonnet-4-5",
+      "domains": {
+        "retail": {
+          "pass_1": 72.37,
+          "pass_2": 57.46,
+          "pass_3": 47.37,
+          "pass_4": 39.47,
+          "cost": 0.25494
+        },
+        "airline": {
+          "pass_1": 72,
+          "pass_2": 62,
+          "pass_3": 54.5,
+          "pass_4": 48,
+          "cost": 0.29646
+        },
+        "telecom": {
+          "pass_1": 84.87,
+          "pass_2": 75.44,
+          "pass_3": 68.86,
+          "pass_4": 64.04,
+          "cost": 0.48769
+        }
+      },
+      "overall": {
+        "pass_1": 76.41333333333334,
+        "pass_2": 64.96666666666667,
+        "pass_3": 56.910000000000004,
+        "pass_4": 50.50333333333333,
+        "cost": 0.34636333333333336
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-02-24",
+        "submissionDate": "2026-02-26",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": 300,
+        "agentReasoningEffort": "low",
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using Claude Sonnet 4.5 (claude-sonnet-4-5-20250929) with extended thinking enabled. User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Seed: 300. Banking domain evaluated with terminal-based agentic search retrieval. banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/claude-sonnet-4-5_sierra_2026-02-26/submission.json",
+      "sourceHash": "e5ce9f12ab9e616db52e973e90b48144b7bafd29e35c4fd6c3e7fde573a9b8d8"
+    },
+    {
+      "dirId": "gpt-5-2_sierra_2026-02-26",
+      "displayName": "GPT-5.2",
+      "providerName": "OpenAI",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://openai.com/index/introducing-gpt-5-2/",
+      "domains": {
+        "retail": {
+          "pass_1": 81.58,
+          "pass_2": 69.59,
+          "pass_3": 59.87,
+          "pass_4": 51.75,
+          "cost": 0.07156
+        },
+        "airline": {
+          "pass_1": 83,
+          "pass_2": 78.33,
+          "pass_3": 75,
+          "pass_4": 72,
+          "cost": 0.11379
+        },
+        "telecom": {
+          "pass_1": 89.69,
+          "pass_2": 82.46,
+          "pass_3": 76.75,
+          "pass_4": 71.93,
+          "cost": 0.09312
+        }
+      },
+      "overall": {
+        "pass_1": 84.75666666666666,
+        "pass_2": 76.79333333333334,
+        "pass_3": 70.54,
+        "pass_4": 65.22666666666667,
+        "cost": 0.09282333333333333
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-05-05",
+        "submissionDate": "2026-02-26",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": 300,
+        "agentReasoningEffort": "low",
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using AllTools retrieval (BM25 + dense OpenAI text-embedding-3-large + sandboxed shell). User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Seed: 300. Banking_knowledge domain only — other domains intentionally excluded from this comparison; the AllTools setting standardizes retrieval across models. banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/gpt-5-2_sierra_2026-02-26/submission.json",
+      "sourceHash": "343687b822edbcbff42a4d4632ecc6288a58d9817a7a02c8533081c5709c0ac6"
+    },
+    {
+      "dirId": "gpt-5-2-none_sierra_2026-02-26",
+      "displayName": "GPT-5.2",
+      "providerName": "OpenAI",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://openai.com/index/introducing-gpt-5-2/",
+      "domains": {
+        "retail": {
+          "pass_1": 75,
+          "pass_2": 62.13450292397662,
+          "pass_3": 53.07017543859649,
+          "pass_4": 45.614035087719294,
+          "cost": 0.048219267434210525
+        },
+        "airline": {
+          "pass_1": 52.5,
+          "pass_2": 35.66666666666667,
+          "pass_3": 27,
+          "pass_4": 22,
+          "cost": 0.053692803500000004
+        },
+        "telecom": {
+          "pass_1": 57.23684210526315,
+          "pass_2": 42.83625730994152,
+          "pass_3": 35.526315789473685,
+          "pass_4": 30.701754385964914,
+          "cost": 0.04937742280701755
+        }
+      },
+      "overall": {
+        "pass_1": 61.57894736842105,
+        "pass_2": 46.879142300194935,
+        "pass_3": 38.53216374269006,
+        "pass_4": 32.771929824561404,
+        "cost": 0.05042983124707603
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-05-26",
+        "submissionDate": "2026-02-26",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": 300,
+        "agentReasoningEffort": "none",
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using GPT-5.2 with reasoning_effort: none. User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Seed: 300. Banking domain evaluated with retrieval_config: qwen_embeddings. banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/gpt-5-2-none_sierra_2026-02-26/submission.json",
+      "sourceHash": "e1be4bac436e8115f9253697d68b71867f17cfcb2bef5dfa6a756c0a89a70dab"
+    },
+    {
+      "dirId": "glm-5-think_sierra_2026-03-02",
+      "displayName": "GLM-5",
+      "providerName": "Zhipu AI",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://docs.z.ai/guides/llm/glm-5",
+      "domains": {
+        "retail": {
+          "pass_1": 73.68,
+          "pass_2": 60.38,
+          "pass_3": 51.1,
+          "pass_4": 43.86,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 82.5,
+          "pass_2": 76,
+          "pass_3": 72,
+          "pass_4": 70,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 86.84,
+          "pass_2": 76.32,
+          "pass_3": 68.2,
+          "pass_4": 62.28,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 81.00666666666667,
+        "pass_2": 70.89999999999999,
+        "pass_3": 63.76666666666667,
+        "pass_4": 58.71333333333333,
+        "cost": null
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-02-27",
+        "submissionDate": "2026-03-02",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": 300,
+        "agentReasoningEffort": "low",
+        "temperature": 1,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using GLM-5 with thinking enabled. User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Seed: 300. Temperature: 1.0, top_p: 0.95. Infrastructure errors treated as failures. banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/glm-5-think_sierra_2026-03-02/submission.json",
+      "sourceHash": "fa27b9a1a7a4c8b15517ec1329ef21fcc700be2ca12f21659b60aeda99c7de8f"
+    },
+    {
+      "dirId": "qwen3.5-397b-a17b-think_sierra_2026-03-02",
+      "displayName": "Qwen3.5-397B-A17B",
+      "providerName": "Alibaba Cloud",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": "self-hosted vLLM",
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://www.alibabacloud.com/blog/qwen3-5-towards-native-multimodal-agents_602894",
+      "domains": {
+        "retail": {
+          "pass_1": 84.43,
+          "pass_2": 74.42,
+          "pass_3": 66.45,
+          "pass_4": 59.65,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 81.5,
+          "pass_2": 75.67,
+          "pass_3": 71.5,
+          "pass_4": 68,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 97.81,
+          "pass_2": 95.76,
+          "pass_3": 93.86,
+          "pass_4": 92.11,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 87.91333333333334,
+        "pass_2": 81.95,
+        "pass_3": 77.27,
+        "pass_4": 73.25333333333333,
+        "cost": null
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-02-27",
+        "submissionDate": "2026-03-02",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": 300,
+        "agentReasoningEffort": "low",
+        "temperature": 1,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using Qwen3.5-397B-A17B with thinking enabled. User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Seed: 300. Temperature: 1.0, top_p: 0.95. Self-hosted via vLLM. banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/qwen3.5-397b-a17b-think_sierra_2026-03-02/submission.json",
+      "sourceHash": "2cfb2c7d2a46e9f22154fa153dcdf155d50dbd5bf86233ecf564eccca1e5913e"
+    },
+    {
+      "dirId": "gemini-3-flash_sierra_2026-03-02",
+      "displayName": "Gemini 3 Flash",
+      "providerName": "Google",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": "vertex_ai/gemini-3-flash-preview",
+      "apiModelStatus": "explicit-id",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://blog.google/products/gemini/gemini-3-flash/",
+      "domains": {
+        "retail": {
+          "pass_1": 76.75,
+          "pass_2": 65.94,
+          "pass_3": 57.89,
+          "pass_4": 51.75,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 82.5,
+          "pass_2": 76.33,
+          "pass_3": 72,
+          "pass_4": 68,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 91.23,
+          "pass_2": 83.48,
+          "pass_3": 76.54,
+          "pass_4": 70.18,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 83.49333333333334,
+        "pass_2": 75.25,
+        "pass_3": 68.81,
+        "pass_4": 63.31,
+        "cost": null
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-03-02",
+        "submissionDate": "2026-03-02",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": 123,
+        "agentReasoningEffort": "high",
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using vertex_ai/gemini-3-flash-preview with reasoning_effort: high. User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Seed: 123. Telecom domain had 20 simulations terminated due to too_many_errors (all scored as 0). Banking domain had 52 simulations terminated due to max_steps (all scored as 0). Banking domain evaluated with terminal-based agentic search retrieval (terminal_use). banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/gemini-3-flash_sierra_2026-03-02/submission.json",
+      "sourceHash": "d1b7d1fc5d789662fb6eeb4a5ec01948295db397d2313df42c43c7fd8caf3637"
+    },
+    {
+      "dirId": "gemini-3-pro_sierra_2026-03-02",
+      "displayName": "Gemini 3 Pro",
+      "providerName": "Google",
+      "submittingOrganization": "Sierra",
+      "submissionType": "standard",
+      "group": "current",
+      "apiModel": "vertex_ai/gemini-3-pro-preview",
+      "apiModelStatus": "explicit-id",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://blog.google/products/gemini/gemini-3/",
+      "domains": {
+        "retail": {
+          "pass_1": 75.88,
+          "pass_2": 63.45,
+          "pass_3": 54.39,
+          "pass_4": 47.37,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 80.5,
+          "pass_2": 74.67,
+          "pass_3": 70,
+          "pass_4": 66,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 91.01,
+          "pass_2": 84.5,
+          "pass_3": 79.17,
+          "pass_4": 74.56,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 82.46333333333332,
+        "pass_2": 74.20666666666666,
+        "pass_3": 67.85333333333334,
+        "pass_4": 62.64333333333334,
+        "cost": null
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "1.0.1",
+        "evaluationDate": "2026-03-02",
+        "submissionDate": "2026-03-02",
+        "userSimulator": "gpt-5.2",
+        "trials": 4,
+        "seed": null,
+        "agentReasoningEffort": "high",
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluated using vertex_ai/gemini-3-pro-preview with reasoning_effort: high. User simulator: gpt-5.2 with reasoning_effort: low. 4 trials. Infrastructure errors treated as failures (reward 0): 3 in airline, 20 in retail, 2 in telecom. Banking domain had 42 simulations terminated due to max_steps (all scored as 0). Banking domain evaluated with terminal-based agentic search retrieval (terminal_use). banking_knowledge re-graded under tau2-bench v1.0.1 grading fixes on 2026-07-15 (extra-read logging #329, numeric-argument normalization #397, T077-T086 gold trajectories #402); scores prior to v1.0.1 are not comparable."
+      },
+      "sourceFile": "submissions/gemini-3-pro_sierra_2026-03-02/submission.json",
+      "sourceHash": "f5c7b2d432d4efc6d6c1533f87e61ae1673336579df9f5f5cf986c277f0afd18"
+    },
+    {
+      "dirId": "raft-30b-a3b_neu_2026-04-29",
+      "displayName": "RAFT-30B-A3B",
+      "providerName": "Northeastern University HAI Lab",
+      "submittingOrganization": "Northeastern University HAI Lab",
+      "submissionType": "custom",
+      "group": "current",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": true,
+      "callableModel": false,
+      "announcementUrl": null,
+      "domains": {
+        "retail": {
+          "pass_1": 82.45614035087719,
+          "pass_2": 72.95321637426902,
+          "pass_3": 66.22807017543859,
+          "pass_4": 61.40350877192983,
+          "cost": 0
+        },
+        "airline": null,
+        "telecom": null
+      },
+      "overall": null,
+      "references": [
+        {
+          "title": "RAFT: Learning from Failures — Error-Driven Reinforcement Learning for Tool Use",
+          "url": "https://raft.hailab.io/",
+          "type": "blog_post"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": null,
+        "evaluationDate": "2026-04-30",
+        "submissionDate": "2026-04-30",
+        "userSimulator": "claude-sonnet-4-5-20250929",
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "RAFT-30B-A3B is Qwen3-30B-A3B-Thinking-2507 fine-tuned on synthetic retail-domain data. Training data was collected on a fully synthetic retail database whose entities (users, products, orders) are disjoint from the tau-bench evaluation database."
+      },
+      "sourceFile": "submissions/raft-30b-a3b_neu_2026-04-29/submission.json",
+      "sourceHash": "ea8fff2d8386ff90b9f63aefda32a3f1afe5d01b087fdea9bf178919edc44fe6"
+    },
+    {
+      "dirId": "claude-3-7-sonnet_anthropic_2024-06-20",
+      "displayName": "Claude-3.7-Sonnet",
+      "providerName": "Anthropic",
+      "submittingOrganization": "Sierra",
+      "submissionType": null,
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://www.anthropic.com/news/claude-3-7-sonnet",
+      "domains": {
+        "retail": {
+          "pass_1": 72.1,
+          "pass_2": 66.8,
+          "pass_3": 63.2,
+          "pass_4": 59.7,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 64.2,
+          "pass_2": 58.9,
+          "pass_3": 55.4,
+          "pass_4": 52.1,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 49,
+          "pass_2": 43.7,
+          "pass_3": 40.1,
+          "pass_4": 37.2,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 61.76666666666667,
+        "pass_2": 56.46666666666666,
+        "pass_3": 52.9,
+        "pass_4": 49.666666666666664,
+        "cost": null
+      },
+      "references": [
+        {
+          "title": "τ²-Bench: Evaluating Conversational Agents in a Dual-Control Environment",
+          "url": "https://arxiv.org/abs/2506.07982",
+          "type": "paper"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "0.1.3",
+        "evaluationDate": "2025-06-09",
+        "submissionDate": "2025-06-09",
+        "userSimulator": "gpt-4.1-2025-04-14",
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Original evaluation from tau2-bench paper"
+      },
+      "sourceFile": "submissions/claude-3-7-sonnet_anthropic_2024-06-20/submission.json",
+      "sourceHash": "1578bde0f074632d32d1e21499ee3fd7c2e45737a686feaae6e822002f1a47dc"
+    },
+    {
+      "dirId": "claude-opus-4_anthropic_2025-05-22",
+      "displayName": "Claude Opus 4",
+      "providerName": "Anthropic",
+      "submittingOrganization": "Anthropic",
+      "submissionType": null,
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://www.anthropic.com/news/claude-4",
+      "domains": {
+        "retail": {
+          "pass_1": 81.4,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 59.6,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": null,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        }
+      },
+      "overall": null,
+      "references": [
+        {
+          "title": "Claude 4 Model Card",
+          "url": "https://www.anthropic.com/news/claude-4",
+          "type": "model_card"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "original tau-bench",
+        "evaluationDate": "2025-05-22",
+        "submissionDate": "2025-05-22",
+        "userSimulator": null,
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Scores were achieved with a prompt addendum to both the Airline and Retail Agent Policy instructing Claude to better leverage its reasoning abilities while using extended thinking with tool use. The model is encouraged to write down its thoughts as it solves the problem distinct from our usual thinking mode, during the multi-turn trajectories to best leverage its reasoning abilities. To accommodate the additional steps Claude incurs by utilizing more thinking, the maximum number of steps (counted by model completions) was increased from 30 to 100 (most trajectories completed under 30 steps with only one trajectory reaching above 50 steps)."
+      },
+      "sourceFile": "submissions/claude-opus-4_anthropic_2025-05-22/submission.json",
+      "sourceHash": "e4e0813f7ce46327aad4065612edbdb04e0fb2cb1fbe05a77029be32573c8d61"
+    },
+    {
+      "dirId": "claude-opus-4-1_anthropic_2025-01-15",
+      "displayName": "Claude Opus 4.1",
+      "providerName": "Anthropic",
+      "submittingOrganization": "Anthropic",
+      "submissionType": null,
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://www.anthropic.com/news/claude-opus-4-1",
+      "domains": {
+        "retail": {
+          "pass_1": 82.4,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 56,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": null,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        }
+      },
+      "overall": null,
+      "references": [
+        {
+          "title": "Claude Opus 4.1 Model Card",
+          "url": "https://www.anthropic.com/news/claude-opus-4-1",
+          "type": "model_card"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "original tau-bench",
+        "evaluationDate": "2025-08-05",
+        "submissionDate": "2025-08-05",
+        "userSimulator": null,
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Scores were achieved with a prompt addendum to both the Airline and Retail Agent Policy instructing Claude to better leverage its reasoning abilities while using extended thinking with tool use. The model is encouraged to write down its thoughts as it solves the problem distinct from our usual thinking mode, during the multi-turn trajectories to best leverage its reasoning abilities. To accommodate the additional steps Claude incurs by utilizing more thinking, the maximum number of steps (counted by model completions) was increased from 30 to 100 (most trajectories completed under 30 steps with only one trajectory reaching above 50 steps)."
+      },
+      "sourceFile": "submissions/claude-opus-4-1_anthropic_2025-01-15/submission.json",
+      "sourceHash": "062f711a16ad29f27ee1611ef097de8f76810d18725028d70ea9349af19d28ed"
+    },
+    {
+      "dirId": "claude-sonnet-4_anthropic_2025-05-22",
+      "displayName": "Claude Sonnet 4",
+      "providerName": "Anthropic",
+      "submittingOrganization": "Anthropic",
+      "submissionType": null,
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://www.anthropic.com/news/claude-4",
+      "domains": {
+        "retail": {
+          "pass_1": 80.5,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 60,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": null,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        }
+      },
+      "overall": null,
+      "references": [
+        {
+          "title": "Claude 4 Model Card",
+          "url": "https://www.anthropic.com/news/claude-4",
+          "type": "model_card"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "original tau-bench",
+        "evaluationDate": "2025-05-22",
+        "submissionDate": "2025-05-22",
+        "userSimulator": null,
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Scores were achieved with a prompt addendum to both the Airline and Retail Agent Policy instructing Claude to better leverage its reasoning abilities while using extended thinking with tool use. The model is encouraged to write down its thoughts as it solves the problem distinct from our usual thinking mode, during the multi-turn trajectories to best leverage its reasoning abilities. To accommodate the additional steps Claude incurs by utilizing more thinking, the maximum number of steps (counted by model completions) was increased from 30 to 100 (most trajectories completed under 30 steps with only one trajectory reaching above 50 steps)."
+      },
+      "sourceFile": "submissions/claude-sonnet-4_anthropic_2025-05-22/submission.json",
+      "sourceHash": "c87bd245d5b2c2ac6494b650c1804239f742fb49524d0e5f17a1dab415220b31"
+    },
+    {
+      "dirId": "claude-sonnet-4-5_anthropic_2025-10-02",
+      "displayName": "Claude-Sonnet-4.5",
+      "providerName": "Anthropic",
+      "submittingOrganization": "Anthropic",
+      "submissionType": null,
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://www.anthropic.com/news/claude-sonnet-4-5",
+      "domains": {
+        "retail": {
+          "pass_1": 86.2,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 70,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 98,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 84.73333333333333,
+        "pass_2": null,
+        "pass_3": null,
+        "pass_4": null,
+        "cost": null
+      },
+      "references": [
+        {
+          "title": "Claude Sonnet 4.5 Announcement",
+          "url": "https://www.anthropic.com/news/claude-sonnet-4-5",
+          "type": "blog_post"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "0.1.3",
+        "evaluationDate": "2025-09-29",
+        "submissionDate": "2025-09-29",
+        "userSimulator": null,
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Scores were achieved using extended thinking with tool use and a prompt addendum to the Airline and Telecom Agent Policy instructing Claude to better target its known failure modes when using the vanilla prompt. A prompt addendum was also added to the Telecom User prompt to avoid failure modes from the user ending the interaction incorrectly."
+      },
+      "sourceFile": "submissions/claude-sonnet-4-5_anthropic_2025-10-02/submission.json",
+      "sourceHash": "20e3ef4c1c495dbf3ec155ffa4899d6478b75deccf16862d886def20a79dda11"
+    },
+    {
+      "dirId": "gpt-4-1_openai_2024-06-20",
+      "displayName": "GPT-4.1",
+      "providerName": "OpenAI",
+      "submittingOrganization": "Sierra",
+      "submissionType": null,
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://openai.com/index/gpt-4-1/",
+      "domains": {
+        "retail": {
+          "pass_1": 74,
+          "pass_2": 64.2,
+          "pass_3": 58.1,
+          "pass_4": 52.3,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 56,
+          "pass_2": 47.8,
+          "pass_3": 42.4,
+          "pass_4": 38.1,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 34,
+          "pass_2": 27.6,
+          "pass_3": 23.8,
+          "pass_4": 20.4,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 54.666666666666664,
+        "pass_2": 46.53333333333333,
+        "pass_3": 41.43333333333333,
+        "pass_4": 36.93333333333334,
+        "cost": null
+      },
+      "references": [
+        {
+          "title": "τ²-Bench: Evaluating Conversational Agents in a Dual-Control Environment",
+          "url": "https://arxiv.org/abs/2506.07982",
+          "type": "paper"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "0.1.3",
+        "evaluationDate": "2025-06-09",
+        "submissionDate": "2025-06-09",
+        "userSimulator": "gpt-4.1-2025-04-14",
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Original evaluation from tau2-bench paper"
+      },
+      "sourceFile": "submissions/gpt-4-1_openai_2024-06-20/submission.json",
+      "sourceHash": "69d0798527fc2cabf9168795e99dcec78128b440b5a4ad3abd1d788cc6db7954"
+    },
+    {
+      "dirId": "gpt-4-1-mini_openai_2024-06-20",
+      "displayName": "GPT-4.1-mini",
+      "providerName": "OpenAI",
+      "submittingOrganization": "Sierra",
+      "submissionType": null,
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://openai.com/index/gpt-4-1/",
+      "domains": {
+        "retail": {
+          "pass_1": 61.4,
+          "pass_2": 49.8,
+          "pass_3": 42.3,
+          "pass_4": 36.9,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 48.7,
+          "pass_2": 38.9,
+          "pass_3": 32.1,
+          "pass_4": 27.8,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 48.9,
+          "pass_2": 38.7,
+          "pass_3": 31.2,
+          "pass_4": 26.1,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 53,
+        "pass_2": 42.46666666666666,
+        "pass_3": 35.2,
+        "pass_4": 30.26666666666667,
+        "cost": null
+      },
+      "references": [
+        {
+          "title": "τ²-Bench: Evaluating Conversational Agents in a Dual-Control Environment",
+          "url": "https://arxiv.org/abs/2506.07982",
+          "type": "paper"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "0.1.3",
+        "evaluationDate": "2025-06-09",
+        "submissionDate": "2025-06-09",
+        "userSimulator": "gpt-4.1-2025-04-14",
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Original evaluation from tau2-bench paper"
+      },
+      "sourceFile": "submissions/gpt-4-1-mini_openai_2024-06-20/submission.json",
+      "sourceHash": "2a86f83f6bfeff5b02015c9d7471602bcfd5fb732ef66f55f1fac4dcab20dff4"
+    },
+    {
+      "dirId": "kimi-k2_moonshot-ai_2025-07-11",
+      "displayName": "Kimi-k2",
+      "providerName": "Moonshot AI",
+      "submittingOrganization": "Moonshot AI",
+      "submissionType": null,
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://moonshotai.github.io/Kimi-K2/",
+      "domains": {
+        "retail": {
+          "pass_1": 70.6,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 56.5,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 65.8,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 64.3,
+        "pass_2": null,
+        "pass_3": null,
+        "pass_4": null,
+        "cost": null
+      },
+      "references": [
+        {
+          "title": "Kimi-2 Technical Report",
+          "url": "https://arxiv.org/abs/2507.20534",
+          "type": "paper"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "0.1.3",
+        "evaluationDate": "2025-07-28",
+        "submissionDate": "2025-07-28",
+        "userSimulator": null,
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluation limited to Pass^1 scores only"
+      },
+      "sourceFile": "submissions/kimi-k2_moonshot-ai_2025-07-11/submission.json",
+      "sourceHash": "87553297c0df116060a87aec279650fb6489950c49c0bd383dd6f897a4e7a0e1"
+    },
+    {
+      "dirId": "o3_openai_2025-01-15",
+      "displayName": "o3",
+      "providerName": "OpenAI",
+      "submittingOrganization": "OpenAI",
+      "submissionType": null,
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://openai.com/index/introducing-o3-and-o4-mini/",
+      "domains": {
+        "retail": {
+          "pass_1": 73.9,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 52,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": null,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        }
+      },
+      "overall": null,
+      "references": [
+        {
+          "title": "OpenAI o3 Announcement",
+          "url": "https://openai.com/index/introducing-o3-and-o4-mini/",
+          "type": "blog_post"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "0.1.3",
+        "evaluationDate": "2025-04-16",
+        "submissionDate": "2025-04-16",
+        "userSimulator": null,
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluation limited to Pass^1 scores only"
+      },
+      "sourceFile": "submissions/o3_openai_2025-01-15/submission.json",
+      "sourceHash": "47462170900587697dfcac4e42e459a6cf50ae40eab8d758c9be5a43dcb04900"
+    },
+    {
+      "dirId": "o4-mini_openai_2024-06-20",
+      "displayName": "o4-mini",
+      "providerName": "OpenAI",
+      "submittingOrganization": "Sierra",
+      "submissionType": null,
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://openai.com/index/introducing-o3-and-o4-mini/",
+      "domains": {
+        "retail": {
+          "pass_1": 68.3,
+          "pass_2": 58.7,
+          "pass_3": 52.1,
+          "pass_4": 46.8,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 52.1,
+          "pass_2": 44.2,
+          "pass_3": 38.9,
+          "pass_4": 34.7,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 50.2,
+          "pass_2": 42.1,
+          "pass_3": 36.8,
+          "pass_4": 32.4,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 56.866666666666674,
+        "pass_2": 48.333333333333336,
+        "pass_3": 42.6,
+        "pass_4": 37.96666666666667,
+        "cost": null
+      },
+      "references": [
+        {
+          "title": "τ²-Bench: Evaluating Conversational Agents in a Dual-Control Environment",
+          "url": "https://arxiv.org/abs/2506.07982",
+          "type": "paper"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "0.1.3",
+        "evaluationDate": "2025-06-09",
+        "submissionDate": "2025-06-09",
+        "userSimulator": "gpt-4.1-2025-04-14",
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Original evaluation from tau2-bench paper"
+      },
+      "sourceFile": "submissions/o4-mini_openai_2024-06-20/submission.json",
+      "sourceHash": "9cfd165d23c1500b6413af7ceb48b64a0fb672ce15e6069a12a36fd54e92bade"
+    },
+    {
+      "dirId": "gpt-5_sierra_2025-08-09",
+      "displayName": "GPT-5",
+      "providerName": "OpenAI",
+      "submittingOrganization": "Sierra",
+      "submissionType": null,
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://openai.com/index/introducing-gpt-5-for-developers/",
+      "domains": {
+        "retail": {
+          "pass_1": 81.57894736842105,
+          "pass_2": 71.78362573099416,
+          "pass_3": 64.69298245614036,
+          "pass_4": 58.77192982456141,
+          "cost": 0.10552710142543861
+        },
+        "airline": {
+          "pass_1": 62.5,
+          "pass_2": 55.33333333333332,
+          "pass_3": 51,
+          "pass_4": 48,
+          "cost": 0.13399991125
+        },
+        "telecom": {
+          "pass_1": 95.83333333333334,
+          "pass_2": 91.95906432748538,
+          "pass_3": 88.37719298245614,
+          "pass_4": 85.08771929824562,
+          "cost": 0.16471152192982458
+        }
+      },
+      "overall": {
+        "pass_1": 79.97076023391813,
+        "pass_2": 73.02534113060429,
+        "pass_3": 68.0233918128655,
+        "pass_4": 63.953216374269005,
+        "cost": 0.13474617820175439
+      },
+      "references": [],
+      "lineage": {
+        "benchmarkVersion": "0.1.3",
+        "evaluationDate": "2025-08-09",
+        "submissionDate": "2025-10-02",
+        "userSimulator": "gpt-4.1-2025-04-14",
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": null
+      },
+      "sourceFile": "submissions/gpt-5_sierra_2025-08-09/submission.json",
+      "sourceHash": "288a3ec7ff0fe305344fa7fd866a692754a67ad61fb5198c0b64ee4987a88636"
+    },
+    {
+      "dirId": "qwen3-max_qwen_2024_09_23",
+      "displayName": "Qwen3-Max",
+      "providerName": "Qwen",
+      "submittingOrganization": "Alibaba",
+      "submissionType": null,
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://qwen.ai/blog?id=241398b9cd6353de490b0f82806c7848c5d2777d&from=research.latest-advancements-list",
+      "domains": {
+        "retail": {
+          "pass_1": 72.2,
+          "pass_2": 67.5,
+          "pass_3": null,
+          "pass_4": 57,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 59.5,
+          "pass_2": 55,
+          "pass_3": null,
+          "pass_4": 46,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 84.2,
+          "pass_2": 77.6,
+          "pass_3": null,
+          "pass_4": 61.4,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 71.96666666666665,
+        "pass_2": 66.7,
+        "pass_3": null,
+        "pass_4": 54.800000000000004,
+        "cost": null
+      },
+      "references": [
+        {
+          "title": "Qwen3-Max: Just Scale it",
+          "url": "https://qwen.ai/blog?id=241398b9cd6353de490b0f82806c7848c5d2777d&from=research.latest-advancements-list",
+          "type": "blog"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "0.1.3",
+        "evaluationDate": "2024-09-23",
+        "submissionDate": "2024-09-23",
+        "userSimulator": null,
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Only average results are in the blog post. Evaluation limited to Pass^1, Pass^2 and Pass^4 scores only"
+      },
+      "sourceFile": "submissions/qwen3-max_qwen_2024_09_23/submission.json",
+      "sourceHash": "ebc4a976a9ccf834c06e7035681b8569b3a34b263c4f383da6499db1fbfd2969"
+    },
+    {
+      "dirId": "gemini-3-pro_google_2025-11-18",
+      "displayName": "Gemini 3.0 Pro",
+      "providerName": "Google",
+      "submittingOrganization": "Sierra",
+      "submissionType": null,
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://blog.google/products/gemini/gemini-3/",
+      "domains": {
+        "retail": {
+          "pass_1": 85.3,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 73,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 98,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 85.43333333333334,
+        "pass_2": null,
+        "pass_3": null,
+        "pass_4": null,
+        "cost": null
+      },
+      "references": [
+        {
+          "title": "Gemini Eval Documentation",
+          "url": "https://storage.googleapis.com/deepmind-media/gemini/gemini_3_pro_model_evaluation.pdf",
+          "type": "documentation"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "v0.1.3",
+        "evaluationDate": "2025-11-18",
+        "submissionDate": "2025-11-18",
+        "userSimulator": "Gemini-3.0-Pro",
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "τ2-bench results for Gemini use standard sierra framework with a prompt adjustment to provide instructions relevant to each environment. The user model uses Gemini with a system instruction. "
+      },
+      "sourceFile": "submissions/gemini-3-pro_google_2025-11-18/submission.json",
+      "sourceHash": "27134a3b100a87e0780f08fda0475f4ffe0ef247bc41484ad48cc9798ffbe796"
+    },
+    {
+      "dirId": "deepseek-v3.2_deepseek_2025-12-01",
+      "displayName": "DeepSeek-V3.2",
+      "providerName": "DeepSeek",
+      "submittingOrganization": "DeepSeek",
+      "submissionType": null,
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://api-docs.deepseek.com/news/news251201",
+      "domains": {
+        "retail": {
+          "pass_1": 81.1,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 63.8,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 96.2,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 80.36666666666666,
+        "pass_2": null,
+        "pass_3": null,
+        "pass_4": null,
+        "cost": null
+      },
+      "references": [
+        {
+          "title": "DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models",
+          "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/resolve/main/assets/paper.pdf",
+          "type": "technical_report"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "v0.1.3",
+        "evaluationDate": "2025-12-01",
+        "submissionDate": "2025-12-01",
+        "userSimulator": "DeepSeek-V3.2",
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": ""
+      },
+      "sourceFile": "submissions/deepseek-v3.2_deepseek_2025-12-01/submission.json",
+      "sourceHash": "ea902585a8aa18933efd69bfcaee7a0d6f7134084f274c81b5ded67cab3fd35f"
+    },
+    {
+      "dirId": "toolorchestra_nvidia_2025-12-02",
+      "displayName": "Nemotron-Orchestrator-8B",
+      "providerName": "NVIDIA",
+      "submittingOrganization": "NVIDIA",
+      "submissionType": "custom",
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": true,
+      "callableModel": false,
+      "announcementUrl": "https://research.nvidia.com/labs/lpr/ToolOrchestra/",
+      "domains": {
+        "retail": {
+          "pass_1": 84.2,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 56,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 88.6,
+          "pass_2": null,
+          "pass_3": null,
+          "pass_4": null,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 76.26666666666667,
+        "pass_2": null,
+        "pass_3": null,
+        "pass_4": null,
+        "cost": null
+      },
+      "references": [
+        {
+          "title": "ToolOrchestra: Elevating Intelligence via Efficient Model and Tool Orchestration",
+          "url": "https://arxiv.org/abs/2511.21689",
+          "type": "paper"
+        },
+        {
+          "title": "ToolOrchestra GitHub Repository",
+          "url": "https://github.com/NVlabs/ToolOrchestra",
+          "type": "github"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "0.1.3",
+        "evaluationDate": "2025-09-15",
+        "submissionDate": "2025-12-18",
+        "userSimulator": "gpt-5",
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "This submission uses an orchestrator that selects between strong and weak models based on task complexity. See our GitHub repo for full implementation details."
+      },
+      "sourceFile": "submissions/toolorchestra_nvidia_2025-12-02/submission.json",
+      "sourceHash": "05ef54d0d64269f53b3a2b4bdd7ec5008a33b6c62a024e546d91a5a014bca77c"
+    },
+    {
+      "dirId": "qwen3-max_qwen_2026-01-23",
+      "displayName": "Qwen3-Max-Thinking",
+      "providerName": "Qwen",
+      "submittingOrganization": "Qwen",
+      "submissionType": "standard",
+      "group": "legacy",
+      "apiModel": null,
+      "apiModelStatus": "unknown",
+      "deployment": null,
+      "agentSystem": false,
+      "callableModel": false,
+      "announcementUrl": "https://qwen.ai/blog?id=qwen3-max-thinking",
+      "domains": {
+        "retail": {
+          "pass_1": 79.3859649122807,
+          "pass_2": 69.44444444444446,
+          "pass_3": 62.71929824561403,
+          "pass_4": 57.89473684210527,
+          "cost": null
+        },
+        "airline": {
+          "pass_1": 69,
+          "pass_2": 65.33333333333333,
+          "pass_3": 63.5,
+          "pass_4": 62,
+          "cost": null
+        },
+        "telecom": {
+          "pass_1": 98.24561403508771,
+          "pass_2": 96.63742690058479,
+          "pass_3": 95.17543859649122,
+          "pass_4": 93.85964912280701,
+          "cost": null
+        }
+      },
+      "overall": {
+        "pass_1": 82.21052631578948,
+        "pass_2": 77.13840155945418,
+        "pass_3": 73.79824561403508,
+        "pass_4": 71.25146198830409,
+        "cost": null
+      },
+      "references": [
+        {
+          "title": "Qwen3-Max-Thinking Blog Post",
+          "url": "https://qwen.ai/blog?id=qwen3-max-thinking",
+          "type": "blog_post"
+        }
+      ],
+      "lineage": {
+        "benchmarkVersion": "v0.1.3",
+        "evaluationDate": "2026-01-23",
+        "submissionDate": "2026-01-26",
+        "userSimulator": "gpt-4.1-2025-04-14",
+        "trials": null,
+        "seed": null,
+        "agentReasoningEffort": null,
+        "temperature": null,
+        "topP": null,
+        "retrievalConfig": null,
+        "notes": "Evaluation conducted using standard tau2-bench protocol"
+      },
+      "sourceFile": "submissions/qwen3-max_qwen_2026-01-23/submission.json",
+      "sourceHash": "eb480b51b464175389262778510061ed96bf8f4e6ae2b05eb80d3d2455473b5a"
+    }
+  ],
+  "excluded": [
+    {
+      "dirId": "cortex-0-1_principledmachines_2026-10-20",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "distyl-buttonagent_distyl_2026-03-25",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "gpt-5-4_sierra_2026-03-25",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "raft-30b-a3b_neu_2026-04-29",
+      "reason": "partial-core",
+      "group": "current",
+      "detail": "core coverage: retail"
+    },
+    {
+      "dirId": "gpt-5-5_sierra_2026-05-05",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "claude-opus-4-6_sierra_2026-05-05",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "claude-opus-4-7_sierra_2026-05-05",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "gemini-2-5-pro_sierra_2026-05-05",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "gemini-3-1-pro-preview_sierra_2026-05-05",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "grok-4-fast_sierra_2026-05-05",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "grok-4-1-fast_sierra_2026-05-05",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "grok-4-2_sierra_2026-05-05",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "gpt-5-6-sol_sierra_2026-08-04",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "claude-opus-4-8_sierra_2026-08-04",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "claude-fable-5_sierra_2026-08-04",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "muse-spark-1-1_sierra_2026-08-04",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "kimi-k3_sierra_2026-08-04",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "glm-5-2_sierra_2026-08-04",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "grok-4-5_sierra_2026-08-04",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "inkling_sierra_2026-08-04",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "claude-opus-5_sierra_2026-08-04",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "qwen3-8-max_sierra_2026-08-04",
+      "reason": "banking-only",
+      "group": "current"
+    },
+    {
+      "dirId": "claude-3-7-sonnet_anthropic_2024-06-20",
+      "reason": "legacy",
+      "group": "legacy"
+    },
+    {
+      "dirId": "claude-opus-4_anthropic_2025-05-22",
+      "reason": "partial-core",
+      "group": "legacy",
+      "detail": "core coverage: retail,airline"
+    },
+    {
+      "dirId": "claude-opus-4-1_anthropic_2025-01-15",
+      "reason": "partial-core",
+      "group": "legacy",
+      "detail": "core coverage: retail,airline"
+    },
+    {
+      "dirId": "claude-sonnet-4_anthropic_2025-05-22",
+      "reason": "partial-core",
+      "group": "legacy",
+      "detail": "core coverage: retail,airline"
+    },
+    {
+      "dirId": "claude-sonnet-4-5_anthropic_2025-10-02",
+      "reason": "legacy",
+      "group": "legacy"
+    },
+    {
+      "dirId": "gpt-4-1_openai_2024-06-20",
+      "reason": "legacy",
+      "group": "legacy"
+    },
+    {
+      "dirId": "gpt-4-1-mini_openai_2024-06-20",
+      "reason": "legacy",
+      "group": "legacy"
+    },
+    {
+      "dirId": "kimi-k2_moonshot-ai_2025-07-11",
+      "reason": "legacy",
+      "group": "legacy"
+    },
+    {
+      "dirId": "o3_openai_2025-01-15",
+      "reason": "partial-core",
+      "group": "legacy",
+      "detail": "core coverage: retail,airline"
+    },
+    {
+      "dirId": "o4-mini_openai_2024-06-20",
+      "reason": "legacy",
+      "group": "legacy"
+    },
+    {
+      "dirId": "gpt-5_sierra_2025-08-09",
+      "reason": "legacy",
+      "group": "legacy"
+    },
+    {
+      "dirId": "qwen3-max_qwen_2024_09_23",
+      "reason": "legacy",
+      "group": "legacy"
+    },
+    {
+      "dirId": "gemini-3-pro_google_2025-11-18",
+      "reason": "legacy",
+      "group": "legacy"
+    },
+    {
+      "dirId": "deepseek-v3.2_deepseek_2025-12-01",
+      "reason": "legacy",
+      "group": "legacy"
+    },
+    {
+      "dirId": "toolorchestra_nvidia_2025-12-02",
+      "reason": "legacy",
+      "group": "legacy"
+    },
+    {
+      "dirId": "qwen3-max_qwen_2026-01-23",
+      "reason": "legacy",
+      "group": "legacy"
+    }
+  ],
+  "counts": {
+    "primarySubmissions": 8,
+    "primaryDedupModels": 7,
+    "primaryMissingApiModel": 5,
+    "primaryNoCallableEndpoint": 8,
+    "scanCoreEntries": 25,
+    "excludedTotal": 38
+  }
+}

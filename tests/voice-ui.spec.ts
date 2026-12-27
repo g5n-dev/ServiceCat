@@ -122,6 +122,47 @@ test('模拟浏览器识别和播报，附和恢复播报，修正打断，关�
   }
 })
 
+test('空态占位在实时转写期间隐藏，无消息且无转写时恢复显示', async ({ page, request }) => {
+  const state = async (): Promise<State> => (await request.get('/api/state')).json()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const transcript = (transcript: string, isFinal = true) =>
+    page.evaluate(
+      (detail) => {
+        window.dispatchEvent(new CustomEvent('transcript', { detail }))
+      },
+      { transcript, isFinal },
+    )
+  const empty = page.locator('.no-caption')
+  const interimLine = page.locator('.captions .muted')
+  let sessionId = ''
+  try {
+    await browserSpeechFixture(page)
+    await page.goto('/studio#voice')
+    const created = page.waitForResponse(
+      (r) => r.url().endsWith('/api/sessions') && r.request().method() === 'POST',
+    )
+    await button('开始对话').click()
+    sessionId = (await (await created).json()).id
+    await expect(button('关闭麦克风')).toBeVisible()
+
+    // 无消息、无转写草稿：空态占位显示。
+    await expect(empty).toBeVisible()
+
+    // 实时转写（interim）到达：隐藏空态，显示转写草稿。
+    await transcript('查订单 SC20260519', false)
+    await expect(empty).toHaveCount(0)
+    await expect(interimLine).toContainText('查订单 SC20260519')
+
+    // 终稿提交后 interim 清空并落为用户消息，空态保持隐藏。
+    await transcript('查订单 SC20260519')
+    await expect(page.locator('.caption.user').last()).toContainText('查订单 SC20260519')
+    await expect(empty).toHaveCount(0)
+    expect((await state()).sessions.find((s) => s.id === sessionId)?.messages.length).toBeGreaterThan(0)
+  } finally {
+    if (sessionId) await request.post('/api/sessions/' + sessionId + '/end', { data: {} })
+  }
+})
+
 for (const stage of ['opening', 'outbound'])
   test(
     '呼出语音在' + (stage === 'opening' ? '开场' : '确认后') + '关闭打断时仍允许终稿退订，不等待播报结束',

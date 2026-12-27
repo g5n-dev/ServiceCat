@@ -1,0 +1,2181 @@
+{
+  "measuredUTC": "2026-12-26T19:19:20.587778+00:00",
+  "baseCommit": "4203879bdf37ac407279d4ebe93ea39f06ae7a5c",
+  "scope": "Working tree, isolated local HTTP fixtures and SQLite. No production activity.",
+  "checks": {
+    "architecture": {
+      "violations": [],
+      "staticCycles": [],
+      "cyclesWithLazyImports": [],
+      "cyclesIncludingTypesAndWorkers": []
+    },
+    "build": "TypeScript and Vite passed. Existing use no memo warning in react-compiler-runtime.",
+    "node": {
+      "tests": 1116,
+      "pass": 1116,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "nodeSubset": {
+      "tests": 320,
+      "pass": 320,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "chromeUnique": 165,
+    "chromeGroups": [
+      59,
+      22,
+      46,
+      38
+    ],
+    "bySpec": {
+      "badcases": 4,
+      "branch-replay": 2,
+      "evaluation-list": 4,
+      "evidence-sandbox": 1,
+      "flow-save": 3,
+      "flow-traces": 5,
+      "intent-discovery": 5,
+      "intent-priority": 3,
+      "intent-sequence": 1,
+      "interaction-sandbox-isolation": 4,
+      "interruption-policy": 3,
+      "operations": 3,
+      "operations-links": 5,
+      "phone-flow": 3,
+      "policy-comparison": 2,
+      "regression-flow": 6,
+      "release": 7,
+      "release-continuity": 5,
+      "rule-cases": 2,
+      "sandbox-cancellation": 9,
+      "sandbox-desk": 1,
+      "sandbox-evaluation": 1,
+      "sandbox-large": 1,
+      "sandbox-simulation": 1,
+      "sandbox-trial": 1,
+      "session-apm-return": 1,
+      "studio": 3,
+      "turn-continuation": 1,
+      "ui-local-voice": 1,
+      "ui-operations-chain": 10,
+      "ux-operations": 8,
+      "ux-sandbox": 5,
+      "version-scope": 4,
+      "voice-backchannel": 9,
+      "voice-context": 2,
+      "voice-final-order": 11,
+      "voice-logout": 5,
+      "voice-order": 1,
+      "voice-overlap": 4,
+      "voice-partial-identity": 4,
+      "voice-recovery": 4,
+      "voice-replay": 2,
+      "voice-ui": 3,
+      "voice-whisper-interruption": 3,
+      "workspace-history": 2
+    },
+    "notes": "Staged verification. Fixed explicit intent for negative keywords, restored configured correction and restart coverage after initial failures. Corrected selector in risk preview. Refreshed all Node tests and rechecked affected browser scenarios."
+  },
+  "probes": {
+    "formal-expiry-before": [
+      {
+        "key": "all",
+        "first": 1.11,
+        "expired": 2.03,
+        "commit": 52.11,
+        "end": 52.84,
+        "status": 200,
+        "marks": 100,
+        "seq": [
+          0,
+          0
+        ],
+        "events": 1,
+        "next": 401
+      },
+      {
+        "key": "selected",
+        "first": 1.15,
+        "expired": 2.17,
+        "commit": 12.27,
+        "end": 12.76,
+        "status": 200,
+        "marks": 30,
+        "seq": [
+          0,
+          0
+        ],
+        "events": 1,
+        "next": 401
+      },
+      {
+        "key": "version",
+        "first": 0.67,
+        "expired": 1.66,
+        "commit": 43.48,
+        "end": 52.42,
+        "status": 200,
+        "marks": 100,
+        "seq": [
+          0,
+          1
+        ],
+        "events": 2,
+        "next": 401
+      },
+      {
+        "key": "rollback",
+        "first": 0.81,
+        "expired": 1.83,
+        "commit": 77.53,
+        "end": 78.52,
+        "status": 200,
+        "marks": 100,
+        "seq": [
+          1,
+          2
+        ],
+        "events": 1,
+        "next": 401
+      }
+    ],
+    "formal-expiry-new": [
+      {
+        "key": "all",
+        "first": 13.06,
+        "expired": 16.16,
+        "commit": null,
+        "end": 19.21,
+        "status": 403,
+        "marks": 0,
+        "seq": [
+          0,
+          0
+        ],
+        "events": 0,
+        "next": 401,
+        "error": "没有此操作的权限"
+      },
+      {
+        "key": "selected",
+        "first": 2.07,
+        "expired": 3.49,
+        "commit": null,
+        "end": 2.9,
+        "status": 409,
+        "marks": 0,
+        "seq": [
+          0,
+          0
+        ],
+        "events": 0,
+        "next": 401,
+        "error": "样本、智能体或意图已变化，请刷新来源后重试。"
+      },
+      {
+        "key": "version",
+        "first": 4,
+        "expired": 5.79,
+        "commit": null,
+        "end": 6.17,
+        "status": 403,
+        "marks": 0,
+        "seq": [
+          0,
+          0
+        ],
+        "events": 0,
+        "next": 401,
+        "error": "没有此操作的权限"
+      },
+      {
+        "key": "rollback",
+        "first": 1.92,
+        "expired": 3.43,
+        "commit": null,
+        "end": 2.71,
+        "status": 409,
+        "marks": 0,
+        "seq": [
+          0,
+          0
+        ],
+        "events": 0,
+        "next": 401,
+        "error": "样本、智能体或意图已变化，请刷新来源后重试。"
+      }
+    ],
+    "formal-knowledge-row10": [
+      {
+        "key": "all",
+        "first": 15.44,
+        "withdrawn": 16.5,
+        "commit": 52.86,
+        "end": 53.68,
+        "status": 200,
+        "marks": 100,
+        "types": [
+          "knowledge.query",
+          "unknown"
+        ],
+        "passed": 9,
+        "seq": [
+          0,
+          0
+        ],
+        "events": 1,
+        "next": 200
+      },
+      {
+        "key": "selected",
+        "first": 4.97,
+        "withdrawn": 5.91,
+        "commit": null,
+        "end": 5.57,
+        "status": 409,
+        "marks": 0,
+        "types": [],
+        "passed": 0,
+        "seq": [
+          0,
+          0
+        ],
+        "events": 0,
+        "next": 200,
+        "error": "数据正在更新，请稍后重试。"
+      },
+      {
+        "key": "version",
+        "first": 4.2,
+        "withdrawn": 5.42,
+        "commit": 37.79,
+        "end": 38.39,
+        "status": 400,
+        "marks": 100,
+        "types": [
+          "knowledge.query",
+          "unknown"
+        ],
+        "passed": 10,
+        "seq": [
+          0,
+          0
+        ],
+        "events": 1,
+        "next": 200,
+        "error": "回归测试未通过，请先检查测试评估"
+      },
+      {
+        "key": "rollback",
+        "first": 5.58,
+        "withdrawn": 6.73,
+        "commit": 81.02,
+        "end": 89.95,
+        "status": 200,
+        "marks": 100,
+        "types": [
+          "knowledge.query",
+          "unknown"
+        ],
+        "passed": 9,
+        "seq": [
+          0,
+          1
+        ],
+        "events": 1,
+        "next": 200
+      }
+    ],
+    "formal-knowledge-new": [
+      {
+        "key": "all",
+        "first": 18.03,
+        "withdrawn": 20.71,
+        "commit": null,
+        "end": 19.66,
+        "status": 409,
+        "marks": 0,
+        "types": [],
+        "passed": 0,
+        "seq": [
+          0,
+          0
+        ],
+        "events": 0,
+        "next": 200,
+        "error": "样本、智能体或意图已变化，请刷新来源后重试。"
+      },
+      {
+        "key": "selected",
+        "first": 12.7,
+        "withdrawn": 17.47,
+        "commit": null,
+        "end": 17.92,
+        "status": 409,
+        "marks": 0,
+        "types": [],
+        "passed": 0,
+        "seq": [
+          0,
+          0
+        ],
+        "events": 0,
+        "next": 200,
+        "error": "样本、智能体或意图已变化，请刷新来源后重试。"
+      },
+      {
+        "key": "version",
+        "first": 10.84,
+        "withdrawn": 12.87,
+        "commit": null,
+        "end": 11.61,
+        "status": 409,
+        "marks": 0,
+        "types": [],
+        "passed": 0,
+        "seq": [
+          0,
+          0
+        ],
+        "events": 0,
+        "next": 200,
+        "error": "样本、智能体或意图已变化，请刷新来源后重试。"
+      },
+      {
+        "key": "rollback",
+        "first": 11.5,
+        "withdrawn": 16.07,
+        "commit": null,
+        "end": 15.35,
+        "status": 409,
+        "marks": 0,
+        "types": [],
+        "passed": 0,
+        "seq": [
+          0,
+          0
+        ],
+        "events": 0,
+        "next": 200,
+        "error": "样本、智能体或意图已变化，请刷新来源后重试。"
+      }
+    ]
+  },
+  "benchmarks": {
+    "formal": {
+      "before": [
+        {
+          "name": "formal-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 33.59,
+              "p95Ms": 63.72,
+              "maxMs": 63.72
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 34.37,
+              "p95Ms": 64.77,
+              "maxMs": 64.77
+            },
+            "chatBeforeBatchEnd": 0
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.57,
+              "p95Ms": 2.66,
+              "maxMs": 2.66
+            },
+            "rowsComputed": [
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100
+            ],
+            "rowsAfterAbort": [
+              94,
+              97,
+              92,
+              93,
+              91,
+              91,
+              92,
+              92,
+              91,
+              92,
+              91,
+              91,
+              91,
+              91,
+              92,
+              92
+            ],
+            "serverFinished": 16
+          },
+          "sideEffects": {
+            "formal": {
+              "successfulCommits": 17,
+              "abortedCommits": 17,
+              "includesWarmup": true,
+              "unrelatedStateUnchanged": true,
+              "tasks": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 222
+            }
+          }
+        },
+        {
+          "name": "formal-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 36.31,
+              "p95Ms": 47.72,
+              "maxMs": 47.72
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 37.36,
+              "p95Ms": 48.17,
+              "maxMs": 48.17
+            },
+            "chatBeforeBatchEnd": 0
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.67,
+              "p95Ms": 4.64,
+              "maxMs": 4.64
+            },
+            "rowsComputed": [
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100
+            ],
+            "rowsAfterAbort": [
+              96,
+              93,
+              93,
+              91,
+              94,
+              91,
+              93,
+              90,
+              96,
+              91,
+              91,
+              92,
+              92,
+              95,
+              93,
+              91
+            ],
+            "serverFinished": 16
+          },
+          "sideEffects": {
+            "formal": {
+              "successfulCommits": 17,
+              "abortedCommits": 17,
+              "includesWarmup": true,
+              "unrelatedStateUnchanged": true,
+              "tasks": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 222
+            }
+          }
+        }
+      ],
+      "after": [
+        {
+          "name": "formal-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 46.27,
+              "p95Ms": 59.29,
+              "maxMs": 59.29
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 5.93,
+              "p95Ms": 8.42,
+              "maxMs": 8.42
+            },
+            "chatBeforeBatchEnd": 16
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.7,
+              "p95Ms": 3.51,
+              "maxMs": 3.51
+            },
+            "rowsComputed": [
+              14,
+              12,
+              13,
+              13,
+              20,
+              14,
+              15,
+              15,
+              15,
+              13,
+              15,
+              13,
+              13,
+              14,
+              15,
+              13
+            ],
+            "rowsAfterAbort": [
+              7,
+              6,
+              6,
+              6,
+              10,
+              6,
+              6,
+              6,
+              6,
+              5,
+              7,
+              5,
+              7,
+              6,
+              6,
+              5
+            ],
+            "serverFinished": 0
+          },
+          "sideEffects": {
+            "formal": {
+              "successfulCommits": 17,
+              "abortedCommits": 0,
+              "includesWarmup": true,
+              "unrelatedStateUnchanged": true,
+              "tasks": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 205
+            }
+          }
+        },
+        {
+          "name": "formal-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 42.31,
+              "p95Ms": 65.02,
+              "maxMs": 65.02
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 5.81,
+              "p95Ms": 8.26,
+              "maxMs": 8.26
+            },
+            "chatBeforeBatchEnd": 16
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.63,
+              "p95Ms": 3.18,
+              "maxMs": 3.18
+            },
+            "rowsComputed": [
+              12,
+              14,
+              11,
+              14,
+              15,
+              13,
+              15,
+              15,
+              12,
+              15,
+              14,
+              15,
+              14,
+              14,
+              15,
+              12
+            ],
+            "rowsAfterAbort": [
+              7,
+              6,
+              7,
+              9,
+              8,
+              5,
+              7,
+              8,
+              5,
+              7,
+              6,
+              8,
+              7,
+              7,
+              7,
+              5
+            ],
+            "serverFinished": 0
+          },
+          "sideEffects": {
+            "formal": {
+              "successfulCommits": 17,
+              "abortedCommits": 0,
+              "includesWarmup": true,
+              "unrelatedStateUnchanged": true,
+              "tasks": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 205
+            }
+          }
+        }
+      ]
+    },
+    "sandbox": {
+      "before": [
+        {
+          "name": "replay-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 44.02,
+              "p95Ms": 273.3,
+              "maxMs": 273.3
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 6.15,
+              "p95Ms": 225.15,
+              "maxMs": 225.15
+            },
+            "chatBeforeBatchEnd": 16
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.59,
+              "p95Ms": 2.87,
+              "maxMs": 2.87
+            },
+            "rowsComputed": [
+              14,
+              12,
+              12,
+              14,
+              15,
+              14,
+              18,
+              14,
+              18,
+              15,
+              19,
+              14,
+              15,
+              15,
+              15,
+              15
+            ],
+            "rowsAfterAbort": [
+              7,
+              6,
+              6,
+              6,
+              7,
+              7,
+              10,
+              6,
+              10,
+              7,
+              11,
+              6,
+              6,
+              6,
+              7,
+              6
+            ],
+            "serverFinished": 0
+          },
+          "sideEffects": {
+            "sandbox": {
+              "stateUnchanged": true,
+              "tasks": 0,
+              "events": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 188
+            }
+          }
+        },
+        {
+          "name": "replay-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 41.08,
+              "p95Ms": 118.17,
+              "maxMs": 118.17
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 5.04,
+              "p95Ms": 6.4,
+              "maxMs": 6.4
+            },
+            "chatBeforeBatchEnd": 16
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.63,
+              "p95Ms": 2.88,
+              "maxMs": 2.88
+            },
+            "rowsComputed": [
+              14,
+              14,
+              14,
+              17,
+              14,
+              14,
+              15,
+              15,
+              14,
+              15,
+              20,
+              15,
+              15,
+              15,
+              19,
+              15
+            ],
+            "rowsAfterAbort": [
+              8,
+              6,
+              7,
+              10,
+              6,
+              7,
+              7,
+              7,
+              7,
+              6,
+              11,
+              6,
+              7,
+              7,
+              12,
+              10
+            ],
+            "serverFinished": 0
+          },
+          "sideEffects": {
+            "sandbox": {
+              "stateUnchanged": true,
+              "tasks": 0,
+              "events": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 188
+            }
+          }
+        }
+      ],
+      "after": [
+        {
+          "name": "replay-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 41.44,
+              "p95Ms": 147.53,
+              "maxMs": 147.53
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 5.36,
+              "p95Ms": 99.2,
+              "maxMs": 99.2
+            },
+            "chatBeforeBatchEnd": 16
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.65,
+              "p95Ms": 2.79,
+              "maxMs": 2.79
+            },
+            "rowsComputed": [
+              14,
+              14,
+              14,
+              15,
+              14,
+              15,
+              15,
+              15,
+              13,
+              15,
+              15,
+              15,
+              15,
+              15,
+              18,
+              15
+            ],
+            "rowsAfterAbort": [
+              7,
+              7,
+              6,
+              8,
+              6,
+              7,
+              6,
+              8,
+              6,
+              7,
+              7,
+              7,
+              7,
+              6,
+              9,
+              7
+            ],
+            "serverFinished": 0
+          },
+          "sideEffects": {
+            "sandbox": {
+              "stateUnchanged": true,
+              "tasks": 0,
+              "events": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 188
+            }
+          }
+        },
+        {
+          "name": "replay-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 45.93,
+              "p95Ms": 60.05,
+              "maxMs": 60.05
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 5.71,
+              "p95Ms": 6.67,
+              "maxMs": 6.67
+            },
+            "chatBeforeBatchEnd": 16
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.64,
+              "p95Ms": 2.79,
+              "maxMs": 2.79
+            },
+            "rowsComputed": [
+              11,
+              13,
+              13,
+              15,
+              14,
+              20,
+              14,
+              14,
+              14,
+              14,
+              15,
+              13,
+              15,
+              15,
+              13,
+              15
+            ],
+            "rowsAfterAbort": [
+              6,
+              6,
+              6,
+              8,
+              6,
+              11,
+              6,
+              6,
+              6,
+              9,
+              7,
+              5,
+              7,
+              7,
+              5,
+              7
+            ],
+            "serverFinished": 0
+          },
+          "sideEffects": {
+            "sandbox": {
+              "stateUnchanged": true,
+              "tasks": 0,
+              "events": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 188
+            }
+          }
+        }
+      ]
+    }
+  },
+  "comparison": {
+    "order": [
+      "before",
+      "after",
+      "after",
+      "before"
+    ],
+    "baseline": "Round 5 snapshot, same harness",
+    "candidate": "Round 6 final working tree, following all fixes. Earlier timings are stored separately for comparison.",
+    "browser": "Two local UI builds on the same backend, before final narrow layout and pending-state changes. Click-to-two-frames includes the HTTP round trip for the run only.",
+    "scriptHashes": {
+      "scripts/bench-replay-cooperation.ts": "aee7f8ca5b7f27456c3425520f3c9a3218e113c753364eb46d47323cf0a03647",
+      "scripts/bench-evaluation-list.ts": "3e84dc16bf79cf5b68c2f2c3d25c2ab155169452dc417d9049cd78d815409c96"
+    },
+    "before": {
+      "server/intent.ts": "69184b3d677931c0f681e9727f517c7b28909e3c4860d2be126fe290abe166e7",
+      "server/refusal.ts": "ff2d69b1b5058f1c95f0c8e2de71c519245328434c7389e491a76b8b968de157",
+      "server/orderReference.ts": "8f5ca650b279d6cad8c6963b4bf66a769120407ab297ebb093eb4b583ea0e7a6",
+      "server/turnResume.ts": "19a47de4a009a42cf950f2c88afc57ed79e3981bbc131748aea5c448f89798fd",
+      "server/config.ts": "b62206aec8cb6042cbddc4d8fc77b6f665afc55ff56028cbe512d06c0843e483",
+      "server/replayRequest.ts": "df1cd5eb88f4eba4d387750ca037e183e2993619d4657504b01915afbed32973",
+      "server/evaluationContext.ts": "d98c1b5bd956c7d2ecc6a2ceaaa27831c0f048a0b6a3b24ebc76f3ea16475808",
+      "server/turnContext.ts": "e9638e9a66c0361ce47f342f8a649dffba253a017154012ad23e3f91c2a594a4",
+      "server/taskPlan.ts": "2e0b6b564f7b63a0c23fe1b36c97d0cc451abafd986616c6989ad1c3b455bf33",
+      "web/Operations.tsx": "1d36ed30e5bc34f10a5fa4760885d8003fd4cf1f4288b05058f2b62fea23508e"
+    },
+    "tested": {
+      "server/intent.ts": "ea542a9430ace70cac1b25682c84e7081d3f1ac473dd31e7a0f2b63fa0f9132d",
+      "server/refusal.ts": "3ee36cf8bc916e20c454a5b2921a880cd8085f0cadf262c83c9e1547685deea5",
+      "server/orderReference.ts": "a74e24e94b46f271f31d27834f66c8769dc1aa3ea26bb91f26f0c25d524315ed",
+      "server/turnResume.ts": "6d924f34eccabae6e2dd8279bedd41b7e840b92a69988570ea2d6e479ec7c9ed",
+      "server/config.ts": "a035c37c1216dd5806618c33913353e1a55071786bd51d0421cfa8fdc9d1e6be",
+      "server/replayRequest.ts": "eac2771d2a256011b69ce22c303eef55b4852268b9b2cfa9d712232e262ef6e6",
+      "server/evaluationContext.ts": "8494881e3360ec553812d216d39092aa9ea2f9a16d3065585ba3b6f627880c42",
+      "server/turnContext.ts": "2959ec04d14fc18bc0635d43bccda4f21e65f5f76b5e5a5fe1810ac50cfbd0db",
+      "server/taskPlan.ts": "7167b369039df98d8624e8833b8dd727e61277746c0fff07e01a27faab40042a",
+      "web/Operations.tsx": "09e4ebf950178187cc65c3611f8e55286279dbd528837adb39ad5fb84e27f919",
+      "server/orderWritePolicy.ts": "420df4c824d8e52722132c05fc2b645d8b90698abefdaee0fa6df080b5590ffd",
+      "server/formalEvaluation.ts": "49710aaedaefeebca3bf786f865b291db7146e50d2b4d39a021a80dc3466555f",
+      "server/evaluationVersion.ts": "686cce136c44d8fbf03002f490bc7607640dd07a84559b4eee077c5e8adc66e6",
+      "web/EvaluationPager.tsx": "e5384e725f9df7fca3aa9f41ed5101a814db0d793f9b2c9f1ad8ca513abe3259"
+    }
+  },
+  "micro": [
+    {
+      "nodes": 5,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 25.21,
+      "p95us": 42.08
+    },
+    {
+      "nodes": 5,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 1.88,
+      "p95us": 4.75
+    },
+    {
+      "nodes": 250,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 116.71,
+      "p95us": 165.92
+    },
+    {
+      "nodes": 250,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 84.83,
+      "p95us": 141.54
+    },
+    {
+      "name": "replay",
+      "prefix": 0,
+      "expected": "order.query",
+      "n": 250,
+      "p50Ms": 0.02,
+      "p95Ms": 0.04,
+      "p99Ms": 0.13,
+      "maxMs": 0.44
+    },
+    {
+      "name": "replay",
+      "prefix": 2,
+      "expected": "order.cancel",
+      "n": 250,
+      "p50Ms": 0.06,
+      "p95Ms": 0.14,
+      "p99Ms": 0.35,
+      "maxMs": 0.49
+    },
+    {
+      "name": "replay",
+      "prefix": 40,
+      "expected": "order.cancel",
+      "n": 250,
+      "p50Ms": 0.35,
+      "p95Ms": 0.5,
+      "p99Ms": 0.55,
+      "maxMs": 0.59
+    },
+    {
+      "name": "sandbox",
+      "batch": 30,
+      "prefix": 2,
+      "n": 30,
+      "p50Ms": 1.32,
+      "p95Ms": 1.57,
+      "maxMs": 1.63
+    },
+    {
+      "name": "sandbox",
+      "batch": 30,
+      "prefix": 40,
+      "n": 30,
+      "p50Ms": 10.6,
+      "p95Ms": 13.32,
+      "maxMs": 14.99
+    },
+    {
+      "name": "correction",
+      "batch": 100,
+      "n": 60,
+      "p50Ms": 6.34,
+      "p95Ms": 12.08,
+      "maxMs": 17.89
+    }
+  ],
+  "initialBeforeFinalGuards": {
+    "formal": {
+      "before": [
+        {
+          "name": "formal-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 33.82,
+              "p95Ms": 47.8,
+              "maxMs": 47.8
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 34.77,
+              "p95Ms": 49.66,
+              "maxMs": 49.66
+            },
+            "chatBeforeBatchEnd": 0
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.58,
+              "p95Ms": 3.58,
+              "maxMs": 3.58
+            },
+            "rowsComputed": [
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100
+            ],
+            "rowsAfterAbort": [
+              94,
+              93,
+              93,
+              94,
+              92,
+              91,
+              91,
+              93,
+              92,
+              91,
+              91,
+              93,
+              91,
+              92,
+              92,
+              91
+            ],
+            "serverFinished": 16
+          },
+          "sideEffects": {
+            "formal": {
+              "successfulCommits": 17,
+              "abortedCommits": 17,
+              "includesWarmup": true,
+              "unrelatedStateUnchanged": true,
+              "tasks": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 222
+            }
+          }
+        },
+        {
+          "name": "formal-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 34.03,
+              "p95Ms": 41.78,
+              "maxMs": 41.78
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 34.6,
+              "p95Ms": 41.41,
+              "maxMs": 41.41
+            },
+            "chatBeforeBatchEnd": 0
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.59,
+              "p95Ms": 2.74,
+              "maxMs": 2.74
+            },
+            "rowsComputed": [
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100,
+              100
+            ],
+            "rowsAfterAbort": [
+              95,
+              93,
+              92,
+              92,
+              91,
+              92,
+              93,
+              92,
+              93,
+              91,
+              92,
+              92,
+              92,
+              91,
+              91,
+              91
+            ],
+            "serverFinished": 16
+          },
+          "sideEffects": {
+            "formal": {
+              "successfulCommits": 17,
+              "abortedCommits": 17,
+              "includesWarmup": true,
+              "unrelatedStateUnchanged": true,
+              "tasks": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 222
+            }
+          }
+        }
+      ],
+      "after": [
+        {
+          "name": "formal-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 41.12,
+              "p95Ms": 53.64,
+              "maxMs": 53.64
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 5.56,
+              "p95Ms": 6.8,
+              "maxMs": 6.8
+            },
+            "chatBeforeBatchEnd": 16
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.62,
+              "p95Ms": 2.93,
+              "maxMs": 2.93
+            },
+            "rowsComputed": [
+              14,
+              15,
+              14,
+              14,
+              14,
+              14,
+              15,
+              13,
+              14,
+              13,
+              15,
+              14,
+              15,
+              15,
+              15,
+              13
+            ],
+            "rowsAfterAbort": [
+              6,
+              8,
+              7,
+              7,
+              6,
+              6,
+              6,
+              7,
+              6,
+              7,
+              7,
+              6,
+              6,
+              6,
+              6,
+              6
+            ],
+            "serverFinished": 0
+          },
+          "sideEffects": {
+            "formal": {
+              "successfulCommits": 17,
+              "abortedCommits": 0,
+              "includesWarmup": true,
+              "unrelatedStateUnchanged": true,
+              "tasks": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 205
+            }
+          }
+        },
+        {
+          "name": "formal-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 37.03,
+              "p95Ms": 48.23,
+              "maxMs": 48.23
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 5.39,
+              "p95Ms": 6.11,
+              "maxMs": 6.11
+            },
+            "chatBeforeBatchEnd": 16
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.58,
+              "p95Ms": 2.61,
+              "maxMs": 2.61
+            },
+            "rowsComputed": [
+              14,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15,
+              16,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15
+            ],
+            "rowsAfterAbort": [
+              10,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              7,
+              10,
+              7,
+              6,
+              6,
+              6
+            ],
+            "serverFinished": 0
+          },
+          "sideEffects": {
+            "formal": {
+              "successfulCommits": 17,
+              "abortedCommits": 0,
+              "includesWarmup": true,
+              "unrelatedStateUnchanged": true,
+              "tasks": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 205
+            }
+          }
+        }
+      ]
+    },
+    "sandbox": {
+      "before": [
+        {
+          "name": "replay-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 39.42,
+              "p95Ms": 48.84,
+              "maxMs": 48.84
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 5.22,
+              "p95Ms": 14.19,
+              "maxMs": 14.19
+            },
+            "chatBeforeBatchEnd": 16
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.61,
+              "p95Ms": 2.74,
+              "maxMs": 2.74
+            },
+            "rowsComputed": [
+              15,
+              14,
+              14,
+              15,
+              14,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15,
+              16,
+              16
+            ],
+            "rowsAfterAbort": [
+              7,
+              6,
+              6,
+              7,
+              6,
+              6,
+              6,
+              7,
+              7,
+              7,
+              7,
+              6,
+              7,
+              7,
+              7,
+              7
+            ],
+            "serverFinished": 0
+          },
+          "sideEffects": {
+            "sandbox": {
+              "stateUnchanged": true,
+              "tasks": 0,
+              "events": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 188
+            }
+          }
+        },
+        {
+          "name": "replay-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 37.13,
+              "p95Ms": 51.4,
+              "maxMs": 51.4
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 5.22,
+              "p95Ms": 5.92,
+              "maxMs": 5.92
+            },
+            "chatBeforeBatchEnd": 16
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.6,
+              "p95Ms": 2.71,
+              "maxMs": 2.71
+            },
+            "rowsComputed": [
+              14,
+              14,
+              14,
+              18,
+              15,
+              15,
+              16,
+              15,
+              14,
+              14,
+              15,
+              15,
+              17,
+              16,
+              15,
+              15
+            ],
+            "rowsAfterAbort": [
+              6,
+              7,
+              6,
+              10,
+              7,
+              6,
+              7,
+              6,
+              7,
+              6,
+              6,
+              6,
+              8,
+              7,
+              7,
+              10
+            ],
+            "serverFinished": 0
+          },
+          "sideEffects": {
+            "sandbox": {
+              "stateUnchanged": true,
+              "tasks": 0,
+              "events": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 188
+            }
+          }
+        }
+      ],
+      "after": [
+        {
+          "name": "replay-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 37.76,
+              "p95Ms": 62.14,
+              "maxMs": 62.14
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 5.08,
+              "p95Ms": 7.31,
+              "maxMs": 7.31
+            },
+            "chatBeforeBatchEnd": 16
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.58,
+              "p95Ms": 2.72,
+              "maxMs": 2.72
+            },
+            "rowsComputed": [
+              12,
+              14,
+              15,
+              11,
+              14,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15,
+              16,
+              14
+            ],
+            "rowsAfterAbort": [
+              8,
+              7,
+              7,
+              4,
+              6,
+              7,
+              7,
+              6,
+              8,
+              6,
+              7,
+              6,
+              6,
+              6,
+              7,
+              6
+            ],
+            "serverFinished": 0
+          },
+          "sideEffects": {
+            "sandbox": {
+              "stateUnchanged": true,
+              "tasks": 0,
+              "events": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 188
+            }
+          }
+        },
+        {
+          "name": "replay-cooperation",
+          "node": "v25.8.0",
+          "pairs": 16,
+          "size": 100,
+          "depth": 40,
+          "success": {
+            "batch": {
+              "n": 16,
+              "p50Ms": 40.73,
+              "p95Ms": 47.41,
+              "maxMs": 47.41
+            },
+            "chat": {
+              "n": 16,
+              "p50Ms": 5.23,
+              "p95Ms": 9.84,
+              "maxMs": 9.84
+            },
+            "chatBeforeBatchEnd": 16
+          },
+          "cancellation": {
+            "requestedMs": 2,
+            "afterFirstRow": {
+              "n": 16,
+              "p50Ms": 2.6,
+              "p95Ms": 3.15,
+              "maxMs": 3.15
+            },
+            "rowsComputed": [
+              14,
+              15,
+              14,
+              15,
+              15,
+              15,
+              15,
+              15,
+              17,
+              15,
+              19,
+              15,
+              14,
+              15,
+              15,
+              20
+            ],
+            "rowsAfterAbort": [
+              6,
+              7,
+              6,
+              7,
+              7,
+              8,
+              7,
+              6,
+              10,
+              7,
+              10,
+              8,
+              8,
+              7,
+              6,
+              11
+            ],
+            "serverFinished": 0
+          },
+          "sideEffects": {
+            "sandbox": {
+              "stateUnchanged": true,
+              "tasks": 0,
+              "events": 0
+            },
+            "chat": {
+              "sessions": 1,
+              "replies": 17,
+              "warmupReplies": 1,
+              "tasks": 17,
+              "events": 188
+            }
+          }
+        }
+      ]
+    }
+  },
+  "browser": [
+    {
+      "mode": "baseline",
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.113",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cases": 1000,
+      "rounds": 3,
+      "warmup": {
+        "open": {
+          "mountMs": 157.5,
+          "frameMs": 175.2999999821186,
+          "rows": 1000,
+          "strip": 1000,
+          "elements": 20060
+        },
+        "find": {
+          "mountMs": 18.100000023841858,
+          "frameMs": 28.100000023841858,
+          "rows": 1,
+          "strip": 1000,
+          "elements": 1079
+        },
+        "clear": {
+          "mountMs": 114.40000000596046,
+          "frameMs": 199.90000000596046,
+          "rows": 1000,
+          "strip": 1000,
+          "elements": 20060
+        },
+        "run": {
+          "mountMs": 137.40000000596046,
+          "frameMs": 157,
+          "rows": 100,
+          "strip": 1000,
+          "elements": 2963
+        },
+        "bytes": 149287
+      },
+      "samples": [
+        {
+          "open": {
+            "mountMs": 145.19999998807907,
+            "frameMs": 171.40000000596046,
+            "rows": 1000,
+            "strip": 1000,
+            "elements": 20063
+          },
+          "find": {
+            "mountMs": 17.900000005960464,
+            "frameMs": 25.400000005960464,
+            "rows": 1,
+            "strip": 1000,
+            "elements": 1082
+          },
+          "clear": {
+            "mountMs": 108.09999999403954,
+            "frameMs": 198,
+            "rows": 1000,
+            "strip": 1000,
+            "elements": 20063
+          },
+          "run": {
+            "mountMs": 184.2000000178814,
+            "frameMs": 195,
+            "rows": 100,
+            "strip": 1000,
+            "elements": 2963
+          },
+          "bytes": 149287
+        },
+        {
+          "open": {
+            "mountMs": 139.2999999821186,
+            "frameMs": 157.19999998807907,
+            "rows": 1000,
+            "strip": 1000,
+            "elements": 20063
+          },
+          "find": {
+            "mountMs": 17.5,
+            "frameMs": 23.399999976158142,
+            "rows": 1,
+            "strip": 1000,
+            "elements": 1082
+          },
+          "clear": {
+            "mountMs": 109.59999999403954,
+            "frameMs": 194.7000000178814,
+            "rows": 1000,
+            "strip": 1000,
+            "elements": 20063
+          },
+          "run": {
+            "mountMs": 94.5,
+            "frameMs": 110.5,
+            "rows": 100,
+            "strip": 1000,
+            "elements": 2963
+          },
+          "bytes": 149287
+        },
+        {
+          "open": {
+            "mountMs": 135.40000000596046,
+            "frameMs": 158.2000000178814,
+            "rows": 1000,
+            "strip": 1000,
+            "elements": 20063
+          },
+          "find": {
+            "mountMs": 17.200000017881393,
+            "frameMs": 22.900000005960464,
+            "rows": 1,
+            "strip": 1000,
+            "elements": 1082
+          },
+          "clear": {
+            "mountMs": 110.80000001192093,
+            "frameMs": 192.69999998807907,
+            "rows": 1000,
+            "strip": 1000,
+            "elements": 20063
+          },
+          "run": {
+            "mountMs": 89.40000000596046,
+            "frameMs": 110.80000001192093,
+            "rows": 100,
+            "strip": 1000,
+            "elements": 2963
+          },
+          "bytes": 149287
+        }
+      ],
+      "open": {
+        "n": 3,
+        "p50Ms": 158.2,
+        "p95Ms": 171.4,
+        "maxMs": 171.4
+      },
+      "find": {
+        "n": 3,
+        "p50Ms": 23.4,
+        "p95Ms": 25.4,
+        "maxMs": 25.4
+      },
+      "clear": {
+        "n": 3,
+        "p50Ms": 194.7,
+        "p95Ms": 198,
+        "maxMs": 198
+      },
+      "run": {
+        "n": 3,
+        "p50Ms": 110.8,
+        "p95Ms": 195,
+        "maxMs": 195
+      }
+    },
+    {
+      "mode": "paged",
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.113",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cases": 1000,
+      "rounds": 3,
+      "warmup": {
+        "open": {
+          "mountMs": 7.5,
+          "frameMs": 22.099999994039536,
+          "rows": 20,
+          "strip": 1,
+          "elements": 456
+        },
+        "find": {
+          "mountMs": 2.5999999940395355,
+          "frameMs": 25.69999998807907,
+          "rows": 1,
+          "strip": 1,
+          "elements": 80
+        },
+        "clear": {
+          "mountMs": 1.7999999821186066,
+          "frameMs": 16,
+          "rows": 20,
+          "strip": 1,
+          "elements": 456
+        },
+        "run": {
+          "mountMs": 160,
+          "frameMs": 176.30000001192093,
+          "rows": 20,
+          "strip": 2,
+          "elements": 460
+        },
+        "bytes": 149287
+      },
+      "samples": [
+        {
+          "open": {
+            "mountMs": 6.9000000059604645,
+            "frameMs": 19.30000001192093,
+            "rows": 20,
+            "strip": 2,
+            "elements": 460
+          },
+          "find": {
+            "mountMs": 1.2000000178813934,
+            "frameMs": 24.900000005960464,
+            "rows": 1,
+            "strip": 2,
+            "elements": 84
+          },
+          "clear": {
+            "mountMs": 1.4000000059604645,
+            "frameMs": 24.700000017881393,
+            "rows": 20,
+            "strip": 2,
+            "elements": 460
+          },
+          "run": {
+            "mountMs": 111.5,
+            "frameMs": 131.09999999403954,
+            "rows": 20,
+            "strip": 2,
+            "elements": 460
+          },
+          "bytes": 149287
+        },
+        {
+          "open": {
+            "mountMs": 6.5,
+            "frameMs": 23.200000017881393,
+            "rows": 20,
+            "strip": 2,
+            "elements": 460
+          },
+          "find": {
+            "mountMs": 1.199999988079071,
+            "frameMs": 20.400000005960464,
+            "rows": 1,
+            "strip": 2,
+            "elements": 84
+          },
+          "clear": {
+            "mountMs": 1.4000000059604645,
+            "frameMs": 24.200000017881393,
+            "rows": 20,
+            "strip": 2,
+            "elements": 460
+          },
+          "run": {
+            "mountMs": 51.900000005960464,
+            "frameMs": 65.40000000596046,
+            "rows": 20,
+            "strip": 2,
+            "elements": 460
+          },
+          "bytes": 149287
+        },
+        {
+          "open": {
+            "mountMs": 6.399999976158142,
+            "frameMs": 18.799999982118607,
+            "rows": 20,
+            "strip": 2,
+            "elements": 460
+          },
+          "find": {
+            "mountMs": 1.0999999940395355,
+            "frameMs": 24.900000005960464,
+            "rows": 1,
+            "strip": 2,
+            "elements": 84
+          },
+          "clear": {
+            "mountMs": 1.399999976158142,
+            "frameMs": 26.399999976158142,
+            "rows": 20,
+            "strip": 2,
+            "elements": 460
+          },
+          "run": {
+            "mountMs": 80.10000002384186,
+            "frameMs": 94.80000001192093,
+            "rows": 20,
+            "strip": 2,
+            "elements": 460
+          },
+          "bytes": 149287
+        }
+      ],
+      "open": {
+        "n": 3,
+        "p50Ms": 19.3,
+        "p95Ms": 23.2,
+        "maxMs": 23.2
+      },
+      "find": {
+        "n": 3,
+        "p50Ms": 24.9,
+        "p95Ms": 24.9,
+        "maxMs": 24.9
+      },
+      "clear": {
+        "n": 3,
+        "p50Ms": 24.7,
+        "p95Ms": 26.4,
+        "maxMs": 26.4
+      },
+      "run": {
+        "n": 3,
+        "p50Ms": 94.8,
+        "p95Ms": 131.1,
+        "maxMs": 131.1
+      }
+    }
+  ]
+}

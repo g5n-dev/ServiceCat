@@ -394,7 +394,7 @@ test('英文深色窄屏可用键盘对照上一版，核查结果不横向溢�
   await page.keyboard.press('Space')
   const rows = dialog.locator('.edc-case')
   await expect(rows).toHaveCount(2)
-  await expect(rows.first().locator('.edc-compare b')).toHaveText([/^V1 · Passed$/i, /^V2 · Failed$/i])
+  await expect(rows.first().locator('.edc-compare b')).toHaveText([/^V1 · Passed$/i, /^V2 · Fail$/i])
   await expect(dialog).not.toContainText('对照上一版')
   expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
   await rows.first().evaluate((el) => el.scrollIntoView({ block: 'center' }))

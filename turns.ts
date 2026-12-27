@@ -31,7 +31,8 @@ export function interruptedTurn(t: Turn) {
   )
 }
 export const turnStatus = (t: Turn) => {
-  if (t.jobs.some((j) => j.status === 'uncertain')) return '待核实'
+  if (t.jobs.some((j) => j.status === 'uncertain') || t.intents.some((i) => i.status === 'uncertain'))
+    return '待核实'
   if (
     t.input.caseInfo?.model?.failed ||
     t.jobs.some((j) => j.status === 'failed') ||
@@ -40,6 +41,7 @@ export const turnStatus = (t: Turn) => {
   )
     return '异常'
   if (t.jobs.some((j) => j.status === 'waiting_approval')) return '待审批'
+  if (t.intents.some((i) => i.status === 'partial')) return '部分完成'
   if (t.intents.some((i) => i.status === 'blocked')) return '已拦截'
   if (interruptedTurn(t)) return '已打断'
   if (t.input.caseInfo?.playbackPause) return '暂停播报'
@@ -52,7 +54,7 @@ export const turnStatus = (t: Turn) => {
   return '暂无回复'
 }
 export const problemTurn = (t: Turn) =>
-  ['待核实', '异常', '已拦截', '未匹配', '已打断', '暂无回复'].includes(turnStatus(t))
+  ['待核实', '部分完成', '异常', '已拦截', '未匹配', '已打断', '暂无回复'].includes(turnStatus(t))
 export function percentile(turns: Turn[], p: number) {
   const samples = turns.flatMap((t) => (t.latency === undefined ? [] : [t.latency])).sort((a, b) => a - b)
   return samples[Math.ceil(samples.length * p) - 1] as number | undefined
@@ -105,15 +107,15 @@ export function buildTurns(state: Pick<State, 'sessions' | 'tasks' | 'events' | 
           : undefined
       if (t) {
         t.intents.push(intent)
-        byIntent.set(intent.id, t)
+        byIntent.set(key(session.id, intent.id), t)
       }
     }
   }
   for (const job of state.tasks) {
-    const t = byIntent.get(job.intentId)
+    const t = byIntent.get(key(job.sessionId, job.intentId))
     if (t && t.session.id === job.sessionId) {
       t.jobs.push(job)
-      byTask.set(job.id, t)
+      byTask.set(key(job.sessionId, job.id), t)
     }
   }
   for (const e of state.events) {
@@ -128,8 +130,8 @@ export function buildTurns(state: Pick<State, 'sessions' | 'tasks' | 'events' | 
   for (const e of state.events) {
     if (!e.sessionId || e.type.startsWith('session.') || e.type === 'audio.configured') continue
     const t =
-      (e.taskId && byTask.get(e.taskId)) ||
-      (e.intentId && byIntent.get(e.intentId)) ||
+      (e.taskId && byTask.get(key(e.sessionId, e.taskId))) ||
+      (e.intentId && byIntent.get(key(e.sessionId, e.intentId))) ||
       inputs.get(key(e.sessionId, e.data.turnId)) ||
       byTrace.get(key(e.sessionId, e.traceId))
     if (!t || t.session.id !== e.sessionId) continue

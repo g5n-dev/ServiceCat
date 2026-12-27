@@ -1,3 +1,6 @@
+import { staffChoiceTasks } from './withdrawalChoice.ts'
+import { staffFeeTasks } from './feeAuthorization.ts'
+import { evaluationVersion } from './evaluationVersion.ts'
 import type { Request } from 'express'
 import type { CardSnapshot } from '../cards.ts'
 import type { User } from './auth.ts'
@@ -36,6 +39,7 @@ export function permit(user: User, req: Request, get: (id: string) => Session | 
     return role === 'operator' || (role === 'customer' && mayUse(user, get(req.body?.sessionId)))
   }
   if (role !== 'operator') return false
+  if (method === 'GET' && /^\/tasks\/[\w-]+\/fee-quote$/.test(path)) return true
   if (method === 'GET' && /^\/training(?:\/[\da-f-]{36})?\/?$/.test(path)) return true
   if (method === 'POST' && /^\/training(?:\/(?:sample|remove))?\/?$/.test(path)) return true
   if (method === 'POST' && /^\/copilot\/(?:pair|status|cancel|suggest)$/.test(path)) return true
@@ -58,7 +62,7 @@ export function permit(user: User, req: Request, get: (id: string) => Session | 
   if (method === 'DELETE' && /^\/cards\/[\w.:-]+$/.test(path)) return true
   return (
     (method === 'POST' &&
-      (/^\/(agents|rules|flows|policy|interruption|versions|preview|evaluations|evaluations\/run|versions\/[\w-]+\/rollback)$/.test(
+      (/^\/(agents|rules|flows|policy|interruption|versions|preview|evaluations|evaluations\/(?:run|rehearse|collect|branch)|versions\/[\w-]+\/rollback)$/.test(
         path,
       ) ||
         /^\/models\/[\w-]+\/(activate|deactivate)$/.test(path))) ||
@@ -101,6 +105,7 @@ export function projectSession(user: User, s: Session) {
       ({
         id,
         clientMessageId,
+        outcome,
         text,
         role,
         attachments,
@@ -113,6 +118,7 @@ export function projectSession(user: User, s: Session) {
       }) => ({
         id,
         clientMessageId,
+        ...(outcome && { outcome }),
         role,
         text: role === 'system' && text.startsWith('模型调用失败') ? '当前服务繁忙，已使用备用回复。' : text,
         attachments,
@@ -143,7 +149,17 @@ function forStream(session: ReturnType<typeof projectSession>, root: string) {
     }),
   }
 }
-export function project(state: State, user: User, changes?: Changes, streamRoot?: string) {
+export function projectStaffTasks(state: State, changes?: Changes) {
+  return staffFeeTasks(state, staffChoiceTasks(state, (changes ?? state).tasks, changes?.sessions))
+}
+
+export function project(
+  state: State,
+  user: User,
+  changes?: Changes,
+  streamRoot?: string,
+  staffTasks = projectStaffTasks,
+) {
   const rows = changes || state
   const sessions = rows.sessions
     .filter((s) => mayUse(user, s))
@@ -176,7 +192,8 @@ export function project(state: State, user: User, changes?: Changes, streamRoot?
       })),
     }
   }
-  const { events, tasks } = rows
+  const { events } = rows
+  const tasks = staffTasks(state, changes)
   if (changes) {
     const delta = {
       modelUsage:
@@ -186,7 +203,8 @@ export function project(state: State, user: User, changes?: Changes, streamRoot?
       sessions,
       tasks,
       events,
-      orders: events.some((e) => e.type === 'execution.completed') ? state.orders : undefined,
+      orders:
+        changes.orders || events.some((e) => e.type === 'execution.completed') ? state.orders : undefined,
     }
     if (!changes.config) return delta
     // A voice edit or a discovery scan may share a batch with ordinary turns.
@@ -194,6 +212,8 @@ export function project(state: State, user: User, changes?: Changes, streamRoot?
     const edits = new Set(events.filter((e) => !e.sessionId).map((e) => e.type))
     const discovery = [...edits].some((type) => type.startsWith('config.discovery.'))
     if (
+      !changes.fullConfig &&
+      edits.size > 0 &&
       [...edits].every(
         (type) =>
           type === 'config.interruption.saved' ||
@@ -221,6 +241,7 @@ export function project(state: State, user: User, changes?: Changes, streamRoot?
   const models = state.models.map((m) => (admin ? m : { ...m, baseUrl: '', hasKey: false }))
   return {
     ...state,
+    evaluationVersion: evaluationVersion(state.evaluations),
     exploration: undefined,
     promptProfiles: undefined,
     modelUsage: admin && state.modelUsage?.length ? state.modelUsage : undefined,

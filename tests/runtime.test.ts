@@ -1,3 +1,4 @@
+import { syncBuiltinESMExports } from 'node:module'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -218,84 +219,141 @@ test('flow follows the selected branch, approval, dependent tasks and bound resu
   runtime.close()
 })
 
-test('queue respects pause, resume, manual retry, and cancellation during a simulated delay', async () => {
+test('queue respects pause, resume, manual retry, and cancellation during a simulated delay', async (t) => {
+  // Move simulated service time explicitly. A busy event loop must not
+  // release the first worker before the operator has even pressed pause.
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  // Node's timer mock replaces module properties, but the worker imports
+  // a named binding from timers/promises. Restore both views after the test.
+  syncBuiltinESMExports()
+  t.after(() => {
+    t.mock.timers.reset()
+    syncBuiltinESMExports()
+  })
+  const flush = () => new Promise<void>((done) => setImmediate(done))
   const { state, events, runtime, session, send } = setup()
+  t.after(() => runtime.close())
   state.policy.maxConcurrent = 1
   state.policy.retries = 0
   session.simulation = { delayMs: 35, fail: true }
   const first = send('昨天的订单')
-  await delay(2)
+  await flush()
   assert.equal(state.tasks[0].status, 'running')
   runtime.interrupt('s')
   await first
   const second = send('查询物流 SC20260519')
-  await delay(1)
+  await flush()
   const [queued, running] = state.tasks
+  assert.deepEqual([queued.status, queued.attempts, running.status], ['queued', 0, 'running'])
   runtime.task(queued.id, 'pause')
   await second
   assert.equal(queued.status, 'paused')
-  await delay(45)
+  t.mock.timers.tick(35)
+  await flush()
   assert.equal(running.status, 'failed')
   session.simulation.fail = false
   runtime.task(queued.id, 'resume')
-  await delay(1)
+  await flush()
+  assert.equal(queued.status, 'running')
   runtime.task(queued.id, 'cancel')
-  await delay(1)
+  await flush()
   assert.equal(queued.status, 'cancelled')
   runtime.task(running.id, 'retry')
-  await delay(50)
+  await flush()
   assert.equal(running.attempts, 2)
+  assert.equal(running.status, 'running')
+  t.mock.timers.tick(35)
+  await flush()
   assert.equal(running.status, 'completed')
+  assert.equal(queued.status, 'cancelled')
   assert.ok(events.some((e) => e.type === 'execution.retrying'))
-  runtime.close()
 })
+
+function connectRuntime(dir: string) {
+  const store = openStore(dir, false)
+  const runtime = createRuntime({
+    ...store,
+    decrypt: (x) => x,
+    generate: async () => {
+      throw new Error()
+    },
+  })
+  return {
+    runtime,
+    state: store.state,
+    close() {
+      runtime.close()
+      store.close()
+    },
+  }
+}
 
 test('SQLite restart preserves approvals, resumes a committed task only once and quarantines uncertain writes', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'servicecat-'))
-  const connect = () => {
-    const store = openStore(dir, false)
-    const runtime = createRuntime({
-      ...store,
-      decrypt: (x) => x,
-      generate: async () => {
-        throw new Error()
-      },
-    })
-    return {
-      runtime,
-      state: store.state,
-      close() {
-        runtime.close()
-        store.close()
-      },
-    }
-  }
   try {
-    const initial = connect()
+    const initial = connectRuntime(dir)
     const session = newSession(initial.state)
     await initial.runtime.send('s', '取消订单 SC20260518')
     const job = initial.state.tasks[0]
+    // The interrupted operation belongs to a separate application. A
+    // second execution of the very same request is a conflict (see below).
+    newSession(initial.state, 'other')
+    await initial.runtime.send('other', '申请退款 SC20260519')
+    const unsafeId = initial.state.tasks[0].id
+    assert.notEqual(unsafeId, job.id)
     session.status = 'ended'
     initial.close()
-    const pending = connect()
-    assert.equal(pending.state.tasks[0].status, 'waiting_approval')
+    const pending = connectRuntime(dir)
+    assert.equal(pending.state.tasks.find((t) => t.id === job.id)?.status, 'waiting_approval')
     pending.runtime.task(job.id, 'approve')
-    pending.state.tasks.push({ ...job, id: 'unsafe', safe: false, status: 'running' })
+    const unsafe = pending.state.tasks.find((t) => t.id === unsafeId)!
+    unsafe.safe = false
+    unsafe.status = 'running'
     pending.close()
-    const restarted = connect()
+    const restarted = connectRuntime(dir)
     await delay(5)
     assert.equal(restarted.state.tasks.find((t) => t.id === job.id)?.status, 'completed')
-    assert.equal(restarted.state.tasks.find((t) => t.id === 'unsafe')?.status, 'uncertain')
-    assert.throws(() => restarted.runtime.task('unsafe', 'retry'))
+    assert.equal(restarted.state.tasks.find((t) => t.id === unsafeId)?.status, 'uncertain')
+    assert.throws(() => restarted.runtime.task(unsafeId, 'retry'))
     assert.equal(restarted.state.orders![0].status, '已取消')
     restarted.close()
-    const final = connect()
+    const final = connectRuntime(dir)
     assert.equal(
       final.state.events.filter((e) => e.type === 'execution.dispatched' && e.taskId === job.id).length,
       1,
     )
     assert.equal(final.state.tasks.find((t) => t.id === job.id)?.attempts, 1)
     final.close()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('SQLite restart blocks the approved job if another execution already claims its order request', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'servicecat-conflict-'))
+  try {
+    const initial = connectRuntime(dir)
+    const session = newSession(initial.state)
+    await initial.runtime.send('s', '取消订单 SC20260518')
+    const job = initial.state.tasks[0]
+    session.status = 'ended'
+    initial.close()
+    const pending = connectRuntime(dir)
+    pending.runtime.task(job.id, 'approve')
+    pending.state.tasks.push({ ...job, id: 'unsafe', safe: false, status: 'running' })
+    pending.close()
+    const restarted = connectRuntime(dir)
+    try {
+      await delay(5)
+      const original = restarted.state.tasks.find((t) => t.id === job.id)!
+      assert.deepEqual([original.status, original.attempts], ['failed', 0])
+      assert.equal(restarted.state.tasks.find((t) => t.id === 'unsafe')?.status, 'uncertain')
+      assert.throws(() => restarted.runtime.task('unsafe', 'retry'))
+      assert.equal(restarted.state.orders![0].status, '未发货')
+      assert.ok(!restarted.state.events.some((e) => e.type === 'execution.dispatched'))
+    } finally {
+      restarted.close()
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -352,6 +410,21 @@ test('a stream emits accumulated text without per-token state commits; verified 
 test('no task archive traversal after startup during approval, dispatch, correction or replay prevention', async () => {
   const state = seed(true)
   const session = newSession(state)
+  // Forbid reading the entire task history after initialization. Journal writes
+  // are allowed through unshift, and the UI still reads jobs newest first.
+  // Wrap before indexing so this guard measures ordinary operation,
+  // independent of recovery from a replacement journal.
+  let initialized = false
+  state.tasks = new Proxy(state.tasks, {
+    get(target, key) {
+      if (
+        initialized &&
+        (key === Symbol.iterator || ['map', 'filter', 'find', 'forEach', 'reduce'].includes(String(key)))
+      )
+        throw new Error('unexpected archive walk')
+      return Reflect.get(target, key)
+    },
+  })
   const runtime = createRuntime({
     state,
     save() {},
@@ -361,15 +434,7 @@ test('no task archive traversal after startup during approval, dispatch, correct
       throw new Error()
     },
   })
-  // Forbid reading the entire task history after initialization. Journal writes
-  // are allowed through unshift, and the UI still reads jobs newest first.
-  state.tasks = new Proxy(state.tasks, {
-    get(target, key) {
-      if (key === Symbol.iterator || ['map', 'filter', 'find', 'forEach', 'reduce'].includes(String(key)))
-        throw new Error('unexpected archive walk')
-      return Reflect.get(target, key)
-    },
-  })
+  initialized = true
   await runtime.send('s', '查订单 SC20260518')
   assert.equal(state.tasks[0].status, 'completed')
   await runtime.send('s', '帮我取消订单 SC20260518')
@@ -382,6 +447,25 @@ test('no task archive traversal after startup during approval, dispatch, correct
   assert.equal(session.intents.at(-1)?.status, 'completed')
   assert.throws(() => runtime.task(state.tasks[0].id, 'approve'))
   runtime.close()
+})
+
+test('a replaced journal or a replaced order task cannot authorize a dispatch from the old index', async () => {
+  for (const replacement of ['journal', 'task']) {
+    const { state, runtime, send } = setup()
+    try {
+      await send('查订单 SC20260519')
+      await send('取消订单 SC20260518')
+      const job = state.tasks[0]
+      if (replacement === 'journal') state.tasks = [job, { ...job, id: 'duplicate', status: 'cancelled' }]
+      else state.tasks[0] = { ...job, id: 'substitute' }
+      runtime.task(job.id, 'approve')
+      await delay(5)
+      assert.deepEqual([job.status, job.attempts], ['failed', 0], replacement)
+      assert.equal(state.orders![0].status, '未发货')
+    } finally {
+      runtime.close()
+    }
+  }
 })
 
 test('a completed query cannot restore a rejected order during slot filling', async () => {
@@ -728,4 +812,20 @@ test('只停播报时继续同一业务不重跑，完整回答仍按已答复�
   assert.equal(state.tasks[0].status, 'waiting_approval')
   assert.equal(session.messages.at(-2)?.caseInfo?.continuedFrom, input.id)
   assert.match(session.messages.at(-1)!.text, /审批/)
+})
+
+test('语音预判等待中的回执查询不会预览普通订单状态', (t) => {
+  const { state, session, runtime } = setup()
+  t.after(() => runtime.close())
+  session.channel = 'voice'
+  const flow = state.flows[0]
+  state.agents[0].flowId = flow.id
+  flow.nodes.push({ id: 'hold', type: 'wait', value: '500', x: 414, y: 250, label: '稍后查询' })
+  flow.edges.find((e) => e.id === 'e3')!.target = 'hold'
+  flow.edges.push({ id: 'held', source: 'hold', target: 'call' })
+  assert.ok(runtime.partial('s', '查订单 SC20260519')?.preview)
+  const draft = runtime.partial('s', '退款 SC20260519 的审核状态')
+  assert.equal(draft?.inquiryFor, 'order.refund')
+  assert.equal(draft?.preview, undefined)
+  assert.equal(state.tasks.length, 0)
 })

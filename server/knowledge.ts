@@ -1,3 +1,4 @@
+import { isSqliteBusy } from './sqliteError.ts'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { chmodSync } from 'node:fs'
 import { join } from 'node:path'
@@ -14,8 +15,17 @@ import type {
 } from '../knowledge.ts'
 import type { openStore } from './store.ts'
 import { check } from './config.ts'
+import { staleReplay } from './replayRequest.ts'
+import { feeEvidence, serviceFeeText } from './feeEvidence.ts'
 import { pauseCopies } from './knowledgeCopies.ts'
-import { knowledgeAlias, knowledgeTopic, normalize, terms, type PauseCheck } from './knowledgeQuery.ts'
+import {
+  knowledgeAlias,
+  knowledgeTopic,
+  normalize,
+  terms,
+  type LookupStatus,
+  type PauseCheck,
+} from './knowledgeQuery.ts'
 import { ontology, reviewRevision, type SourceDocument } from './ontology.ts'
 
 const key = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$/)
@@ -156,6 +166,7 @@ type Segment = Publication & {
   header: string
   keywords: string[]
   passage: string
+  partial?: boolean
   body: string
 }
 function rank(match: Match) {
@@ -190,7 +201,14 @@ function makeIndex(scope: KnowledgeScope) {
     const header = normalize(doc.title)
     const keywords = doc.keywords.map(normalize)
     const parts: Segment[] = []
-    for (const para of doc.content.split(/\n\s*\n/)) {
+    const paragraphs = doc.content.split(/\n\s*\n/).filter((p) => p.trim())
+    // A detached heading or exception can qualify another paragraph.
+    // Do not quote a truncated or context-dependent section in isolation.
+    const partial =
+      paragraphs.some((p) => p.length > 680) ||
+      (paragraphs.length > 1 &&
+        paragraphs.some((p) => !/费|\bfees?\b/i.test(p) || /除外|不适用|例外|除非/.test(p)))
+    for (const para of paragraphs) {
       for (let at = 0; at < para.length; at += 620) {
         const passage = para.slice(at, at + 680).trim()
         if (!passage) continue
@@ -205,6 +223,7 @@ function makeIndex(scope: KnowledgeScope) {
           header,
           keywords,
           passage,
+          ...(partial && { partial }),
           body: normalize(passage),
         }
         parts.push(item)
@@ -218,7 +237,13 @@ function makeIndex(scope: KnowledgeScope) {
     }
     chunks.set(entityId, parts)
   }
-  function search(raw: string, now = Date.now(), paused?: PauseCheck, exactLabel = false): Match[] {
+  function search(
+    raw: string,
+    now = Date.now(),
+    paused?: PauseCheck,
+    exactLabel = false,
+    fee?: ReturnType<typeof feeEvidence>,
+  ): Match[] {
     const topic = knowledgeTopic(raw)
     const full = normalize(topic)
     const text = exactLabel ? full : terms(topic)
@@ -234,9 +259,23 @@ function makeIndex(scope: KnowledgeScope) {
           hits.set(item, (hits.get(item) || 0) + 1)
         }
     }
+    // Look up the actual service as well as the customer wording. A
+    // second applicable price may have no matching question keywords.
+    if (fee)
+      for (const label of fee.recall) {
+        const list = postings.get(label.slice(0, 2))
+        if (list) for (const item of list) if (!hits.has(item)) hits.set(item, 0)
+      }
     const best = new Map<string, Match>()
     for (const [item, overlap] of hits) {
       if (exactLabel && item.header !== text && !item.keywords.includes(text)) continue
+      if (fee && item.partial) continue
+      if (!fee && (serviceFeeText(item.title) || serviceFeeText(item.passage))) continue
+      const price = fee?.assess(item)
+      if (fee && !price) {
+        if (item.pauseAt === undefined || now < item.pauseAt) fee.checkMixed(item)
+        continue
+      }
       const phrase = [item.header, ...item.keywords]
         .filter((k) => k.length >= 2 && (full.includes(k) || text.includes(k)))
         .reduce((longest, k) => Math.max(longest, k.length), 0)
@@ -248,9 +287,11 @@ function makeIndex(scope: KnowledgeScope) {
         item.body.includes(first) ||
         item.keywords.some((k) => k.includes(first))
       // A shared suffix such as 保修 in 手机保修 and 耳机保修 is insufficient.
-      if (text.length >= 4 && !subject && phrase < 3 && coverage < 1) continue
-      if (phrase < 3 && text.length > 2 && (overlap < 2 || coverage < 0.42)) continue
-      if (text.length === 2 && !phrase && !title) continue
+      if (!fee?.recall.length) {
+        if (text.length >= 4 && !subject && phrase < 3 && coverage < 1) continue
+        if (phrase < 3 && text.length > 2 && (overlap < 2 || coverage < 0.42)) continue
+        if (text.length === 2 && !phrase && !title) continue
+      }
       if (item.pauseAt !== undefined && now >= item.pauseAt) {
         // Only count documents that would qualify on relevance. Neither their
         // text nor their score can enter the eligible set or consume a slot.
@@ -273,6 +314,7 @@ function makeIndex(scope: KnowledgeScope) {
           })
         continue
       }
+      if (price) fee?.record(price)
       const score = Math.min(
         100,
         Math.round(
@@ -299,6 +341,7 @@ function makeIndex(scope: KnowledgeScope) {
         freshnessAt: item.freshnessAt,
         freshnessDays,
         freshnessPenalty,
+        ...(item.pauseAt !== undefined && { pauseAt: item.pauseAt }),
         rankScore: score - freshnessPenalty + (scope === 'tenant' ? 12 : 0),
       })
     }
@@ -310,7 +353,7 @@ function makeIndex(scope: KnowledgeScope) {
     const first = chunks.get(entityId)?.[0]
     return first?.liveRevision === revision && (first.pauseAt === undefined || first.pauseAt > now)
   }
-  return { index, search, filterCopies: copies.filter, isCurrent }
+  return { index, search, filterCopies: copies.filter, isCurrent, nextPause: copies.nextPause }
 }
 
 export function library(dir: string, scope: KnowledgeScope) {
@@ -716,6 +759,14 @@ export function library(dir: string, scope: KnowledgeScope) {
     rotate,
     revoke,
     hash,
+    // Read the publication journal itself. The in-memory index may not
+    // have observed a peer process's latest commit until the next lookup.
+    replaySnapshot(now: number) {
+      refreshIndex()
+      const version = indexedVersion
+      const until = index.nextPause(now)
+      return { until, current: (at: number) => now <= at && at < until && head() === version }
+    },
     get indexVersion() {
       return indexedVersion
     },
@@ -780,21 +831,47 @@ export function knowledgeService(
   function lookup(text: string, now: number, paused?: PauseCheck) {
     // Prefer local answers for comparable matches. A weak overlap must not
     // hide a substantially better platform match.
-    const alias = /营业时间|包邮/.test(text) ? knowledgeAlias(terms(knowledgeTopic(text), true)) : undefined
+    const fee = feeEvidence(text, store.state.rules)
+    const alias =
+      !fee?.recall.length && /营业时间|包邮/.test(text)
+        ? knowledgeAlias(terms(knowledgeTopic(text), true))
+        : undefined
     // An explicit pause on the original wording must also take precedence
     // for plain searches without an operator's explanation map.
     const check = paused ?? (alias ? { found: false } : undefined)
-    let hits = [...local.search(text, now, check), ...shared.search(text, now, check)]
+    let hits = [...local.search(text, now, check, false, fee), ...shared.search(text, now, check, false, fee)]
     const anyPaused = () => check && ('found' in check ? check.found : check.size > 0)
     let matchedAlias: string | undefined
     if (alias && !hits.length && !anyPaused()) {
-      hits = [...local.search(alias, now, paused, true), ...shared.search(alias, now, paused, true)]
+      hits = [...local.search(alias, now, paused, true, fee), ...shared.search(alias, now, paused, true, fee)]
       if (hits.length || anyPaused()) matchedAlias = alias
     }
-    return { hits: hits.sort((a, b) => rank(b) - rank(a)).slice(0, 8), matchedAlias }
+    if (fee?.conflict) {
+      // Prevent an unversioned agent note from resolving a conflict.
+      if (paused && 'found' in paused) paused.feeConflict = true
+      hits = []
+    }
+    const feeIssue =
+      !fee || hits.length ? undefined : fee.conflict ? ('conflict' as const) : ('scope' as const)
+    return {
+      hits: hits.sort((a, b) => rank(b) - rank(a)).slice(0, 8),
+      matchedAlias,
+      feeIssue,
+      feeQuery: fee ? (true as const) : undefined,
+    }
   }
   function search(text: string, now = Date.now(), paused?: PauseCheck) {
     return lookup(text, now, paused).hits
+  }
+  function promptFilter(now = Date.now()) {
+    const tenant = local.promptFilter()
+    const platform = shared.promptFilter()
+    return {
+      filterCopies: (text: string) => platform.filterCopies(tenant.filterCopies(text, now), now),
+      isCurrent(scope: KnowledgeScope, entityId: string, revision: string) {
+        return (scope === 'tenant' ? tenant : platform).isCurrent(entityId, revision, now)
+      },
+    }
   }
   function audit(action: string, scope: KnowledgeScope, operator: string, count = 1, ids?: string[]) {
     store.emit('knowledge.' + action, '', { scope, operator, count, ids })
@@ -837,6 +914,33 @@ export function knowledgeService(
     if (!doc) return res.status(409).json({ error: '文档已更新或撤回，请重新读取标签后核对。' })
     res.json(doc)
   })
+  function replayStamp(now: number) {
+    const tenant = local.replaySnapshot(now)
+    const platform = shared.replaySnapshot(now)
+    const version = indexVersion(local.indexVersion, shared.indexVersion)
+    // Crossing a suspension boundary invalidates a displayed report even
+    // when no publication was edited. Never send document details here.
+    const until = Math.min(tenant.until, platform.until)
+    return {
+      indexVersion: version,
+      replayVersion: digest(JSON.stringify([version, until])).toString('hex'),
+      current() {
+        const at = Date.now()
+        return !closed && tenant.current(at) && platform.current(at)
+      },
+    }
+  }
+  router.get('/index-version', (_req, res) => {
+    res.set('Cache-Control', 'private, no-store')
+    try {
+      const stamp = replayStamp(Date.now())
+      if (!stamp.current()) return res.status(409).json(staleReplay)
+      res.json({ indexVersion: stamp.indexVersion, replayVersion: stamp.replayVersion })
+    } catch (error) {
+      if (isSqliteBusy(error)) return res.status(409).json(staleReplay)
+      throw error
+    }
+  })
   router.get('/', (_req, res) => {
     const canManagePlatform = platform && res.locals.user.role === 'admin'
     const tenant = local.view(true)
@@ -857,11 +961,13 @@ export function knowledgeService(
     }
     const evaluatedAt = Date.now()
     const paused = new Map<string, PausedMatch>()
-    const { hits, matchedAlias } = lookup(query, evaluatedAt, paused)
+    const { hits, matchedAlias, feeIssue, feeQuery } = lookup(query, evaluatedAt, paused)
     const dueAt = (item: PausedMatch) => item.freshnessAt + item.reviewAfterDays * 86400000
     res.json({
       hits,
       matchedAlias,
+      feeQuery,
+      feeIssue,
       indexVersion: indexVersion(local.indexVersion, shared.indexVersion),
       evaluatedAt,
       pausedCount: paused.size,
@@ -983,15 +1089,32 @@ export function knowledgeService(
     directory: graph.directory,
     sync,
     search,
-    promptFilter() {
-      const tenant = local.promptFilter()
-      const platform = shared.promptFilter()
+    promptFilter,
+    // Every row, including both sides of a branch, evaluates freshness
+    // at the same instant. A publication or withdrawal invalidates the run.
+    replayRead() {
       const now = Date.now()
+      const { replayVersion: version, current } = replayStamp(now)
+      // Prefixes recur across samples. Cache only for this read, with the
+      // pause bit as well as hits, never an operator's mutable explanation.
+      const memo = new Map<string, { hits: Match[]; status: LookupStatus }>()
       return {
-        filterCopies: (text: string) => platform.filterCopies(tenant.filterCopies(text, now), now),
-        isCurrent(scope: KnowledgeScope, entityId: string, revision: string) {
-          return (scope === 'tenant' ? tenant : platform).isCurrent(entityId, revision, now)
+        version,
+        search(text: string, _time?: number, paused?: PauseCheck) {
+          if (text.length > 512 || (paused && (!('found' in paused) || paused.found || paused.feeConflict)))
+            return search(text, now, paused)
+          let entry = memo.get(text)
+          if (!entry) {
+            const check = { found: false }
+            const hits = search(text, now, check)
+            entry = { hits, status: check }
+            if (memo.size < 64) memo.set(text, entry)
+          }
+          if (paused) Object.assign(paused, entry.status)
+          return entry.hits.map((hit) => ({ ...hit }))
         },
+        promptFilter: () => promptFilter(now),
+        current,
       }
     },
     close() {

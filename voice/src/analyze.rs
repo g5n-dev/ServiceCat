@@ -237,7 +237,7 @@ async fn decode(bytes: Bytes, slot: OwnedSemaphorePermit) -> Result<(Bytes, Owne
         ])
         .stdin(Stdio::from(file))
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .kill_on_drop(true)
         .spawn()
         .map_err(|_| unavailable())?;
@@ -245,17 +245,26 @@ async fn decode(bytes: Bytes, slot: OwnedSemaphorePermit) -> Result<(Bytes, Owne
     // The extra 20 ms above the duration limit lets us reject, not truncate.
     const MAX_PCM: usize = 44 + MAX_SECONDS * 16000 * 2 * 2;
     let mut pcm = Vec::new();
-    child
-        .stdout
-        .take()
-        .ok_or_else(unavailable)?
-        .take((MAX_PCM + 1) as u64)
-        .read_to_end(&mut pcm)
-        .await
-        .map_err(|_| invalid())?;
-    if pcm.len() > MAX_PCM {
-        return Err(too_long());
-    }
+    let stdout = child.stdout.take().ok_or_else(unavailable)?;
+    let errors = child.stderr.take().ok_or_else(unavailable)?;
+    tokio::try_join!(
+        async {
+            stdout
+                .take((MAX_PCM + 1) as u64)
+                .read_to_end(&mut pcm)
+                .await
+                .map_err(|_| invalid())?;
+            if pcm.len() > MAX_PCM {
+                return Err(too_long());
+            }
+            Ok(())
+        },
+        async {
+            crate::ffmpeg::check_decode(errors)
+                .await
+                .map_err(|_| invalid())
+        },
+    )?;
     if !child.wait().await.map_err(|_| unavailable())?.success()
         || pcm.len() <= 44
         || pcm.get(36..40) != Some(b"data")

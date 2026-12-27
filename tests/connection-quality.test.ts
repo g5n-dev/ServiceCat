@@ -155,7 +155,7 @@ test('沙盒缺少模型回复归入异常轮次，保留失败意图或事件�
     enabled: true,
     nodes: [
       { ...base, id: 'trigger', type: 'trigger', value: '*' },
-      { ...base, id: 'model', type: 'model', value: '' },
+      { ...base, id: 'model', type: 'model', value: 'chat' },
     ],
     edges: [{ id: '1', source: 'trigger', target: 'model' }],
   }

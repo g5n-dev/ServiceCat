@@ -53,7 +53,7 @@ import {
 import type { Flow, FlowNode, State } from '../shared.ts'
 import { api, Modal, toast } from './ui'
 import { Preview, Remove, Toggle, uid, useMutation, type StudioProps } from './StudioControls'
-import { connectionError, flowError } from '../flowRules'
+import { conditionError, connectionError, flowError, type FlowTrace } from '../flowRules'
 import '@xyflow/react/dist/style.css'
 
 type NodeKind = FlowNode['type']
@@ -64,7 +64,7 @@ const kinds = {
     title: '条件判断',
     icon: GitBranch,
     value: 'risk=high',
-    hint: '按意图标识、文本关键词或字段值判断。例如 risk=high、shipping_status=not_shipped。',
+    hint: '用 intent=order.cancel 匹配意图，用 text=取消 查找关键词。shipping_status=shipped 或 shipping_status=not_shipped 匹配客户提出的发货条件，执行时再核实订单状态。',
   },
   capability: { title: '调用能力', icon: Cable, value: '', hint: '仅能调用已为智能体授权且启用的能力。' },
   model: { title: '对话模型', icon: Bot, value: '', hint: '使用当前智能体的模型，可追加本轮专属提示词。' },
@@ -196,9 +196,10 @@ function Operation({ data, selected }: NodeProps<VisualNode>) {
   )
 }
 const nodeTypes = { operation: Operation }
-type Tool = { type: 'node' | 'edge'; id: string } | { type: 'debug' | 'info' }
+type Tool = { type: 'node' | 'edge'; id: string; fromPreview?: boolean } | { type: 'debug' | 'info' }
 
 type FlowDraft = {
+  preview?: { flowId: string; text: string; agent: string }
   flow?: Flow
   base?: string
   saving?: symbol
@@ -222,19 +223,20 @@ export function FlowStudio({ state, id, go }: StudioProps) {
   )
   const [pending, setPending] = useState<Flow>()
   const [tool, setTool] = useVisitState<Tool | undefined>('flow.inspector', undefined)
-  const [visited, setVisited] = useState<string[]>([])
+  const [visited, setVisited] = useState<FlowTrace>()
   const [prev, setPrev] = useVisitState<Flow[]>('flow.prev', [])
   const [next, setNext] = useVisitState<Flow[]>('flow.next', [])
   const [full, setFull] = useState(false)
   const [palette, setPalette] = useState(() => window.innerWidth > 800)
   const [zoom, setZoom] = useState(100)
   const instance = useRef<ReactFlowInstance<VisualNode, Edge> | null>(null)
-  const { busy, run, alert, setError } = useMutation()
+  const { busy, run, alert, setError, isCurrent } = useMutation()
   const active = tool?.type === 'node' ? flow.nodes.find((n) => n.id === tool.id) : undefined
   const link = tool?.type === 'edge' ? flow.edges.find((e) => e.id === tool.id) : undefined
   const exists = state.flows.some((f) => f.id === flow.id)
   const dirty = base !== JSON.stringify(flow)
   const bound = state.agents.filter((a) => a.flowId === info.id)
+  const preview = draft.preview?.flowId === flow.id ? draft.preview : undefined
 
   useLayoutEffect(() => {
     draft.flow = flow
@@ -262,7 +264,8 @@ export function FlowStudio({ state, id, go }: StudioProps) {
     setTool(undefined)
     setError('')
   }
-  function switchTo(snapshot: Flow, force = false) {
+  function switchTo(snapshot: Flow | undefined, force = false) {
+    if (!snapshot) return
     if (dirty && !force) {
       setPending(snapshot)
       return
@@ -294,7 +297,7 @@ export function FlowStudio({ state, id, go }: StudioProps) {
   function save() {
     if (busy || !dirty) return
     run(async () => {
-      const problem = flowError(flow)
+      const problem = flowError(flow, state.rules)
       if (problem) throw Error(problem)
       const snapshot = state.flows.find((f) => f.id === flow.id)
       if (snapshot && serialize(snapshot) !== base && !confirm(tr('远端流程已经更新。继续覆盖吗？'))) return
@@ -316,25 +319,32 @@ export function FlowStudio({ state, id, go }: StudioProps) {
     instance.current?.fitView({ duration: 240, padding: 26, maxZoom: 1.05 })
   }
   const hasInspector = !!tool
-  const preview = tool?.type === 'debug' && visited.length > 0
-  const showing = palette && tool?.type !== 'debug'
-  const visibleNodes = preview
-    ? nodes.map((n) => ({ ...n, className: visited.includes(n.id) ? 'st-visited' : 'st-omitted' }))
+  const debugging = tool?.type === 'debug'
+  const showing = palette && !debugging
+  const pathNodes = debugging && visited ? new Set(visited.nodeIds) : undefined
+  const pathEdges = debugging && visited ? new Set(visited.edgeIds) : undefined
+  const visibleNodes = pathNodes
+    ? nodes.map((n) => ({ ...n, className: pathNodes.has(n.id) ? 'st-visited' : 'st-omitted' }))
     : nodes
-  const visibleEdges = preview
-    ? edges.map((e) => {
-        const i = visited.indexOf(e.source)
-        return i >= 0 && visited[i + 1] === e.target
+  // Both exits of a condition can point at the same node.
+  const visibleEdges = pathEdges
+    ? edges.map((e) =>
+        pathEdges.has(e.id)
           ? { ...e, animated: true, className: 'st-visited' }
-          : { ...e, className: 'st-omitted' }
-      })
+          : { ...e, className: 'st-omitted' },
+      )
     : edges
+  const focusNode = tool?.type === 'node' && tool.fromPreview ? tool.id : undefined
   useEffect(() => {
-    const id = requestAnimationFrame(fit)
+    const id = requestAnimationFrame(() => {
+      const target = focusNode && instance.current?.getNode(focusNode)
+      if (target) instance.current?.fitView({ nodes: [target], duration: 240, padding: 26, maxZoom: 1.05 })
+      else fit()
+    })
     return () => cancelAnimationFrame(id)
-  }, [hasInspector, showing, full])
-  function select(id: string) {
-    setTool({ type: 'node', id })
+  }, [hasInspector, debugging, showing, full, focusNode])
+  function select(id: string, fromPreview = false) {
+    setTool({ type: 'node', id, fromPreview })
     setNodes((list) => list.map((n) => ({ ...n, selected: n.id === id })))
     setEdges((list) => list.map((e) => ({ ...e, selected: false })))
   }
@@ -453,7 +463,13 @@ export function FlowStudio({ state, id, go }: StudioProps) {
           <select
             aria-label={tr('当前流程')}
             value={flow.id}
-            onChange={(e) => switchTo(state.flows.find((f) => f.id === e.target.value)!)}
+            onChange={(e) => {
+            // The list can shrink over SSE while the dropdown is open. A
+            // target that has already been deleted must not reach switchTo.
+            const target = state.flows.find((f) => f.id === e.target.value)
+            if (!target) return
+            switchTo(target)
+          }}
           >
             {!exists && <option value={flow.id}>{flow.name}</option>}
             {state.flows.map((f) => (
@@ -522,7 +538,7 @@ export function FlowStudio({ state, id, go }: StudioProps) {
         </div>
       </header>
       {alert}
-      <div className="st-canvas-wrap">
+      <div className={'st-canvas-wrap' + (debugging ? ' st-debug' : '')}>
         {showing && (
           <aside className="st-palette">
             <h3>{tr('节点库')}</h3>
@@ -620,6 +636,7 @@ export function FlowStudio({ state, id, go }: StudioProps) {
               <NodeSettings
                 state={state}
                 node={active}
+                fromPreview={tool.type === 'node' && !!tool.fromPreview}
                 remember={remember}
                 onRemove={removeSelection}
                 onChange={(patch) =>
@@ -657,8 +674,16 @@ export function FlowStudio({ state, id, go }: StudioProps) {
               <Preview
                 state={state}
                 flow={flow}
-                initialAgent={bound.find((a) => a.enabled)?.id}
+                initialText={preview?.text}
+                initialAgent={
+                  state.agents.find((a) => a.id === preview?.agent && a.enabled)?.id ??
+                  bound.find((a) => a.enabled)?.id
+                }
+                onInput={(text, agent) => {
+                  draft.preview = { flowId: flow.id, text, agent }
+                }}
                 onPath={setVisited}
+                onLocate={(id) => select(id, true)}
               />
             )}
             {tool.type === 'info' && (
@@ -711,6 +736,7 @@ export function FlowStudio({ state, id, go }: StudioProps) {
                   <Remove
                     name={flow.name}
                     path={'/flows/' + encodeURIComponent(flow.id)}
+                    ownerIsCurrent={() => isCurrent() && draft.flow?.id === flow.id}
                     onClose={() => switchTo(state.flows.find((f) => f.id !== flow.id) || emptyFlow(), true)}
                   />
                 )}
@@ -740,12 +766,14 @@ export function FlowStudio({ state, id, go }: StudioProps) {
 
 function NodeSettings({
   node,
+  fromPreview,
   state,
   remember,
   onChange,
   onRemove,
 }: {
   node: FlowNode
+  fromPreview: boolean
   state: State
   remember: () => void
   onChange: (patch: Partial<VisualNode['data']>) => void
@@ -754,6 +782,12 @@ function NodeSettings({
   const tr = useT()
 
   const { icon: Icon, title, hint } = kinds[node.type]
+  const field = useRef<HTMLTextAreaElement>(null)
+  const editing = useRef(false)
+  useLayoutEffect(() => {
+    if (fromPreview) field.current?.focus()
+  }, [fromPreview, node.id])
+  const issue = node.type === 'condition' && conditionError(node.value, state.rules)
   const input = {
     value: node.value,
     onFocus: remember,
@@ -809,10 +843,36 @@ function NodeSettings({
               : node.type === 'handoff'
                 ? tr('转接说明')
                 : tr('匹配条件')}
-          <textarea rows={4} {...input} />
+          <textarea
+            rows={4}
+            aria-invalid={issue ? true : undefined}
+            aria-describedby={issue ? 'st-condition-issue' : 'st-node-hint'}
+            ref={field}
+            {...input}
+            onFocus={() => {
+              editing.current = false
+            }}
+            onChange={(event) => {
+              // Focusing a node from a trace is navigation, not a draft edit.
+              if (!editing.current) remember()
+              editing.current = true
+              input.onChange(event)
+            }}
+          />
         </label>
       )}
-      <section className="st-note">{tr(hint)}</section>
+      {issue && (
+        <div id="st-condition-issue" role="alert" className="st-error">
+          {tr(issue)}
+        </div>
+      )}
+      <section className="st-note" id="st-node-hint">
+        {tr(
+          fromPreview && node.type === 'reply'
+            ? '订单回复可直接填写 {{result}}。请先连接订单能力，避免预先承诺办理结果。'
+            : hint,
+        )}
+      </section>
       <button className="btn danger" onClick={onRemove}>
         <Trash2 size={15} />
         {tr('删除节点')}

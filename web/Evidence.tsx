@@ -1,3 +1,4 @@
+import { Regression } from './Regression'
 import { CopyButton } from './CopyButton'
 import { PreferenceLab } from './PreferenceLab'
 import { ReplyChecks } from './ReplyChecks'
@@ -293,6 +294,32 @@ export default function Evidence({ go, state, user, id }: PageProps) {
             <MessagesSquare size={15} />
             {tr('工作台会话')}
           </button>
+          {data && !example && (
+            <Regression
+              state={state}
+              go={go}
+              groups={[
+                {
+                  source: { kind: 'evidence', run: data.run.run, revision: data.run.revision },
+                  samples: data.a,
+                  title: 'A · ' + data.run.run,
+                },
+                ...(data.other
+                  ? [
+                      {
+                        source: {
+                          kind: 'evidence' as const,
+                          run: data.other.run,
+                          revision: data.other.revision,
+                        },
+                        samples: data.b,
+                        title: 'B · ' + data.other.run,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          )}
           <button className="btn primary" disabled={!idx} onClick={() => load()}>
             <FileUp size={15} />
             {tr('导入数据')}

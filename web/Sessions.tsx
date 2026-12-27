@@ -1,10 +1,36 @@
+import { beforeExecution, WithdrawalNotice } from './WithdrawalNotice'
+import { relatedWithdrawal, retainedEvidence, withdrawalSummary } from './requestEvidence'
+import {
+  FeeStatus,
+  feeAuthorization,
+  feeLabel,
+  feeNotice,
+  useChatQuotes,
+  ChatQuotes,
+  fromQuote,
+  openChatQuote,
+} from './FeeQuote'
+import { FeeClarification, useFeeLinks } from './FeeClarification'
+import { useLookupHistory } from './lookupHistory'
+import { KnowledgeCitation } from './KnowledgeCitation'
+import { orderFlowOutcome } from '../execution'
+import { inquiryTaskLabel, OrderInquiry, InquiryStatus } from './OrderInquiry'
+import { OrderFlowOutcome } from './OrderFlowOutcome'
 import { buildTurns, type Turn } from '../turns'
 import { SessionPicker } from './SessionPicker'
 import { TopicDiagnosis } from './TopicControl'
 import { useWaitingReply } from './delivery'
 import { postWithDeadline, useDelivery } from './delivery'
 import { DashboardFilter, matchesSession, carryFilter, ranges, type Drilldown } from './DashboardFilter'
-import { seedVisitState, useVisitState, useVisibleSession, visit, navigateHash } from './navigation'
+import {
+  currentDraft,
+  fromApproval,
+  seedVisitState,
+  useVisitState,
+  useVisibleSession,
+  visit,
+  navigateHash,
+} from './navigation'
 import { useT } from './i18n'
 import { IntentMeteors, EffectSwitch, useIntentEffect } from './IntentMeteors'
 import { ResultCard } from './ResultCard'
@@ -17,6 +43,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useId,
   useSyncExternalStore,
   useRef,
   useState,
@@ -58,7 +85,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import type { EventRecord, Session, Task } from '../shared'
+import type { EventRecord, Session } from '../shared'
 import {
   action,
   api,
@@ -71,7 +98,6 @@ import {
   Json,
   Modal,
   stamp,
-  Status,
   statuses,
   tenantPrefix,
   type PageProps,
@@ -103,6 +129,9 @@ const stages: Record<string, [string, typeof Activity, string]> = {
   'execution.dispatched': ['发起调用', Zap, 'blue'],
   'execution.completed': ['执行成功', Check, 'accent'],
   'execution.waiting_approval': ['等待审批', ClipboardList, 'orange'],
+  'execution.approval_invalidated': ['原审批已失效', ClipboardList, 'orange'],
+  'execution.uncertain': ['待核实结果', ClipboardList, 'orange'],
+  'execution.reconciled': ['已人工核实', Check, 'accent'],
   'execution.failed': ['执行失败', Ban, 'red'],
   'model.started': ['模型调用', Sparkles, 'violet'],
   'model.completed': ['模型生成', Sparkles, 'violet'],
@@ -175,7 +204,7 @@ export function Timeline({ state, session, go, focus }: Inspection) {
 }
 export function IntentInfo({ session, state, go, focus }: Inspection) {
   const tr = useT()
-  const [selected, choose] = useState('')
+  const [selected, choose] = useState(() => (focus && currentDraft<string>('inspector.inquiry')) || '')
   const last =
     focus === undefined
       ? session.intents.findLast((i) => i.status !== 'cancelled' || !!i.messageId)
@@ -183,6 +212,9 @@ export function IntentInfo({ session, state, go, focus }: Inspection) {
   const group =
     focus?.intents ?? (last?.messageId ? session.intents.filter((i) => i.messageId === last.messageId) : [])
   const current = group.find((i) => i.id === selected) || group[0] || last
+  const review = new Set(
+    state.tasks.filter((t) => t.sessionId === session.id && t.status === 'uncertain').map((t) => t.intentId),
+  )
   const rate = Math.round((current?.confidence || 0) * 100)
   const [expanded, expand] = useState(false)
   return (
@@ -192,7 +224,9 @@ export function IntentInfo({ session, state, go, focus }: Inspection) {
           <Target size={17} />{' '}
           {focus ? tr('第 {n} 轮意图').replace('{n}', String(focus.ordinal)) : tr('当前意图')}
         </h3>
-        {current && <Status value={current.status} />}
+        {current && (
+          <InquiryStatus intent={current} fallback={review.has(current.id) ? 'uncertain' : current.status} />
+        )}
       </div>
       {current ? (
         <>
@@ -209,7 +243,10 @@ export function IntentInfo({ session, state, go, focus }: Inspection) {
                     {intent.parentIntentId ? '↳ ' : ''}
                     {state.rules.find((r) => r.type === intent.type)?.name || intent.type}
                   </span>
-                  <Status value={intent.status} />
+                  <InquiryStatus
+                    intent={intent}
+                    fallback={review.has(intent.id) ? 'uncertain' : intent.status}
+                  />
                 </button>
               ))}
               <button onClick={() => go('quality', current.messageId, 'metrics')}>
@@ -230,6 +267,16 @@ export function IntentInfo({ session, state, go, focus }: Inspection) {
           <div className="confidence">
             <i style={{ width: rate + '%' }} />
           </div>
+          <OrderInquiry
+            session={session}
+            intent={current}
+            state={state}
+            open={(id) => go('executions', id)}
+          />
+          <OrderFlowOutcome
+            flow={orderFlowOutcome(state.tasks, current.id, session.id)}
+            open={(id) => go('executions', id)}
+          />
           <TopicDiagnosis live={focus === undefined} intent={current} rules={state.rules} />
           {Object.entries(current.entities).length > 0 && (
             <div className="parameters">
@@ -249,7 +296,7 @@ export function IntentInfo({ session, state, go, focus }: Inspection) {
               ))}
             </div>
           )}
-          {current.reason && <p className="reason">{current.reason}</p>}
+          {current.reason && <p className="reason">{tr(current.reason)}</p>}
           {expanded && (
             <Modal title={tr('意图详情')} onClose={() => expand(false)}>
               <Json value={current} />
@@ -284,6 +331,7 @@ function Inspector({
   const a = state.agents.find((a) => a.id === s.agentId)
   const model = state.models.find((m) => (a?.modelId ? m.id === a.modelId : m.active && m.kind === 'chat'))
   const jobs = state.tasks.filter((t) => t.sessionId === s.id)
+  const review = new Set(jobs.filter((t) => t.status === 'uncertain').map((t) => t.intentId))
   return (
     <>
       <div className="ins-tabs">
@@ -344,7 +392,7 @@ function Inspector({
               {[...s.intents].reverse().map((i) => (
                 <div key={i.id} className="kv">
                   <code>{i.type}</code>
-                  <Status value={i.status} />
+                  <InquiryStatus intent={i} fallback={review.has(i.id) ? 'uncertain' : i.status} />
                 </div>
               ))}
               {!s.intents.length && <Empty>{tr('暂无记录')}</Empty>}
@@ -355,8 +403,9 @@ function Inspector({
               </h3>
               {jobs.map((job) => (
                 <button className="kv" key={job.id} onClick={() => go('executions', job.id)}>
-                  {state.capabilities.find((c) => c.id === job.capabilityId)?.name}
-                  <Status value={job.status} />
+                  {inquiryTaskLabel(job, s, tr) ||
+                    state.capabilities.find((c) => c.id === job.capabilityId)?.name}
+                  <FeeStatus task={job} />
                 </button>
               ))}
               {!jobs.length && <Empty>{tr('暂无任务')}</Empty>}
@@ -369,7 +418,7 @@ function Inspector({
 }
 function Conversation({
   s,
-  ordinal,
+  focus,
   props,
   toggle,
   back,
@@ -377,7 +426,7 @@ function Conversation({
   compare,
 }: {
   compare: () => void
-  ordinal?: number
+  focus?: Turn | null
   memory: SessionMemory
   s: Session
   props: PageProps
@@ -395,7 +444,7 @@ function Conversation({
   const target = useRef<HTMLDivElement>(null)
   const entry = memory.drafts.get(key) || { text: '', files: [], pending: false }
   const { text: draft, files, pending } = entry
-  const [dialog, view] = useState<Task>()
+  const [viewId, view] = useState<string>()
   const [ending, askEnd] = useState(false)
   const [changing, statusPending] = useState('')
   const [away, setAway] = useState(memory.positions.has(position))
@@ -423,6 +472,28 @@ function Conversation({
   const generating = !!turnId || list.some((m) => m.streaming)
   const waitingText = useWaitingReply(s)
   const jobs = state.tasks.filter((t) => t.sessionId === s.id)
+  const dialog = viewId && jobs.find((t) => t.id === viewId)
+  // Several replies can share the same millisecond, and an approval may
+  // finish mid-turn. Never attach a sibling request to the closest timestamp.
+  const intentTurn = new Map(s.intents.map((i) => [i.id, i.messageId]))
+  const lookups = useLookupHistory(s, state.tasks)
+  const quotes = useChatQuotes(s, state.tasks, lookups)
+  const feeLinks = useFeeLinks(s, state.tasks)
+  const ordinal = focus?.ordinal
+  const evidenceId = useId()
+  const approvalOrigin = !!messageId && !!focus && fromApproval(s.id, messageId, undefined, jobs)
+  const quoteOrigin = !!messageId && !!focus && fromQuote(s.id, messageId, quotes)
+  const returning = approvalOrigin || quoteOrigin
+  // Include only this turn's own tasks and its verified clarification
+  // candidates. A similar order number in another turn is not a link.
+  const scoped = focus?.jobs ?? []
+  const choices =
+    focus && messageId
+      ? jobs.filter((job) => !scoped.includes(job) && relatedWithdrawal(job, s, messageId))
+      : []
+  const attention = (focus === undefined ? jobs : choices.length ? [...scoped, ...choices] : scoped).filter(
+    (t) => t.status === 'waiting_approval' || t.status === 'uncertain' || !!t.withdrawalChoice,
+  )
   const last = list.at(-1)
   const call = async (route: string) => {
     if (changing) return
@@ -449,10 +520,11 @@ function Conversation({
       } else el.scrollTop = memory.positions.get(position) ?? el.scrollHeight
     }
     restore()
+    if (returning) target.current?.focus({ preventScroll: true })
     const observer = new ResizeObserver(restore)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [position, memory])
+  }, [position, memory, returning])
   useLayoutEffect(() => {
     if (!memory.positions.has(position) && scroll.current)
       scroll.current.scrollTop = scroll.current.scrollHeight
@@ -606,6 +678,8 @@ function Conversation({
                 ? tr('定位到搜索结果')
                 : tr('未找到此消息')}
           </span>
+          {approvalOrigin && <button onClick={() => history.back()}>{tr('返回审批')}</button>}
+          {quoteOrigin && <button onClick={() => history.back()}>{tr('返回申请')}</button>}
           <button onClick={bottom}>{tr('查看完整会话')}</button>
         </div>
       )}
@@ -652,15 +726,18 @@ function Conversation({
           )
         )}
         {list.map((m, n) => {
+          const lookup = m.turnId ? lookups.get(m.turnId) : undefined
           if (m.role === 'system' && !m.card && !m.source)
             return (
               <div
                 className="system-line"
+                data-outcome={m.outcome}
                 key={m.id}
                 ref={messageId === m.id ? target : undefined}
                 data-match={messageId === m.id || undefined}
               >
                 {m.text}
+                {(m.source || lookup?.follow) && <KnowledgeCitation reply={m} session={s} lookup={lookup} />}
               </div>
             )
           const user = m.role === 'user'
@@ -668,28 +745,64 @@ function Conversation({
           const related = user
             ? []
             : jobs
-                .filter((t) => prev && prev.createdAt <= t.createdAt && t.createdAt <= m.createdAt)
+                .filter((t) => {
+                  const owner = intentTurn.get(t.intentId)
+                  if (m.turnId && owner) return m.role === 'assistant' && owner === m.turnId
+                  return prev && prev.createdAt <= t.createdAt && t.createdAt <= m.createdAt
+                })
                 .reverse()
-          const task = related.find((t) => t.status === 'completed' && t.updatedAt <= m.createdAt)
+          const completed = related.filter((t) => t.status === 'completed' && t.updatedAt <= m.createdAt)
+          const task = completed.length === 1 ? completed[0] : undefined
           const design = task && state.cards?.find((c) => c.published?.capabilityId === task.capabilityId)
           return (
             <div
               className="turn"
               key={m.id}
               ref={messageId === m.id ? target : undefined}
+              {...(returning && messageId === m.id
+                ? {
+                    tabIndex: -1,
+                    role: 'group',
+                    'aria-label': tr('已定位到第 {n} 轮').replace('{n}', String(ordinal)),
+                    'aria-describedby': evidenceId,
+                  }
+                : {})}
               data-match={messageId === m.id || undefined}
             >
-              {related.map((job) => (
-                <div key={job.id} className="tool-call">
-                  <button onClick={() => view(job)}>
-                    <Wrench size={13} />{' '}
-                    {state.capabilities.find((c) => c.id === job.capabilityId)?.name || job.capabilityId}{' '}
-                    <span>·</span> {tr(statuses[job.status])}
-                    {job.status === 'completed' && ' ' + (job.updatedAt - job.createdAt) + ' ms'}
-                    <ChevronRight size={13} />
-                  </button>
-                </div>
-              ))}
+              {related.map((job) => {
+                const withdrawal = withdrawalSummary(job, s)
+                return (
+                  <div key={job.id} className="tool-call">
+                    <button onClick={() => view(job.id)}>
+                      <Wrench size={13} />{' '}
+                      {inquiryTaskLabel(job, s, tr) ||
+                        state.capabilities.find((c) => c.id === job.capabilityId)?.name ||
+                        job.capabilityId}{' '}
+                      {related.length > 1 && typeof job.input.orderId === 'string' && (
+                        <>
+                          <span>·</span> {job.input.orderId}
+                        </>
+                      )}
+                      <span>·</span>{' '}
+                      {tr(
+                        feeAuthorization(job)
+                          ? feeLabel[feeAuthorization(job)!]
+                          : (beforeExecution(job)?.label ?? statuses[job.status]),
+                      )}
+                      {withdrawal && (
+                        <span
+                          className="tool-withdrawal"
+                          data-reviewed={!!job.reconciliation || withdrawal === '客户确认保留' || undefined}
+                        >
+                          {tr(withdrawal)}
+                        </span>
+                      )}
+                      {job.status === 'completed' && ' ' + (job.updatedAt - job.createdAt) + ' ms'}
+                      <ChevronRight size={13} />
+                    </button>
+                  </div>
+                )
+              })}
               <div className={'message ' + (user ? 'incoming' : 'outgoing')}>
                 {m.role === 'operator' ? (
                   <img className="avatar" src="/avatars/26.jpg" width={32} height={32} alt="" />
@@ -711,7 +824,11 @@ function Conversation({
                       </span>
                     )}
                   </div>
-                  <div className="bubble" title={m.model}>
+                  <div
+                    className="bubble"
+                    id={returning && messageId === m.id ? evidenceId : undefined}
+                    title={m.model}
+                  >
                     {m.text || (m.streaming ? waitingText || tr('正在生成…') : '')}
                     {m.streaming && <i className="cursor" />}
                     {m.attachments?.map((f, i) => (
@@ -724,6 +841,16 @@ function Conversation({
                       </a>
                     ))}
                   </div>
+                  {(m.caseInfo?.feeClarification || m.caseInfo?.feeWithoutOrder) && (
+                    <FeeClarification
+                      input={m}
+                      session={s}
+                      link={feeLinks.get(m.id)}
+                      state={state}
+                      open={(id) => go('executions', id)}
+                    />
+                  )}
+                  {user && quotes.has(m.id) && <ChatQuotes proofs={quotes.get(m.id)!} id={s.id} />}
                   {m.card && (
                     <ResultCard
                       card={m.card}
@@ -756,10 +883,8 @@ function Conversation({
                       </button>
                     </div>
                   )}
-                  {m.source && (
-                    <small className="knowledge-source">
-                      {m.source.scope === 'tenant' ? tr('租户知识') : tr('平台知识')} · {m.source.title}
-                    </small>
+                  {(m.source || lookup?.follow) && (
+                    <KnowledgeCitation reply={m} session={s} lookup={lookup} />
                   )}
                 </div>
               </div>
@@ -770,7 +895,8 @@ function Conversation({
           <div className="system-line">{waitingText || tr('正在处理请求…')}</div>
         )}
       </div>
-      {away && (
+      {/* A focused turn already provides this action above the transcript. */}
+      {away && !messageId && (
         <div className="session-bottom">
           <button className="btn sm" onClick={bottom}>
             <ArrowDown size={13} />
@@ -778,17 +904,52 @@ function Conversation({
           </button>
         </div>
       )}
-      {jobs
-        .filter((t) => t.status === 'waiting_approval')
-        .map((t) => (
-          <div className="approve" key={t.id}>
-            <ShieldCheck size={16} />
-            {state.capabilities.find((c) => c.id === t.capabilityId)?.name} {tr('需要审批')}
-            <button className="btn sm" onClick={() => go('executions', t.id)}>
-              {tr('查看任务')}
-            </button>
-          </div>
-        ))}
+      {!!attention.length && (
+        <div className="session-attention">
+          {attention.map((t) => {
+            const turn = intentTurn.get(t.intentId) ?? ''
+            const lookup = lookups.get(turn)
+            const consent = feeAuthorization(t)
+            const quote = quotes.get(turn)?.find((p) => (p.split || p.authorization) && p.taskId === t.id)
+            const scope = lookup?.task?.id === t.id && !lookup.unverified ? lookup.context?.query : undefined
+            return (
+              <div className="approve" key={t.id}>
+                {t.status === 'uncertain' ? <ClipboardList size={16} /> : <ShieldCheck size={16} />}
+                <span>
+                  {inquiryTaskLabel(t, s, tr) ||
+                    state.capabilities.find((c) => c.id === t.capabilityId)?.name ||
+                    t.capabilityId}
+                  {scope && ' · ' + scope}
+                  {typeof t.input.orderId === 'string' ? ' · ' + t.input.orderId : ''} ·{' '}
+                  {tr(
+                    consent
+                      ? feeLabel[consent]
+                      : t.withdrawalChoice
+                        ? t.status === 'uncertain'
+                          ? '待核实 · 客户提到撤回'
+                          : '撤回待确认'
+                        : t.receipt?.withdrawalAt
+                          ? '客户已请求撤回'
+                          : t.status === 'uncertain'
+                            ? '待核实'
+                            : retainedEvidence(t, s)
+                              ? '客户确认保留 · 仍需审批'
+                              : '需要审批',
+                  )}
+                </span>
+                <button
+                  className="btn sm"
+                  data-pending-quote={quote?.taskId}
+                  aria-label={quote ? tr('查看任务') + ' · ' + quote.orderId : undefined}
+                  onClick={() => (quote ? openChatQuote(s.id, quote, 'pending') : go('executions', t.id))}
+                >
+                  {tr('查看任务')}
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )}
       {waiting ? (
         <div className="inactive">
           {phoneStatus(s, tr)}
@@ -924,6 +1085,35 @@ function Conversation({
       {dialog && (
         <Modal title={tr('能力调用')} onClose={() => view(undefined)}>
           <div className="form">
+            <div className="between">
+              <span>
+                {inquiryTaskLabel(dialog, s, tr) ||
+                  state.capabilities.find((c) => c.id === dialog.capabilityId)?.name ||
+                  dialog.capabilityId}
+              </span>
+              <FeeStatus task={dialog} />
+            </div>
+            {feeAuthorization(dialog) && (
+              <p role="status" className="op-warning">
+                {tr(feeNotice[feeAuthorization(dialog)!])}
+              </p>
+            )}
+            <WithdrawalNotice task={dialog} session={s} />
+            <OrderFlowOutcome flow={orderFlowOutcome(jobs, dialog.intentId, s.id)} current={dialog} />
+            {dialog.status === 'uncertain' && (
+              <p role="status">
+                {tr(
+                  dialog.orderOperation
+                    ? '请在业务系统核对原订单和操作，勿重复提交。'
+                    : '结果未确认，请在业务系统中核实。为避免重复执行，已禁止直接重试。',
+                )}
+              </p>
+            )}
+            {dialog.reconciliation && (
+              <p>
+                {tr('已人工核实')} · {tr(dialog.reconciliation.outcome === 'executed' ? '已执行' : '未执行')}
+              </p>
+            )}
             <Json value={{ input: dialog.input, result: dialog.result, error: dialog.error }} />
             <button className="btn" onClick={() => go('executions', dialog.id)}>
               {tr('查看业务操作')} <ExternalLink size={14} />
@@ -1315,7 +1505,7 @@ export function Sessions(props: PageProps) {
         <>
           <Conversation
             key={draftKey(s)}
-            ordinal={focus?.ordinal}
+            focus={focus}
             memory={memory}
             s={s}
             props={props}

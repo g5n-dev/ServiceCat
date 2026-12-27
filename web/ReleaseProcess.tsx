@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRight,
   Check,
@@ -325,9 +325,26 @@ export default function ReleaseProcess({ state, user, go, id }: PageProps) {
     }
   }, [])
   const rulesChanged = state.qualityAutomation?.revision
-  const outstandingCases = state.badCases?.filter((r) => r.status !== 'closed').length
-  const sampleCount = state.evaluations.length
-  useEffect(() => {
+  const outstandingCases =
+    config.maxOpenCases === null ? undefined : state.badCases?.filter((r) => r.status !== 'closed').length
+  // Compare the inputs used by the server. SSE also sends new arrays after
+  // retests and reviewer edits, which must not restart an in-flight check.
+  const samples = useMemo(
+    () =>
+      JSON.stringify([
+        state.evaluations.map((e) => [e.id, e.agentId, e.text, e.expected]),
+        state.badCases
+          ?.filter((c) => c.expected.trim())
+          .map((c) => [c.id, c.agentId, c.text, c.expected, c.sessionId, c.messageId]),
+      ]),
+    [state.evaluations, state.badCases],
+  )
+  const workspace = state.workspaceHistory?.[0]?.seq
+  // Credential rotation intentionally does not appear in the public manifest.
+  const connection = state.events.findLast((e) => e.type === 'config.connections.saved')?.id
+  // Retire the previous verdict and any open confirmation before the next paint.
+  useLayoutEffect(() => {
+    ask(undefined)
     if (!config.enabled || !reportId || snapshot || !report || report.appliedAt) {
       setChecks(undefined)
       wait(false)
@@ -362,7 +379,9 @@ export default function ReleaseProcess({ state, user, go, id }: PageProps) {
     refresh,
     rulesChanged,
     outstandingCases,
-    sampleCount,
+    samples,
+    workspace,
+    connection,
   ])
   async function run(action: 'submit' | 'approve' | 'reject' | 'cancel' | 'publish' | 'verify') {
     if (busy) return
@@ -763,7 +782,11 @@ export default function ReleaseProcess({ state, user, go, id }: PageProps) {
               <button className="btn" disabled={busy} onClick={() => ask(undefined)}>
                 {tr('取消')}
               </button>
-              <button className="btn primary" disabled={busy} onClick={() => void run('publish')}>
+              <button
+                className="btn primary"
+                disabled={busy || checking || !passed}
+                onClick={() => void run('publish')}
+              >
                 {tr('立即上线')}
               </button>
             </div>

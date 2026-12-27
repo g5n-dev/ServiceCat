@@ -1,5 +1,19 @@
+import {
+  inspectPlan,
+  unverifiedAuthorization,
+  withdrawnApplication,
+  withdrawnAuthorization,
+} from './taskPlan.ts'
+import { workspaceLifetime, WorkspaceInUse } from './workspaceLifetime.ts'
+import { taskChoice } from './withdrawalChoice.ts'
+import { replayRequests } from './replayRequest.ts'
+import type { LayoutStore } from './dashboard.ts'
+import { isSqliteBusy } from './sqliteError.ts'
+import { regressionRoutes } from './regression.ts'
 import { evidenceRoutes } from './evidence.ts'
 import { createExploration } from './exploration.ts'
+import { createRaceRoutes } from './raceRoutes.ts'
+import { createLeaderboardRoutes } from './tau2/leaderboardRoutes.ts'
 import { createCopilot } from './copilot.ts'
 import { sandboxSchema } from './sandbox.ts'
 import { createEntry, isEntry } from './entry.ts'
@@ -11,12 +25,13 @@ import type { Credentials } from './auth.ts'
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import express, { type ErrorRequestHandler } from 'express'
 import { z } from 'zod'
-import { clientRoute, createAuth, type User } from './auth.ts'
+import { createAuth, type User } from './auth.ts'
 import { mayUse, permit, project, projectSession } from './access.ts'
-import type { Changes, Token } from './store.ts'
+import { workspaceEvents } from './workspaceEvents.ts'
 import { openStore } from './store.ts'
 import { createRuntime } from './runtime.ts'
-import { actionReceipt, receiptDecision, ReceiptConflict } from './tasks.ts'
+import { resumeAssistant } from './turnResume.ts'
+import { actionReceipt, receiptDecision, reconciliation, ReceiptConflict } from './tasks.ts'
 import { speechDecision } from './speechDecision.ts'
 import { interruptionFor } from '../speech.ts'
 import {
@@ -97,18 +112,40 @@ export function usage(state: State) {
   const rows = state.modelUsage ?? state.events.filter((e) => e.type === 'model.completed').map(modelUsage)
   return estimate(rows, state.settings).total
 }
-type Options = { dataDir: string; detect?: boolean; demos?: boolean; webhookKey?: string }
-export async function createApp({ dataDir, detect = true, demos = true, webhookKey }: Options) {
+type Options = {
+  dataDir: string
+  detect?: boolean
+  demos?: boolean
+  webhookKey?: string
+  layouts?: (tenant: string) => LayoutStore
+}
+type Lifetime = ReturnType<typeof workspaceLifetime>
+export async function createApp(options: Options) {
+  const resources = workspaceLifetime()
+  try {
+    return await startApp(options, resources)
+  } catch (error) {
+    resources.close()
+    throw error
+  }
+}
+async function startApp(
+  { dataDir, detect = true, demos = true, webhookKey, layouts }: Options,
+  { keep, close }: Lifetime,
+) {
   mkdirSync(dataDir, { mode: 0o700, recursive: true })
-  const shared = library(dataDir, 'platform')
-  const registry = tenants(dataDir, (tenantId, dataDir, admin) =>
-    createWorkspace({ shared, dataDir, demos: false, tenantId, admin }),
+  const shared = keep(library(dataDir, 'platform'))
+  const registry = keep(
+    tenants(dataDir, (tenantId, dataDir, admin) =>
+      createWorkspace({ shared, dataDir, demos: false, tenantId, admin, layouts }),
+    ),
   )
   const platform = createWorkspace({
     shared,
     dataDir,
     demos,
     webhookKey,
+    layouts,
     platform: registry.router,
     platformUsage: registry.tokenReport,
   })
@@ -131,56 +168,73 @@ export async function createApp({ dataDir, detect = true, demos = true, webhookK
     ...platform,
     app,
     resolveTenant: registry.resolve,
-    close() {
-      registry.close()
-      shared.close()
-    },
+    close,
   }
 }
-export function createWorkspace({
-  shared,
-  dataDir,
-  demos = false,
-  webhookKey = '',
-  tenantId = 'default',
-  admin,
-  platform,
-  platformUsage,
-  deliveryTransport,
-}: Options & {
+type WorkspaceOptions = Options & {
   shared: ReturnType<typeof library>
   tenantId?: string
   admin?: Credentials
   platform?: express.Router
   platformUsage?: () => import('../usage.ts').TokensReport
   deliveryTransport?: typeof fetch
-}) {
-  const auth = createAuth(dataDir, tenantId, admin, (entry) => store.acceptAudit(entry))
-  const store = openStore(dataDir, demos, tenantId)
+}
+export function createWorkspace(options: WorkspaceOptions) {
+  const resources = workspaceLifetime()
+  try {
+    return startWorkspace(options, resources)
+  } catch (error) {
+    resources.close()
+    throw error
+  }
+}
+
+function startWorkspace(
+  {
+    shared,
+    dataDir,
+    demos = false,
+    webhookKey = '',
+    tenantId = 'default',
+    admin,
+    platform,
+    platformUsage,
+    deliveryTransport,
+    layouts,
+  }: WorkspaceOptions,
+  { keep, close }: Lifetime,
+) {
+  const store = keep(openStore(dataDir, demos, tenantId))
+  const auth = keep(
+    createAuth(dataDir, tenantId, admin, (entry) => store.acceptAudit(entry), layouts?.(tenantId)),
+  )
   auth.flushAudit()
-  const streams = new Set<() => void>()
-  const { state, emit } = store
+  const { state, emit, commitConfig } = store
   const gateway = createGateway({ ...store, dataDir })
-  const knowledge = knowledgeService(dataDir, shared, !!platform, store)
+  const knowledge = keep(knowledgeService(dataDir, shared, !!platform, store))
   const generate: Generate = async (request) => {
     if (state.settings.budget && usage(state) >= state.settings.budget)
       throw new Error('已达到工作空间设置的模型预算')
     return gateway.generate(request)
   }
-  const exploration = createExploration(store, generate)
-  const runtime = createRuntime({
-    ...store,
-    onTaskCommitted: exploration.committed,
-    search: knowledge.search,
-    promptFilter: knowledge.promptFilter,
-    decrypt: gateway.decrypt,
-    generate,
-  })
-  const automation = qualityAutomation(store, knowledge.search)
-  const discovery = intentDiscovery(store)
-  const challenges = createChallenges(dataDir, tenantId, store, auth.staff, gateway, deliveryTransport)
-  const training = createTraining(dataDir, store)
-  const sampling = trainingSampling(store, generate, auth)
+  const race = keep(createRaceRoutes({ state, generate, emit, commitConfig }))
+  const leaderboard = keep(createLeaderboardRoutes({ state, commitConfig, emit }))
+  const exploration = keep(createExploration(store, generate, knowledge.search))
+  const runtime = keep(
+    createRuntime({
+      ...store,
+      onTaskCommitted: exploration.committed,
+      search: knowledge.search,
+      promptFilter: knowledge.promptFilter,
+      decrypt: gateway.decrypt,
+      generate,
+    }),
+  )
+  const automation = keep(qualityAutomation(store, knowledge.search))
+  const discovery = keep(intentDiscovery(store))
+  const challenges = keep(createChallenges(dataDir, tenantId, store, auth.staff, gateway, deliveryTransport))
+  const training = keep(createTraining(dataDir, store))
+  const sampling = keep(trainingSampling(store, generate, auth))
   const app = express(),
     api = express.Router()
   app.disable('x-powered-by')
@@ -206,17 +260,11 @@ export function createWorkspace({
     res.set('Cache-Control', 'no-store')
     next()
   })
-  const entry = createEntry(dataDir, tenantId, store, newSession, runtime)
-  const evidence = evidenceRoutes(
-    dataDir,
-    tenantId,
-    store,
-    generate,
-    auth.identify,
-    knowledge.directory,
-    gateway.decrypt,
+  const entry = keep(createEntry(dataDir, tenantId, store, newSession, runtime))
+  const evidence = keep(
+    evidenceRoutes(dataDir, tenantId, store, generate, auth.identify, knowledge.directory, gateway.decrypt),
   )
-  const copilot = createCopilot(store, auth, generate)
+  const copilot = keep(createCopilot(store, auth, generate))
   api.use('/scim/v2', auth.scim)
   api.use('/evidence/ingest', evidence.ingestRouter)
   api.use('/entry', entry.service)
@@ -242,6 +290,8 @@ export function createWorkspace({
     next()
   })
   api.use('/exploration', exploration.router)
+  api.use('/race', race.router)
+  api.use('/tau2', leaderboard.router)
   api.use('/copilot', copilot.router)
   api.use('/evidence', evidence.router)
   api.use('/entry-settings', entry.settings)
@@ -289,73 +339,8 @@ export function createWorkspace({
       .type(file.mime)
       .send(Buffer.from(file.url.slice(file.url.indexOf(',') + 1), 'base64'))
   })
-  api.get('/events', (req, res) => {
-    const user: User = res.locals.user
-    const root =
-      (tenantId === 'default' ? '' : '/t/' + tenantId) + (clientRoute(req) ? '/api/client' : '/api')
-    res.set({ 'Content-Type': 'text/event-stream', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' })
-    function write(type: string, data: unknown) {
-      if (res.writableEnded || res.destroyed) return
-      if (res.writableLength > 2048000) return res.end()
-      res.write('event: ' + type + '\ndata: ' + JSON.stringify(data) + '\n\n')
-    }
-    function connected() {
-      if (res.writableEnded) return false
-      if (auth.identify(req)?.id === user.id) return true
-      write('expired', {})
-      res.end()
-      return false
-    }
-    let voice = ''
-    function sendState(patch?: Changes) {
-      const data = project(state, user, patch, root)
-      if ('voice' in data) {
-        const next = JSON.stringify(data.voice)
-        if (patch && !data.sessions.length && next === voice) return
-        voice = next
-      }
-      if (patch && user.role === 'agent' && !data.sessions.length && !data.tasks?.length) return
-      write(patch ? 'patch' : 'snapshot', data)
-    }
-    const send = (patch: Changes, tokens: Token[]) => {
-      if (!connected()) return
-      if (patch.reset) sendState()
-      else if (patch.reviewed?.length && (user.role === 'admin' || user.role === 'operator'))
-        sendState({ ...patch, sessions: [...new Set([...patch.sessions, ...patch.reviewed])] })
-      else if (patch.events.length || patch.config) sendState(patch)
-      const visible = tokens.filter((t) => mayUse(user, store.getSession(t.sessionId)))
-      if (visible.length) write('tokens', visible)
-    }
-    sendState()
-    store.listeners.add(send)
-    const refreshChallenges = (involved: Set<string>) => {
-      if ((user.role !== 'agent' || involved.has(user.id)) && connected()) write('challenges', {})
-    }
-    if (user.role !== 'customer') challenges.listeners.add(refreshChallenges)
-    const timer = setInterval(() => {
-      if (connected()) write('heartbeat', {})
-    }, 10000)
-    const finish = () => {
-      unsubscribe()
-      clearInterval(timer)
-      store.listeners.delete(send)
-      challenges.listeners.delete(refreshChallenges)
-      streams.delete(finish)
-      if (!res.writableEnded) {
-        write('expired', {})
-        res.end()
-      }
-    }
-    const unsubscribe = auth.onRevoke(user.id, finish)
-    streams.add(finish)
-    res.on('close', () => {
-      unsubscribe()
-      clearInterval(timer)
-      store.listeners.delete(send)
-      challenges.listeners.delete(refreshChallenges)
-      streams.delete(finish)
-    })
-  })
+  const streams = keep(workspaceEvents(tenantId, store, auth, challenges.listeners))
+  api.get('/events', streams.subscribe)
   api.use('/knowledge', knowledge.router)
   api.use('/models', gateway.router)
   api.use('/cards', cardRoutes(store))
@@ -540,6 +525,7 @@ export function createWorkspace({
             id: sentId,
             turnId,
             role,
+            ...(role === 'user' && { caseInfo: { humanOnly: true as const } }),
             createdAt: Date.now(),
             text,
             attachments,
@@ -583,29 +569,103 @@ export function createWorkspace({
         )
       const transition = () => {
         if (act === 'end') finishPhone(s, emit)
+        // A pause between human service and resume must preserve the
+        // boundary. A pause of AI service alone leaves its open slots intact.
+        if (act === 'pause' && s.status === 'human') s.awaitingAiTurn = true
+        if (act === 'resume' && (s.status === 'human' || s.awaitingAiTurn)) resumeAssistant(s)
         s.status = actions[act as keyof typeof actions]
         s.updatedAt = Date.now()
         emit('session.' + act, s.id, { operator: res.locals.user.name })
       }
-      if (act === 'resume') store.commitSession(s, transition)
-      else if (s.phone && act === 'end' && !s.pendingReply && s.intents.at(-1)?.status !== 'provisional')
+      if (act === 'resume') {
+        const related =
+          s.status === 'human' || s.awaitingAiTurn ? s.intents.filter((i) => i.status === 'missing') : []
+        store.commitSession(s, transition, undefined, undefined, related)
+      } else if (s.phone && act === 'end' && !s.pendingReply && s.intents.at(-1)?.status !== 'provisional')
         store.commitSession(s, transition)
       else runtime.interrupt(s.id, transition, act !== 'pause' && !(s.phone && act === 'end'))
     }
     res.json({ ok: true })
   })
+  api.get('/tasks/:id/fee-quote', (req, res) => {
+    const job = state.tasks.find((t) => t.id === req.params.id)
+    const s = job && store.getSession(job.sessionId)
+    const intent = s?.intents.find((i) => i.id === job?.intentId)
+    const review =
+      job &&
+      s &&
+      intent &&
+      (intent.feeQuote || job.status === 'waiting_approval') &&
+      inspectPlan(state, s, intent, job, knowledge.search)
+    const quote = typeof review === 'object' ? review.quote : undefined
+    res.set('Cache-Control', 'no-store').json({
+      valid: !!quote,
+      reason:
+        review === withdrawnApplication
+          ? 'application'
+          : review === withdrawnAuthorization
+            ? 'withdrawn'
+            : review === unverifiedAuthorization
+              ? 'unverified'
+              : undefined,
+      checkedAt: Date.now(),
+      ref: quote?.ref,
+      expiresAt: quote?.expiresAt,
+    })
+  })
+  api.get('/tasks/:id/decisions', (req, res) => {
+    const task = store.getTask(req.params.id)
+    if (!task) return res.status(404).json({ error: '未找到任务' })
+    res.json({ decisions: store.listDecisions(task.id) })
+  })
   api.post('/tasks/:id/:action', (req, res) => {
     const action = z
-      .enum(['approve', 'cancel', 'retry', 'pause', 'resume', 'receipt', 'accept', 'reject'])
+      .enum(['approve', 'cancel', 'retry', 'pause', 'resume', 'receipt', 'accept', 'reject', 'reconcile'])
       .parse(req.params.action)
     const operator = res.locals.user.name
-    if (action === 'receipt') {
-      if (!runtime.reportReceipt({ id: req.params.id, operator }, actionReceipt.parse(req.body)))
+    const operatorId = res.locals.user.id as string | undefined
+    if (action === 'reconcile') runtime.reconcile(req.params.id, operator, reconciliation.parse(req.body), operatorId)
+    else if (action === 'receipt') {
+      if (!runtime.reportReceipt({ id: req.params.id, operator, operatorId }, actionReceipt.parse(req.body)))
         return void res.status(404).json({ error: '未找到任务' })
     } else {
+      let reviewedWithdrawal: string | undefined
+      // An unresolved imported answer may already identify the request.
+      // Old clients cannot acknowledge a warning they have never seen.
+      if (['approve', 'retry', 'resume', 'cancel'].includes(action)) {
+        const expected = z.string().min(1).max(512).nullable().optional().parse(req.body?.withdrawalChoiceId)
+        const job = store.getTask(req.params.id)
+        const s = job && store.getSession(job.sessionId)
+        const choice = job && s && taskChoice(s, job)
+        const currentVersion = choice?.withdrawalChoiceVersion ?? null
+        // Machine-readable recovery fields. Legacy clients ignore them and
+        // keep showing the human-readable error; new clients can use the
+        // stable code and current version to resync without guessing.
+        const reject = (error: string, errorCode: string) =>
+          res.status(409).json({ error, errorCode, currentVersion })
+        if (action !== 'cancel' && expected === undefined && choice?.withdrawalChoice?.human)
+          return void reject(
+            '人工接待期间客户提出了撤回，请核对最新会话后再操作。',
+            'withdrawal_human_pending',
+          )
+        if (action !== 'cancel' && expected === undefined && choice?.withdrawalChoice?.unrecognized)
+          return void reject('历史撤回回复尚未核实，请刷新任务并核对客户原话。', 'withdrawal_unrecognized')
+        // Keeping a disputed application cannot silently restore a grant.
+        // Only a fresh approval can bind this version to the next dispatch.
+        const retained = action === 'approve' && choice?.withdrawalChoiceVersion?.startsWith('retained:')
+        if (retained && expected === undefined)
+          return void reject('客户已确认保留申请，请刷新任务并核对后重新审批。', 'withdrawal_retained')
+        if (expected !== undefined && job && s && (choice?.withdrawalChoiceVersion ?? null) !== expected)
+          return void reject('撤回确认状态已变化，请重新核对申请。', 'withdrawal_stale')
+        if (
+          expected &&
+          (retained || choice?.withdrawalChoice?.human || choice?.withdrawalChoice?.unrecognized)
+        )
+          reviewedWithdrawal = expected
+      }
       const decision =
         action === 'accept' || action === 'reject' ? receiptDecision.parse(req.body) : undefined
-      runtime.task(req.params.id, action, operator, decision)
+      runtime.task(req.params.id, action, operator, decision, reviewedWithdrawal, operatorId)
     }
     res.json({ ok: true })
   })
@@ -638,9 +698,28 @@ export function createWorkspace({
       intent: s.intents.findLast((intent) => intent.messageId === turnId),
     })
   })
-  api.use(configuration(store, gateway, knowledge.search, entry.bound))
+  api.use('/evaluations', regressionRoutes(store, evidence, auth.sessionGuard, knowledge.replayRead))
+  api.use(
+    configuration(
+      store,
+      gateway,
+      replayRequests(store.state, auth.sessionGuard, knowledge.replayRead),
+      knowledge.search,
+      entry.bound,
+    ),
+  )
   api.use((_req, res) => res.status(404).json({ error: '接口不存在' }))
   const errors: ErrorRequestHandler = (error, _req, res, _next) => {
+    // Locks may also be raised by the initial login lookup or by the
+    // synchronous configuration commit, outside the replay handler.
+    if (error instanceof WorkspaceInUse) {
+      res.status(409).json({ error: error.message })
+      return
+    }
+    if (isSqliteBusy(error)) {
+      res.status(409).json({ error: '数据正在更新，请稍后重试。' })
+      return
+    }
     if (error?.type === 'entity.too.large' && /^\/training(?:\/|$)/i.test(_req.path)) {
       res.status(413).json({ error: '训练请求过大，请缩小范围后重试' })
       return
@@ -661,21 +740,6 @@ export function createWorkspace({
     auth,
     store,
     gateway,
-    close() {
-      exploration.close()
-      copilot.close()
-      evidence.close()
-      entry.close()
-      challenges.close()
-      sampling.close()
-      training.close()
-      automation.close()
-      discovery.close()
-      for (const end of streams) end()
-      runtime.close()
-      knowledge.close()
-      store.close()
-      auth.close()
-    },
+    close,
   }
 }

@@ -109,6 +109,7 @@ export function Voice(props: PageProps) {
   const cursor = useRef(0),
     startAt = useRef(Date.now()),
     playing = useRef(''),
+    viewport = useRef<HTMLDivElement>(null),
     track = useRef<HTMLDivElement>(null),
     picker = useRef<HTMLInputElement>(null)
   const requestId = useRef(0),
@@ -157,7 +158,9 @@ export function Voice(props: PageProps) {
   const asr = state.models.find((m) => m.active && m.kind === 'asr'),
     tts = state.models.find((m) => m.active && m.kind === 'tts')
   const waitingText = useWaitingReply(session)
-  const waiting = sending !== undefined
+  const waiting =
+    sending !== undefined &&
+    (!sending || !session?.messages.some((m) => m.role === 'user' && m.clientMessageId === sending))
   const mic = useVoice({
     state,
     session,
@@ -170,14 +173,26 @@ export function Voice(props: PageProps) {
           turnId: session?.pendingReply?.turnId ?? null,
         })
     },
-    onFinal(text, speechId) {
-      void send(text, true, speechId)
+    onFinal(text, speechId, echoed) {
+      return send(text, true, speechId, echoed)
     },
     clientMessageId: sending,
   })
   const opening = requestMic || !!mic.opening
-  const latest = mic.latest
+  const recent = session?.messages.at(-1)
+  const latest = recent?.outcome ? recent : mic.latest
   const generation = waiting || !!session?.pendingReply || !!latest?.streaming
+  // Rotation reflows the controls while the mobile scroller retains its
+  // previous offset. Keep the active composer in view without moving focus.
+  useEffect(() => {
+    const container = viewport.current
+    if (!container) return
+    const observer = new ResizeObserver(() => {
+      container.querySelector('.voice-footer:focus-within')?.scrollIntoView({ block: 'nearest' })
+    })
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [])
   useEffect(() => {
     set(existing?.id)
     stash(undefined)
@@ -355,7 +370,7 @@ export function Voice(props: PageProps) {
       settle(false)
     }
   }
-  async function send(message: string, spoken = false, speechId?: string) {
+  async function send(message: string, spoken = false, speechId?: string, echoed?: () => boolean) {
     if (!message.trim() || (waiting && !spoken) || ending || ringing || dialing) return
     if (!spoken) mic.clearError()
     if (!spoken && mic.speaking) mic.silence()
@@ -383,12 +398,16 @@ export function Voice(props: PageProps) {
         // A call confirmation or card action can be sent alongside a typed draft.
         write((value) => value || message)
       }
-      await deliver(s.id, { text: message, role: 'user', clientMessageId })
+      const post = () => deliver(s.id, { text: message, role: 'user', clientMessageId })
+      if (spoken) await post()
+      else await mic.deliverText(s.id, clientMessageId, message, post)
       if (!spoken) {
         saveRetry((old) => (old?.id === clientMessageId ? undefined : old))
         write((value) => (value === message ? '' : value))
       }
+      return true
     } catch (e) {
+      if (echoed?.()) return true
       if (token !== requestId.current) return
       if (!spoken || !draft) {
         write((value) => value || message)
@@ -546,7 +565,7 @@ export function Voice(props: PageProps) {
         ? tr('本次交互已保存到实时会话')
         : tr('点击下方按钮，开始与智能体对话'))
   return (
-    <div className="voice-page" inert={leaving}>
+    <div className="voice-page" ref={viewport} inert={leaving}>
       <section className="voice-stage">
         <header>
           <div className="v-switch">
@@ -628,7 +647,11 @@ export function Voice(props: PageProps) {
             <div className="voice-error" role="alert">
               {error || dialIssue || tr(mic.error)}
               {!error && mic.captureError && !mic.listening && !opening && opened && (
-                <button type="button" disabled={ending || !!working} onClick={() => void mic.start()}>
+                <button
+                  type="button"
+                  disabled={ending || !!working || waiting}
+                  onClick={() => void mic.start()}
+                >
                   {tr('重试')}
                 </button>
               )}
@@ -684,7 +707,7 @@ export function Voice(props: PageProps) {
                   className={'round mic-btn' + (mic.listening ? ' on' : opening ? ' pending' : '')}
                   title={micLabel}
                   aria-label={micLabel}
-                  disabled={ending || !!working}
+                  disabled={ending || !!working || (waiting && !mic.listening && !opening)}
                   onClick={() => {
                     if (opening || mic.listening) {
                       request(false)
@@ -858,7 +881,7 @@ export function Voice(props: PageProps) {
           </div>
         ) : (
           <div className="captions" ref={track}>
-            {!session?.messages.length && (
+            {!session?.messages.length && !mic.interim && !simText && (
               <div className="no-caption">
                 <AudioWaveform size={30} />
                 <h3>{tr('等待对话开始')}</h3>

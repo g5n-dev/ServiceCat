@@ -1,4 +1,4 @@
-import { Language } from './i18n'
+import { identity, Language, Translation } from './i18n'
 import {
   createContext,
   useContext,
@@ -29,10 +29,13 @@ type Preferences = {
   catColor: CatColor | 'theme'
   mode: (typeof modes)[number][0]
   language: 'zh-CN' | 'en'
+  soundStyle: 'lines' | 'particles'
 }
 type PreferencesValue = Preferences & {
   dark: boolean
   saved: boolean
+  requestedLanguage: Preferences['language']
+  languageError: boolean
   update: (change: Partial<Preferences>) => void
   toggleDark: () => void
 }
@@ -64,6 +67,7 @@ function readPreferences(account: string): Preferences {
           catColor: skins.some(([id]) => id === value.catColor) ? value.catColor : 'theme',
           mode: value.mode,
           language: value.language,
+          soundStyle: value.soundStyle === 'particles' ? 'particles' : 'lines',
         }
     } catch {
       /* Ignore obsolete or malformed settings. */
@@ -75,6 +79,7 @@ function readPreferences(account: string): Preferences {
     catColor: 'theme',
     mode: old === 'dark' || old === 'light' ? old : 'system',
     language: 'zh-CN',
+    soundStyle: 'lines',
   } satisfies Preferences
 }
 
@@ -93,6 +98,32 @@ export function PreferencesProvider({ account, children }: { account: string; ch
 function AccountPreferences({ account, children }: { account: string; children: ReactNode }) {
   const [settings, set] = useState<Preferences>(() => readPreferences(account))
   const [saved, markSaved] = useState(true)
+  // Keep the previous UI mounted while switching languages. A cold English
+  // start waits for its dictionary before mounting any text or form controls.
+  const [translate, setTranslation] = useState<typeof identity | undefined>(() =>
+    settings.language === 'en' ? undefined : identity,
+  )
+  const [languageError, setLanguageError] = useState(false)
+  const language = translate === identity ? 'zh-CN' : 'en'
+  useLayoutEffect(() => {
+    setLanguageError(false)
+    if (settings.language === 'zh-CN') {
+      setTranslation(() => identity)
+      return
+    }
+    let current = true
+    import('./english').then(
+      (module) => {
+        if (current) setTranslation(() => module.translate)
+      },
+      () => {
+        if (current) setLanguageError(true)
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [settings.language])
   const systemDark = useSyncExternalStore(subscribe, () => system.matches)
   const dark = settings.mode === 'system' ? systemDark : settings.mode === 'dark'
   const color = settings.catColor === 'theme' ? settings.skin : settings.catColor
@@ -102,8 +133,9 @@ function AccountPreferences({ account, children }: { account: string; children: 
     const root = document.documentElement
     root.dataset.theme = dark ? 'dark' : 'light'
     root.dataset.skin = settings.skin
-    root.lang = settings.language
-  }, [dark, settings.skin, settings.language])
+    root.dataset.soundStyle = settings.soundStyle
+    root.lang = language
+  }, [dark, settings.skin, settings.soundStyle, language])
 
   useLayoutEffect(() => {
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
@@ -131,12 +163,39 @@ function AccountPreferences({ account, children }: { account: string; children: 
     function update(change: Partial<Preferences>) {
       set((current) => ({ ...current, ...change }))
     }
-    return { ...settings, dark, saved, update, toggleDark: () => update({ mode: dark ? 'light' : 'dark' }) }
-  }, [dark, saved, settings])
+    return {
+      ...settings,
+      language,
+      requestedLanguage: settings.language,
+      languageError,
+      dark,
+      saved,
+      update,
+      toggleDark: () => update({ mode: dark ? 'light' : 'dark' }),
+    }
+  }, [dark, saved, settings, language, languageError])
+  if (!translate)
+    return languageError ? (
+      <div className="splash connection-retry" role="alert">
+        English could not load.
+        <button className="btn" onClick={() => window.location.reload()}>
+          Reload
+        </button>
+        <button className="btn" lang="zh-CN" onClick={() => value.update({ language: 'zh-CN' })}>
+          简体中文
+        </button>
+      </div>
+    ) : (
+      <div className="splash" role="status">
+        ServiceCat
+      </div>
+    )
   return (
     <PreferencesContext.Provider value={value}>
       <CatColorContext.Provider value={color}>
-        <Language.Provider value={settings.language}>{children}</Language.Provider>
+        <Language.Provider value={language}>
+          <Translation.Provider value={translate}>{children}</Translation.Provider>
+        </Language.Provider>
       </CatColorContext.Provider>
     </PreferencesContext.Provider>
   )
@@ -153,7 +212,8 @@ export function PreferenceButton() {
   function close() {
     show(false)
   }
-  const { language, skin, catColor, mode, saved, update } = usePreferences()
+  const { language, requestedLanguage, languageError, skin, catColor, mode, soundStyle, saved, update } =
+    usePreferences()
   const en = language === 'en'
   const title = en ? 'Appearance & language' : '外观与语言'
   const follow = en ? 'Follow theme' : '跟随主题'
@@ -250,6 +310,27 @@ export function PreferenceButton() {
               </div>
             </fieldset>
             <fieldset>
+              <legend>{en ? 'Sound field' : '声场'}</legend>
+              <div className="pref-modes">
+                {(
+                  [
+                    ['lines', en ? 'Lines' : '线条'],
+                    ['particles', en ? 'Particles' : '粒子'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <label key={id} className="pref-choice">
+                    <input
+                      type="radio"
+                      name="soundStyle"
+                      checked={soundStyle === id}
+                      onChange={() => update({ soundStyle: id })}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
               <legend>{en ? 'Language' : '界面语言'}</legend>
               <div className="pref-languages">
                 {(['zh-CN', 'en'] as const).map((id) => (
@@ -257,24 +338,28 @@ export function PreferenceButton() {
                     <input
                       type="radio"
                       name="language"
-                      checked={language === id}
+                      checked={requestedLanguage === id}
                       onChange={() => update({ language: id })}
                     />
                     {id === 'en' ? 'English' : '简体中文'}
-                    {language === id && <Check size={15} aria-hidden />}
+                    {requestedLanguage === id && <Check size={15} aria-hidden />}
                   </label>
                 ))}
               </div>
             </fieldset>
             <footer>
               <small role="status">
-                {saved
-                  ? en
-                    ? 'Saved in this browser'
-                    : '已保存在此浏览器中'
-                  : en
-                    ? 'Storage unavailable. Changes are temporary.'
-                    : '浏览器存储不可用，本次更改仅临时生效。'}
+                {languageError
+                  ? '英语加载失败，可继续使用中文或刷新页面重试。'
+                  : language !== requestedLanguage
+                    ? '正在加载英语…'
+                    : saved
+                      ? en
+                        ? 'Saved in this browser'
+                        : '已保存在此浏览器中'
+                      : en
+                        ? 'Storage unavailable. Changes are temporary.'
+                        : '浏览器存储不可用，本次更改仅临时生效。'}
               </small>
               <button type="button" className="btn primary" onClick={close}>
                 {en ? 'Done' : '完成'}

@@ -1,4 +1,4 @@
-// Each local Whisper service has four admission slots and one decoder. Limit
+// Each local Whisper service has four admission slots and up to two decoders. Limit
 // speculative work so final turns can enter even during overlapping speech.
 // Reserve a slot for non-streaming clients and already-aborted native work.
 export function voiceQueue() {
