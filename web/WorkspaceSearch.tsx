@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import { useT } from './i18n'
 import { WorkflowLinks, scopes, type Scope } from './WorkflowLinks'
@@ -18,6 +18,18 @@ export function WorkspaceSearch(props: SearchProps) {
   const includePages = scope === 'all' || scope === 'pages'
   const placeholder = tr(scopes.find(([id]) => id === scope)![2])
   const list = useRef<HTMLDivElement>(null)
+  const loading = useRef<HTMLParagraphElement>(null)
+  const pendingEnter = useRef(false)
+  const cancelEnter = () => {
+    pendingEnter.current = false
+  }
+  // A fast typist can submit before the first results chunk arrives. Consume
+  // that request once, even if there are no matches or StrictMode remounts.
+  const flushEnter = useCallback(() => {
+    if (!pendingEnter.current) return
+    pendingEnter.current = false
+    list.current?.querySelector<HTMLButtonElement>('button.navlink:enabled')?.click()
+  }, [])
   return (
     <div
       className="command"
@@ -35,11 +47,15 @@ export function WorkspaceSearch(props: SearchProps) {
         const field = e.target instanceof HTMLInputElement
         if (field && e.key === 'Enter') {
           e.preventDefault()
-          if (!e.repeat) list.current?.querySelector<HTMLButtonElement>('.navlink')?.click()
+          if (!e.repeat) {
+            pendingEnter.current = true
+            if (!loading.current) flushEnter()
+          }
           return
         }
         if (!['ArrowDown', 'ArrowUp'].includes(e.key) && (field || !['Home', 'End'].includes(e.key))) return
         e.preventDefault()
+        cancelEnter()
         const entries = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('input,button:enabled'))
         const index = entries.indexOf(document.activeElement as HTMLElement)
         const next =
@@ -59,7 +75,10 @@ export function WorkspaceSearch(props: SearchProps) {
           aria-label={placeholder}
           placeholder={placeholder}
           value={q}
+          onBlur={cancelEnter}
+          onCompositionStart={cancelEnter}
           onChange={(e) => {
+            cancelEnter()
             if (list.current?.scrollTop) list.current.scrollTop = 0
             search(e.target.value)
           }}
@@ -68,6 +87,7 @@ export function WorkspaceSearch(props: SearchProps) {
           value={scope}
           aria-label={tr('搜索范围')}
           onChange={(e) => {
+            cancelEnter()
             if (list.current) list.current.scrollTop = 0
             setScope(e.target.value as Scope)
           }}
@@ -88,12 +108,12 @@ export function WorkspaceSearch(props: SearchProps) {
         )}
         <Suspense
           fallback={
-            <p role="status" className="empty">
+            <p ref={loading} role="status" className="empty">
               {tr('正在加载')}
             </p>
           }
         >
-          <WorkspaceResults {...props} q={q} scope={scope} />
+          <WorkspaceResults {...props} q={q} scope={scope} onReady={flushEnter} />
         </Suspense>
       </div>
       <footer aria-hidden="true">

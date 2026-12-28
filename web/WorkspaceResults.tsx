@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, type ReactNode } from 'react'
 import { Bot, ChevronRight, Inbox, ListChecks } from 'lucide-react'
 import { useT } from './i18n'
 import { searchConversations } from './sessionSearch'
@@ -29,8 +29,10 @@ export default function WorkspaceResults({
   pageTitle,
   sourceTitle,
   showMessage,
-}: SearchProps & { scope: Scope; q: string }) {
+  onReady,
+}: SearchProps & { scope: Scope; q: string; onReady: () => void }) {
   const tr = useT()
+  useLayoutEffect(onReady, [onReady])
   const includePages = scope === 'all' || scope === 'pages'
   const term = q.trim().toLowerCase()
   const pages: MenuPage[] = []

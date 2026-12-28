@@ -1,12 +1,18 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { newWorkspace } from './commitFixture'
+
+async function activeSession(page: Page) {
+  const { prefix } = await newWorkspace(page)
+  const created = await page.request.post(prefix + '/api/sessions', { data: { agentId: 'mia' } })
+  expect(created.ok()).toBeTruthy()
+  const { id }: { id: string } = await created.json()
+  return { prefix, id }
+}
 
 // Exercise the production entry and real network requests. The build appends
 // content hashes to chunks, so inspect the entry names only.
 test('工作台按路由加载，智能体与普通追踪首屏均不加载流程画布、回放或会话 APM', async ({ page }) => {
-  const { prefix } = await newWorkspace(page)
-  const created = await page.request.post(prefix + '/api/sessions', { data: { agentId: 'mia' } })
-  const { id } = await created.json()
+  const { prefix, id } = await activeSession(page)
   const sent = await page.request.post(prefix + '/api/sessions/' + id + '/messages', {
     data: { text: '查订单 SC20260519' },
   })
@@ -145,15 +151,16 @@ test('运营助手按需加载，延迟加载期间保留大盘请求并复用�
 })
 
 test('语音只加载共享的检查视图，会话编辑与对比弹窗首次打开时再下载，关闭恢复焦点', async ({ page }) => {
+  const { prefix, id } = await activeSession(page)
   const scripts = new Set<string>()
   page.on('request', (request) => {
     const match = new URL(request.url()).pathname.match(/\/assets\/(\w+?)-[\w-]+\.js$/)
     if (match) scripts.add(match[1])
   })
-  await page.goto('/studio#voice')
+  await page.goto(prefix + '/studio#voice')
   await expect(page.locator('.voice-stage')).toBeVisible()
   expect(scripts.has('Sessions')).toBe(false)
-  await page.goto('/studio#sessions')
+  await page.goto(prefix + '/studio#sessions/' + id)
   await expect(page.locator('.composer textarea')).toBeVisible()
   for (const entry of ['NewSession', 'BriefFields', 'SessionPicker']) expect(scripts.has(entry)).toBe(false)
   for (const [name, entry] of [
@@ -209,9 +216,54 @@ test('概览按需加载搜索结果和策略指引，慢速网络下保留输�
   expect(requested.filter((path) => guide.test(path))).toHaveLength(1)
 })
 
+for (const action of ['打开首条', '改词', '切换范围', '关闭再打开'] as const) {
+  test('搜索结果加载前按回车 · ' + action, async ({ page }) => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route(/\/assets\/WorkspaceResults-[\w-]+\.js$/, async (route) => {
+      await gate
+      await route.continue()
+    })
+    await page.goto('/studio#overview')
+    await expect(page.locator('.ov-trend')).toBeVisible()
+    const field = page.locator('.command input')
+    try {
+      await page.keyboard.press('Control+k')
+      await field.fill('用户管理')
+      await expect(page.locator('.command [role=status]')).toBeVisible()
+      await field.press('Enter')
+      if (action === '改词') await field.fill('轮次')
+      if (action === '切换范围') await page.locator('.command select').selectOption('pages')
+      if (action === '关闭再打开') {
+        await field.press('Escape')
+        await expect(field).toHaveCount(0)
+        await page.keyboard.press('Control+k')
+        await field.fill('轮次')
+      }
+    } finally {
+      release()
+    }
+    if (action === '打开首条') {
+      await expect(page).toHaveURL(/#settings\?tab=accounts$/)
+      await expect(field).toHaveCount(0)
+      await page.goBack()
+      await expect(page).toHaveURL(/#overview$/)
+    } else {
+      await expect(page.locator('.command .navlink').first()).toContainText(
+        action === '切换范围' ? '账户与角色' : '轮次观测',
+      )
+      await expect(page).toHaveURL(/#overview$/)
+      await expect(field).toBeVisible()
+    }
+  })
+}
+
 test('搜索结果脚本加载失败可退出，输入草稿和会话页面保持可用', async ({ page }) => {
+  const { prefix, id } = await activeSession(page)
   await page.route(/\/assets\/WorkspaceResults-[\w-]+\.js$/, (route) => route.abort())
-  await page.goto('/studio#sessions/SC-8216')
+  await page.goto(prefix + '/studio#sessions/' + id)
   const field = page.locator('.composer textarea').first()
   await field.fill('保留当前草稿')
   await page.keyboard.press('Control+k')
