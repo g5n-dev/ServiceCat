@@ -13,15 +13,19 @@ for (const delayed of [false, true]) {
     const state = async (): Promise<State> => (await page.request.get(api + '/state')).json()
     const question = '耳机保修多久'
     const first = '查订单 SC20260518，' + question
-    const fragment = '这款耳机的保修期是'
+    const fragment = '关于您问的这款耳机，'
+    const unverified = '保修期是五年。'
     const followup = '接着把刚才没说完的部分讲完'
-    const answer = '一年，具体以购买凭证为准。'
+    const continuation = '我接着说，'
+    const answer = continuation + '耳机保修一年，具体以购买凭证为准。'
     const calls: { role: string; content: string }[][] = []
     let finish!: () => void
     const provider = express().use(express.json())
     provider.post('/v1/chat/completions', (req, res) => {
       calls.push(req.body.messages)
-      const content = calls.length === 1 ? fragment : answer
+      // Only the safe prefix may stream. A business claim is held until
+      // generation finishes and the current publication can be checked.
+      const content = calls.length === 1 ? fragment + unverified : answer
       res.type('text/event-stream')
       res.write('data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\n')
       // The first stream stays open until the user interrupts it.
@@ -106,6 +110,8 @@ for (const delayed of [false, true]) {
       await expect(replies.first()).toContainText(fragment)
       const [pending] = buildTurns(await state())
       expect(pending.responses[0].streaming).toBe(true)
+      expect(pending.responses[0].text).toContain(fragment)
+      expect(pending.responses[0].text).not.toContain(unverified)
       expect(pending.jobs).toHaveLength(1)
       expect(pending.jobs[0]).toMatchObject({ capabilityId: 'order.query', status: 'completed', attempts: 1 })
       expect(calls[0].slice(1)).toEqual([{ role: 'user', content: question }])
@@ -129,7 +135,7 @@ for (const delayed of [false, true]) {
         )
         try {
           await speak(followup)
-          await expect(replies.nth(1)).toContainText(answer)
+          await expect(replies.nth(1)).toContainText(continuation)
         } finally {
           release()
         }
@@ -137,7 +143,7 @@ for (const delayed of [false, true]) {
         await button('打断').click()
         await expect(replies.first().getByRole('button', { name: '朗读' })).toBeVisible()
         await speak(followup)
-        await expect(replies.nth(1)).toContainText(answer)
+        await expect(replies.nth(1)).toContainText(continuation)
       }
       const result = await interrupted
       expect(result.ok()).toBe(true)
@@ -147,7 +153,9 @@ for (const delayed of [false, true]) {
       expect(current.input.caseInfo?.interrupted).not.toBe(true)
       expect(current.responses[0].streaming).toBe(true)
       expect(result.request().postDataJSON()).toMatchObject({ turnId: pending.input.id })
+      await expect(replies.nth(1)).not.toContainText('保修一年')
       finish()
+      await expect(replies.nth(1)).toContainText(answer)
       await expect(replies).toHaveCount(2)
       await expect(page.locator('body')).toHaveAttribute('data-spoken', JSON.stringify([answer]))
       await expect(page.locator('.caption.user').first()).toContainText(first)
@@ -159,6 +167,7 @@ for (const delayed of [false, true]) {
       const history = calls[1].filter((m) => m.role !== 'system')
       expect(history.find((m) => m.role === 'user')?.content).toContain(question)
       expect(history.find((m) => m.role === 'assistant')?.content).toContain(fragment)
+      expect(history.every((m) => !m.content.includes(unverified))).toBe(true)
       expect(history.at(-1)?.content).toContain(followup)
       const final = await state()
       const turns = buildTurns(final)

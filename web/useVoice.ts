@@ -730,7 +730,9 @@ export function useVoice(options: VoiceOptions) {
       },
     }
     try {
-      const context = new AudioContext()
+      // Some output devices default to 88.2 kHz, which the Rust capture
+      // service does not accept. Web Audio resamples the input stream here.
+      const context = new AudioContext(asr ? { sampleRate: 48000 } : undefined)
       signal.addEventListener(
         'abort',
         () => {

@@ -34,7 +34,8 @@ async function setup(page: Page, baseURL: string, guest = false) {
   expect(model.status()).toBe(201)
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = async () => {
-      const context = new AudioContext()
+      // A high-rate device must not leak its native rate to the Rust gate.
+      const context = new AudioContext({ sampleRate: 88200 })
       const stream = context.createMediaStreamDestination().stream
       const track = stream.getAudioTracks()[0]
       const stop = track.stop.bind(track)
@@ -71,6 +72,7 @@ async function setup(page: Page, baseURL: string, guest = false) {
   await button(guest ? '语音咨询' : '开始对话').click()
   const { id } = await (await created).json()
   await expect(button(guest ? '静音' : '关闭麦克风')).toBeVisible()
+  expect(new URL(socket.url()).searchParams.get('rate')).toBe('48000')
   const path = sessions + '/' + id + '/messages'
   const sent: { text: string; clientMessageId: string }[] = []
   page.on('request', (r) => {
