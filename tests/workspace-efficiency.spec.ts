@@ -9,15 +9,25 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 test('大盘读数 · 悬停扫光一次，保持点击区域，减少动效时无光轨', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/studio#overview')
-  const metric = page.locator('.dm-monitor [data-metric]').first()
+  const panel = page.locator('.dm-monitor')
+  const metric = panel.locator('[data-metric]').first()
   const sweep = () =>
     metric.evaluate((el) => {
       const style = getComputedStyle(el, '::after')
       return [style.animationName, style.animationIterationCount, style.pointerEvents]
     })
+  // The panel and its buttons rise independently on entry. Switching to
+  // reduced motion cancels both, so measure hover only after they settle.
+  await Promise.all(
+    [panel, metric].map((target) =>
+      target.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished))),
+    ),
+  )
+  const bounds = await metric.boundingBox()
+  expect(bounds).not.toBeNull()
   await metric.hover()
   await expect.poll(sweep).toEqual(['metric-sweep', '1', 'none'])
-  const bounds = await metric.boundingBox()
+  expect(await metric.boundingBox()).toEqual(bounds)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect.poll(async () => (await sweep())[0]).toBe('none')
   expect(await metric.boundingBox()).toEqual(bounds)
