@@ -227,8 +227,17 @@
     inset: 0;
     pointer-events: none;
     border-radius: inherit;
-    background: linear-gradient(112deg, transparent 36%, currentColor 50%, transparent 64%) 0 50% / 300% 100%;
-    opacity: 0.18;
+    background: linear-gradient(
+        112deg,
+        transparent 35%,
+        color-mix(in srgb, currentColor 26%, transparent) 43%,
+        transparent 45%,
+        currentColor 50%,
+        color-mix(in srgb, currentColor 32%, transparent) 53%,
+        transparent 64%
+      )
+      0 50% / 300% 100%;
+    opacity: 0.24;
     animation: m-sheen 650ms var(--ease-out);
   }
   button.btn:disabled:is([aria-busy='true'], :has(> .spin, > .mg-spin))::after {
@@ -285,7 +294,7 @@
   }
 }
 .sidebar .navlink > span,
-.sidebar .brand span {
+.sidebar .brand span:last-child {
   animation: m-fade var(--dur-3) var(--ease-out) backwards;
 }
 .navlink {
@@ -349,14 +358,6 @@
   transform-origin: left top;
   background: color-mix(in srgb, var(--panel) 95%, transparent);
   backdrop-filter: blur(12px);
-}
-.brand img,
-.brand svg {
-  transition: rotate var(--dur-4) var(--ease-spring);
-}
-.brand:hover img,
-.brand:hover svg {
-  rotate: -8deg;
 }
 @media (max-width: 960px) {
   .sidebar {
@@ -476,15 +477,6 @@
 .command > .navlink:nth-child(-n + 10) {
   animation: m-rise-sm var(--dur-3) var(--ease-out) backwards;
   animation-delay: calc(40ms + var(--i, 0) * 18ms);
-}
-.ops-launch img {
-  transition:
-    scale var(--dur-3) var(--ease-spring),
-    rotate var(--dur-3) var(--ease-spring);
-}
-.ops-launch:hover img {
-  scale: 1.08;
-  rotate: -6deg;
 }
 .ops-panel {
   animation: m-pop var(--dur-3) var(--ease-out);

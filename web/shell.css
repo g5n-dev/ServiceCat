@@ -241,6 +241,7 @@ kbd {
   padding: 1px 5px;
 }
 .profile {
+  position: relative;
   border-radius: 50%;
   box-shadow:
     0 0 0 2px var(--panel),
@@ -312,7 +313,9 @@ kbd {
   .folded .sidebar nav > div {
     margin-top: 17px;
   }
-  .folded .sidebar :is(p, small, .navlink span, .brand span, .workspace > svg, .workspace .ellipsis) {
+  .folded
+    .sidebar
+    :is(p, small, .navlink span, .brand span:last-child, .workspace > svg, .workspace .ellipsis) {
     display: none;
   }
 }

@@ -1,3 +1,4 @@
+import { ChangedText } from './ChangedText'
 import { RangeInput } from './RangeInput'
 import { useMemo, useState } from 'react'
 import { ArrowUpRight, GitBranch, Columns2, CornerDownRight } from 'lucide-react'
@@ -141,14 +142,14 @@ function BranchTurns({
           const changed = field
             ? row.differences.includes(field) || row.differences.includes('missing')
             : values[0][i] !== values[1][i]
+          const [before, after] = values.map((v, k) => (cells[k] ? v[i] || '—' : tr('无对应轮次')))
           return (
             <div className="branch-pair" key={label} data-different={changed || undefined}>
               <small>
                 {tr(label)} {changed && <strong>{tr('不同')}</strong>}
               </small>
-              {values.map((v, k) => (
-                <span key={k}>{cells[k] ? v[i] || '—' : tr('无对应轮次')}</span>
-              ))}
+              <span>{changed ? <ChangedText before={before} after={after} side="before" /> : before}</span>
+              <span>{changed ? <ChangedText before={before} after={after} /> : after}</span>
             </div>
           )
         })}

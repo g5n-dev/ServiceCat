@@ -1,3 +1,4 @@
+import { ChangedText } from './ChangedText'
 import { streamingText } from './streamingDrafts'
 import { StreamingText } from './streamingTokens'
 import { BranchButton } from './BranchButton'
@@ -169,7 +170,8 @@ function Column({
   )
 }
 
-function Content({ m, reveal }: { m: Message; reveal?: boolean }) {
+type ComparedMessage = { m: Message; reveal?: boolean; other?: Message; baseline?: boolean }
+function Content({ m, reveal, other, baseline }: ComparedMessage) {
   const tr = useT()
   return (
     <>
@@ -178,7 +180,19 @@ function Content({ m, reveal }: { m: Message; reveal?: boolean }) {
           <StreamingText message={m} />
         </p>
       ) : (
-        m.text && <p>{m.text}</p>
+        m.text && (
+          <p>
+            {other && !other.streaming && other.role === m.role ? (
+              <ChangedText
+                before={baseline ? m.text : other.text}
+                after={baseline ? other.text : m.text}
+                side={baseline ? 'before' : 'after'}
+              />
+            ) : (
+              m.text
+            )}
+          </p>
+        )
       )}
       {m.streaming && <small>{tr('生成中')}</small>}
       {m.attachments?.map((a, i) => (
@@ -203,7 +217,8 @@ function Content({ m, reveal }: { m: Message; reveal?: boolean }) {
     </>
   )
 }
-function Reply({ m, reveal }: { m: Message; reveal?: boolean }) {
+function Reply(props: ComparedMessage) {
+  const { m } = props
   const tr = useT()
   return (
     <div className="scmp-reply">
@@ -218,7 +233,7 @@ function Reply({ m, reveal }: { m: Message; reveal?: boolean }) {
         )}
         <time>{stamp(m.createdAt, true)}</time>
       </div>
-      <Content m={m} reveal={reveal} />
+      <Content {...props} />
     </div>
   )
 }
@@ -263,14 +278,25 @@ function Speed({ turn, base }: { turn: Turn; base?: Turn }) {
 function Cell({
   turn: t,
   base,
+  candidate,
   open,
   speed,
   searching,
   state,
   go,
-}: Context & { turn?: Turn; base?: Turn; open: boolean; speed: boolean; searching: boolean }) {
+}: Context & {
+  turn?: Turn
+  base?: Turn
+  candidate?: Turn
+  open: boolean
+  speed: boolean
+  searching: boolean
+}) {
   const tr = useT()
   if (!t) return <div className="scmp-cell scmp-missing">{tr('无对应轮次')}</div>
+  // A baseline has a unique counterpart only in a two-column comparison.
+  // Never align replies by index after a message is added or removed.
+  const other = t === base ? candidate : base
   const intents = open ? ordered(t) : []
   const problem = problemTurn(t)
   const reply = t.responses.at(-1)
@@ -294,7 +320,7 @@ function Cell({
         )}
       </div>
       <div className="scmp-ask">
-        <Content m={t.input} />
+        <Content m={t.input} other={open ? other?.input : undefined} baseline={t === base} />
       </div>
       {!open && (
         <div className="scmp-snippet">
@@ -323,8 +349,14 @@ function Cell({
                 ))}
               </div>
             )}
-          {t.responses.map((m) => (
-            <Reply key={m.id} m={m} reveal={searching} />
+          {t.responses.map((m, i) => (
+            <Reply
+              key={m.id}
+              m={m}
+              reveal={searching}
+              baseline={t === base}
+              other={other?.responses.length === t.responses.length ? other.responses[i] : undefined}
+            />
           ))}
           {!t.responses.length && <p className="muted">{tr(pending ? '生成中' : '暂无回复')}</p>}
           <div className="scmp-links">
@@ -646,7 +678,11 @@ export function SessionCompare({ state, go, id, user }: PageProps) {
               {shown.map((row, index) => {
                 const open = opened(row)
                 return (
-                  <div key={row.key} className="scmp-turn">
+                  <div
+                    key={row.key}
+                    className="scmp-turn"
+                    data-different={!!row.differences.length || undefined}
+                  >
                     <button
                       className="scmp-bar"
                       aria-expanded={open}
@@ -677,6 +713,7 @@ export function SessionCompare({ state, go, id, user }: PageProps) {
                           key={ids[i]}
                           turn={t}
                           base={row.cells[0]}
+                          candidate={row.cells.length === 2 ? row.cells[1] : undefined}
                           open={open}
                           speed={speed}
                           searching={!!term}

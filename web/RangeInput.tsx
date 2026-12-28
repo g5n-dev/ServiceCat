@@ -11,7 +11,7 @@ type Props = Pick<
   value: number
   'aria-valuetext': string
 }
-type Anchor = { input: HTMLInputElement; mode: 'keyboard' | 'hover' | 'drag'; pointerId?: number }
+type Anchor = { input: HTMLInputElement; mode: 'keyboard' | 'hover' | 'drag' | 'leaving'; pointerId?: number }
 
 // Align with the center of the native thumb, whose travel is one thumb
 // diameter shorter than the track. Keep the pointer inside the rounded tip.
@@ -32,7 +32,17 @@ function position(input: HTMLInputElement, tip: HTMLElement) {
   tip.style.setProperty('--pointer', Math.min(width - 8, Math.max(8, x - left)) + 'px')
 }
 
-function RangeTip({ input, text, value }: { input: HTMLInputElement; text: string; value: number }) {
+function RangeTip({
+  input,
+  text,
+  value,
+  leaving,
+}: {
+  input: HTMLInputElement
+  text: string
+  value: number
+  leaving: boolean
+}) {
   const ref = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const tip = ref.current!
@@ -56,7 +66,7 @@ function RangeTip({ input, text, value }: { input: HTMLInputElement; text: strin
   }, [input])
   useLayoutEffect(() => position(input, ref.current!), [input, text, value])
   return createPortal(
-    <span className="range-tip" popover="manual" role="tooltip" ref={ref}>
+    <span className="range-tip" popover="manual" role="tooltip" aria-hidden={leaving || undefined} ref={ref}>
       {text}
     </span>,
     input.closest('dialog') ?? document.body,
@@ -74,6 +84,12 @@ export function RangeInput({ min, max, value, ...props }: Props) {
   useLayoutEffect(() => {
     if (!anchor || props.disabled) return
     const { input, mode, pointerId } = anchor
+    // Fade only on pointer leave. Escape, blur and drag cancellation retire
+    // immediately. Re-entry cancels this timer before showing the new value.
+    if (mode === 'leaving') {
+      const timer = window.setTimeout(() => show(undefined), 125)
+      return () => window.clearTimeout(timer)
+    }
     const controller = new AbortController()
     const options = { capture: true, signal: controller.signal }
     const clear = () => show(undefined)
@@ -139,7 +155,9 @@ export function RangeInput({ min, max, value, ...props }: Props) {
           if (e.isPrimary && e.button === 0 && e.currentTarget.matches(':enabled'))
             show({ input: e.currentTarget, mode: 'drag', pointerId: e.pointerId })
         }}
-        onPointerLeave={() => show((prev) => (prev?.mode === 'hover' ? undefined : prev))}
+        onPointerLeave={() => {
+          if (anchor?.mode === 'hover') show({ input: anchor.input, mode: 'leaving' })
+        }}
         onFocus={(e) => {
           if (e.currentTarget.matches(':focus-visible') && anchor?.mode !== 'drag')
             show({ input: e.currentTarget, mode: 'keyboard' })
@@ -155,7 +173,12 @@ export function RangeInput({ min, max, value, ...props }: Props) {
         onBlur={() => show(undefined)}
       />
       {anchor && !props.disabled && (
-        <RangeTip input={anchor.input} value={value} text={props['aria-valuetext']} />
+        <RangeTip
+          input={anchor.input}
+          value={value}
+          text={props['aria-valuetext']}
+          leaving={anchor.mode === 'leaving'}
+        />
       )}
     </>
   )

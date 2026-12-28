@@ -275,6 +275,43 @@
 .dm-monitor [data-metric]:is(:hover, :focus-visible)::before {
   background-color: #ffffff16;
 }
+/* The light stays below the reading so that the value is never obscured. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .dm-monitor [data-metric]:is(:hover, :focus-visible)::after {
+    content: '';
+    position: absolute;
+    inset: auto 14px -2px;
+    height: 8px;
+    pointer-events: none;
+    opacity: 0;
+    background:
+      radial-gradient(circle at 50% 50%, white 1px, var(--metric) 1.5px, transparent 3.5px),
+      radial-gradient(circle at 46% 25%, var(--metric) 0.8px, transparent 1.4px),
+      radial-gradient(circle at 41% 72%, var(--metric) 0.6px, transparent 1.1px),
+      linear-gradient(90deg, transparent 23%, var(--metric) 50%, transparent 51%);
+    background-size:
+      200% 100%,
+      200% 100%,
+      200% 100%,
+      200% 1px;
+    background-repeat: no-repeat;
+    animation: metric-sweep 820ms var(--ease-out);
+  }
+  @keyframes metric-sweep {
+    0% {
+      background-position: 100% 50%;
+      opacity: 0;
+    }
+    20%,
+    60% {
+      opacity: 1;
+    }
+    100% {
+      background-position: 0 50%;
+      opacity: 0;
+    }
+  }
+}
 .dm-monitor .dm-stats button > span {
   color: #fffffff0;
 }

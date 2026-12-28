@@ -18,7 +18,10 @@
   <br><sub><a href="#retrieval-and-turn-control">Retrieval and turn control</a>　·　<a href="docs/metrics.md">11 layers · 43 metrics</a>　·　<a href="docs/training.md">8 label types · 2 optional reviews · 12 JSONL formats</a>　·　<a href="docs/guide.md">Full guide (中文)</a></sub>
 </p>
 
-![A spoken order lookup with live captions and an order status card](docs/showcase/voice.gif)
+<picture>
+  <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/voice-result.png">
+  <img src="docs/showcase/voice.gif" alt="A spoken order lookup with live captions and an order status card">
+</picture>
 
 <p align="center"><sub>Recorded in Chrome · Synthesized Mandarin through a virtual microphone · Local Whisper transcription · Sample order · Silent GIF</sub></p>
 
@@ -31,6 +34,22 @@ Open the [operations overview](http://127.0.0.1:4318/studio#overview), pick a ch
 Use `⌘ K` or `Ctrl K` to search the workspace. In the [inbox](docs/showcase/workspace-inbox.png), press `/` to find a message or `⌘ /` or `Ctrl /` in the composer to insert a quick reply for review. Hover, drag or use the arrow keys on a slider to see its [value and unit](docs/showcase/slider-tooltip.png). Press `Esc` to dismiss the hint.
 
 [Dashboard filters](docs/dashboard.md) · [Keyboard controls, components and checks](docs/workspace-ui.md) (Chinese)
+
+### Review changes before publishing
+
+Dashed amber underlines mark the original wording. Solid accent lines mark the replacement. The same cues appear in conversation and branch comparisons. A brief burst marks the button press. Wait for the confirmation before treating the change as published.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/prompt-feedback.png">
+  <img src="docs/showcase/prompt-feedback.gif" width="724" alt="Review two edits to a delivery prompt, submit them and wait for confirmation">
+</picture>
+
+Hover over a dashboard metric or focus it with Tab to see a single glint below the value. The [cat ears and headset](docs/showcase/profile-accessory.png) follow the account photo and match the selected cat color. The assistant next to it has its own button. With reduced motion or forced colors, text, icons and line styles still convey the result. [View the still image](docs/showcase/prompt-feedback.png).
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/profile-accessory.png">
+  <img src="docs/showcase/profile-accessory.gif" width="231" alt="The assistant follows the pointer. The ears and headset move on the account photo.">
+</picture>
 
 [Agent clarification and topic guidance](docs/clarification.md) · [Task evidence and speech naturalness](docs/training.md) · [Architecture and performance checks](docs/interaction-performance.md) (中文)
 
@@ -132,7 +151,10 @@ Interruptions stop old audio and preserve committed history. A late transcript u
 
 When a customer asks to cancel an order, an administrator can check the original message, the order, and the steps that depend on it. **Selecting a branch previews the consequences. Only confirmation submits the decision.** If the client has already canceled the order, it can report a receipt for an administrator to review. The review determines whether subsequent steps can proceed. The server never repeats that cancellation.
 
-![A guest tracks a shipment and requests a cancellation. An administrator previews the branches and approves the request. The guest receives confirmation.](docs/showcase/approval.gif)
+<picture>
+  <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/result.png">
+  <img src="docs/showcase/approval.gif" alt="A guest tracks a shipment and requests a cancellation. An administrator previews the branches and approves the request. The guest receives confirmation.">
+</picture>
 
 [Full branch diagram](docs/showcase/branches.png) · [Customer confirmation](docs/showcase/result.png) · [Approval and sandbox exploration](docs/human-review.md) · [Client action receipts](sdk/action-receipts.md)
 
@@ -215,7 +237,7 @@ node --import tsx docs/examples/compare.mjs
 As an administrator or operations user, open [Training labels](http://127.0.0.1:4318/studio#quality?tab=training). Select a range of turns, identify the first mistake, flag key turns and propose a better response. Score the overall outcome separately. Unreviewed turns remain ungraded.
 
 <p align="center">
-  <a href="docs/training.md"><img src="docs/showcase/trajectory.gif" width="610" alt="A reviewer identifies a context error on turn two of a delivery address change and saves a correction and partial resolution"></a><br>
+  <a href="docs/training.md"><picture><source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/screenshots/trajectory-summary.png"><img src="docs/showcase/trajectory.gif" width="610" alt="A reviewer identifies a context error on turn two of a delivery address change and saves a correction and partial resolution"></picture></a><br>
   <sub>Recorded in Chrome with a synthetic three-turn conversation. Cropped and retimed for readability.</sub>
 </p>
 

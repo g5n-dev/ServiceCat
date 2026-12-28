@@ -1,3 +1,4 @@
+import { ChangedText } from './ChangedText'
 import { ButtonGroup } from './ButtonGroup'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
@@ -360,6 +361,7 @@ function Editor({ state, go, agent, id, sub }: EditorProps) {
           <button
             className="btn"
             disabled={saving || conflict || !valid || !dirty}
+            aria-busy={saving && !dialog}
             title="Ctrl / ⌘ S"
             onClick={() => void save('draft')}
           >
@@ -581,10 +583,11 @@ function Editor({ state, go, agent, id, sub }: EditorProps) {
                 )}
                 <button
                   className="btn primary"
+                  aria-busy={running}
                   disabled={running || !text.trim() || !selectedModel || !valid || conflict}
                   onClick={() => void compare(true)}
                 >
-                  {running ? <LoaderCircle className="spin" size={15} /> : <Play size={14} />}
+                  {running ? <LoaderCircle className="spin" size={15} /> : <Play size={15} />}
                   {tr('调用模型对比')}
                 </button>
               </div>
@@ -675,8 +678,13 @@ function Editor({ state, go, agent, id, sub }: EditorProps) {
               <button className="btn" disabled={saving} onClick={close}>
                 {tr('取消')}
               </button>
-              <button className="btn primary" disabled={saving} onClick={() => void save('publish')}>
-                {saving && <LoaderCircle className="spin" size={15} />}
+              <button
+                className="btn primary"
+                aria-busy={saving}
+                disabled={saving}
+                onClick={() => void save('publish')}
+              >
+                {saving ? <LoaderCircle className="spin" size={15} /> : <CloudUpload size={15} />}
                 {tr('确认发布')}
               </button>
             </div>
@@ -700,9 +708,11 @@ function Editor({ state, go, agent, id, sub }: EditorProps) {
                   </button>
                   <button
                     className="btn primary"
+                    aria-busy={saving}
                     disabled={saving || conflict || same(restore, body)}
                     onClick={() => void save('draft', restore)}
                   >
+                    {saving ? <LoaderCircle className="spin" size={15} /> : <RotateCcw size={15} />}
                     {tr('恢复为草稿')}
                   </button>
                 </div>
@@ -815,7 +825,11 @@ function Sample({
         {data.durationMs != null && <small>{data.durationMs} ms</small>}
       </div>
       <p>
-        <Highlight original={before} value={data.reply} />
+        <ChangedText
+          before={candidate ? before : data.reply}
+          after={candidate ? data.reply : before}
+          side={candidate ? 'after' : 'before'}
+        />
       </p>
       {data.model &&
         (data.inputTokens == null && data.outputTokens == null && data.totalTokens == null ? (
@@ -836,22 +850,6 @@ function Sample({
     </div>
   )
 }
-function Highlight({ original, value }: { original: string; value: string }) {
-  if (value === original) return <>{value}</>
-  const a = Array.from(original),
-    b = Array.from(value)
-  let start = 0,
-    end = 0
-  while (start < a.length && start < b.length && a[start] === b[start]) start++
-  while (end < Math.min(a.length, b.length) - start && a.at(-end - 1) === b.at(-end - 1)) end++
-  return (
-    <>
-      {b.slice(0, start).join('')}
-      <mark>{b.slice(start, b.length - end).join('')}</mark>
-      {b.slice(b.length - end).join('')}
-    </>
-  )
-}
 function Diff({ oldText, newText }: { oldText: string; newText: string }) {
   const tr = useT()
   if (oldText === newText) return <p className="muted">{tr('内容一致')}</p>
@@ -860,13 +858,13 @@ function Diff({ oldText, newText }: { oldText: string; newText: string }) {
       <p>
         <span aria-hidden="true">−</span>
         <span>
-          <Highlight original={newText} value={oldText} />
+          <ChangedText before={oldText} after={newText} side="before" />
         </span>
       </p>
       <p>
         <span aria-hidden="true">+</span>
         <span>
-          <Highlight original={oldText} value={newText} />
+          <ChangedText before={oldText} after={newText} />
         </span>
       </p>
     </div>

@@ -1,0 +1,53 @@
+/* The line styles distinguish the two sides even when color is unavailable. */
+mark[data-diff] {
+  --change-ink: var(--accent);
+  color: inherit;
+  border-radius: 3px;
+  background: linear-gradient(
+    112deg,
+    color-mix(in srgb, var(--change-ink) 11%, transparent),
+    color-mix(in srgb, var(--change-ink) 21%, transparent)
+  );
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  text-decoration: underline solid var(--change-ink);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.16em;
+  text-decoration-skip-ink: none;
+}
+mark[data-diff='before'] {
+  --change-ink: var(--orange);
+  text-decoration-style: dashed;
+}
+.scmp-turn[data-different] > .scmp-bar .ellipsis {
+  color: var(--accent);
+  font-weight: 600;
+}
+.exp-drift [data-change] {
+  border-inline-start: 2px solid var(--accent);
+  padding-inline-start: 7px;
+  overflow-wrap: anywhere;
+}
+.exp-drift [data-change='before'] {
+  border-inline-start: 2px dashed var(--orange);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @keyframes diff-reveal {
+    from {
+      background-color: color-mix(in srgb, var(--change-ink) 24%, transparent);
+    }
+    to {
+      background-color: transparent;
+    }
+  }
+  mark[data-diff]:nth-of-type(-n + 4) {
+    animation: diff-reveal 780ms var(--ease-out);
+  }
+}
+@media (forced-colors: active) {
+  mark[data-diff] {
+    background: Mark;
+    color: MarkText;
+    text-decoration-color: currentColor;
+  }
+}

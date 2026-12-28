@@ -58,9 +58,13 @@ export function Differences({ baseline, candidate, state }: Pair & { state: Stat
         <div key={k}>
           <span>{tr(fields[k])}</span>
           <div>
-            <span>{label(baseline, k)}</span>
+            <span>
+              <mark data-diff="before">{label(baseline, k)}</mark>
+            </span>
             <ArrowRight size={13} />
-            <b>{label(candidate, k)}</b>
+            <b>
+              <mark data-diff="after">{label(candidate, k)}</mark>
+            </b>
           </div>
         </div>
       ))}

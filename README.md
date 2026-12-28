@@ -18,7 +18,10 @@
   <br><sub><a href="#知识检索与话轮观测">知识检索与话轮观测</a>　·　<a href="docs/metrics.md">11 层评测 · 43 项指标</a>　·　<a href="docs/training.md">8 种训练标注 · 2 项附加评测 · 12 种 JSONL 格式</a>　·　<a href="docs/guide.md">完整手册</a></sub>
 </p>
 
-![语音查单实录，字幕随说话更新，识别到订单查询后显示订单状态卡片](docs/showcase/voice.gif)
+<picture>
+  <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/voice-result.png">
+  <img src="docs/showcase/voice.gif" alt="语音查单实录，字幕随说话更新，识别到订单查询后显示订单状态卡片">
+</picture>
 
 <p align="center"><sub>Chrome 实录 · 合成中文录音通过虚拟麦克风输入 · 本机 Whisper 识别 · 示例订单 · GIF 无声</sub></p>
 
@@ -33,6 +36,26 @@
 - 悬停、拖动或用方向键调整滑杆，浮签会跟随滑块显示当前值和单位。按 `Esc` 可单独收起浮签。
 
 [会话工作台](docs/showcase/workspace-inbox.png) · [图表与筛选范围](docs/dashboard.md#会话趋势和渠道) · [滑杆示例](docs/showcase/slider-tooltip.png) · [组件、快捷键和验证方法](docs/workspace-ui.md)
+
+### 看清改了哪里，确认操作结果
+
+发布提示词前，先对照两行文字。**琥珀色虚线**标出原文，**主题色实线**标出改后内容。下面的实录里，「进度」改成「物流」，「当前」改成「运输」。会话和分支对比也沿用这套标记。
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/prompt-feedback.png">
+  <img src="docs/showcase/prompt-feedback.gif" width="724" alt="发布物流助手提示词，核对两处改动，确认发布，等待成功回执">
+</picture>
+
+- **定位**　悬停或用键盘聚焦大盘指标，数字下沿扫过一道光。搜索原话时，命中词保留下划线，当前消息短暂高亮。
+- **提交**　按下主按钮，图标轻摆、粒子散开。流光持续时请求仍在处理中，看到成功回执才算完成。校验失败时保留错误文本，按钮位置不变。
+- **账户**　右上角的[猫耳和耳麦](docs/showcase/profile-accessory.png)贴在账户头像上，跟随客服喵配色。悬停或用 Tab 聚焦时，猫耳依次轻动。左边的客服喵可以单独打开助手。
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/profile-accessory.png">
+  <img src="docs/showcase/profile-accessory.gif" width="231" alt="助手跟随指针探头，账户头像的猫耳和耳麦依次轻动">
+</picture>
+
+系统开启「减少动态效果」或强制颜色时，可通过文字、图标和线型辨认状态。[查看静态对照图](docs/showcase/prompt-feedback.png) · [动效与键盘操作](docs/workspace-ui.md#动效与差异高亮)
 
 ## 从分叉点调试和编排
 
@@ -188,7 +211,10 @@ SERVICECAT_DETECT=0 npm run dev
 
 客户要求撤单时，管理员可以核对原话、订单和后续步骤。**点击分支只预览影响，确认后才提交。** 如果端侧已经完成操作，可登记回执，交由管理员复核。审核结果决定后续任务是否继续，服务端不会重新执行这笔撤单。
 
-![访客查物流后申请撤单，管理员预览审批分支并批准，访客收到回执](docs/showcase/approval.gif)
+<picture>
+  <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/result.png">
+  <img src="docs/showcase/approval.gif" alt="访客查物流后申请撤单，管理员预览审批分支并批准，访客收到回执">
+</picture>
 
 [分支图大图](docs/showcase/branches.png) · [访客回执](docs/showcase/result.png) · [审批与沙箱探索](docs/human-review.md) · [端侧回执协议](sdk/action-receipts.md)
 
@@ -273,7 +299,7 @@ node --import tsx docs/examples/compare.mjs
 用运营或管理员账号进入 [评测与观测 → 质检与标注 → 训练标注](http://127.0.0.1:4318/studio#quality?tab=training)。从会话选取起止轮次，标出最早的错误、关键轮和建议回复，最后单独评价整段结果。未复核的轮次保持未评。
 
 <p align="center">
-  <a href="docs/training.md"><img src="docs/showcase/trajectory.gif" width="610" alt="逐轮复核改址咨询，定位第二轮上下文错误，补充建议并保存为部分解决"></a><br>
+  <a href="docs/training.md"><picture><source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/screenshots/trajectory-summary.png"><img src="docs/showcase/trajectory.gif" width="610" alt="逐轮复核改址咨询，定位第二轮上下文错误，补充建议并保存为部分解决"></picture></a><br>
   <sub>Chrome 实录 · 三轮合成咨询 · 画面已裁切并调整停留时间</sub>
 </p>
 

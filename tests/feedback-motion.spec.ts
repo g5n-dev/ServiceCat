@@ -1,5 +1,59 @@
 import { expect, test } from '@playwright/test'
 
+test('按钮反馈 · 鼠标与键盘只动画图标和粒子层，减少动效及强制颜色立即停用', async ({ page }) => {
+  await page.context().clearCookies()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/studio')
+  const submit = page.getByRole('button', { name: '登录', exact: true })
+  await expect(submit).toBeVisible()
+  // Observe the real activation synchronously, before a slow worker can
+  // miss the one-shot effects. Keep this local form in place for a retry.
+  await submit.evaluate((el) => {
+    el.addEventListener('click', (event) => {
+      event.preventDefault()
+      const animations = el.getAnimations({ subtree: true }).filter((a) => a.id.startsWith('action-'))
+      const active = animations.map((a) => {
+        const effect = a.effect as KeyframeEffect
+        return [a.id, effect.target?.localName, effect.pseudoElement, effect.getTiming().iterations]
+      })
+      el.setAttribute('data-observed', JSON.stringify(active.sort()))
+    })
+  })
+  const check = async (enabled: boolean) => {
+    const active = enabled
+      ? [
+          ['action-sparks', 'button', '::before', 1],
+          ['action-tap', 'svg', null, 1],
+        ]
+      : []
+    await expect(submit).toHaveAttribute('data-observed', JSON.stringify(active))
+    await submit.evaluate((el) => el.removeAttribute('data-observed'))
+  }
+  await submit.click()
+  await check(true)
+  await expect(submit).toBeFocused()
+  await submit.press('Enter')
+  await check(true)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect
+    .poll(() =>
+      submit.evaluate(
+        (el) => el.getAnimations({ subtree: true }).filter((a) => a.id.startsWith('action-')).length,
+      ),
+    )
+    .toBe(0)
+  await submit.press('Space')
+  await check(false)
+  await page.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'active' })
+  await page.waitForFunction(() => matchMedia('(forced-colors: active)').matches)
+  await submit.click()
+  await check(false)
+  await page.emulateMedia({ forcedColors: 'none' })
+  await page.waitForFunction(() => !matchMedia('(forced-colors: active)').matches)
+  await submit.press('Enter')
+  await check(true)
+})
+
 test('主按钮只扫光一次，等待期间保持忙碌，登录失败仅提示轻抖', async ({ page }) => {
   await page.context().clearCookies()
   await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -40,8 +94,10 @@ test('主按钮只扫光一次，等待期间保持忙碌，登录失败仅提�
   await expect(alert).toHaveCSS('animation-name', 'm-shake')
   await expect(alert).toHaveCSS('animation-iteration-count', '1')
   await expect(submit).toBeEnabled()
+  await expect(submit.locator('svg')).toHaveCSS('animation-name', 'm-shake')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(alert).toHaveCSS('animation-name', 'none')
+  await expect(submit.locator('svg')).toHaveCSS('animation-name', 'none')
   await expect(alert).toBeVisible()
 })
 

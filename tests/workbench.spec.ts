@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { randomUUID } from 'node:crypto'
+import { newWorkspace } from './commitFixture'
 
 test('语音和会话共享意图流星偏好，历史不重播，系统减弱动态时显示静态标签', async ({ page, request }) => {
   const btn = (name: string) => page.getByRole('button', { name, exact: true })
@@ -44,12 +44,15 @@ test('语音和会话共享意图流星偏好，历史不重播，系统减弱�
   await expect(label).toHaveCount(0)
 })
 
-test('运营流程通过知识编辑、命中测试、客户答复和撤回来验证内容生效范围', async ({ page, request }) => {
+test('运营流程通过知识编辑、命中测试、客户答复和撤回来验证内容生效范围', async ({ page }) => {
+  // A random hex suffix such as c0751 changes the question into a model-specific
+  // query. Isolate publications by tenant instead of changing the FAQ subject.
+  const { prefix } = await newWorkspace(page)
   const btn = (name: string) => page.getByRole('button', { name, exact: true })
-  const topic = '星云积分' + randomUUID().slice(0, 5)
+  const topic = '星云积分'
   const query = '请问' + topic + '兑换规则是什么'
   const answer = '积满三百星云积分，可以兑换定制礼品。'
-  await page.goto('/studio#knowledge')
+  await page.goto(prefix + '/studio#knowledge')
   await btn('新建知识').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('知识标题').fill(topic)
@@ -66,7 +69,7 @@ test('运营流程通过知识编辑、命中测试、客户答复和撤回来�
   await btn('检索').click()
   await expect(page.locator('.kb-hit').first()).toContainText(answer)
   const customer = await page.context().newPage()
-  await customer.goto('/chat')
+  await customer.goto(prefix + '/chat')
   await customer.getByRole('button', { name: '以访客身份咨询' }).click()
   await customer.getByLabel('输入消息').fill(query)
   await customer.getByRole('button', { name: '发送', exact: true }).click()
@@ -78,6 +81,6 @@ test('运营流程通过知识编辑、命中测试、客户答复和撤回来�
   await btn('撤回发布').click()
   await btn('确认').click()
   await expect(row).toContainText('草稿')
-  const result = await (await request.post('/api/knowledge/search', { data: { query } })).json()
+  const result = await (await page.request.post(prefix + '/api/knowledge/search', { data: { query } })).json()
   expect(result).toEqual([])
 })

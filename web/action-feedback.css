@@ -1,0 +1,100 @@
+/* Keep information visible after the transient highlight fades. */
+:is(input, textarea, select)[aria-invalid='true']:not(:disabled) {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 12%, transparent);
+}
+.search-mark {
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* A button's particles are animated on activation only. Notice particles
+     acknowledge a confirmed success, never a pending operation. */
+  .notice[data-tone='success'] .notice-icon {
+    position: relative;
+  }
+  .notice[data-tone='success'] .notice-icon::before,
+  button.btn.primary:not(.danger)::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    border-radius: inherit;
+    background:
+      radial-gradient(circle at 7% 46%, currentColor 1.3px, transparent 2px),
+      radial-gradient(circle at 17% 78%, currentColor 1px, transparent 1.6px),
+      radial-gradient(circle at 27% 14%, currentColor 1.4px, transparent 2px),
+      radial-gradient(circle at 44% 91%, currentColor 0.8px, transparent 1.6px),
+      radial-gradient(circle at 61% 9%, currentColor 0.9px, transparent 1.6px),
+      radial-gradient(circle at 78% 84%, currentColor 1.2px, transparent 2px),
+      radial-gradient(circle at 85% 21%, currentColor 1px, transparent 1.7px),
+      radial-gradient(circle at 95% 54%, currentColor 1.3px, transparent 2px);
+  }
+  .notice[data-tone='success'] .notice-icon::before {
+    inset: -9px;
+    animation: success-sparks 540ms 85ms var(--ease-out) backwards;
+  }
+  @keyframes success-sparks {
+    0% {
+      scale: 0.64;
+      opacity: 0;
+    }
+    26% {
+      opacity: 1;
+    }
+    100% {
+      scale: 1;
+      opacity: 0;
+    }
+  }
+  /* A rejected form nudges its action glyph, never the hit area or input. */
+  form:has(> [role='alert']) button.btn.primary:enabled > svg:not(.spin, .mg-spin) {
+    animation: m-shake 300ms ease-out;
+  }
+  @keyframes context-emphasis {
+    0% {
+      box-shadow:
+        inset 3px 0 var(--emphasis, var(--accent)),
+        inset 0 0 0 1px color-mix(in srgb, var(--emphasis, var(--accent)) 48%, transparent),
+        0 0 0 3px color-mix(in srgb, var(--emphasis, var(--accent)) 12%, transparent);
+    }
+  }
+  :is(input, textarea, select)[aria-invalid='true'] {
+    --emphasis: var(--red);
+    animation: context-emphasis 580ms var(--ease-out);
+  }
+  :is(.portal-tools button[data-attention], .order-flow[data-outcome='uncertain']) {
+    --emphasis: var(--orange);
+    animation: context-emphasis 1050ms var(--ease-out);
+  }
+  .transcript [data-match] .bubble,
+  .transcript .system-line[data-match],
+  .portal-turn[data-match] > div:last-child,
+  .guest-voice-estimate {
+    animation: context-emphasis 900ms var(--ease-out);
+  }
+  .guest-voice-choice button[aria-pressed='true'] > svg {
+    animation: m-badge 280ms var(--ease-spring);
+  }
+  .search-mark:first-of-type {
+    animation: search-emphasis 780ms var(--ease-out);
+  }
+  @keyframes search-emphasis {
+    from {
+      background-color: color-mix(in srgb, var(--accent) 29%, transparent);
+    }
+  }
+}
+@media (forced-colors: active) {
+  :is(input, textarea, select)[aria-invalid='true'] {
+    outline: 2px dashed LinkText;
+    outline-offset: 2px;
+  }
+  .search-mark {
+    background: Mark;
+    color: MarkText;
+  }
+}

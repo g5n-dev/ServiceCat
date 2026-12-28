@@ -1,3 +1,4 @@
+import { ChangedText } from './ChangedText'
 import { useEffect, useState } from 'react'
 import type { TaskDecision } from '../execution'
 import type { Task } from '../shared'
@@ -56,9 +57,13 @@ function DecisionDiff({ decision, input }: { decision: TaskDecision; input: Reco
       {entries.map((entry) => (
         <div key={entry.key}>
           <span>{entry.label}</span>
-          <del>{String(entry.old)}</del>
+          <del>
+            <ChangedText before={String(entry.old)} after={String(entry.current)} side="before" />
+          </del>
           <span aria-hidden="true">→</span>
-          <ins>{String(entry.current)}</ins>
+          <ins>
+            <ChangedText before={String(entry.old)} after={String(entry.current)} />
+          </ins>
         </div>
       ))}
     </div>

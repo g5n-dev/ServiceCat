@@ -53,7 +53,7 @@
 .sc-cover:after {
   background: linear-gradient(0deg, var(--cover-deep), transparent 30%);
 }
-.sc-cover .sc-wordmark img {
+.sc-cover .sc-wordmark .cat-peek {
   filter: brightness(1.24);
 }
 .sc-motto {
@@ -119,6 +119,7 @@
   border-color: #b0ffed1c;
 }
 .sc-core {
+  pointer-events: auto;
   width: 37%;
   background: linear-gradient(135deg, #fff 20%, var(--cover-light));
   box-shadow:
@@ -127,7 +128,7 @@
     0 0 0 30px #d6fff309,
     0 20px 50px #002e2866;
 }
-.sc-core img {
+.sc-core .cat-peek {
   width: 59%;
 }
 .sc-orbit-item {
@@ -733,7 +734,7 @@
     font-size: 17px;
     gap: 5px;
   }
-  .sc-wordmark img {
+  .sc-wordmark .cat-peek {
     width: 30px;
     height: 30px;
   }
@@ -838,7 +839,7 @@
     width: min(620px, 100%);
     font-size: 18px;
   }
-  .sc-entry > .sc-wordmark img {
+  .sc-entry > .sc-wordmark .cat-peek {
     width: 27px;
     height: 27px;
   }

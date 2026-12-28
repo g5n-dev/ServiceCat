@@ -94,9 +94,16 @@
   translate: -50% 1px;
   rotate: 180deg;
 }
-@media (prefers-reduced-motion: no-preference) {
+.range-tip[aria-hidden='true'] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .range-tip {
     animation: fade-in 105ms var(--ease-out);
+  }
+  .range-tip[aria-hidden='true'] {
+    animation: none;
+    transition: opacity 115ms var(--ease-out);
   }
 }
 @media (forced-colors: active) {

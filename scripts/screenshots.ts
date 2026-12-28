@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { AddressInfo } from 'node:net'
-import { captureWorkflows } from './screenshots-workflows.ts'
+import { captureWorkflows, captureWorkspace } from './screenshots-workflows.ts'
 import { createApp } from '../server/app.ts'
 
 const dir = mkdtempSync(join(tmpdir(), 'sc-docs-'))
@@ -23,11 +23,13 @@ const browser = await chromium.launch({
   channel: process.env.PW_CHANNEL || 'chrome',
 })
 async function render() {
-  const output = 'docs/screenshots'
+  const workspace = process.argv.includes('--workspace')
+  const output = workspace ? 'docs/showcase' : 'docs/screenshots'
   mkdirSync(output, { recursive: true })
   const page = await browser.newPage({
     baseURL: url,
     viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: workspace ? 3 : 1,
     locale: 'zh-CN',
   })
   const request = page.request
@@ -40,6 +42,7 @@ async function render() {
     name: 'admin',
     password: readFileSync(join(dir, 'admin-password'), 'utf8').trim(),
   })
+  if (workspace) return captureWorkspace(page, output)
   if (process.argv.includes('--workflows')) return captureWorkflows(page, output)
   const articles = [
     ['会员积分规则', '积分有效期为一年。积分可在会员中心兑换礼品。', '积分,兑换,会员'],

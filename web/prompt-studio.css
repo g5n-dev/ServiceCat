@@ -267,17 +267,6 @@
   display: block;
   margin-top: 10px;
 }
-.ps-page mark,
-.ps-dialog mark {
-  color: inherit;
-  background: color-mix(in srgb, var(--orange) 13%, transparent);
-  border-radius: 3px;
-}
-.ps-page .is-draft mark,
-.ps-dialog .ps-diff p:last-child mark,
-.ps-page .ps-diff p:last-child mark {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-}
 .ps-placeholder {
   padding: 24px 8px;
   text-align: center;

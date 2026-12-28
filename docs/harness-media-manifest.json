@@ -1,10 +1,10 @@
 {
-  "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+  "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
   "records": [
     {
       "path": "docs/screenshots/harness-round10/decision-timeline.png",
       "scenario": "approved write and immutable receipt",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -16,12 +16,12 @@
     {
       "path": "docs/showcase/.work/approval-round10.webm",
       "scenario": "video-source",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451"
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d"
     },
     {
       "path": "docs/screenshots/harness-round10/model-groups.png",
       "scenario": "provider groups",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -33,7 +33,7 @@
     {
       "path": "docs/screenshots/model-connect.png",
       "scenario": "current model connection page",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -45,7 +45,7 @@
     {
       "path": "docs/screenshots/harness-round10/model-vision.png",
       "scenario": "vision guard default off",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -57,7 +57,7 @@
     {
       "path": "docs/screenshots/harness-round10/approval-409-locked.png",
       "scenario": "withdrawn question keeps stale approval locked",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -69,7 +69,7 @@
     {
       "path": "docs/screenshots/intent-withdrawal-choice-after-conflict.png",
       "scenario": "current conflict state",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -81,7 +81,7 @@
     {
       "path": "docs/screenshots/harness-round10/flow-studio-delete.png",
       "scenario": "remote deletion fallback",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -93,7 +93,7 @@
     {
       "path": "docs/screenshots/preferences.png",
       "scenario": "particle preference control",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -105,7 +105,7 @@
     {
       "path": "docs/screenshots/harness-round10/voice-particles.png",
       "scenario": "real intent drives particle canvas",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -117,7 +117,7 @@
     {
       "path": "docs/screenshots/meteor.png",
       "scenario": "current meteor particle engine",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -129,7 +129,7 @@
     {
       "path": "docs/screenshots/harness-round10/voice-particles-dark.png",
       "scenario": "dark particle field",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -141,7 +141,7 @@
     {
       "path": "docs/screenshots/harness-round10/voice-particles-mobile-en.png",
       "scenario": "narrow English particle field",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 390,
         "height": 700
@@ -153,7 +153,7 @@
     {
       "path": "docs/screenshots/harness-round10/voice-interim.png",
       "scenario": "interim transcript without empty-state flash",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 390,
         "height": 700
@@ -165,12 +165,12 @@
     {
       "path": "docs/showcase/.work/voice-round10.webm",
       "scenario": "video-source",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451"
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d"
     },
     {
       "path": "docs/screenshots/harness-round10/tau2-standard-matrix.png",
       "scenario": "official reference columns",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -182,7 +182,7 @@
     {
       "path": "docs/screenshots/harness-round10/tau2-standard-adapter.png",
       "scenario": "ServiceCat adapter columns",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -194,7 +194,7 @@
     {
       "path": "docs/screenshots/harness-round10/tau2-binding.png",
       "scenario": "dynamic model ID and base URL",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -206,7 +206,7 @@
     {
       "path": "docs/screenshots/harness-round10/tau2-standard-mobile-en.png",
       "scenario": "narrow English matrix",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 360,
         "height": 720
@@ -218,7 +218,7 @@
     {
       "path": "docs/screenshots/harness-round10/race-live-contract.png",
       "scenario": "live race failure isolation transcript and regression",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -228,18 +228,48 @@
       "soundStyle": "lines"
     },
     {
-      "path": "docs/showcase/approval.gif",
-      "scenario": "optimized GIF from current-build video source",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
-      "videoSource": "docs/showcase/.work/approval-round10.webm",
-      "trimSeconds": 0.5
+      "path": "docs/showcase/.work/voice-readme.mkv",
+      "scenario": "lossless screen capture sequence",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d"
     },
     {
       "path": "docs/showcase/voice.gif",
-      "scenario": "optimized GIF from current-build video source",
-      "buildHash": "1eedfefe41197d93a5832d376dbc7defd5ac2ece4ff5370c3d319db2e62b6451",
-      "videoSource": "docs/showcase/.work/voice-round10.webm",
-      "trimSeconds": 0.4
+      "scenario": "Chrome and a synthetic Mandarin microphone sample, local Whisper ASR, order lookup and result card",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "videoSource": "docs/showcase/.work/voice-readme.mkv"
+    },
+    {
+      "path": "docs/showcase/.work/approval-readme.mkv",
+      "scenario": "lossless screen capture sequence",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d"
+    },
+    {
+      "path": "docs/showcase/approval.gif",
+      "scenario": "Step-by-step capture of guest chat, sandbox cancellation approval and the final system receipt",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "videoSource": "docs/showcase/.work/approval-readme.mkv"
+    },
+    {
+      "path": "docs/showcase/.work/prompt-feedback-readme.mkv",
+      "scenario": "lossless screen capture sequence",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d"
+    },
+    {
+      "path": "docs/showcase/prompt-feedback.gif",
+      "scenario": "Prompt release, text changes, pending state and confirmed success",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "videoSource": "docs/showcase/.work/prompt-feedback-readme.mkv"
+    },
+    {
+      "path": "docs/showcase/.work/profile-accessory-readme.mkv",
+      "scenario": "lossless screen capture sequence",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d"
+    },
+    {
+      "path": "docs/showcase/profile-accessory.gif",
+      "scenario": "Assistant and account hover feedback from the workspace header",
+      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "videoSource": "docs/showcase/.work/profile-accessory-readme.mkv"
     }
   ]
 }

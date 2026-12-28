@@ -141,7 +141,7 @@ export function CustomerHistory({ sessions, current, drafts, sending, open, clos
                   <b className="ellipsis">
                     <MatchText text={title} term={term} />
                   </b>
-                  {snippet && snippet !== title && (
+                  {snippet && snippet !== title.replace(/\s+/g, ' ') && (
                     <span className="ellipsis">
                       <MatchText text={snippet} term={term} />
                     </span>

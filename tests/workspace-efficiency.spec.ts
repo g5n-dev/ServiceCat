@@ -6,6 +6,23 @@ import { dashboardDefaults } from '../dashboard'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
+test('大盘读数 · 悬停扫光一次，保持点击区域，减少动效时无光轨', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/studio#overview')
+  const metric = page.locator('.dm-monitor [data-metric]').first()
+  const sweep = () =>
+    metric.evaluate((el) => {
+      const style = getComputedStyle(el, '::after')
+      return [style.animationName, style.animationIterationCount, style.pointerEvents]
+    })
+  await metric.hover()
+  await expect.poll(sweep).toEqual(['metric-sweep', '1', 'none'])
+  const bounds = await metric.boundingBox()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect.poll(async () => (await sweep())[0]).toBe('none')
+  expect(await metric.boundingBox()).toEqual(bounds)
+})
+
 test('组合图、渠道、分时明细和历史回退保留同一筛选，CSV 只含 UTC 汇总', async ({ page }) => {
   await page.goto('/studio#overview')
   await page.getByLabel('数据来源').selectOption('demo')
@@ -193,8 +210,8 @@ test('窄屏访客换行和咨询历史检索定位原话，返回保留对应�
   const input = page.getByLabel('输入消息', { exact: true })
   await input.fill('退货进度')
   await input.press('Shift+Enter')
-  await input.pressSequentially('SKU-129')
-  await expect(input).toHaveValue('退货进度\nSKU-129')
+  await input.pressSequentially('SKU-129 + sku-129')
+  await expect(input).toHaveValue('退货进度\nSKU-129 + sku-129')
   await input.press('Enter')
   await expect(input).toHaveValue('')
   await input.fill('补一张附件的说明')
@@ -204,7 +221,7 @@ test('窄屏访客换行和咨询历史检索定位原话，返回保留对应�
   const search = page.getByLabel('搜索消息、附件或草稿')
   await expect(search).toBeFocused()
   await search.fill('sku-129')
-  await expect(page.locator('.portal-history mark').first()).toHaveText('SKU-129')
+  await expect(page.locator('.portal-history').first().locator('mark')).toHaveText(['SKU-129', 'sku-129'])
   await search.press('ArrowDown')
   await expect(page.locator('.portal-history').first()).toBeFocused()
   await page.keyboard.press('Enter')

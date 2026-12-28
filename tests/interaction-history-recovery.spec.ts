@@ -89,6 +89,22 @@ async function send(page: Page, visitor: boolean, text: string) {
   await expect(field(page, visitor)).toHaveValue('')
 }
 
+// Let the real stream deliver the message first. Only its HTTP response is held.
+async function deferReceipt(page: Page) {
+  let release!: () => void
+  const hold = new Promise<void>((resolve) => (release = resolve))
+  await page.route(
+    '**/sessions/*/messages',
+    async (route) => {
+      const response = await route.fetch()
+      await hold
+      await route.fulfill({ response })
+    },
+    { times: 1 },
+  )
+  return release
+}
+
 for (const visitor of [true, false]) {
   test(
     (visitor ? '访客' : '坐席') +
@@ -139,17 +155,7 @@ for (const visitor of [true, false]) {
         el.scrollTop = 112
       })
       await expect.poll(position).toBe(112)
-      let release!: () => void
-      const hold = new Promise<void>((resolve) => (release = resolve))
-      await reader.route(
-        '**/sessions/*/messages',
-        async (route) => {
-          const response = await route.fetch()
-          await hold
-          await route.fulfill({ response })
-        },
-        { times: 1 },
-      )
+      const release = await deferReceipt(reader)
       try {
         await button(reader, '发送').click()
         await expect(log.getByText(draft, { exact: true })).toBeInViewport()
@@ -165,6 +171,55 @@ for (const visitor of [true, false]) {
       await expect.poll(position).toBe(72)
     },
   )
+}
+
+for (const pendingScroll of [true, false]) {
+  const timing = pendingScroll ? '浏览器尚未派发滚动事件' : '重新翻到发送前的同一位置'
+  test('访客收到回执时' + timing + '，下一条客服消息也不抢走阅读位置', async ({ page, desk }) => {
+    await setup(page, desk)
+    const log = page.locator('.portal-stream')
+    const draft = '请核对原清单'
+    const input = field(page, true)
+    const position = () => log.evaluate((el) => el.scrollTop)
+    await input.fill(draft)
+    await log.evaluate((el) => {
+      el.scrollTop = 112
+      el.dispatchEvent(new Event('scroll'))
+    })
+    await expect.poll(position).toBe(112)
+    const desired = pendingScroll ? 72 : 112
+    const release = await deferReceipt(page)
+    try {
+      await button(page, '发送').click()
+      await expect(log.getByText(draft, { exact: true })).toBeInViewport()
+      await expect(input).toHaveValue(draft)
+      await log.evaluate(
+        (el, { desired, pendingScroll }) =>
+          new Promise<void>((resolve) => {
+            el.addEventListener(
+              'scroll',
+              (event) => {
+                // Hold just the notification. The DOM has already scrolled.
+                if (pendingScroll) event.stopImmediatePropagation()
+                resolve()
+              },
+              { capture: true, once: true },
+            )
+            el.scrollTop = desired
+          }),
+        { desired, pendingScroll },
+      )
+      await expect.poll(position).toBe(desired)
+    } finally {
+      release()
+    }
+    await expect(input).toHaveValue('')
+    await expect.poll(position).toBe(desired)
+    if (pendingScroll) await log.evaluate((el) => el.dispatchEvent(new Event('scroll')))
+    await send(desk, false, '已经核对，请继续翻阅')
+    await expect(log).toContainText('已经核对，请继续翻阅')
+    await expect.poll(position).toBe(desired)
+  })
 }
 
 test('手机坐席离线打开已有未读会话，恢复后无新消息也能同步已读并清除错误', async ({ page, desk }) => {

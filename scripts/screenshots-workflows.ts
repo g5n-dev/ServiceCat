@@ -3,6 +3,46 @@ import type { State } from '../shared'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
+// Capture the overview and the close-up from one real header. A stale bundle
+// must fail here instead of silently replacing the README with an old avatar.
+export async function captureWorkspace(page: Page, output: string) {
+  const capture = async (name: string) => {
+    await page.mouse.move(700, 59)
+    const account = page.getByRole('button', { name: '账户', exact: true })
+    await account.locator('.profile-ears .profile-headset').waitFor({ timeout: 8000 })
+    await account.locator('img').evaluate((photo: HTMLImageElement) => photo.decode())
+    await page.evaluate(() => document.fonts.ready)
+    await page.screenshot({
+      animations: 'disabled',
+      path: join(output, 'workspace-' + name + '.png'),
+      scale: 'css',
+    })
+  }
+  await page.goto('/studio#overview')
+  await page.locator('[data-metric=active]').waitFor()
+  await capture('overview')
+  await page.screenshot({
+    animations: 'disabled',
+    clip: { x: page.viewportSize()!.width - 154, y: 0, width: 154, height: 60 },
+    path: join(output, 'profile-accessory.png'),
+  })
+  await page.goto('/studio#sessions/SC-8216')
+  await page.locator('.result-card').first().waitFor()
+  await capture('inbox')
+  await page.setViewportSize({ width: 1440, height: 940 })
+  await page.goto('/studio#knowledge?tab=ontology')
+  await page.locator('.ks-star').first().waitFor()
+  await capture('graph')
+  await page.goto('/studio#quality?tab=training')
+  const desk = page.locator('.ta-page')
+  await desk.locator('.ta-modes').getByRole('button', { name: 'Multi-dimensional' }).click()
+  await desk.getByLabel('客户原话 · Prompt').fill('请问昨天的订单发货了吗？')
+  await desk.getByLabel('待评回复').fill('您的包裹已发出，预计明天送达。在「我的订单」里可以查看最新物流。')
+  for (const name of ['共情 4 分', '人设 5 分', '逻辑 5 分'])
+    await desk.getByRole('button', { name, exact: true }).click()
+  await capture('scores')
+}
+
 // Called by screenshots.ts after capturing the tenant list. Every conversation
 // and permission below belongs to a new tenant in that disposable local app.
 export async function captureWorkflows(page: Page, output: string) {

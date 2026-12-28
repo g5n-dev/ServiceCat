@@ -49,6 +49,7 @@
     "rust:coverage": "bash scripts/coverage-rust.sh",
     "rust:test": "bash scripts/rust.sh test --release -- --include-ignored",
     "screenshots": "tsx scripts/screenshots.ts",
+    "screenshots:workspace": "npm run build && npm run screenshots -- --workspace",
     "verify:layout": "npm run build && node --experimental-transform-types scripts/verify-layout.ts",
     "verify:timer": "tsx scripts/verify-quality-timer.ts",
     "verify:local": "bash scripts/verify-local.sh",

@@ -95,6 +95,27 @@ const path = '/knowledge/tenant/documents/rewards'
 const shared = '/knowledge/platform/documents/rewards'
 const query = '请问积分有效期是多久？'
 
+test('型号只出现在标题时可检索，访客答复必须由同型号的正文支持', async (t) => {
+  const { enterprise } = await setup(t)
+  const { admin, ask } = await enterprise('starlight')
+  const title = '星云积分c0751'
+  const question = '请问' + title + '兑换规则是什么'
+  const publish = (content: string) =>
+    admin(path, { title, keywords: [title], content, publish: true }, 200, 'PUT')
+  const general = '积满三百星云积分，可以兑换定制礼品。'
+  await publish(general)
+  const [match] = await admin('/knowledge/search', { query: question })
+  assert.equal(match.passage, general)
+  const pending = await ask(question)
+  assert.match(pending.text, /暂时无法确认/)
+  assert.equal(pending.source, undefined)
+  const specific = '星云积分c0751 积满三百分，可以兑换定制礼品。'
+  await publish(specific)
+  const approved = await ask(question)
+  assert.equal(approved.text, specific)
+  assert.equal(approved.source?.title, title)
+})
+
 test('平台只下发已发布快照，租户优先，跨租户隔离，草稿与撤回独立生效', async (t) => {
   const { platform, enterprise, client, restart } = await setup(t)
   const a = await enterprise('orchard')

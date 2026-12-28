@@ -496,7 +496,7 @@ export function OpsAssistant({
         aria-controls={open ? 'ops-panel' : undefined}
         onClick={() => (open ? minimize() : show(true))}
       >
-        <CatMark />
+        <CatMark motion />
         {busy || pair ? <LoaderCircle className="ops-spin" size={16} /> : proposal && <Check size={16} />}
       </button>
       {open &&

@@ -50,7 +50,7 @@ import { phoneStatus, phoneSummary, waitingForCall } from './phoneView'
 function Wordmark() {
   return (
     <div className="sc-wordmark">
-      <CatMark size={36} />
+      <CatMark motion size={36} />
       ServiceCat
     </div>
   )
@@ -139,7 +139,7 @@ export function Login({ customer, onLogin }: { customer: boolean; onLogin: (user
             <i />
             <i />
             <span className="sc-core">
-              <CatMark size={85} />
+              <CatMark motion="greet" size={85} />
             </span>
             <span className="sc-orbit-item">
               <Mic size={21} />

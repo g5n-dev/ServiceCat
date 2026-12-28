@@ -311,12 +311,12 @@ export function format(t: number, language = document.documentElement.lang) {
     return d.toLocaleDateString('en', { month: 'short', day: 'numeric' }) + ' ' + stamp(t, true)
   return d.getMonth() + 1 + ' 月 ' + d.getDate() + ' 日 ' + stamp(t, true)
 }
-export function Avatar({ s, size = 34 }: { s?: Session; size?: number }) {
+export function Avatar({ s, size = 34, greet }: { s?: Session; size?: number; greet?: boolean }) {
   return s?.avatar ? (
     <img className="avatar" width={size} height={size} src={s.avatar} alt="" />
   ) : (
     <span className={'avatar ' + (!s ? 'bot' : '')} style={{ width: size, height: size }}>
-      {s ? s.name[0] : <CatMark size={size * 0.83} />}
+      {s ? s.name[0] : <CatMark size={size * 0.83} motion={greet && 'greet'} />}
     </span>
   )
 }

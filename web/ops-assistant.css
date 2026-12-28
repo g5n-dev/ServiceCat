@@ -32,7 +32,7 @@
   border-color: var(--accent);
   box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 28%, transparent);
 }
-.ops-launch img {
+.ops-launch .cat-peek {
   width: 27px;
 }
 .ops-launch > svg {
@@ -226,7 +226,7 @@
     width: 30px;
     height: 30px;
   }
-  .ops-launch img {
+  .ops-launch .cat-peek {
     width: 24px;
   }
   .ops-body {

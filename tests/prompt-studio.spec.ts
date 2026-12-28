@@ -29,6 +29,42 @@ async function addAgent(request: APIRequestContext, modelId = '') {
   }
 }
 
+test('发布核对 · 两处改动分别标记，提交不挤动按钮，取消后保留编辑', async ({ page, request }) => {
+  const agent = await addAgent(request)
+  let resume!: () => void
+  const pending = new Promise<void>((r) => (resume = r))
+  try {
+    await page.goto(agent.url)
+    const system = page.getByRole('textbox', { name: '系统提示词' })
+    await system.fill('请根据订单记录回复。')
+    await button(page, '发布').click()
+    const dialog = page.getByRole('dialog', { name: '发布提示词与话术' })
+    await expect(dialog.locator('mark[data-diff=before]')).toHaveText(['服务', '答'])
+    await expect(dialog.locator('mark[data-diff=after]')).toHaveText(['订单', '复'])
+    await page.keyboard.press('Escape')
+    await expect(system).toHaveValue('请根据订单记录回复。')
+    await button(page, '发布').click()
+    await page.route('**/quality/prompts/*/publish', async (route) => {
+      await pending
+      await route.continue()
+    })
+    const submit = button(page, '确认发布')
+    await submit.hover()
+    await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    const bounds = await submit.boundingBox()
+    await submit.click()
+    await expect(submit).toBeDisabled()
+    await expect(submit).toHaveAttribute('aria-busy', 'true')
+    expect(await submit.boundingBox()).toEqual(bounds)
+    resume()
+    await expect(dialog).toHaveCount(0)
+    expect((await agent.profile()).live.prompt).toBe('请根据订单记录回复。')
+  } finally {
+    resume()
+    await agent.remove()
+  }
+})
+
 test('话术校验、变量插入、离线对比、草稿、发布与历史恢复', async ({ page, request }) => {
   const agent = await addAgent(request)
   try {

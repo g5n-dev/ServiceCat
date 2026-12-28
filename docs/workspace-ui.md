@@ -37,6 +37,24 @@
 | 训练标注 | 分数 / 100 或未评分 |
 | 会话回放、分支对比 | 步骤 / 总数或实际轮次 |
 
+## 动效与差异高亮
+
+![右上角，客服喵助手与佩戴猫耳耳麦的账户头像](showcase/profile-accessory.png)
+
+更换头像挂件或工作台外观后，运行 `npm run screenshots:workspace`。命令重新构建应用，在临时工作区拍摄运营概览、会话、知识星图、多维评分和同一页的头像特写。截图前会检查耳麦已显示、头像已解码，避免把旧构建的头像写回 README。
+
+| 操作 | 可见反馈 | 如何确认结果 |
+| --- | --- | --- |
+| 用鼠标或 Tab 查看大盘指标 | 数值下方扫光一次 | 数值和单位保持原位，可直接点击下钻 |
+| 按下主按钮 | 图标轻摆，粒子向外散开 | 按下只表示接收到操作。请求处理时显示忙碌状态，完成后看回执或错误说明 |
+| 核对提示词、会话或分支 | 原文用琥珀色虚线，改后用主题色实线 | 两栏直接对照，多栏以基准列为准。[查看发布前的两处改动](showcase/prompt-feedback.png) |
+| 定位消息 | 搜索词加下划线，当前命中短暂高亮 | 高亮淡出后仍能阅读和复制原文 |
+| 悬停或聚焦右上角账户 | 猫耳先后轻动，耳麦跟随摆动 | 点击头像打开账户，旁边的猫标单独打开助手 |
+
+[按钮反馈](../web/useActionFeedback.ts)在工作台挂载一次。粒子层不接收指针事件，动效不改变按钮尺寸，不拦截回车或空格。切换到后台时取消正在播放的按压反馈。系统要求减少动态效果或使用强制颜色时，保留文字、焦点和线型。
+
+[ChangedText](../web/ChangedText.tsx)按用户看到的字符切分文本，组合音标和复合表情保持完整。单次比较最多计算 96,000 个单元，最多标记 32 处修改。大段重写按区块显示，完整原文始终可复制。对比只用于显示，不参与保存或发布。
+
 ## 扩展组件
 
 - 在 [theme.css](../web/theme.css) 维护主题色、表面、焦点和动效时长。图表按语义选 [ChartPaint](../web/ChartPaint.tsx) 和 [charts.css](../web/charts.css) 提供的配色。进度条使用 [ShareBar](../web/ShareBar.tsx)，实际数值由旁边的文字表达，超过预算时只有条形长度会封顶。
@@ -55,7 +73,9 @@
 npm run verify:architecture
 npm run verify:layout
 npm run e2e -- tests/range-input.spec.ts tests/workspace-efficiency.spec.ts tests/workspace-lazy.spec.ts tests/session-tree.spec.ts tests/tts-player.spec.ts
-npm run e2e -- tests/feedback-motion.spec.ts tests/desk-continuity.spec.ts
+npm run e2e -- tests/feedback-motion.spec.ts tests/desk-continuity.spec.ts tests/cat-mark.spec.ts
+npm run e2e -- tests/prompt-studio.spec.ts tests/session-compare.spec.ts tests/session-tree.spec.ts
+node --import tsx --test tests/text-changes.test.ts
 npm run bench:workspace
 ```
 

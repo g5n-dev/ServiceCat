@@ -8,6 +8,7 @@ import {
   type MenuPage,
   type MenuLink,
 } from './workspaceMenu'
+import { CatAccessory } from './CatMark'
 import { AssistantEntry } from './AssistantEntry'
 import { useChallengeHub } from './challengeHub'
 import { WorkspaceSearch } from './WorkspaceSearch'
@@ -82,6 +83,8 @@ import './date-fields.css'
 import './graph.css'
 import './shell.css'
 import './motion.css'
+import './action-feedback.css'
+import './changed-text.css'
 const pages: Record<MenuPage, [string, LucideIcon]> = {
   overview: ['运营概览', LayoutDashboard],
   sessions: ['实时会话', Inbox],
@@ -517,6 +520,7 @@ function App({ user, state, logout, online, leaving }: Identity) {
         )}
         <button className="profile" title={user.name} onClick={() => show('workspace')}>
           <img className="avatar" src="/avatars/26.jpg" width={30} height={30} alt={tr('账户')} />
+          <CatAccessory />
         </button>
         {allowed && <ProcessGuide key={currentVisit?.key || location.hash} {...props} />}
       </header>

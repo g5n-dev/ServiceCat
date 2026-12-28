@@ -207,6 +207,12 @@ test('访客语音 · 小屏横竖切换后仍能看到预判、静音和返回�
     await expect(hint).toBeInViewport({ ratio: 1 })
     await expect(button('Mute')).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.voice-call > .row')).toBeInViewport({ ratio: 1 })
+    if (width > height) {
+      const visual = page.locator('.voice-call .sound-field')
+      await expect(visual).toBeInViewport({ ratio: 1 })
+      const left = (await visual.boundingBox())!
+      expect(left.x + left.width).toBeLessThanOrEqual((await hint.boundingBox())!.x)
+    }
     await expect(
       page.locator('.portal-stream').evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).resolves.toBe(true)

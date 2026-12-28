@@ -132,9 +132,9 @@ function ChangeList({ diff }: { diff: ReturnType<typeof pairSamples> }) {
   const tr = useT()
   const n = diff.added.length + diff.edited.length + diff.removed.length
   if (!n) return null
-  function sample(r: ComparisonRow) {
+  function sample(r: ComparisonRow, side?: 'before' | 'after') {
     return (
-      <span>
+      <span data-change={side}>
         {r.text}{' '}
         <code>
           {r.agentName || r.agentId} · {r.expected}
@@ -152,22 +152,22 @@ function ChangeList({ diff }: { diff: ReturnType<typeof pairSamples> }) {
         <div key={'e' + before.source + before.id}>
           <b>{tr('已修改')}</b>
           <div>
-            {sample(before)}
+            {sample(before, 'before')}
             <ArrowRight size={14} />
-            {sample(after)}
+            {sample(after, 'after')}
           </div>
         </div>
       ))}
       {diff.added.map((r) => (
         <div key={'a' + r.source + r.id}>
           <b>{tr('新增')}</b>
-          {sample(r)}
+          {sample(r, 'after')}
         </div>
       ))}
       {diff.removed.map((r) => (
         <div key={'r' + r.source + r.id}>
           <b>{tr('移除')}</b>
-          {sample(r)}
+          {sample(r, 'before')}
         </div>
       ))}
     </details>

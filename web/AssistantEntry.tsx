@@ -53,7 +53,7 @@ export function AssistantEntry(props: PageProps & { suspended: boolean }) {
       aria-busy={loading}
       onClick={() => launch({ mode: 'token' })}
     >
-      <CatMark />
+      <CatMark motion />
       {loading && <LoaderCircle className="ops-spin" size={16} />}
     </button>
   )

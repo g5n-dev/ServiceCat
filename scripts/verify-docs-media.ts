@@ -13,7 +13,12 @@ function markdownFiles(dir: string): string[] {
     return entry.isFile() && entry.name.endsWith('.md') ? [path] : []
   })
 }
-const documents = [join(root, 'README.md'), join(root, 'README.en.md'), join(root, 'README.ja.md'), ...markdownFiles(docs)]
+const documents = [
+  join(root, 'README.md'),
+  join(root, 'README.en.md'),
+  join(root, 'README.ja.md'),
+  ...markdownFiles(docs),
+]
 const references: { doc: string; source: string; path: string; bytes: number }[] = []
 const missing: { doc: string; source: string; path: string }[] = []
 const empty: { doc: string; source: string; path: string }[] = []
@@ -22,6 +27,9 @@ for (const doc of documents) {
   const sources = [
     ...[...text.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((match) => match[1]),
     ...[...text.matchAll(/<img\s+[^>]*src=["']([^"']+)/g)].map((match) => match[1]),
+    ...[...text.matchAll(/<source\s+[^>]*srcset=["']([^"']+)/g)].flatMap((match) =>
+      match[1].startsWith('data:') ? [] : match[1].split(','),
+    ),
   ]
   for (const raw of sources) {
     const source = raw.trim().split(/\s+/)[0].replace(/^<|>$/g, '')
@@ -47,7 +55,9 @@ function statSafe(path: string) {
 function distHash() {
   const hash = createHash('sha256')
   function visit(dir: string) {
-    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    )) {
       const path = join(dir, entry.name)
       if (entry.isDirectory()) visit(path)
       else if (entry.isFile()) {
@@ -69,10 +79,12 @@ if (!statSafe(manifestPath)) {
     records?: { path?: string; buildHash?: string; videoSource?: string }[]
   }
   const currentBuildHash = distHash()
-  if (manifest.buildHash !== currentBuildHash) mediaManifestIssues.push('manifest buildHash differs from current dist')
+  if (manifest.buildHash !== currentBuildHash)
+    mediaManifestIssues.push('manifest buildHash differs from current dist')
   const records = Array.isArray(manifest.records) ? manifest.records : []
   for (const record of records) {
-    if (record.buildHash !== currentBuildHash) mediaManifestIssues.push(`stale buildHash: ${record.path ?? '<missing path>'}`)
+    if (record.buildHash !== currentBuildHash)
+      mediaManifestIssues.push(`stale buildHash: ${record.path ?? '<missing path>'}`)
   }
   for (const output of ['approval.gif', 'voice.gif']) {
     const path = `docs/showcase/${output}`
@@ -83,11 +95,17 @@ if (!statSafe(manifestPath)) {
     }
     if (!record.videoSource) mediaManifestIssues.push(`GIF missing videoSource: ${path}`)
     const gifPath = join(root, path)
-    if (!statSafe(gifPath) || statSync(gifPath).size === 0) mediaManifestIssues.push(`missing/empty GIF: ${path}`)
+    if (!statSafe(gifPath) || statSync(gifPath).size === 0)
+      mediaManifestIssues.push(`missing/empty GIF: ${path}`)
     const sourcePath = record.videoSource ? join(root, record.videoSource) : ''
     // Raw .work videos are intentionally not committed. When present locally,
     // the registered GIF must not predate its current-build source.
-    if (sourcePath && statSafe(sourcePath) && statSafe(gifPath) && statSync(gifPath).mtimeMs < statSync(sourcePath).mtimeMs)
+    if (
+      sourcePath &&
+      statSafe(sourcePath) &&
+      statSafe(gifPath) &&
+      statSync(gifPath).mtimeMs < statSync(sourcePath).mtimeMs
+    )
       mediaManifestIssues.push(`GIF predates current video source: ${path}`)
   }
 }

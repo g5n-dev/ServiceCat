@@ -91,7 +91,9 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   // scroll offsets all die with this customer's signed-in component.
   const entry = useRef('')
   const visits = useRef(new Map<string, string>())
-  const positions = useRef(new Map<string, number>())
+  // Compare the saved visit by identity on delivery. A reader can return
+  // to exactly the same offset after the stream has echoed their message.
+  const positions = useRef(new Map<string, { top: number }>())
   const [away, setAway] = useState(false)
   const [matched, mark] = useState<string>()
   const target = useRef<HTMLDivElement>(null)
@@ -109,7 +111,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
     if (!el || voice) return
     const reading = el.scrollHeight - el.clientHeight - el.scrollTop >= 24
     if (!reading) positions.current.delete(key)
-    else rememberRecent(positions.current, key, el.scrollTop)
+    else rememberRecent(positions.current, key, { top: el.scrollTop })
     setAway(reading)
   }
   const [created, remember] = useState<Session>()
@@ -376,11 +378,13 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
         row.top - el.getBoundingClientRect().top - Math.max(0, (el.clientHeight - row.height) / 2)
       rememberPosition()
     } else {
-      el.scrollTop = positions.current.get(key) ?? el.scrollHeight
+      el.scrollTop = positions.current.get(key)?.top ?? el.scrollHeight
       setAway(positions.current.has(key))
     }
     pendingHit.current = undefined
-  }, [key, voice, matched, recent?.id, echoed])
+    // Clearing the draft also clears echoed. That receipt is not a new
+    // message and may arrive before the browser dispatches a scroll event.
+  }, [key, voice, matched, recent?.id])
   // Keep a live receipt visible when the viewport or keyboard changes size,
   // but never pull the reader away from an older message.
   useLayoutEffect(() => {
@@ -434,7 +438,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
     <main className="portal">
       <header>
         <div style={{ gap: 6 }}>
-          <CatMark size={34} />
+          <CatMark size={34} motion />
           <div>
             <strong style={{ fontSize: 'clamp(15px, 4.5vw, 18px)' }}>{tr('客服喵')}</strong>
             <span aria-live="polite" aria-atomic="true" style={{ marginLeft: 0, gap: 5 }}>
@@ -539,7 +543,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
                       <i key={i} style={{ height: h }} />
                     ))}
                   </span>
-                  <Avatar size={76} />
+                  <Avatar size={76} greet />
                   <span className="portal-wave">
                     {[23, 17, 32, 56, 34, 12, 24, 14, 7].map((h, i) => (
                       <i key={i} style={{ height: h }} />

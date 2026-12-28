@@ -778,15 +778,19 @@
   }
 }
 @media (max-height: 490px) and (min-width: 500px) {
-  .portal .voice-call:has(.guest-voice-choice) {
-    grid-template-columns: 25% minmax(0, 1fr);
+  .portal .voice-call:has(> .guest-voice-choice) {
     gap: 5px 12px;
   }
-  .portal .voice-call:has(.guest-voice-choice) .sound-field {
+  /* Only compact the standalone waveform. A composite visual owns its
+     first-column layout and may need room for labels and controls. */
+  .portal .voice-call:has(> .guest-voice-choice):has(> .sound-field) {
+    grid-template-columns: 25% minmax(0, 1fr);
+  }
+  .portal .voice-call:has(> .guest-voice-choice) > .sound-field {
     grid-row: 1 / span 5;
     width: min(100%, 46dvh);
   }
-  .portal .voice-call:has(.guest-voice-choice) > :not(.sound-field) {
+  .portal .voice-call:has(> .guest-voice-choice) > .sound-field ~ * {
     grid-column: 2;
   }
 }

@@ -18,7 +18,10 @@
   <br><sub><a href="#ナレッジ検索とターン分析">ナレッジ検索とターン分析</a>　·　<a href="docs/metrics.md">11 層の評価 · 43 指標</a>　·　<a href="docs/training.md">8 種類の評価方法 · 2 種類の追加評価 · 12 種類の JSONL 形式</a>　·　<a href="docs/guide.md">詳細ガイド（中国語）</a></sub>
 </p>
 
-![音声による注文照会のデモ。発話に合わせて字幕が更新され、注文照会の意図を認識すると注文状況のカードが表示されます](docs/showcase/voice.gif)
+<picture>
+  <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/voice-result.png">
+  <img src="docs/showcase/voice.gif" alt="音声による注文照会のデモ。発話に合わせて字幕が更新され、注文照会の意図を認識すると注文状況のカードが表示されます">
+</picture>
 
 <p align="center"><sub>Chrome で画面を収録 · 中国語の合成音声を仮想マイクから入力 · ローカルの Whisper で認識 · サンプル注文を使用 · GIF は無音</sub></p>
 
@@ -31,6 +34,22 @@
 `⌘ K` または `Ctrl K` でワークスペースを検索できます。[会話一覧](docs/showcase/workspace-inbox.png)では `/` で発言を検索し、入力欄では `⌘ /` または `Ctrl /` で定型文を挿入できます。スライダーにポインターを合わせるか、ドラッグまたは矢印キーで調整すると[現在値と単位](docs/showcase/slider-tooltip.png)が表示されます。`Esc` で表示を閉じます。
 
 [ダッシュボードの絞り込み](docs/dashboard.md) · [キー操作とコンポーネントの検証](docs/workspace-ui.md)（中国語）
+
+### 公開前に変更箇所を確認する
+
+変更前の文言には琥珀色の破線、変更後の文言にはテーマ色の実線が付きます。会話や分岐の比較でも同じ表示を使います。公開ボタンを押すと光の粒が広がります。公開が完了したかどうかは、完了通知で確認してください。
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/prompt-feedback.png">
+  <img src="docs/showcase/prompt-feedback.gif" width="724" alt="配送案内のプロンプトを2か所修正し、公開前の差分と完了通知を確認する様子">
+</picture>
+
+ダッシュボードの指標にマウスを重ねるか、Tab キーで移動すると、数値の下を光が一度だけ走ります。右上のアカウント写真には、選択した猫の色に合わせた[猫耳とヘッドセット](docs/showcase/profile-accessory.png)が付きます。隣の猫のボタンでアシスタントを開けます。視差効果の軽減や強制カラーを有効にしても、文字、アイコン、下線の種類で状態を確認できます。[静止画を見る](docs/showcase/prompt-feedback.png)。
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/profile-accessory.png">
+  <img src="docs/showcase/profile-accessory.gif" width="231" alt="カーソルを追うアシスタントと、アカウント写真に付いた猫耳とヘッドセットの動き">
+</picture>
 
 [聞き返しと話題誘導](docs/clarification.md) · [タスク評価と音声の自然さ](docs/training.md) · [設計と性能の検証](docs/interaction-performance.md)（中国語）
 
@@ -132,7 +151,10 @@ Qwen または OpenAI Realtime が音声を直接受け取り、音声で応答�
 
 キャンセルの依頼が届くと、管理者はお客様の発話、対象の注文、その後に続く処理を照合できます。**分岐をクリックすると、後続処理への影響をプレビューできます。操作が送信されるのは確定後です。** 端末側ですでに処理が完了している場合は、実行結果を登録し、管理者の確認を受けられます。確認結果に応じて後続処理を進めるかどうかが決まり、サーバーが同じ注文を再度キャンセルすることはありません。
 
-![ゲストが配送状況の照会後にキャンセルを依頼し、管理者が分岐を確認して承認すると、ゲストに処理結果が届きます](docs/showcase/approval.gif)
+<picture>
+  <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/result.png">
+  <img src="docs/showcase/approval.gif" alt="ゲストが配送状況の照会後にキャンセルを依頼し、管理者が分岐を確認して承認すると、ゲストに処理結果が届きます">
+</picture>
 
 [分岐図を拡大](docs/showcase/branches.png) · [ゲストへの結果通知](docs/showcase/result.png) · [承認とサンドボックスでの検証](docs/human-review.md) · [端末側の実行結果を通知するプロトコル](sdk/action-receipts.md)
 
@@ -215,7 +237,7 @@ node --import tsx docs/examples/compare.mjs
 管理者または運用担当のアカウントで[アノテーション画面](http://127.0.0.1:4318/studio#quality?tab=training)を開きます。会話の範囲を選び、最初の誤りや重要なターンを示し、回答の修正案を記録します。会話全体の結果は個別に採点します。未評価のターンは未評価のまま残ります。
 
 <p align="center">
-  <a href="docs/training.md"><img src="docs/showcase/trajectory.gif" width="610" alt="配送先変更の 2 ターン目で文脈の誤りを指摘し、修正案と一部解決の結果を保存する"></a><br>
+  <a href="docs/training.md"><picture><source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/screenshots/trajectory-summary.png"><img src="docs/showcase/trajectory.gif" width="610" alt="配送先変更の 2 ターン目で文脈の誤りを指摘し、修正案と一部解決の結果を保存する"></picture></a><br>
   <sub>3 ターンの架空の会話を Chrome で収録。画面を切り抜き、表示時間を調整しています。</sub>
 </p>
 

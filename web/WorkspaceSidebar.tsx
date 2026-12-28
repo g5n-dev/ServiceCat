@@ -255,7 +255,7 @@ export function WorkspaceSidebar({
         </button>
       )}
       <button className="brand" onClick={home} aria-label="ServiceCat">
-        <CatMark size={34} />
+        <CatMark motion="greet" size={34} />
         <span>ServiceCat</span>
       </button>
       <button className="workspace" title={tr('工作空间')} onClick={manage}>

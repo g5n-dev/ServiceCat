@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { Message } from '../conversation'
-
-const motionAllowed = () => !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches
+import { motionAllowed } from './motion'
 
 // Follow real line wraps and card/image resizes. Token events that only
 // change a few glyphs never have to synchronously measure scrollHeight.
@@ -76,6 +75,8 @@ export function useLiveSignal<T extends Element>(
 ) {
   const ref = useRef<T>(null)
   const last = useRef({ scope, value })
+  const pulse = useRef<Animation | undefined>(undefined)
+  useLayoutEffect(() => () => pulse.current?.cancel(), [scope, enabled])
   useLayoutEffect(() => {
     const before = last.current
     last.current = { scope, value }
@@ -86,17 +87,22 @@ export function useLiveSignal<T extends Element>(
       before.value === value ||
       before.value == null ||
       value == null ||
+      pulse.current?.playState === 'running' ||
       !motionAllowed()
     )
       return
-    const animation = ref.current.animate?.(
+    pulse.current = ref.current.animate?.(
       [
-        { opacity: 0.52, translate: '0 2px' },
+        {
+          opacity: 0.8,
+          translate: '0 1px',
+          backgroundColor: 'color-mix(in srgb, var(--accent) 21%, transparent)',
+        },
+        { opacity: 1, translate: '0 0', offset: 0.38 },
         { opacity: 1, translate: '0 0' },
       ],
-      { id: 'live-signal', duration: 260, easing: 'cubic-bezier(.2,.8,.25,1)' },
+      { id: 'live-signal', duration: 620, easing: 'cubic-bezier(.2,.8,.25,1)' },
     )
-    return () => animation?.cancel()
   }, [scope, value, enabled])
   return ref
 }
