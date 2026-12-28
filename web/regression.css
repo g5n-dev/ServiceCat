@@ -1,0 +1,185 @@
+.rg-desk {
+  display: grid;
+  gap: 15px;
+  padding: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  --rg-border: 1px solid var(--line);
+}
+.rg-desk :is(small, .rg-hint, .rg-meta) {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.rg-toolbar,
+.rg-columns {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+.rg-toolbar {
+  align-items: end;
+  padding-bottom: 16px;
+  border-bottom: var(--rg-border);
+}
+.rg-toolbar b {
+  display: block;
+  margin-top: 5px;
+}
+.rg-desk select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.rg-desk fieldset:not(.sandbox-panel) {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.rg-edit,
+.rg-pick,
+.rg-edit fieldset:not(.sandbox-panel) {
+  display: grid;
+  gap: 11px;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rg-line,
+.rg-bottom,
+.rg-line label,
+.rg-desk button.rg-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.rg-line {
+  justify-content: space-between;
+  font-size: 12px;
+}
+.rg-line strong {
+  font-size: 14px;
+}
+.rg-desk input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.rg-desk button.rg-text {
+  color: var(--accent);
+  font-size: 12px;
+  padding: 2px;
+  font-weight: 600;
+  background: none;
+  border: 0;
+}
+.rg-list {
+  border: var(--rg-border);
+  border-radius: 10px;
+  max-height: min(426px, 45dvh);
+  overflow: auto;
+}
+.rg-list > p {
+  padding: 12px;
+}
+.rg-item {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 12px;
+  border-left: 3px solid transparent;
+}
+.rg-item + .rg-item {
+  border-top: var(--rg-border);
+}
+.rg-item:hover {
+  background: var(--soft);
+}
+.rg-item[data-active='true'] {
+  background: var(--tint);
+  border-left-color: var(--accent);
+}
+.rg-item button {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 12px 0;
+  background: none;
+  border: none;
+  color: var(--text);
+  font-weight: 600;
+}
+.rg-item button span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rg-item small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.rg-item small b {
+  flex: none;
+}
+.rg-result {
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: var(--soft);
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+.rg-ok {
+  color: var(--accent);
+}
+.rg-bad {
+  color: var(--red);
+}
+.rg-edit summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+.rg-edit details[open] summary {
+  margin-bottom: 8px;
+}
+.rg-bottom {
+  padding-top: 14px;
+  border-top: var(--rg-border);
+  justify-content: flex-end;
+}
+.rg-bottom > :first-child {
+  margin-right: auto;
+}
+@media (max-width: 700px) {
+  .rg-desk {
+    padding: 0;
+    gap: 12px;
+  }
+  .rg-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .rg-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .rg-list {
+    max-height: 150px;
+  }
+  .rg-bottom > :first-child {
+    flex-basis: 100%;
+  }
+  .rg-bottom .btn {
+    flex: 1;
+    font-size: 12px;
+    padding: 0 6px;
+  }
+}

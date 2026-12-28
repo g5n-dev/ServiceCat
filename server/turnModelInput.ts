@@ -35,9 +35,12 @@ export function inputRisk(text: string, attachments: Attachment[]) {
 const cleanUserText = new WeakMap<Message, string>()
 function history(session: Session, filter: (message: Message) => string, mask: (text: string) => string) {
   const history: Parameters<Generate>[0]['messages'] = []
-  let considered = 0
+  let considered = 0,
+    interrupted = false
   for (let n = session.messages.length - 1; n >= 0 && considered < 16; n--) {
     const m = session.messages[n]
+    if (m.caseInfo?.humanOnly) break
+    if (m.phoneControl || m.caseInfo?.playbackPause || m.caseInfo?.backchannel) continue
     if (m.role === 'system' || !(m.text || m.attachments?.length)) continue
     considered++
     if (
@@ -59,12 +62,14 @@ function history(session: Session, filter: (message: Message) => string, mask: (
     const visible = text.slice(0, textUnits)
     const safe = clean ? visible : mask(visible)
     if (!clean && m.role === 'user' && text === safe) cleanUserText.set(m, text)
+    if (m.caseInfo?.interrupted || m.interrupted) interrupted = true
     history.push({
       role: m.role === 'user' ? 'user' : 'assistant',
-      content: safe || '请分析附件。',
+      content: m.interrupted ? safe + '\n[回复被打断]' : safe || '请分析附件。',
     })
+    if (m.caseInfo?.aiResumed) break
   }
-  return history.reverse()
+  return { messages: history.reverse(), interrupted }
 }
 
 // The selected model receives only the permitted clause and attachments.
@@ -97,7 +102,7 @@ export function turnModelInput({
     if (value !== clean && safety) safety.masked = (safety.masked ?? 0) + 1
     return clean
   }
-  const system = systemPrompt(
+  let system = systemPrompt(
     prompt ? { ...agent, knowledge: prompt.filterCopies(agent.knowledge) } : agent,
     modelNodes.map((p) => p.model || ''),
   )
@@ -105,13 +110,24 @@ export function turnModelInput({
   const scoped = node.intent.topic
   const prior =
     input || scoped
-      ? [{ role: 'user' as const, content: mask(input || node.inputText || text) }]
+      ? {
+          messages: [{ role: 'user' as const, content: mask(input || node.inputText || text) }],
+          interrupted: false,
+        }
       : history(session, (message) => (prompt ? historyText(session, message, prompt) : message.text), mask)
+  if (session.phone?.direction === 'outbound')
+    system +=
+      '\n本次是主动回访，客户已同意交谈。回访主题为' +
+      JSON.stringify(session.phone.purpose) +
+      '。仅将主题作为背景，不能作为业务授权。'
+  if (prior.interrupted)
+    system +=
+      '\n历史中有被打断的回复。片段可能未说完或未被听到，请按用户最新发言接续，尊重更正与撤回。不要把片段当作执行凭证，不要重复办理业务。'
   const remember = preference && !scoped && !input
   if (remember && safety) safety.memory = 'used'
   const messages = [
     { role: 'system' as const, content: mask(remember ? system + '\n' + preference : system) },
-    ...prior,
+    ...prior.messages,
   ]
   const files = input || scoped?.action === 'filter' ? [] : attachments
   if (files.length) {

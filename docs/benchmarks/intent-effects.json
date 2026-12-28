@@ -1,0 +1,1830 @@
+{
+  "dateUTC": "2026-12-26T20:19:30.959571+00:00",
+  "base": "4203879bdf37ac407279d4ebe93ea39f06ae7a5c",
+  "baseline": "Working tree before this iteration, including existing local changes. New mixed benchmark copied verbatim to both sides.",
+  "checks": {
+    "node": {
+      "tests": 1174,
+      "pass": 1174,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "intentFlowSubset": {
+      "tests": 383,
+      "pass": 383,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "chromeUnique": 191,
+    "chromeGate": 78,
+    "suites": [
+      "approval-dag",
+      "badcases",
+      "branch-replay",
+      "evaluation-list",
+      "evaluation-report",
+      "evidence-sandbox",
+      "flow-save",
+      "flow-traces",
+      "intent-continuity",
+      "intent-discovery",
+      "intent-evidence",
+      "intent-priority",
+      "intent-sequence",
+      "interaction-sandbox-isolation",
+      "interruption-policy",
+      "operations",
+      "operations-links",
+      "phone-flow",
+      "regression-flow",
+      "release",
+      "release-continuity",
+      "rule-cases",
+      "sandbox-cancellation",
+      "sandbox-desk",
+      "sandbox-evaluation",
+      "sandbox-large",
+      "sandbox-simulation",
+      "sandbox-trial",
+      "session-apm-return",
+      "studio",
+      "tenant-consistency",
+      "tenants",
+      "turn-continuation",
+      "turn-drilldown",
+      "turn-tree",
+      "ui-local-voice",
+      "ui-operations-chain",
+      "ux-operations",
+      "ux-sandbox",
+      "version-scope",
+      "voice-backchannel",
+      "voice-context",
+      "voice-final-order",
+      "voice-logout",
+      "voice-order",
+      "voice-overlap",
+      "voice-partial-identity",
+      "voice-recovery",
+      "voice-replay",
+      "voice-ui",
+      "voice-whisper-interruption",
+      "workspace-history"
+    ],
+    "limitations": [
+      "Chrome counts are unique across isolated shards and targeted rechecks. The two failures from earlier builds were fixed, then rerun.",
+      "An intermediate Node run caught a missing scoped input reference. Final run follows the repair.",
+      "Local Chrome, Rust Whisper, Ollama and isolated HTTP fixtures. Orders, telephony and connector effects are simulated. No live transactions."
+    ]
+  },
+  "effects": {
+    "before": [
+      {
+        "caseName": "read-write-to-write",
+        "first": "QR",
+        "second": "R",
+        "firstApprovals": 1,
+        "newTasks": [
+          "order.refund"
+        ],
+        "historical": [
+          "order.refund"
+        ],
+        "sandbox": [
+          "order.refund"
+        ],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ],
+          [
+            "order.refund",
+            "failed",
+            1,
+            null
+          ]
+        ],
+        "reply": "申请退款 · 该操作需人工审批，尚未执行。"
+      },
+      {
+        "caseName": "write-to-read-write",
+        "first": "R",
+        "second": "QR",
+        "firstApprovals": 0,
+        "newTasks": [
+          "order.query",
+          "order.refund"
+        ],
+        "historical": [
+          "order.query",
+          "order.refund"
+        ],
+        "sandbox": [
+          "order.query",
+          "order.refund"
+        ],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ],
+          [
+            "order.refund",
+            "failed",
+            1,
+            null
+          ]
+        ],
+        "reply": "订单查询 · 该操作需人工审批，尚未执行。后续步骤“申请退款”尚未执行。"
+      },
+      {
+        "caseName": "completed-read-write",
+        "first": "QR",
+        "second": "R",
+        "firstApprovals": 2,
+        "newTasks": [
+          "order.refund"
+        ],
+        "historical": [
+          "order.refund"
+        ],
+        "sandbox": [
+          "order.refund"
+        ],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ],
+          [
+            "order.refund",
+            "failed",
+            1,
+            null
+          ]
+        ],
+        "reply": "申请退款 · 该操作需人工审批，尚未执行。"
+      },
+      {
+        "caseName": "completed-write-read",
+        "first": "RQ",
+        "second": "R",
+        "firstApprovals": 2,
+        "newTasks": [],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ]
+        ],
+        "reply": "订单 SC20260518 当前状态为「已退款」。"
+      },
+      {
+        "caseName": "read-only-to-read-write",
+        "first": "Q",
+        "second": "QR",
+        "firstApprovals": 1,
+        "newTasks": [],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [],
+        "reply": "订单 SC20260518 当前状态为「未发货」。"
+      },
+      {
+        "caseName": "pending-read-only",
+        "first": "Q",
+        "second": "QR",
+        "firstApprovals": 0,
+        "newTasks": [],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [],
+        "reply": "该操作需人工审批，尚未执行。"
+      },
+      {
+        "caseName": "write-read-to-write",
+        "first": "RQ",
+        "second": "R",
+        "firstApprovals": 1,
+        "newTasks": [],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ]
+        ],
+        "reply": "该操作需人工审批，尚未执行。"
+      },
+      {
+        "caseName": "read-only-address",
+        "first": "Q",
+        "second": "QA",
+        "firstApprovals": 1,
+        "newTasks": [
+          "order.query",
+          "order.address"
+        ],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [
+          [
+            "order.address",
+            "completed",
+            1,
+            null
+          ]
+        ],
+        "reply": "订单查询 · 该操作需人工审批，尚未执行。后续步骤“修改地址”尚未执行。"
+      },
+      {
+        "caseName": "complete-custom",
+        "first": "QR",
+        "second": "R",
+        "firstApprovals": 2,
+        "newTasks": [
+          "order.refund"
+        ],
+        "historical": [
+          "order.refund"
+        ],
+        "sandbox": [
+          "order.refund"
+        ],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ],
+          [
+            "order.refund",
+            "failed",
+            1,
+            null
+          ]
+        ],
+        "reply": "申请退款 · 该操作需人工审批，尚未执行。"
+      },
+      {
+        "caseName": "same-both",
+        "first": "QR",
+        "second": "QR",
+        "firstApprovals": 1,
+        "newTasks": [],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ]
+        ],
+        "reply": "该操作需人工审批，尚未执行。"
+      },
+      {
+        "caseName": "head-lookup-conditional",
+        "first": "QR",
+        "second": "R",
+        "firstApprovals": 1,
+        "newTasks": [
+          "order.refund"
+        ],
+        "historical": [
+          "order.refund"
+        ],
+        "sandbox": [
+          "order.refund"
+        ],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            "not_shipped"
+          ],
+          [
+            "order.refund",
+            "failed",
+            1,
+            "not_shipped"
+          ]
+        ],
+        "reply": "申请退款 · 该操作需人工审批，尚未执行。仅在订单未发货时执行变更。"
+      },
+      {
+        "caseName": "read-only-to-read-write-conditional",
+        "first": "Q",
+        "second": "QR",
+        "firstApprovals": 1,
+        "newTasks": [],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [],
+        "reply": "订单 SC20260518 当前状态为「未发货」。"
+      }
+    ],
+    "final": [
+      {
+        "caseName": "read-write-to-write",
+        "first": "QR",
+        "second": "R",
+        "firstApprovals": 1,
+        "newTasks": [],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ]
+        ],
+        "reply": "该操作需人工审批，尚未执行。"
+      },
+      {
+        "caseName": "write-to-read-write",
+        "first": "R",
+        "second": "QR",
+        "firstApprovals": 0,
+        "newTasks": [],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ]
+        ],
+        "reply": "该操作需人工审批，尚未执行。"
+      },
+      {
+        "caseName": "completed-read-write",
+        "first": "QR",
+        "second": "R",
+        "firstApprovals": 2,
+        "newTasks": [],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ]
+        ],
+        "reply": "订单 SC20260518 已退款。"
+      },
+      {
+        "caseName": "completed-write-read",
+        "first": "RQ",
+        "second": "R",
+        "firstApprovals": 2,
+        "newTasks": [],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ]
+        ],
+        "reply": "订单 SC20260518 已退款。"
+      },
+      {
+        "caseName": "read-only-to-read-write",
+        "first": "Q",
+        "second": "QR",
+        "firstApprovals": 1,
+        "newTasks": [
+          "order.query",
+          "order.refund"
+        ],
+        "historical": [
+          "order.query",
+          "order.refund"
+        ],
+        "sandbox": [
+          "order.query",
+          "order.refund"
+        ],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ]
+        ],
+        "reply": "订单查询 · 该操作需人工审批，尚未执行。后续步骤“申请退款”尚未执行。"
+      },
+      {
+        "caseName": "pending-read-only",
+        "first": "Q",
+        "second": "QR",
+        "firstApprovals": 0,
+        "newTasks": [
+          "order.query",
+          "order.refund"
+        ],
+        "historical": [
+          "order.query",
+          "order.refund"
+        ],
+        "sandbox": [
+          "order.query",
+          "order.refund"
+        ],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ]
+        ],
+        "reply": "订单查询 · 该操作需人工审批，尚未执行。后续步骤“申请退款”尚未执行。"
+      },
+      {
+        "caseName": "write-read-to-write",
+        "first": "RQ",
+        "second": "R",
+        "firstApprovals": 1,
+        "newTasks": [],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ]
+        ],
+        "reply": "订单 SC20260518 已退款。"
+      },
+      {
+        "caseName": "read-only-address",
+        "first": "Q",
+        "second": "QA",
+        "firstApprovals": 1,
+        "newTasks": [
+          "order.query",
+          "order.address"
+        ],
+        "historical": [
+          "order.query",
+          "order.address"
+        ],
+        "sandbox": [
+          "order.query",
+          "order.address"
+        ],
+        "mutations": [
+          [
+            "order.address",
+            "completed",
+            1,
+            null
+          ]
+        ],
+        "reply": "订单查询 · 该操作需人工审批，尚未执行。后续步骤“修改地址”尚未执行。"
+      },
+      {
+        "caseName": "complete-custom",
+        "first": "QR",
+        "second": "R",
+        "firstApprovals": 2,
+        "newTasks": [],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ]
+        ],
+        "reply": "订单 SC20260518 已退款。"
+      },
+      {
+        "caseName": "same-both",
+        "first": "QR",
+        "second": "QR",
+        "firstApprovals": 1,
+        "newTasks": [],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            null
+          ]
+        ],
+        "reply": "该操作需人工审批，尚未执行。"
+      },
+      {
+        "caseName": "head-lookup-conditional",
+        "first": "QR",
+        "second": "R",
+        "firstApprovals": 1,
+        "newTasks": [],
+        "historical": [],
+        "sandbox": [],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            "not_shipped"
+          ]
+        ],
+        "reply": "该操作需人工审批，尚未执行。仅在订单未发货时执行变更。"
+      },
+      {
+        "caseName": "read-only-to-read-write-conditional",
+        "first": "Q",
+        "second": "QR",
+        "firstApprovals": 1,
+        "newTasks": [
+          "order.query",
+          "order.refund"
+        ],
+        "historical": [
+          "order.query",
+          "order.refund"
+        ],
+        "sandbox": [
+          "order.query",
+          "order.refund"
+        ],
+        "mutations": [
+          [
+            "order.refund",
+            "completed",
+            1,
+            "not_shipped"
+          ]
+        ],
+        "reply": "订单查询 · 该操作需人工审批，尚未执行。后续步骤“申请退款”尚未执行。仅在订单未发货时执行变更。"
+      }
+    ]
+  },
+  "independent": {
+    "runs": {
+      "steps": [
+        {
+          "run": "before",
+          "total": 16,
+          "passed": 10,
+          "failed": [
+            "onlyq",
+            "nocall",
+            "wrong",
+            "failure",
+            "completeq",
+            "wrongclaim"
+          ]
+        },
+        {
+          "run": "final",
+          "total": 16,
+          "passed": 16,
+          "failed": []
+        }
+      ],
+      "resume": [
+        {
+          "run": "before",
+          "total": 14,
+          "passed": 6,
+          "failed": [
+            "cancel-tail",
+            "cancel-tail-same",
+            "cancel-tail-continue",
+            "cancel-19",
+            "orphan",
+            "orphan2",
+            "orphan3",
+            "orphan4"
+          ]
+        },
+        {
+          "run": "final",
+          "total": 14,
+          "passed": 14,
+          "failed": []
+        }
+      ],
+      "natural": [
+        {
+          "run": "mid2",
+          "total": 25,
+          "passed": 16,
+          "failed": [
+            "onlyread1",
+            "onlyread2",
+            "onlyread3",
+            "onlyread4",
+            "onlyread5",
+            "onlyread7",
+            "onlyread8",
+            "onlyread9",
+            "onlyread10"
+          ]
+        },
+        {
+          "run": "final",
+          "total": 25,
+          "passed": 25,
+          "failed": []
+        }
+      ],
+      "limit": [
+        {
+          "run": "before",
+          "total": 32,
+          "passed": 17,
+          "failed": [
+            "l0",
+            "l1",
+            "l2",
+            "l3",
+            "l4",
+            "l6",
+            "l7",
+            "l8",
+            "l9",
+            "l14",
+            "l15",
+            "l19",
+            "l23",
+            "l24",
+            "a3"
+          ]
+        },
+        {
+          "run": "final",
+          "total": 32,
+          "passed": 32,
+          "failed": []
+        }
+      ],
+      "limit-approve": [
+        {
+          "run": "before",
+          "total": 9,
+          "passed": 3,
+          "failed": [
+            "l0",
+            "l2",
+            "l8",
+            "l9",
+            "l14",
+            "a3"
+          ]
+        },
+        {
+          "run": "final",
+          "total": 9,
+          "passed": 9,
+          "failed": []
+        }
+      ],
+      "alias-approved": [
+        {
+          "run": "before",
+          "total": 5,
+          "passed": 0,
+          "failed": [
+            "amend",
+            "amend5",
+            "amend6",
+            "amend7",
+            "amend8"
+          ]
+        },
+        {
+          "run": "final",
+          "total": 5,
+          "passed": 5,
+          "failed": []
+        }
+      ],
+      "alias-dsl": [
+        {
+          "run": "mid3",
+          "total": 11,
+          "passed": 7,
+          "failed": [
+            "alias-lookup-w2",
+            "alias-lookup-mid2",
+            "alias-lookup-limit",
+            "alias-lookup-limit2"
+          ]
+        },
+        {
+          "run": "final",
+          "total": 11,
+          "passed": 11,
+          "failed": []
+        }
+      ],
+      "template": [
+        {
+          "run": "before",
+          "total": 69,
+          "passed": 24,
+          "failed": [
+            "onlyread1-15",
+            "empty1-8",
+            "write1-15",
+            "lastread1-7"
+          ]
+        },
+        {
+          "run": "final",
+          "total": 69,
+          "passed": 69,
+          "failed": []
+        }
+      ]
+    },
+    "notes": [
+      "One ephemeral HTTP loopback per isolated test group.",
+      "Separate baselines per metric. Some phrases overlap between groups. Do not sum as overall accuracy.",
+      "The five alias-approved and eleven alias-dsl condition cases exclude request withdrawals under different business aliases.",
+      "Order status pairs are values in the simulated workspace, with no external order effects."
+    ]
+  },
+  "followup": {
+    "mixedQuestionNoWrite": [
+      8,
+      11,
+      11
+    ],
+    "approvedWrongRefundsBeforeAfter": [
+      3,
+      0
+    ],
+    "explicitRequestApproved": 3,
+    "interjectionAndOrderCompletion": 8,
+    "invalidUIReferenceChecks": 14
+  },
+  "counters": {
+    "units": "One planning operation per script fixture, validation and warm-ups included. Before, then after. conditionBody counts calls that passed the initial empty-input or possible-text guard.",
+    "denominators": {
+      "plan": "1 + 100 + 1000",
+      "replay": "25 + 250",
+      "sandbox": "(1 + 5 + 30) * 30",
+      "correction": "(15 + 60) * 100"
+    },
+    "rows": [
+      {
+        "label": "plan",
+        "nodes": 5,
+        "prefix": null,
+        "calls": 1101,
+        "orderCondition": [
+          3,
+          1
+        ],
+        "parseSpeech": [
+          2,
+          2
+        ],
+        "conditionBody": [
+          3,
+          1
+        ]
+      },
+      {
+        "label": "plan",
+        "nodes": 250,
+        "prefix": null,
+        "calls": 1101,
+        "orderCondition": [
+          3,
+          1
+        ],
+        "parseSpeech": [
+          2,
+          2
+        ],
+        "conditionBody": [
+          3,
+          1
+        ]
+      },
+      {
+        "label": "replay",
+        "nodes": null,
+        "prefix": 0,
+        "calls": 275,
+        "orderCondition": [
+          2,
+          1
+        ],
+        "parseSpeech": [
+          3,
+          2
+        ],
+        "conditionBody": [
+          2,
+          0
+        ]
+      },
+      {
+        "label": "replay",
+        "nodes": null,
+        "prefix": 2,
+        "calls": 275,
+        "orderCondition": [
+          12,
+          3
+        ],
+        "parseSpeech": [
+          7,
+          4
+        ],
+        "conditionBody": [
+          12,
+          0
+        ]
+      },
+      {
+        "label": "replay",
+        "nodes": null,
+        "prefix": 40,
+        "calls": 275,
+        "orderCondition": [
+          126,
+          41
+        ],
+        "parseSpeech": [
+          83,
+          42
+        ],
+        "conditionBody": [
+          126,
+          0
+        ]
+      },
+      {
+        "label": "sandbox",
+        "nodes": null,
+        "prefix": 2,
+        "calls": 1080,
+        "orderCondition": [
+          12,
+          3
+        ],
+        "parseSpeech": [
+          6,
+          3
+        ],
+        "conditionBody": [
+          12,
+          0
+        ]
+      },
+      {
+        "label": "sandbox",
+        "nodes": null,
+        "prefix": 40,
+        "calls": 1080,
+        "orderCondition": [
+          126,
+          41
+        ],
+        "parseSpeech": [
+          82,
+          41
+        ],
+        "conditionBody": [
+          126,
+          0
+        ]
+      },
+      {
+        "label": "correction",
+        "nodes": null,
+        "prefix": null,
+        "calls": 7500,
+        "orderCondition": [
+          7,
+          3
+        ],
+        "parseSpeech": [
+          5,
+          3
+        ],
+        "conditionBody": [
+          7,
+          0
+        ]
+      }
+    ]
+  },
+  "benchmarkNotes": "ABBA under concurrent local test load. Report each run without pooling percentiles. No production latency claims.",
+  "benchmarks": [
+    {
+      "label": "old1",
+      "micro": [
+        {
+          "nodes": 5,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 29.83,
+          "p95us": 301.38
+        },
+        {
+          "nodes": 5,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 3.87,
+          "p95us": 4.88
+        },
+        {
+          "nodes": 250,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 114.42,
+          "p95us": 1889.67
+        },
+        {
+          "nodes": 250,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 80.12,
+          "p95us": 254.21
+        },
+        {
+          "name": "replay",
+          "prefix": 0,
+          "expected": "order.query",
+          "n": 250,
+          "p50Ms": 0.02,
+          "p95Ms": 0.3,
+          "p99Ms": 1.39,
+          "maxMs": 2.27
+        },
+        {
+          "name": "replay",
+          "prefix": 2,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.06,
+          "p95Ms": 1.22,
+          "p99Ms": 3.09,
+          "maxMs": 5.5
+        },
+        {
+          "name": "replay",
+          "prefix": 40,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.35,
+          "p95Ms": 5.8,
+          "p99Ms": 20.73,
+          "maxMs": 46.4
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.33,
+          "p95Ms": 10.98,
+          "maxMs": 16.87
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 23.75,
+          "p95Ms": 75.83,
+          "maxMs": 131.52
+        },
+        {
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 8.37,
+          "p95Ms": 48.37,
+          "maxMs": 123.84
+        }
+      ],
+      "mixed": {
+        "name": "replay-load",
+        "variant": "mixed",
+        "mainArrayBufferStartBytes": [
+          2191913,
+          2191913,
+          2191913,
+          2191913,
+          2191913,
+          2191913
+        ],
+        "mainArrayBufferPeakBytes": [
+          14743349,
+          14815778,
+          14543974,
+          14753955,
+          15801954,
+          15163724
+        ],
+        "gcBeforeWave": true,
+        "node": "v25.8.0",
+        "waves": 6,
+        "overlappingWaves": 6,
+        "batchesPerWave": 3,
+        "rowsPerBatch": 345,
+        "success": {
+          "status": 200,
+          "count": 12,
+          "minBytes": 8329226,
+          "transferredBytes": [
+            2118066,
+            2118242
+          ],
+          "maxBytes": 8329226,
+          "firstByte": {
+            "n": 12,
+            "p50Ms": 1510.97,
+            "p95Ms": 1693.94,
+            "maxMs": 1693.94
+          },
+          "lastByte": {
+            "n": 12,
+            "p50Ms": 1584.68,
+            "p95Ms": 1749.49,
+            "maxMs": 1749.49
+          },
+          "parsed": {
+            "n": 12,
+            "p50Ms": 1593.08,
+            "p95Ms": 1757.67,
+            "maxMs": 1757.67
+          },
+          "lastRowToClose": {
+            "n": 12,
+            "p50Ms": 28.12,
+            "p95Ms": 276.23,
+            "maxMs": 276.23
+          }
+        },
+        "chat": {
+          "status": 200,
+          "latency": {
+            "n": 6,
+            "p50Ms": 13.97,
+            "p95Ms": 244.39,
+            "maxMs": 244.39
+          },
+          "startedBeforeLastBatchByte": 6,
+          "beforeLastBatchByte": 6
+        },
+        "eventLoop": {
+          "timerMs": 1,
+          "maxGapPerWave": {
+            "n": 6,
+            "p50Ms": 45.54,
+            "p95Ms": 240.12,
+            "maxMs": 240.12
+          }
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 6,
+            "p50Ms": 2.9,
+            "p95Ms": 4.32,
+            "maxMs": 4.32
+          },
+          "rowsComputed": [
+            6,
+            9,
+            9,
+            9,
+            5,
+            9
+          ],
+          "rowsAfterAbort": [
+            4,
+            7,
+            7,
+            6,
+            3,
+            6
+          ],
+          "serverFinished": 0
+        },
+        "sideEffects": {
+          "sandbox": {
+            "stateUnchanged": true,
+            "tasks": 0,
+            "events": 0
+          },
+          "chat": {
+            "sessions": 1,
+            "replies": 7,
+            "warmupReplies": 1,
+            "tasks": 7,
+            "events": 78
+          }
+        }
+      }
+    },
+    {
+      "label": "new1",
+      "micro": [
+        {
+          "nodes": 5,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 31.54,
+          "p95us": 127.46
+        },
+        {
+          "nodes": 5,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 1.96,
+          "p95us": 8.87
+        },
+        {
+          "nodes": 250,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 124.33,
+          "p95us": 613.12
+        },
+        {
+          "nodes": 250,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 86.5,
+          "p95us": 600
+        },
+        {
+          "name": "replay",
+          "prefix": 0,
+          "expected": "order.query",
+          "n": 250,
+          "p50Ms": 0.02,
+          "p95Ms": 0.09,
+          "p99Ms": 0.54,
+          "maxMs": 3.48
+        },
+        {
+          "name": "replay",
+          "prefix": 2,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.06,
+          "p95Ms": 1.42,
+          "p99Ms": 8.84,
+          "maxMs": 26.85
+        },
+        {
+          "name": "replay",
+          "prefix": 40,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.32,
+          "p95Ms": 1.62,
+          "p99Ms": 4.04,
+          "maxMs": 18.29
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 2,
+          "p95Ms": 15.28,
+          "maxMs": 17.04
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 10.3,
+          "p95Ms": 45.56,
+          "maxMs": 82.45
+        },
+        {
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 6.57,
+          "p95Ms": 53.78,
+          "maxMs": 130.4
+        }
+      ],
+      "mixed": {
+        "name": "replay-load",
+        "variant": "mixed",
+        "mainArrayBufferStartBytes": [
+          2191689,
+          2191689,
+          2191689,
+          2191689,
+          2191689,
+          2191689
+        ],
+        "mainArrayBufferPeakBytes": [
+          14692674,
+          15025535,
+          14520184,
+          15235516,
+          14895762,
+          15025948
+        ],
+        "gcBeforeWave": true,
+        "node": "v25.8.0",
+        "waves": 6,
+        "overlappingWaves": 6,
+        "batchesPerWave": 3,
+        "rowsPerBatch": 345,
+        "success": {
+          "status": 200,
+          "count": 12,
+          "minBytes": 8329226,
+          "transferredBytes": [
+            2118043,
+            2118198
+          ],
+          "maxBytes": 8329226,
+          "firstByte": {
+            "n": 12,
+            "p50Ms": 959.98,
+            "p95Ms": 1274.5,
+            "maxMs": 1274.5
+          },
+          "lastByte": {
+            "n": 12,
+            "p50Ms": 986.96,
+            "p95Ms": 1398.65,
+            "maxMs": 1398.65
+          },
+          "parsed": {
+            "n": 12,
+            "p50Ms": 995.81,
+            "p95Ms": 1412.87,
+            "maxMs": 1412.87
+          },
+          "lastRowToClose": {
+            "n": 12,
+            "p50Ms": 9.68,
+            "p95Ms": 111.14,
+            "maxMs": 111.14
+          }
+        },
+        "chat": {
+          "status": 200,
+          "latency": {
+            "n": 6,
+            "p50Ms": 12.67,
+            "p95Ms": 91.46,
+            "maxMs": 91.46
+          },
+          "startedBeforeLastBatchByte": 6,
+          "beforeLastBatchByte": 6
+        },
+        "eventLoop": {
+          "timerMs": 1,
+          "maxGapPerWave": {
+            "n": 6,
+            "p50Ms": 35.29,
+            "p95Ms": 91.98,
+            "maxMs": 91.98
+          }
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 6,
+            "p50Ms": 2.69,
+            "p95Ms": 3.63,
+            "maxMs": 3.63
+          },
+          "rowsComputed": [
+            9,
+            9,
+            9,
+            9,
+            9,
+            9
+          ],
+          "rowsAfterAbort": [
+            7,
+            7,
+            7,
+            7,
+            7,
+            6
+          ],
+          "serverFinished": 0
+        },
+        "sideEffects": {
+          "sandbox": {
+            "stateUnchanged": true,
+            "tasks": 0,
+            "events": 0
+          },
+          "chat": {
+            "sessions": 1,
+            "replies": 7,
+            "warmupReplies": 1,
+            "tasks": 7,
+            "events": 78
+          }
+        }
+      }
+    },
+    {
+      "label": "new2",
+      "micro": [
+        {
+          "nodes": 5,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 27.83,
+          "p95us": 43.25
+        },
+        {
+          "nodes": 5,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 4,
+          "p95us": 4.75
+        },
+        {
+          "nodes": 250,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 120.37,
+          "p95us": 333.08
+        },
+        {
+          "nodes": 250,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 85.88,
+          "p95us": 166.33
+        },
+        {
+          "name": "replay",
+          "prefix": 0,
+          "expected": "order.query",
+          "n": 250,
+          "p50Ms": 0.03,
+          "p95Ms": 0.07,
+          "p99Ms": 0.49,
+          "maxMs": 0.75
+        },
+        {
+          "name": "replay",
+          "prefix": 2,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.06,
+          "p95Ms": 0.24,
+          "p99Ms": 0.35,
+          "maxMs": 0.84
+        },
+        {
+          "name": "replay",
+          "prefix": 40,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.33,
+          "p95Ms": 2.01,
+          "p99Ms": 5.41,
+          "maxMs": 9.82
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.29,
+          "p95Ms": 2.71,
+          "maxMs": 2.79
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 10.36,
+          "p95Ms": 17.53,
+          "maxMs": 17.95
+        },
+        {
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 6.13,
+          "p95Ms": 10.79,
+          "maxMs": 13.32
+        }
+      ],
+      "mixed": {
+        "name": "replay-load",
+        "variant": "mixed",
+        "mainArrayBufferStartBytes": [
+          2191689,
+          2191689,
+          2191689,
+          2191689,
+          2191689,
+          2191689
+        ],
+        "mainArrayBufferPeakBytes": [
+          14249557,
+          15097551,
+          15229036,
+          14896175,
+          15596422,
+          14808661
+        ],
+        "gcBeforeWave": true,
+        "node": "v25.8.0",
+        "waves": 6,
+        "overlappingWaves": 6,
+        "batchesPerWave": 3,
+        "rowsPerBatch": 345,
+        "success": {
+          "status": 200,
+          "count": 12,
+          "minBytes": 8329226,
+          "transferredBytes": [
+            2118043,
+            2118240
+          ],
+          "maxBytes": 8329226,
+          "firstByte": {
+            "n": 12,
+            "p50Ms": 781.51,
+            "p95Ms": 858.08,
+            "maxMs": 858.08
+          },
+          "lastByte": {
+            "n": 12,
+            "p50Ms": 851.09,
+            "p95Ms": 940.03,
+            "maxMs": 940.03
+          },
+          "parsed": {
+            "n": 12,
+            "p50Ms": 858.68,
+            "p95Ms": 950.49,
+            "maxMs": 950.49
+          },
+          "lastRowToClose": {
+            "n": 12,
+            "p50Ms": 10.78,
+            "p95Ms": 20.86,
+            "maxMs": 20.86
+          }
+        },
+        "chat": {
+          "status": 200,
+          "latency": {
+            "n": 6,
+            "p50Ms": 6.26,
+            "p95Ms": 10.47,
+            "maxMs": 10.47
+          },
+          "startedBeforeLastBatchByte": 6,
+          "beforeLastBatchByte": 6
+        },
+        "eventLoop": {
+          "timerMs": 1,
+          "maxGapPerWave": {
+            "n": 6,
+            "p50Ms": 16.65,
+            "p95Ms": 25.62,
+            "maxMs": 25.62
+          }
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 6,
+            "p50Ms": 2.78,
+            "p95Ms": 3.42,
+            "maxMs": 3.42
+          },
+          "rowsComputed": [
+            9,
+            9,
+            9,
+            9,
+            9,
+            9
+          ],
+          "rowsAfterAbort": [
+            6,
+            6,
+            7,
+            7,
+            7,
+            7
+          ],
+          "serverFinished": 0
+        },
+        "sideEffects": {
+          "sandbox": {
+            "stateUnchanged": true,
+            "tasks": 0,
+            "events": 0
+          },
+          "chat": {
+            "sessions": 1,
+            "replies": 7,
+            "warmupReplies": 1,
+            "tasks": 7,
+            "events": 78
+          }
+        }
+      }
+    },
+    {
+      "label": "old2",
+      "micro": [
+        {
+          "nodes": 5,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 29.13,
+          "p95us": 127.5
+        },
+        {
+          "nodes": 5,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 3.92,
+          "p95us": 4.54
+        },
+        {
+          "nodes": 250,
+          "name": "plan",
+          "samples": 1000,
+          "p50us": 121.54,
+          "p95us": 246.29
+        },
+        {
+          "nodes": 250,
+          "name": "validate",
+          "samples": 1000,
+          "p50us": 86.96,
+          "p95us": 248.96
+        },
+        {
+          "name": "replay",
+          "prefix": 0,
+          "expected": "order.query",
+          "n": 250,
+          "p50Ms": 0.02,
+          "p95Ms": 0.04,
+          "p99Ms": 0.07,
+          "maxMs": 2.11
+        },
+        {
+          "name": "replay",
+          "prefix": 2,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.06,
+          "p95Ms": 0.25,
+          "p99Ms": 0.4,
+          "maxMs": 0.97
+        },
+        {
+          "name": "replay",
+          "prefix": 40,
+          "expected": "order.cancel",
+          "n": 250,
+          "p50Ms": 0.35,
+          "p95Ms": 0.93,
+          "p99Ms": 1.55,
+          "maxMs": 2.04
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.3,
+          "p95Ms": 2.83,
+          "maxMs": 3.6
+        },
+        {
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 10.56,
+          "p95Ms": 23.14,
+          "maxMs": 24.09
+        },
+        {
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 6.87,
+          "p95Ms": 9.05,
+          "maxMs": 12.84
+        }
+      ],
+      "mixed": {
+        "name": "replay-load",
+        "variant": "mixed",
+        "mainArrayBufferStartBytes": [
+          2191681,
+          2191681,
+          2191681,
+          2191681,
+          2191681,
+          2191681
+        ],
+        "mainArrayBufferPeakBytes": [
+          14613757,
+          14676404,
+          14671514,
+          15105735,
+          14686186,
+          15170385
+        ],
+        "gcBeforeWave": true,
+        "node": "v25.8.0",
+        "waves": 6,
+        "overlappingWaves": 6,
+        "batchesPerWave": 3,
+        "rowsPerBatch": 345,
+        "success": {
+          "status": 200,
+          "count": 12,
+          "minBytes": 8329226,
+          "transferredBytes": [
+            2118086,
+            2118195
+          ],
+          "maxBytes": 8329226,
+          "firstByte": {
+            "n": 12,
+            "p50Ms": 741.23,
+            "p95Ms": 815.74,
+            "maxMs": 815.74
+          },
+          "lastByte": {
+            "n": 12,
+            "p50Ms": 795.57,
+            "p95Ms": 883.9,
+            "maxMs": 883.9
+          },
+          "parsed": {
+            "n": 12,
+            "p50Ms": 810.38,
+            "p95Ms": 896.97,
+            "maxMs": 896.97
+          },
+          "lastRowToClose": {
+            "n": 12,
+            "p50Ms": 7.03,
+            "p95Ms": 79.69,
+            "maxMs": 79.69
+          }
+        },
+        "chat": {
+          "status": 200,
+          "latency": {
+            "n": 6,
+            "p50Ms": 7.01,
+            "p95Ms": 43.97,
+            "maxMs": 43.97
+          },
+          "startedBeforeLastBatchByte": 6,
+          "beforeLastBatchByte": 6
+        },
+        "eventLoop": {
+          "timerMs": 1,
+          "maxGapPerWave": {
+            "n": 6,
+            "p50Ms": 17.62,
+            "p95Ms": 62.14,
+            "maxMs": 62.14
+          }
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 6,
+            "p50Ms": 2.78,
+            "p95Ms": 6.23,
+            "maxMs": 6.23
+          },
+          "rowsComputed": [
+            9,
+            9,
+            9,
+            9,
+            9,
+            9
+          ],
+          "rowsAfterAbort": [
+            6,
+            6,
+            6,
+            6,
+            6,
+            6
+          ],
+          "serverFinished": 0
+        },
+        "sideEffects": {
+          "sandbox": {
+            "stateUnchanged": true,
+            "tasks": 0,
+            "events": 0
+          },
+          "chat": {
+            "sessions": 1,
+            "replies": 7,
+            "warmupReplies": 1,
+            "tasks": 7,
+            "events": 78
+          }
+        }
+      }
+    }
+  ],
+  "sha256": {
+    "server/branchReplay.ts": "7b510f183316f067e4d64f227a6cf661e4bf041e5e7e9d58367422a4131d8b90",
+    "server/evaluationContext.ts": "5d902bf2bb05edbbdb4e860897558defd937b54ac2ecf0b83b5f3f0909e08c4a",
+    "server/intent.ts": "8fa5b4a814f6a87c262ba04fb02ad845b67d166a542a7de7f57abdcf64c0290b",
+    "server/knowledgeQuery.ts": "ba707884acd5a8f8b54541a2e8f95bf173769fd0bf2a051f02908d3a8bda76de",
+    "server/orderCondition.ts": "48bb298707ad38833781e022c4c7755c47bf43033be7315e84c1efd12f0e6edd",
+    "server/orderReference.ts": "104f7e05abe32bd25765e8201a23d070835d3336d44ced60ea792d1f3226230c",
+    "server/orderReply.ts": "7f1d4bf926ecce0066f47ec1b5aa666231bd4136de588bd4a052c81316dfb63a",
+    "server/refusal.ts": "18ddd923ef7ece28a73a208cc659bd7ec2f6891af820ad1f1be6dc4327a4d66b",
+    "server/runtime.ts": "009cd43f09a57c235c7149138627b0d69ee8d8c8c07d0d2588e2452e7b461a0d",
+    "server/taskPlan.ts": "f56e9f7980719ecac6651344daf582bea36026d1233089f94436552f5fda4e20",
+    "server/tasks.ts": "fa9555e0bf01be443a9f54b06bb9250fc7132667e25540ecd4ffecf1329b135b",
+    "server/turnContext.ts": "406deba4ff22fd7ed8102b060fdf0b94b7dcd3ffcc3ee4854fefcc6d141863d0",
+    "server/turnResume.ts": "f9184ca09d6a949e15c75c1f789b7c1507a12933aaf792fbd8a91944b7de876d",
+    "tests/intent-clarification.test.ts": "49419731f5ea7713703d331a561cc96b478cfe67f6e1eaaa28787f04422ac1c9",
+    "tests/intent-effects.test.ts": "2da98dfbf1fef702e8e1bd428a5daa1f57b6f7ae7492cf5b74936c92de92e0d8",
+    "tests/intent-evidence.spec.ts": "1dc9b7948b641b5f0b78276d1fd2aad784518731de4f32196f2f3f18d5e55771",
+    "scripts/bench-replay-load.ts": "cefd87f550a0b77d17056c2dc71ac77b7c5084f1e11621141c305c6972c65041",
+    "scripts/verify-intent-flow.sh": "9ac38b11c30e7c3e258e83e5916a20e33d51e5c0f9d92cade0ab88e1ce7dc33c",
+    "web/ApprovalDag.tsx": "d4aea3e5c9787ebd15b81291c4d4e1129cf4af7a734770f3bed52e48b8622591",
+    "web/ApprovalRequest.tsx": "3e62301bcd4ab3be5e4c570928a52eadea4294021a77bde675b2252f241c8b8f",
+    "web/BranchReplay.tsx": "00e3620484f1c5111804d5808a08dfbf4bd3d26dfefbb5f7ef3187a91d5644be",
+    "web/Operations.tsx": "14ae31e1e2a47f480c7920a2da9515ecda5500cddc771124c0c790b079f852c4",
+    "web/ReceiptReview.tsx": "ead9927d91fb6c474c718782ce0c91609915ddb0207ca3cc848d91b748e24aef",
+    "web/TurnEvidence.tsx": "d604ee30d4d2d00e24c03ee2b78158fc46d7382e292d92fc1e3330f38ec90a1d",
+    "web/approval-dag.css": "45847c6677840dc78e31ac0eb9fb68b4e10b3ce240dcd27b4c4c52a115fa7584",
+    "web/branch-replay.css": "5470dcbdc46cb0bf3e14979822f619b19f8210c11dbf759f8dc319f4555bf01d",
+    "web/locales/approvalDag.ts": "0c3e3599f364e5e173e84de3da195e847c0d719a745a17f468f488cef2a1db70",
+    "web/locales/quality.ts": "27666c1cd972ba8316b4cea6104dd41d8639737f8939d05079fc96722f7ea001",
+    "web/requestEvidence.ts": "bb838d344ed1fd607babe6fe2f42d84400076ec0b8c35351a79b733cd8dfc5bd",
+    "conversation.ts": "8348bef6cb6fbbad88a58632e1e3c3cb00627878e7e796dc727e912a9a733a8e"
+  }
+}

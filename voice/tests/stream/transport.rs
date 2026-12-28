@@ -58,6 +58,22 @@ async fn invalid_payloads_end_with_an_explicit_code_and_no_partial_audio() {
             CloseCode::Invalid,
         ),
         (Message::text(r#"{"sustainRatio":0.3}"#), CloseCode::Policy),
+        (
+            Message::text(r#"{"noiseMultiplier":8.1}"#),
+            CloseCode::Policy,
+        ),
+        (
+            Message::text(r#"{"noiseCeiling":0.002}"#),
+            CloseCode::Policy,
+        ),
+        (
+            Message::text(r#"{"noiseMultiplier":null}"#),
+            CloseCode::Invalid,
+        ),
+        (
+            Message::text(r#"{"noiseCeiling":0.1,"noiseCeiling":0.2}"#),
+            CloseCode::Invalid,
+        ),
         (Message::text(r#"{"attackMs":0}"#), CloseCode::Policy),
     ] {
         let mut ws = server.open("rate=16000").await.unwrap();
@@ -66,6 +82,52 @@ async fn invalid_payloads_end_with_an_explicit_code_and_no_partial_audio() {
         send(&mut ws, frame).await;
         assert!(matches!(read(&mut ws).await,Message::Close(Some(msg)) if msg.code==code));
     }
+}
+
+#[tokio::test]
+async fn live_noise_controls_rescue_a_soft_tail_and_reset_for_legacy_senders() {
+    let server = Server::launch().await;
+    let mut ws = server.open("rate=16000").await.unwrap();
+    let strict = r#"{"threshold":0.003,"attackMs":20,"endMs":200,"noiseMultiplier":8}"#;
+    let capped =
+        r#"{"threshold":0.003,"attackMs":20,"endMs":200,"noiseMultiplier":8,"noiseCeiling":0.01}"#;
+    let relaxed =
+        r#"{"threshold":0.003,"attackMs":20,"endMs":200,"noiseMultiplier":1,"noiseCeiling":0.01}"#;
+    let legacy = r#"{"threshold":0.003,"attackMs":20,"endMs":200}"#;
+    send(&mut ws, Message::text(strict)).await;
+    assert_eq!(read(&mut ws).await, Message::text("configured"));
+    // A quiet lead raises the noise estimate from 0.003 to about 0.0058.
+    samples(&mut ws, 9 * 320, 400).await;
+    fence(&mut ws).await;
+    send(&mut ws, Message::text(capped)).await;
+    assert_eq!(read(&mut ws).await, Message::text("configured"));
+    samples(&mut ws, 320, -400).await;
+    assert_eq!(read(&mut ws).await, Message::text("start"));
+    // 180 ms below the cap becomes speech when only the multiplier changes.
+    samples(&mut ws, 9 * 320, 250).await;
+    send(&mut ws, Message::text(relaxed)).await;
+    assert_eq!(read(&mut ws).await, Message::text("configured"));
+    samples(&mut ws, 10 * 320, 0).await;
+    assert_eq!(
+        recording(&mut ws).await,
+        [
+            vec![400; 9 * 320],
+            vec![-400; 320],
+            vec![250; 9 * 320],
+            vec![0; 10 * 320]
+        ]
+        .concat()
+    );
+    // Either sticky override would let 400 through. Retain the learned
+    // estimate while resetting both omitted options to protocol defaults.
+    send(&mut ws, Message::text(legacy)).await;
+    assert_eq!(read(&mut ws).await, Message::text("configured"));
+    samples(&mut ws, 320, 400).await;
+    fence(&mut ws).await;
+    samples(&mut ws, 320, 640).await;
+    assert_eq!(read(&mut ws).await, Message::text("start"));
+    samples(&mut ws, 10 * 320, 0).await;
+    assert_eq!(recording(&mut ws).await.len(), 12 * 320);
 }
 
 #[tokio::test]
@@ -206,4 +268,65 @@ async fn hard_limit_preserves_pcm_and_preview_sequence_across_turns() {
     samples(&mut ws, 3200, 0).await;
     assert_eq!(recording(&mut ws).await.len(), 22400);
     fence(&mut ws).await;
+}
+
+async fn endpoint_stream(server: &Server) -> Client {
+    let mut request = format!("ws://{}/stream?rate=16000", server.addr)
+        .into_client_request()
+        .unwrap();
+    request
+        .headers_mut()
+        .insert("x-servicecat-endpoints", "1".parse().unwrap());
+    let tcp = TcpStream::connect(server.addr).await.unwrap();
+    let (mut ws, response) = client_async(request, tcp).await.unwrap();
+    assert_eq!(response.headers()["x-servicecat-endpoints"], "1");
+    configure(&mut ws, 20, 200).await;
+    ws
+}
+
+#[tokio::test]
+async fn negotiated_turns_wait_for_quiet_and_preserve_the_legacy_split() {
+    let server = Server::launch().await;
+    let mut ws = endpoint_stream(&server).await;
+    let mut old = server.open("rate=16000").await.unwrap();
+    configure(&mut old, 20, 200).await;
+    for client in [&mut ws, &mut old] {
+        samples(client, 20 * 16000, 2000).await;
+        assert_eq!(read(client).await, Message::text("start"));
+    }
+    assert_eq!(recording(&mut old).await.len(), 20 * 16000);
+    fence(&mut ws).await;
+    samples(&mut ws, 16000, 3500).await;
+    samples(&mut ws, 3200, 0).await;
+    let wave = recording(&mut ws).await;
+    assert_eq!(wave.len(), 21 * 16000 + 3200);
+    assert!(wave[..20 * 16000].iter().all(|&x| x == 2000));
+    assert!(wave[20 * 16000..21 * 16000].iter().all(|&x| x == 3500));
+    fence(&mut ws).await;
+    // A true endpoint on the last allowed frame is still a complete turn.
+    samples(&mut ws, 60 * 16000 - 3200, 2100).await;
+    samples(&mut ws, 3200, 0).await;
+    assert_eq!(read(&mut ws).await, Message::text("start"));
+    assert_eq!(recording(&mut ws).await.len(), 60 * 16000);
+}
+
+#[tokio::test]
+async fn overlong_or_abandoned_turn_never_sends_a_final() {
+    let server = Server::launch().await;
+    let mut ws = endpoint_stream(&server).await;
+    samples(&mut ws, 60 * 16000, 2200).await;
+    assert_eq!(read(&mut ws).await, Message::text("start"));
+    assert!(
+        matches!(read(&mut ws).await, Message::Close(Some(msg)) if msg.code == CloseCode::Size && msg.reason == "utterance too long")
+    );
+    let mut second = endpoint_stream(&server).await;
+    samples(&mut second, 22 * 16000, 2300).await;
+    assert_eq!(read(&mut second).await, Message::text("start"));
+    fence(&mut second).await;
+    drop(second);
+    let mut last = endpoint_stream(&server).await;
+    samples(&mut last, 320, 2400).await;
+    samples(&mut last, 3200, 0).await;
+    assert_eq!(read(&mut last).await, Message::text("start"));
+    assert_eq!(recording(&mut last).await.len(), 3520);
 }

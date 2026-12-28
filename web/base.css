@@ -94,6 +94,7 @@ select {
   border-radius: 8px;
   padding: 8px 11px;
   outline: none;
+  box-shadow: inset 0 1px 2px rgb(16 36 56 / 3%);
   transition:
     border-color var(--motion-fast) var(--ease-out),
     box-shadow var(--motion-fast) var(--ease-out),
@@ -325,14 +326,17 @@ kbd {
 .green {
   color: var(--accent);
   background: var(--tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .orange {
   color: var(--orange);
-  background: color-mix(in srgb, var(--orange) 10%, transparent);
+  background: color-mix(in srgb, var(--orange) 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orange) 18%, transparent);
 }
 .red {
   color: var(--red);
-  background: color-mix(in srgb, var(--red) 10%, transparent);
+  background: color-mix(in srgb, var(--red) 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 18%, transparent);
 }
 .ellipsis {
   overflow: hidden;
@@ -367,6 +371,12 @@ kbd {
   color: var(--text);
   padding: 0;
   animation: surface-enter 180ms var(--ease-out);
+}
+:root[data-theme='dark'] .dialog {
+  box-shadow:
+    var(--inner-highlight),
+    0 28px 96px rgb(0 0 0 / 58%),
+    0 4px 18px rgb(0 0 0 / 34%);
 }
 .dialog > div {
   padding: 21px 24px 24px;
@@ -416,11 +426,14 @@ kbd {
   pointer-events: none;
   left: 50%;
   transform: translateX(-50%);
-  padding: 11px 17px;
+  padding: 11px 18px;
   background: var(--text);
   color: var(--panel);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
+  font-weight: 550;
+  border-radius: 11px;
+  box-shadow:
+    0 14px 36px rgb(10 22 34 / 22%),
+    0 2px 6px rgb(10 22 34 / 12%);
 }
 .notice svg {
   width: 18px;

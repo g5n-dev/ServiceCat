@@ -266,3 +266,25 @@ test('从沙盒历史再次分叉，沿用注入订单与工具模拟，后续�
     false,
   )
 })
+
+test('按查询回执前后的历史分叉，仅此前的分支允许补全旧的变更申请', async (t) => {
+  const { admin, store } = await environment(t)
+  const { id } = await admin.call('/sessions', { agentId: 'mia' }, 201)
+  const path = '/sessions/' + id
+  const send = (text: string) => admin.call(path + '/messages', { text })
+  const source = store.getSession(id)!
+  await send('申请退款')
+  const first = source.messages[0].id
+  await send('查订单 SC20260518 的物流，另外 SC20260519 的退款审批到哪步了？')
+  const second = source.messages.findLast((m) => m.role === 'user')!.id
+  const early: Session = await admin.call(path + '/fork', { messageId: first }, 201)
+  assert.equal(early.intents[0].status, 'missing')
+  assert.ok(!early.intents[0].contextClosed)
+  const branch: Session = await admin.call(path + '/fork', { messageId: second }, 201)
+  assert.equal(branch.intents[0].contextClosed, true)
+  assert.ok(branch.intents.some((i) => i.inquiryFor === 'order.refund'))
+  await admin.call('/sessions/' + branch.id + '/messages', { text: 'SC20260519' })
+  assert.ok(
+    !store.state.tasks.some((job) => job.sessionId === branch.id && job.capabilityId === 'order.refund'),
+  )
+})

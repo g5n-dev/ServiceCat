@@ -17,7 +17,16 @@ import { Workspace } from './Workspace'
 import type { Identity } from './workspaceIdentity'
 import { resolveBody } from './workspacePages'
 import { createRoot } from 'react-dom/client'
-import { useState, useRef, useEffect, useLayoutEffect, useMemo, Suspense } from 'react'
+import { flushSync } from 'react-dom'
+import {
+  useState,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  Suspense,
+  type MouseEvent as ReactMouseEvent,
+} from 'react'
 import {
   ChevronLeft,
   Link2,
@@ -71,6 +80,7 @@ import './base.css'
 import './date-fields.css'
 import './graph.css'
 import './shell.css'
+import './motion.css'
 const pages: Record<MenuPage, [string, LucideIcon]> = {
   overview: ['运营概览', LayoutDashboard],
   sessions: ['实时会话', Inbox],
@@ -165,6 +175,37 @@ function App({ user, state, logout, online, leaving }: Identity) {
   const pageTitle = (key: MenuPage) => tr(pages[key][0])
   const linkTitle = (link: MenuLink) => (link.literal ? link.label : tr(link.label))
   const { dark, toggleDark } = usePreferences()
+  const themeRun = useRef(0)
+  // Reveal the next theme as a circle that grows from the toggle.
+  function switchTheme(event: ReactMouseEvent<HTMLButtonElement>) {
+    const root = document.documentElement
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      toggleDark()
+      return
+    }
+    const box = event.currentTarget.getBoundingClientRect()
+    const x = box.left + box.width / 2
+    const y = box.top + box.height / 2
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+    const run = ++themeRun.current
+    root.classList.add('theme-switching')
+    const transition = document.startViewTransition(() => flushSync(toggleDark))
+    transition.ready
+      .then(() =>
+        root.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          {
+            duration: 520,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          },
+        ),
+      )
+      .catch(() => undefined)
+    transition.finished.finally(() => {
+      if (themeRun.current === run) root.classList.remove('theme-switching')
+    })
+  }
   const tr = useT()
   const [fold, collapse] = useState(() => {
     try {
@@ -357,11 +398,11 @@ function App({ user, state, logout, online, leaving }: Identity) {
         <Icon size={17} />
         <span>{label}</span>
         {key === 'sessions' && count > 0 ? (
-          <small>{count}</small>
+          <small key={'n' + count}>{count}</small>
         ) : key === 'reviews' && reviews > 0 ? (
-          <small>{reviews}</small>
+          <small key={'n' + reviews}>{reviews}</small>
         ) : key === 'executions' && pending.length > 0 ? (
-          <small>{pending.length}</small>
+          <small key={'n' + pending.length}>{pending.length}</small>
         ) : null}
       </button>
     )
@@ -463,7 +504,7 @@ function App({ user, state, logout, online, leaving }: Identity) {
           <kbd>{macKeys ? '⌘' : 'Ctrl'} K</kbd>
         </button>
         <PreferenceButton />
-        <button className="icon-btn theme-quick" aria-label={tr('切换主题')} onClick={toggleDark}>
+        <button className="icon-btn theme-quick" aria-label={tr('切换主题')} onClick={switchTheme}>
           {dark ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <button className="icon-btn alert-icon" aria-label={tr('通知')} onClick={() => show('alerts')}>

@@ -2,6 +2,14 @@
 
 [简体中文](../../README.md#性能实测) · [English](../../README.en.md) · [日本語](../../README.ja.md) · [原始结果](local.json) · [重新计算汇总](summarize.mjs)
 
+[订单写入与评测报告](../intent-mixed.md)附有[正式评测分段计时与 Chrome 传输对照](intent-mixed.json)，包含并发运行和其他验收结束后的两组结果。
+
+第 10 轮新增[批量共享指代真实规划基准](../intent-batch.md)与[三轮原始/中位数结果](intent-batch.json)，覆盖展开、歧义、在途竞争和 5/50/200 条历史，并带正确性哨兵。
+
+粒子专项[三轮浏览器与 Node 原始结果](particle-perf.json)记录 120 帧前段、1,080 帧排空、120 帧后段、longtask 归因、GC 后堆和清理快照。Node 纯数学基准与真实 Chrome RAF 分开列示；复跑入口为 `scripts/bench-particles.ts` 和 `tests/particle-perf.spec.ts`，通过 `PARTICLE_PERF_ARCHIVE=docs/benchmarks/particle-perf.json` 写入归档。
+
+12 月 26 日新增[远端语音和并发对照](../voice-remote-review.md)与[分组计时](voice-remote.json)。以下保留初版基线。
+
 本次[工作台、意图和实时语音复测](../interaction-performance.md)使用 Linux、Node 24 和 Chromium。原始读数见[性能记录](iteration/)、[浏览器交互](interactions.json)和[实时更新](live-ui.json)。从项目根目录执行 `npm run verify:iteration`，每次都会新建结果目录。
 
 ## 知识检索与重排

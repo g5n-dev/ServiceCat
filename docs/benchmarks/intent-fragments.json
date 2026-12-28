@@ -1,0 +1,481 @@
+{
+  "localTime": "2026-12-27T02:16:13+08:00",
+  "host": {
+    "cpu": "Apple M2 Pro",
+    "node": "v25.8.0",
+    "macOS": "26.3"
+  },
+  "checks": {
+    "nodeAll": {
+      "tests": 1063,
+      "pass": 1063,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "nodeFocusedSubset": {
+      "tests": 259,
+      "pass": 259,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "chromeGate": 43,
+    "chromeAdditional": [22, 33],
+    "chromeUnique": 98,
+    "bySpec": {
+      "badcases": 4,
+      "branch-replay": 2,
+      "flow-save": 3,
+      "flow-traces": 5,
+      "intent-discovery": 5,
+      "intent-priority": 3,
+      "intent-sequence": 1,
+      "interruption-policy": 3,
+      "phone-flow": 3,
+      "regression-flow": 6,
+      "sandbox-evaluation": 1,
+      "session-apm-return": 1,
+      "studio": 3,
+      "turn-continuation": 1,
+      "ui-local-voice": 1,
+      "ui-operations-chain": 10,
+      "voice-backchannel": 9,
+      "voice-context": 2,
+      "voice-final-order": 9,
+      "voice-logout": 5,
+      "voice-order": 1,
+      "voice-overlap": 4,
+      "voice-partial-identity": 4,
+      "voice-recovery": 4,
+      "voice-replay": 2,
+      "voice-ui": 3,
+      "voice-whisper-interruption": 3
+    },
+    "architectureViolations": 0,
+    "architectureCycles": 0,
+    "buildWarning": "react-compiler-runtime use no memo",
+    "asr": "local Rust + Whisper base, synthetic macOS Tingting speech, no physical microphone",
+    "llm": "local Ollama qwen2.5:0.5b",
+    "externalOrders": false,
+    "carrierPhone": false,
+    "independentReview": {
+      "initialFailures": 24,
+      "initialScenarios": 41,
+      "extendedScenarios": 75,
+      "finalFailures": 0,
+      "type": "isolated HTTP and SQLite probes outside the Node and Chrome suites"
+    }
+  },
+  "performance": {
+    "units": "milliseconds per batch, local replay and planning only",
+    "order": ["before", "guard", "final", "final", "guard", "before"],
+    "warmupBatches": {
+      "correction": 15,
+      "sandbox": 5
+    },
+    "scriptSha256": {
+      "scripts/bench-intent-fragments.ts": "04302aea61565019de422874b13b09e654ea4f2dc253b28fc10a71dcad59b6fe",
+      "scripts/bench-intent-batch.ts": "1448363d84ff809b29ff31d0516a88f4e8cd1ba6bfbf60bc61ac50da4d1adb0f"
+    },
+    "variantSha256": {
+      "before": {
+        "server/intent.ts": "d947204fae158da4c94203c13d94a3065f6ee32246fa353d831d4e48356e477a",
+        "server/orderReference.ts": "8111fa814a5da7bee834114e20bae0b23eabed6b35a60dbac5582a0649dbb36e",
+        "server/turnContext.ts": "57d98409fa88486055aa144730a92e8c7f919955412d840b2783617d3b63938e",
+        "server/runtime.ts": "6faf2ae36caba73acd18a34bd85c3673b79f9b13dc528f08f0ff8bf3e41eceeb",
+        "server/turnResume.ts": "0a4a2681e796d057fb3c4865405e304b8150cf164df09b47935dad88d7f0cc44",
+        "server/taskPlan.ts": "13a88651b0a9b367f23bd6f6d0aa99e91c42256e86c3155ea41e761bc5562300",
+        "server/evaluationContext.ts": "191db2e7035ed6da60a3cb635602f595b2d89baf3800f04e3541a7b437615de7"
+      },
+      "guard": {
+        "server/intent.ts": "f7318326b79995cbf58a20140ea8d44a23e7d4324c968cdfdb2b3413125071a7",
+        "server/orderReference.ts": "cc9085a4caf4007e17442350151545c4c47e940bbd48a3ca57a83d21f3e95e52",
+        "server/refusal.ts": "a00f7fb9d1acbcaf21a9a5bc54ab35bc3d873f3f15f777560aa5d5417c958525",
+        "server/turnContext.ts": "413ff8bbd497d13dc182c9dca586c4ff0deb97b3f9c610c542f3e4b7f245d4ec",
+        "server/runtime.ts": "be2c5700cceb741f474fccedffe187edb93899f74d6de2ca4c3dbd6ba1c30dcb",
+        "server/turnResume.ts": "a9d716b5b5117767f3e9e13d6f1455c959095578b6d13534d2f5c6be1e2049aa",
+        "server/taskPlan.ts": "34aa29833cb8527d8c496e9ab0e11e9704fe70f472bea0fa4a5e43adc0afefa1",
+        "server/evaluationContext.ts": "d2c43af8699ce27a24cc4632b52e222c18af40e054e6fc55f7097885cf1e2997"
+      },
+      "final": {
+        "server/intent.ts": "69184b3d677931c0f681e9727f517c7b28909e3c4860d2be126fe290abe166e7",
+        "server/orderReference.ts": "8f5ca650b279d6cad8c6963b4bf66a769120407ab297ebb093eb4b583ea0e7a6",
+        "server/refusal.ts": "721ad902ab04d19c63dfdf075db38551975b4a1b332afa4443716dcdd3f9b39a",
+        "server/turnContext.ts": "24bf26cbeb3ea39a8a8080bc8fb0b509d08ba04351c40b58782b7b17ba2ba1ab",
+        "server/runtime.ts": "93e3c10e9fca04fa4bbdf83220cac232e9911db8c5e6dff84d391c11885f8a85",
+        "server/turnResume.ts": "a9d716b5b5117767f3e9e13d6f1455c959095578b6d13534d2f5c6be1e2049aa",
+        "server/taskPlan.ts": "34aa29833cb8527d8c496e9ab0e11e9704fe70f472bea0fa4a5e43adc0afefa1",
+        "server/evaluationContext.ts": "bcc67878129daf6528c0e602adc3187c6d29c461418fdafcca9bf2782bc2c3ae"
+      },
+      "split": {
+        "server/intent.ts": "69184b3d677931c0f681e9727f517c7b28909e3c4860d2be126fe290abe166e7",
+        "server/orderReference.ts": "cc9085a4caf4007e17442350151545c4c47e940bbd48a3ca57a83d21f3e95e52",
+        "server/refusal.ts": "721ad902ab04d19c63dfdf075db38551975b4a1b332afa4443716dcdd3f9b39a",
+        "server/turnContext.ts": "24bf26cbeb3ea39a8a8080bc8fb0b509d08ba04351c40b58782b7b17ba2ba1ab",
+        "server/runtime.ts": "93e3c10e9fca04fa4bbdf83220cac232e9911db8c5e6dff84d391c11885f8a85",
+        "server/turnResume.ts": "a9d716b5b5117767f3e9e13d6f1455c959095578b6d13534d2f5c6be1e2049aa",
+        "server/taskPlan.ts": "34aa29833cb8527d8c496e9ab0e11e9704fe70f472bea0fa4a5e43adc0afefa1",
+        "server/evaluationContext.ts": "bcc67878129daf6528c0e602adc3187c6d29c461418fdafcca9bf2782bc2c3ae"
+      }
+    },
+    "rows": [
+      {
+        "variant": "before",
+        "name": "correction",
+        "batch": 100,
+        "n": 60,
+        "p50Ms": 7.23,
+        "p95Ms": 8.19,
+        "maxMs": 8.98
+      },
+      {
+        "variant": "before",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 2,
+        "n": 30,
+        "p50Ms": 1.8,
+        "p95Ms": 2.28,
+        "maxMs": 2.82
+      },
+      {
+        "variant": "before",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 40,
+        "n": 30,
+        "p50Ms": 19.23,
+        "p95Ms": 21.32,
+        "maxMs": 21.46
+      },
+      {
+        "variant": "guard",
+        "name": "correction",
+        "batch": 100,
+        "n": 60,
+        "p50Ms": 8.96,
+        "p95Ms": 9.68,
+        "maxMs": 10.79
+      },
+      {
+        "variant": "guard",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 2,
+        "n": 30,
+        "p50Ms": 1.97,
+        "p95Ms": 2.24,
+        "maxMs": 2.52
+      },
+      {
+        "variant": "guard",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 40,
+        "n": 30,
+        "p50Ms": 20.79,
+        "p95Ms": 23.47,
+        "maxMs": 23.47
+      },
+      {
+        "variant": "final",
+        "name": "correction",
+        "batch": 100,
+        "n": 60,
+        "p50Ms": 7.21,
+        "p95Ms": 8.02,
+        "maxMs": 9.17
+      },
+      {
+        "variant": "final",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 2,
+        "n": 30,
+        "p50Ms": 1.92,
+        "p95Ms": 2.23,
+        "maxMs": 2.29
+      },
+      {
+        "variant": "final",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 40,
+        "n": 30,
+        "p50Ms": 19.36,
+        "p95Ms": 21.97,
+        "maxMs": 23.26
+      },
+      {
+        "variant": "final",
+        "name": "correction",
+        "batch": 100,
+        "n": 60,
+        "p50Ms": 7.43,
+        "p95Ms": 8.24,
+        "maxMs": 8.54
+      },
+      {
+        "variant": "final",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 2,
+        "n": 30,
+        "p50Ms": 1.91,
+        "p95Ms": 2.2,
+        "maxMs": 2.27
+      },
+      {
+        "variant": "final",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 40,
+        "n": 30,
+        "p50Ms": 19.86,
+        "p95Ms": 21.97,
+        "maxMs": 22.47
+      },
+      {
+        "variant": "guard",
+        "name": "correction",
+        "batch": 100,
+        "n": 60,
+        "p50Ms": 9.06,
+        "p95Ms": 9.82,
+        "maxMs": 10.87
+      },
+      {
+        "variant": "guard",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 2,
+        "n": 30,
+        "p50Ms": 1.93,
+        "p95Ms": 2.34,
+        "maxMs": 2.37
+      },
+      {
+        "variant": "guard",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 40,
+        "n": 30,
+        "p50Ms": 20.2,
+        "p95Ms": 21.43,
+        "maxMs": 23.49
+      },
+      {
+        "variant": "before",
+        "name": "correction",
+        "batch": 100,
+        "n": 60,
+        "p50Ms": 7.01,
+        "p95Ms": 7.7,
+        "maxMs": 8.8
+      },
+      {
+        "variant": "before",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 2,
+        "n": 30,
+        "p50Ms": 1.8,
+        "p95Ms": 2.17,
+        "maxMs": 2.59
+      },
+      {
+        "variant": "before",
+        "name": "sandbox",
+        "batch": 30,
+        "prefix": 40,
+        "n": 30,
+        "p50Ms": 19.19,
+        "p95Ms": 20.82,
+        "maxMs": 21.12
+      }
+    ],
+    "controlledComparison": {
+      "order": ["guard", "split", "final", "final", "split", "guard"],
+      "split": "Reuse input clauses with unchanged guard version of orderReference",
+      "rows": [
+        {
+          "variant": "guard",
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 9.12,
+          "p95Ms": 10.23,
+          "maxMs": 10.81
+        },
+        {
+          "variant": "guard",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.93,
+          "p95Ms": 2.38,
+          "maxMs": 2.5
+        },
+        {
+          "variant": "guard",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 20.27,
+          "p95Ms": 22.19,
+          "maxMs": 23.14
+        },
+        {
+          "variant": "split",
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 7.17,
+          "p95Ms": 7.97,
+          "maxMs": 9.11
+        },
+        {
+          "variant": "split",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.97,
+          "p95Ms": 2.31,
+          "maxMs": 2.44
+        },
+        {
+          "variant": "split",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 20.94,
+          "p95Ms": 32.59,
+          "maxMs": 62.46
+        },
+        {
+          "variant": "final",
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 7.38,
+          "p95Ms": 8.31,
+          "maxMs": 8.57
+        },
+        {
+          "variant": "final",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.94,
+          "p95Ms": 2.25,
+          "maxMs": 2.36
+        },
+        {
+          "variant": "final",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 19.81,
+          "p95Ms": 21.54,
+          "maxMs": 22.3
+        },
+        {
+          "variant": "final",
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 7.42,
+          "p95Ms": 8.17,
+          "maxMs": 8.75
+        },
+        {
+          "variant": "final",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.94,
+          "p95Ms": 2.29,
+          "maxMs": 2.37
+        },
+        {
+          "variant": "final",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 19.57,
+          "p95Ms": 21.56,
+          "maxMs": 21.71
+        },
+        {
+          "variant": "split",
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 7.39,
+          "p95Ms": 8.08,
+          "maxMs": 8.85
+        },
+        {
+          "variant": "split",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 1.95,
+          "p95Ms": 2.41,
+          "maxMs": 2.6
+        },
+        {
+          "variant": "split",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 20.61,
+          "p95Ms": 21.84,
+          "maxMs": 23.37
+        },
+        {
+          "variant": "guard",
+          "name": "correction",
+          "batch": 100,
+          "n": 60,
+          "p50Ms": 9.27,
+          "p95Ms": 10.24,
+          "maxMs": 11.58
+        },
+        {
+          "variant": "guard",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 2,
+          "n": 30,
+          "p50Ms": 2,
+          "p95Ms": 2.25,
+          "maxMs": 2.96
+        },
+        {
+          "variant": "guard",
+          "name": "sandbox",
+          "batch": 30,
+          "prefix": 40,
+          "n": 30,
+          "p50Ms": 20.84,
+          "p95Ms": 22.57,
+          "maxMs": 23.07
+        }
+      ]
+    }
+  }
+}

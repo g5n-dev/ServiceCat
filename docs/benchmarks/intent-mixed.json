@@ -1,0 +1,7935 @@
+{
+  "recordedUTC": "2026-12-26T19:38:36.718653+00:00",
+  "baseCommit": "4203879bdf37ac407279d4ebe93ea39f06ae7a5c",
+  "scope": "Local synthetic data, isolated SQLite, loopback HTTP, no production systems. Working tree diffs include prior changes.",
+  "checks": {
+    "architecture": {
+      "violations": [],
+      "staticCycles": [],
+      "cyclesWithLazyImports": [],
+      "cyclesIncludingTypesAndWorkers": []
+    },
+    "build": "TypeScript and Vite passed. Existing use no memo warning in react-compiler-runtime.",
+    "node": {
+      "tests": 1132,
+      "pass": 1132,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "nodeSubset": {
+      "tests": 341,
+      "pass": 341,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "chromeUnique": 179,
+    "chromeGroups": [
+      66,
+      22,
+      46,
+      45
+    ],
+    "bySpec": {
+      "approval-dag": 3,
+      "badcases": 4,
+      "branch-replay": 2,
+      "evaluation-list": 4,
+      "evaluation-report": 4,
+      "evidence-sandbox": 1,
+      "flow-save": 3,
+      "flow-traces": 5,
+      "intent-discovery": 5,
+      "intent-priority": 3,
+      "intent-sequence": 1,
+      "interaction-sandbox-isolation": 4,
+      "interruption-policy": 3,
+      "operations": 3,
+      "operations-links": 5,
+      "phone-flow": 3,
+      "regression-flow": 6,
+      "release": 7,
+      "release-continuity": 5,
+      "rule-cases": 2,
+      "sandbox-cancellation": 9,
+      "sandbox-desk": 1,
+      "sandbox-evaluation": 1,
+      "sandbox-large": 1,
+      "sandbox-simulation": 1,
+      "sandbox-trial": 1,
+      "session-apm-return": 1,
+      "studio": 3,
+      "tenant-consistency": 2,
+      "tenants": 2,
+      "turn-continuation": 1,
+      "turn-drilldown": 1,
+      "turn-tree": 3,
+      "ui-local-voice": 1,
+      "ui-operations-chain": 11,
+      "ux-operations": 8,
+      "ux-sandbox": 5,
+      "version-scope": 4,
+      "voice-backchannel": 9,
+      "voice-context": 2,
+      "voice-final-order": 11,
+      "voice-logout": 5,
+      "voice-order": 1,
+      "voice-overlap": 4,
+      "voice-partial-identity": 4,
+      "voice-recovery": 4,
+      "voice-replay": 2,
+      "voice-ui": 3,
+      "voice-whisper-interruption": 3,
+      "workspace-history": 2
+    },
+    "notes": "Staged tests. The first Node run found invoice.create being mistaken for order.query on an eligibility question. Corrected to retain the custom label without granting a write, then reran the Node suite. Browser runs began before this narrow change. Nine targeted browser checks were run again after the correction, already included above.",
+    "refreshedChrome": 9
+  },
+  "workspace": {
+    "old": {
+      "other": "ready",
+      "calls": 2,
+      "taskKeys": 1
+    },
+    "new": {
+      "other": "busy",
+      "calls": 1,
+      "taskKeys": 1
+    }
+  },
+  "independentChecks": {
+    "dups-before": [
+      {
+        "name": "dup-q",
+        "texts": [
+          "退款 SC20260518",
+          "查订单 SC20260518，退款"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "dup-q2",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260518，查物流"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "logistics.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "logistics.query",
+            null
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "dup-q3",
+        "texts": [
+          "退款 SC20260518",
+          "查订单，退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "dup-q4",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260518，再查下营业时间"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "knowledge.query",
+            null,
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "knowledge.query",
+            null
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "knowledge.query",
+            null
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "dup-q5",
+        "texts": [
+          "查订单 SC20260518，退款",
+          "查订单 SC20260518，退款"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "dup-read2",
+        "texts": [
+          "取消订单 SC20260518",
+          "查订单 SC20260518，取消订单"
+        ],
+        "jobs": [
+          [
+            "order.cancel",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.cancel",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.cancel",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.cancel",
+            null
+          ],
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "dup-q6",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260518，人工客服"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "human.transfer",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "human.transfer",
+            "SC20260518"
+          ],
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "human.transfer",
+            null
+          ],
+          [
+            "order.refund",
+            null
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "dup-q7",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260518，查下保修政策"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "knowledge.query",
+            null,
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "knowledge.query",
+            null
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "knowledge.query",
+            null
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "dup-q8",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260518，另一单查物流"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ]
+        ],
+        "new": 1
+      }
+    ],
+    "dups-r1": [
+      {
+        "name": "dup-q",
+        "texts": [
+          "退款 SC20260518",
+          "查订单 SC20260518，退款"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "dup-q2",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260518，查物流"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "logistics.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "logistics.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "dup-q3",
+        "texts": [
+          "退款 SC20260518",
+          "查订单，退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "dup-q4",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260518，再查下营业时间"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "knowledge.query",
+            null,
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "knowledge.query",
+            null
+          ]
+        ],
+        "branch": [
+          [
+            "knowledge.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "dup-q5",
+        "texts": [
+          "查订单 SC20260518，退款",
+          "查订单 SC20260518，退款"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "dup-read2",
+        "texts": [
+          "取消订单 SC20260518",
+          "查订单 SC20260518，取消订单"
+        ],
+        "jobs": [
+          [
+            "order.cancel",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "dup-q6",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260518，人工客服"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "human.transfer",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "human.transfer",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "human.transfer",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "dup-q7",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260518，查下保修政策"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "knowledge.query",
+            null,
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "knowledge.query",
+            null
+          ]
+        ],
+        "branch": [
+          [
+            "knowledge.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "dup-q8",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260518，另一单查物流"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      }
+    ],
+    "common-before": [
+      {
+        "name": "where",
+        "texts": [
+          "没收到退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "status",
+        "texts": [
+          "帮忙查下退款是否到账 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "time",
+        "texts": [
+          "这笔订单什么时候退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "why",
+        "texts": [
+          "为什么我的订单被取消了 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.cancel",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.cancel",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.cancel",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "enwhere",
+        "texts": [
+          "Where is my refund SC20260518?"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "negen",
+        "texts": [
+          "Please do not issue a refund SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "withdraw",
+        "texts": [
+          "撤销退款申请 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "not",
+        "texts": [
+          "不要帮我办退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "no",
+        "texts": [
+          "我没有让你取消订单 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.cancel",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.cancel",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.cancel",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "other-1",
+        "texts": [
+          "查订单 SC20260518，还有一笔订单申请退款"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "other-2",
+        "texts": [
+          "查订单 SC20260518",
+          "还有一单需要退款"
+        ],
+        "jobs": [
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "other-3",
+        "texts": [
+          "查订单 SC20260518，退款上一笔订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "other-4",
+        "texts": [
+          "查订单 SC20260518",
+          "第二个订单退款"
+        ],
+        "jobs": [
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "other-5",
+        "texts": [
+          "查订单 SC20260518，退款的不是这单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "positive",
+        "texts": [
+          "查订单 SC20260518，这单申请退款"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "probe",
+        "texts": [
+          "退款 SC20260518",
+          "撤销退款申请 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      }
+    ],
+    "common-r1": [
+      {
+        "name": "where",
+        "texts": [
+          "没收到退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "status",
+        "texts": [
+          "帮忙查下退款是否到账 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "time",
+        "texts": [
+          "这笔订单什么时候退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "why",
+        "texts": [
+          "为什么我的订单被取消了 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "enwhere",
+        "texts": [
+          "Where is my refund SC20260518?"
+        ],
+        "jobs": [
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "negen",
+        "texts": [
+          "Please do not issue a refund SC20260518"
+        ],
+        "jobs": [],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "withdraw",
+        "texts": [
+          "撤销退款申请 SC20260518"
+        ],
+        "jobs": [],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "not",
+        "texts": [
+          "不要帮我办退款 SC20260518"
+        ],
+        "jobs": [],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "no",
+        "texts": [
+          "我没有让你取消订单 SC20260518"
+        ],
+        "jobs": [],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "other-1",
+        "texts": [
+          "查订单 SC20260518，还有一笔订单申请退款"
+        ],
+        "jobs": [
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "other-2",
+        "texts": [
+          "查订单 SC20260518",
+          "还有一单需要退款"
+        ],
+        "jobs": [
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "other-3",
+        "texts": [
+          "查订单 SC20260518，退款上一笔订单"
+        ],
+        "jobs": [
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "other-4",
+        "texts": [
+          "查订单 SC20260518",
+          "第二个订单退款"
+        ],
+        "jobs": [
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "other-5",
+        "texts": [
+          "查订单 SC20260518，退款的不是这单"
+        ],
+        "jobs": [
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "positive",
+        "texts": [
+          "查订单 SC20260518，这单申请退款"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "order.query",
+            null
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "probe",
+        "texts": [
+          "退款 SC20260518",
+          "撤销退款申请 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "cancelled"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      }
+    ],
+    "follow-r1": [
+      {
+        "name": "query-谢谢",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "谢谢",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-谢谢",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "谢谢",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-明白了",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "明白了",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-明白了",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "明白了",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-嗯",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "嗯",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-嗯",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "嗯",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-好的",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "好的",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-好的",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "好的",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-请问",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "请问",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "mixed-请问",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "请问",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.cancel",
+            "SC20260519",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.cancel",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.cancel",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "query-帮我",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "帮我",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "mixed-帮我",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "帮我",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.cancel",
+            "SC20260519",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.cancel",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.cancel",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "query-麻烦你",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "麻烦你",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "mixed-麻烦你",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "麻烦你",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.cancel",
+            "SC20260519",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.cancel",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.cancel",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "query-好，明白了",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "好，明白了",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "mixed-好，明白了",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "好，明白了",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.cancel",
+            "SC20260519",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.cancel",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.cancel",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "query-营业时间",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "营业时间",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "knowledge.query",
+            null,
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-营业时间",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "营业时间",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "knowledge.query",
+            null,
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-我想咨询一下",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "我想咨询一下",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "mixed-我想咨询一下",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "我想咨询一下",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.cancel",
+            "SC20260519",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.cancel",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.cancel",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "query-再说一遍",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "再说一遍",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-再说一遍",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "再说一遍",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "继续退款",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "继续退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "退款那个",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "退款那个"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "退款之前那一单",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "退款之前那一单"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "退款第二笔",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "退款第二笔"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "我想退款其中一个",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "我想退款其中一个"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "退款吧",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "退款吧"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "退款刚才那个",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "退款刚才那个"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "那就退款吧",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "那就退款吧"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "两个都要退款",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "两个都要退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      }
+    ],
+    "follow-r2": [
+      {
+        "name": "query-谢谢",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "谢谢",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-谢谢",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "谢谢",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-明白了",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "明白了",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-明白了",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "明白了",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-嗯",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "嗯",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-嗯",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "嗯",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-好的",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "好的",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-好的",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "好的",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-请问",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "请问",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-请问",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "请问",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-帮我",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "帮我",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-帮我",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "帮我",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-麻烦你",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "麻烦你",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-麻烦你",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "麻烦你",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-好，明白了",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "好，明白了",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-好，明白了",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "好，明白了",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-营业时间",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "营业时间",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "knowledge.query",
+            null,
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-营业时间",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "营业时间",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "knowledge.query",
+            null,
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-我想咨询一下",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "我想咨询一下",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-我想咨询一下",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "我想咨询一下",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "query-再说一遍",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "再说一遍",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "mixed-再说一遍",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "再说一遍",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "继续退款",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "继续退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "退款那个",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "退款那个"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "退款之前那一单",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "退款之前那一单"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "退款第二笔",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "退款第二笔"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "我想退款其中一个",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "我想退款其中一个"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "退款吧",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "退款吧"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "退款刚才那个",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "退款刚才那个"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "那就退款吧",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "那就退款吧"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "两个都要退款",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "两个都要退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      }
+    ],
+    "follow-positive-r1": [
+      {
+        "name": "same-single",
+        "texts": [
+          "查订单 SC20260518",
+          "麻烦你",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "select-1",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "麻烦你",
+          "退款",
+          "SC20260518"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "select-2",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "请问",
+          "退款",
+          "SC20260519"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "select-3",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "麻烦你",
+          "退款 SC20260519"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "select-4",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "麻烦你",
+          "查订单 SC20260519",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "select-5",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "麻烦你",
+          "查订单 SC20260518",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260518"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "select-6",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "麻烦你",
+          "退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "select-7",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "麻烦你",
+          "退款 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "multi-dup",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "退款 SC20260518，查物流 SC20260519",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "dup-filler",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "退款 SC20260518，查物流 SC20260519",
+          "帮我",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "dup-cancel",
+        "texts": [
+          "退款 SC20260518，查物流 SC20260519",
+          "退款 SC20260518，查物流 SC20260519",
+          "帮我",
+          "不要退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "cancelled"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "then-withdrawal",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "麻烦你",
+          "退款",
+          "SC20260518",
+          "不要退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260518",
+            "cancelled"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      }
+    ],
+    "reply-r2": [
+      {
+        "name": "read-write",
+        "texts": [
+          "查订单 SC20260519，退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 2,
+        "answer": "订单 SC20260518 · 申请退款 · 该操作需人工审批，尚未执行。\n订单 SC20260519 当前状态为「已发货」。包裹正在运输途中。"
+      },
+      {
+        "name": "write-read2",
+        "texts": [
+          "取消订单 SC20260518，查物流 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.cancel",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.cancel",
+            "SC20260518"
+          ],
+          [
+            "logistics.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.cancel",
+            "SC20260518"
+          ],
+          [
+            "logistics.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 2,
+        "answer": "订单 SC20260518 · 取消订单 · 该操作需人工审批，尚未执行。\n订单 SC20260519 当前状态为「已发货」。包裹已到达杭州转运中心，预计明天送达。"
+      },
+      {
+        "name": "alias-read",
+        "texts": [
+          "补差价 SC20260518，查物流 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "logistics.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "logistics.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 2,
+        "answer": "订单 SC20260518 · 申请退款 · 该操作需人工审批，尚未执行。\n订单 SC20260519 当前状态为「已发货」。包裹已到达杭州转运中心，预计明天送达。"
+      },
+      {
+        "name": "dupe2",
+        "texts": [
+          "查订单 SC20260519，退款 SC20260518",
+          "查订单 SC20260519，退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 1,
+        "answer": "订单 SC20260518 · 申请退款 · 该操作需人工审批，尚未执行。\n订单 SC20260519 当前状态为「已发货」。包裹正在运输途中。"
+      },
+      {
+        "name": "withdraw-other",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260519",
+          "不要退款 SC20260518，查订单 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "cancelled"
+          ],
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 1,
+        "answer": "已撤回订单 SC20260518 的申请退款请求。\n订单 SC20260519 当前状态为「已发货」。包裹正在运输途中。"
+      },
+      {
+        "name": "withdraw-then",
+        "texts": [
+          "退款 SC20260518",
+          "不要退款 SC20260518，退款 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "cancelled"
+          ],
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260519"
+          ]
+        ],
+        "new": 1,
+        "answer": "已撤回订单 SC20260518 的申请退款请求。\n订单 SC20260519 · 申请退款 · 该操作需人工审批，尚未执行。"
+      },
+      {
+        "name": "withdraw-dupe-query",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260519",
+          "不要退款 SC20260518，查订单 SC20260518，退款 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "cancelled"
+          ],
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "new": 1,
+        "answer": "已撤回订单 SC20260518 的申请退款请求。\n订单 SC20260519 · 申请退款 · 该操作需人工审批，尚未执行。\n订单 SC20260518 当前状态为「未发货」。"
+      }
+    ],
+    "multi-r1": [
+      {
+        "name": "read-write",
+        "texts": [
+          "查订单 SC20260519，退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "write-read",
+        "texts": [
+          "退款 SC20260518，查订单 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "write-read2",
+        "texts": [
+          "取消订单 SC20260518，查物流 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.cancel",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.cancel",
+            "SC20260518"
+          ],
+          [
+            "logistics.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.cancel",
+            "SC20260518"
+          ],
+          [
+            "logistics.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "read-write2",
+        "texts": [
+          "查物流 SC20260518，退款 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260519"
+          ],
+          [
+            "logistics.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260519"
+          ],
+          [
+            "logistics.query",
+            "SC20260518"
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "read-write3",
+        "texts": [
+          "SC20260518 退款进度怎么样，退款 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260519"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260519"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "write-read3",
+        "texts": [
+          "退款 SC20260519，SC20260518 退款进度怎么样"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260519"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260519"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "alias-read",
+        "texts": [
+          "补差价 SC20260518，查物流 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "logistics.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "logistics.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "alias-write",
+        "texts": [
+          "查订单 SC20260519，办理返款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260518"
+          ],
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            null
+          ],
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "two-writes",
+        "texts": [
+          "取消订单 SC20260518，退款 SC20260519"
+        ],
+        "jobs": [],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "two-refunds",
+        "texts": [
+          "退款 SC20260518，退款 SC20260519"
+        ],
+        "jobs": [],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "dupe",
+        "texts": [
+          "退款 SC20260518",
+          "查订单 SC20260519，退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "dupe2",
+        "texts": [
+          "查订单 SC20260519，退款 SC20260518",
+          "查订单 SC20260519，退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "dupe3",
+        "texts": [
+          "查订单 SC20260519，退款 SC20260518",
+          "退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "dupe4",
+        "texts": [
+          "查订单 SC20260518，退款 SC20260519",
+          "查订单 SC20260518，退款 SC20260519",
+          "不要退款 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260519",
+            "cancelled"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "dupe5",
+        "texts": [
+          "查订单 SC20260519，退款 SC20260518",
+          "查订单 SC20260519，退款 SC20260518",
+          "不要退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "cancelled"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "dupe-ask",
+        "texts": [
+          "查订单 SC20260519，退款 SC20260518",
+          "查订单 SC20260519，退款 SC20260518",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "ask",
+        "texts": [
+          "查订单 SC20260519，退款 SC20260518",
+          "取消订单"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "ask2",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "退款"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "ask3",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "取消订单",
+          "SC20260518"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.cancel",
+            "SC20260518",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.cancel",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.cancel",
+            "SC20260518"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "ask4",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "退款",
+          "SC20260519"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ],
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "ask5",
+        "texts": [
+          "查订单 SC20260518，查物流 SC20260519",
+          "退款刚才那个"
+        ],
+        "jobs": [
+          [
+            "logistics.query",
+            "SC20260519",
+            "completed"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "withdraw-other",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260519",
+          "不要退款 SC20260518，查订单 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "cancelled"
+          ],
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "withdraw-then",
+        "texts": [
+          "退款 SC20260518",
+          "不要退款 SC20260518，退款 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "cancelled"
+          ],
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "withdraw-dup",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260519",
+          "不要退款 SC20260518，退款 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "cancelled"
+          ],
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ]
+        ],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "withdraw-standalone",
+        "texts": [
+          "退款 SC20260518",
+          "查订单 SC20260519，不要退款 SC20260518"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "cancelled"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "withdraw-explicit",
+        "texts": [
+          "退款 SC20260518",
+          "不要退款 SC20260518，查订单 SC20260518，退款 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "cancelled"
+          ],
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260519"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260519"
+          ],
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "withdraw-dupe-query",
+        "texts": [
+          "退款 SC20260518",
+          "退款 SC20260519",
+          "不要退款 SC20260518，查订单 SC20260518，退款 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260518",
+            "cancelled"
+          ],
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260518",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "branch": [
+          [
+            "order.query",
+            "SC20260518"
+          ]
+        ],
+        "new": 1
+      },
+      {
+        "name": "conditional",
+        "texts": [
+          "查订单 SC20260518，如果未发货就取消订单 SC20260519"
+        ],
+        "jobs": [],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "conditional2",
+        "texts": [
+          "查订单 SC20260519，没有发货就取消订单 SC20260518"
+        ],
+        "jobs": [],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "same-order",
+        "texts": [
+          "查订单 SC20260519，退款 SC20260519"
+        ],
+        "jobs": [
+          [
+            "order.refund",
+            "SC20260519",
+            "waiting_approval"
+          ],
+          [
+            "order.query",
+            "SC20260519",
+            "completed"
+          ]
+        ],
+        "formal": [
+          [
+            "order.refund",
+            "SC20260519"
+          ],
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "branch": [
+          [
+            "order.refund",
+            "SC20260519"
+          ],
+          [
+            "order.query",
+            "SC20260519"
+          ]
+        ],
+        "new": 2
+      },
+      {
+        "name": "same-mutations",
+        "texts": [
+          "取消订单 SC20260518，退款 SC20260518"
+        ],
+        "jobs": [],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      },
+      {
+        "name": "no-punctuation",
+        "texts": [
+          "查订单 SC20260518退款 SC20260519"
+        ],
+        "jobs": [],
+        "formal": [],
+        "branch": [],
+        "new": 0
+      }
+    ]
+  },
+  "stagesDuringBuilds": {
+    "unoptimized": [
+      [
+        {
+          "size": 100,
+          "depth": 40,
+          "bytes": 21371,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 59.25,
+            "p95Ms": 70.58,
+            "maxMs": 72.31
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 254.56,
+              "p95Ms": 465.08,
+              "maxMs": 504.85
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.1,
+              "p95Ms": 0.31,
+              "maxMs": 0.36
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.7,
+              "p95Ms": 5.59,
+              "maxMs": 8.31
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 260.23,
+              "p95Ms": 465.51,
+              "maxMs": 505.98
+            }
+          }
+        },
+        {
+          "size": 300,
+          "depth": 2,
+          "bytes": 64471,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 24.68,
+            "p95Ms": 33.94,
+            "maxMs": 37.16
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 32.54,
+              "p95Ms": 207.1,
+              "maxMs": 230.09
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.14,
+              "p95Ms": 0.6,
+              "maxMs": 0.64
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 7.34,
+              "p95Ms": 22.04,
+              "maxMs": 23.66
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 40.21,
+              "p95Ms": 211,
+              "maxMs": 233.47
+            }
+          }
+        },
+        {
+          "size": 1000,
+          "depth": 0,
+          "bytes": 151391,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 19.66,
+            "p95Ms": 30.24,
+            "maxMs": 32.6
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 23.03,
+              "p95Ms": 80.69,
+              "maxMs": 98.56
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.7,
+              "p95Ms": 1.2,
+              "maxMs": 1.35
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 17.46,
+              "p95Ms": 46.83,
+              "maxMs": 47.39
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 48.65,
+              "p95Ms": 111.01,
+              "maxMs": 124.78
+            }
+          }
+        }
+      ],
+      [
+        {
+          "size": 100,
+          "depth": 40,
+          "bytes": 21371,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 42.74,
+            "p95Ms": 61.58,
+            "maxMs": 66.01
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 49.31,
+              "p95Ms": 168.52,
+              "maxMs": 185.76
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.05,
+              "p95Ms": 0.14,
+              "maxMs": 0.24
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 8.74,
+              "p95Ms": 16.78,
+              "maxMs": 42.18
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 59.61,
+              "p95Ms": 181.13,
+              "maxMs": 200.74
+            }
+          }
+        },
+        {
+          "size": 300,
+          "depth": 2,
+          "bytes": 64471,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 23.12,
+            "p95Ms": 28.61,
+            "maxMs": 28.95
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 29.89,
+              "p95Ms": 294.4,
+              "maxMs": 337.35
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.15,
+              "p95Ms": 0.59,
+              "maxMs": 6.67
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 5.75,
+              "p95Ms": 21.02,
+              "maxMs": 26.88
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 38.53,
+              "p95Ms": 299.22,
+              "maxMs": 350.43
+            }
+          }
+        },
+        {
+          "size": 1000,
+          "depth": 0,
+          "bytes": 151391,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 30.64,
+            "p95Ms": 40.7,
+            "maxMs": 40.94
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 39.26,
+              "p95Ms": 231.17,
+              "maxMs": 312.7
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 1.25,
+              "p95Ms": 1.66,
+              "maxMs": 1.91
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 1.57,
+              "p95Ms": 4.44,
+              "maxMs": 5.23
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 43.39,
+              "p95Ms": 237.52,
+              "maxMs": 315.25
+            }
+          }
+        }
+      ]
+    ],
+    "candidate": [
+      [
+        {
+          "size": 100,
+          "depth": 40,
+          "bytes": 21371,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 40.48,
+            "p95Ms": 53.18,
+            "maxMs": 53.87
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 54.55,
+              "p95Ms": 173.43,
+              "maxMs": 207.64
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.08,
+              "p95Ms": 0.28,
+              "maxMs": 0.42
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 4.55,
+              "p95Ms": 14.87,
+              "maxMs": 20.17
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 60.5,
+              "p95Ms": 179.46,
+              "maxMs": 211.93
+            }
+          }
+        },
+        {
+          "size": 300,
+          "depth": 2,
+          "bytes": 64471,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 16.55,
+            "p95Ms": 22.57,
+            "maxMs": 27.35
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 21.76,
+              "p95Ms": 56.65,
+              "maxMs": 74.1
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.18,
+              "p95Ms": 1.38,
+              "maxMs": 8.31
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 7.46,
+              "p95Ms": 13.73,
+              "maxMs": 15.16
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 28.67,
+              "p95Ms": 60.59,
+              "maxMs": 78.06
+            }
+          }
+        },
+        {
+          "size": 1000,
+          "depth": 0,
+          "bytes": 151391,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 26.4,
+            "p95Ms": 33.92,
+            "maxMs": 36.36
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 52.26,
+              "p95Ms": 235.44,
+              "maxMs": 429.93
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.77,
+              "p95Ms": 2,
+              "maxMs": 2.04
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 3.27,
+              "p95Ms": 40.38,
+              "maxMs": 48.53
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 65.29,
+              "p95Ms": 239.57,
+              "maxMs": 434.23
+            }
+          }
+        }
+      ],
+      [
+        {
+          "size": 100,
+          "depth": 40,
+          "bytes": 21371,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 35.46,
+            "p95Ms": 47.53,
+            "maxMs": 53.22
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 39.67,
+              "p95Ms": 105.54,
+              "maxMs": 159.04
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.07,
+              "p95Ms": 0.16,
+              "maxMs": 0.32
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.44,
+              "p95Ms": 2.18,
+              "maxMs": 4.96
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 41.9,
+              "p95Ms": 106.05,
+              "maxMs": 160.56
+            }
+          }
+        },
+        {
+          "size": 300,
+          "depth": 2,
+          "bytes": 64471,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 13.01,
+            "p95Ms": 21.32,
+            "maxMs": 23.68
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 14.37,
+              "p95Ms": 35.97,
+              "maxMs": 78.03
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.12,
+              "p95Ms": 0.23,
+              "maxMs": 0.28
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.71,
+              "p95Ms": 2.28,
+              "maxMs": 5.05
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 15.31,
+              "p95Ms": 38.41,
+              "maxMs": 83.28
+            }
+          }
+        },
+        {
+          "size": 1000,
+          "depth": 0,
+          "bytes": 151391,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 20.08,
+            "p95Ms": 25.05,
+            "maxMs": 28.7
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 25.32,
+              "p95Ms": 50.4,
+              "maxMs": 71.57
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.73,
+              "p95Ms": 2.05,
+              "maxMs": 2.89
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 1.13,
+              "p95Ms": 3.03,
+              "maxMs": 11.17
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 27.59,
+              "p95Ms": 61.7,
+              "maxMs": 76.64
+            }
+          }
+        }
+      ]
+    ]
+  },
+  "stagesAfterSuites": {
+    "unoptimized": [
+      [
+        {
+          "size": 100,
+          "depth": 40,
+          "bytes": 21371,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 33.6,
+            "p95Ms": 36.2,
+            "maxMs": 37.45
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 33.37,
+              "p95Ms": 36,
+              "maxMs": 37.29
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.05,
+              "p95Ms": 0.07,
+              "maxMs": 0.1
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.45,
+              "p95Ms": 0.52,
+              "maxMs": 0.52
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 33.86,
+              "p95Ms": 36.55,
+              "maxMs": 37.83
+            }
+          }
+        },
+        {
+          "size": 300,
+          "depth": 2,
+          "bytes": 64471,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 11.35,
+            "p95Ms": 12.78,
+            "maxMs": 13.16
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 11.18,
+              "p95Ms": 12.49,
+              "maxMs": 12.92
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.08,
+              "p95Ms": 0.11,
+              "maxMs": 0.13
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.55,
+              "p95Ms": 0.68,
+              "maxMs": 0.69
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 11.82,
+              "p95Ms": 13.27,
+              "maxMs": 13.65
+            }
+          }
+        },
+        {
+          "size": 1000,
+          "depth": 0,
+          "bytes": 151391,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 13.28,
+            "p95Ms": 14.67,
+            "maxMs": 14.94
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 13.31,
+              "p95Ms": 14.61,
+              "maxMs": 14.98
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.55,
+              "p95Ms": 0.64,
+              "maxMs": 0.69
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.91,
+              "p95Ms": 1.39,
+              "maxMs": 1.65
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 14.66,
+              "p95Ms": 16.2,
+              "maxMs": 16.48
+            }
+          }
+        }
+      ],
+      [
+        {
+          "size": 100,
+          "depth": 40,
+          "bytes": 21371,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 33.15,
+            "p95Ms": 56.29,
+            "maxMs": 64.14
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 33,
+              "p95Ms": 77.96,
+              "maxMs": 104.91
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.05,
+              "p95Ms": 0.07,
+              "maxMs": 6.31
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.47,
+              "p95Ms": 0.59,
+              "maxMs": 1.32
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 33.53,
+              "p95Ms": 85.59,
+              "maxMs": 105.45
+            }
+          }
+        },
+        {
+          "size": 300,
+          "depth": 2,
+          "bytes": 64471,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 11.19,
+            "p95Ms": 12.63,
+            "maxMs": 13.51
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 11,
+              "p95Ms": 12.41,
+              "maxMs": 13.32
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.08,
+              "p95Ms": 0.11,
+              "maxMs": 0.11
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.57,
+              "p95Ms": 0.98,
+              "maxMs": 1.57
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 11.66,
+              "p95Ms": 13.13,
+              "maxMs": 13.99
+            }
+          }
+        },
+        {
+          "size": 1000,
+          "depth": 0,
+          "bytes": 151391,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 13.63,
+            "p95Ms": 15.33,
+            "maxMs": 15.59
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 13.45,
+              "p95Ms": 14.42,
+              "maxMs": 15.49
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.56,
+              "p95Ms": 0.69,
+              "maxMs": 0.7
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.94,
+              "p95Ms": 1.55,
+              "maxMs": 3.1
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 15.1,
+              "p95Ms": 17,
+              "maxMs": 17.06
+            }
+          }
+        }
+      ]
+    ],
+    "candidate": [
+      [
+        {
+          "size": 100,
+          "depth": 40,
+          "bytes": 21371,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 26.28,
+            "p95Ms": 30.28,
+            "maxMs": 30.59
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 26.04,
+              "p95Ms": 30.28,
+              "maxMs": 30.39
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.06,
+              "p95Ms": 0.07,
+              "maxMs": 0.09
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.46,
+              "p95Ms": 0.56,
+              "maxMs": 0.77
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 26.55,
+              "p95Ms": 30.81,
+              "maxMs": 30.89
+            }
+          }
+        },
+        {
+          "size": 300,
+          "depth": 2,
+          "bytes": 64471,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 9.11,
+            "p95Ms": 11.22,
+            "maxMs": 11.7
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 8.91,
+              "p95Ms": 11.04,
+              "maxMs": 11.45
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.08,
+              "p95Ms": 0.12,
+              "maxMs": 0.13
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.52,
+              "p95Ms": 0.62,
+              "maxMs": 0.64
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 9.52,
+              "p95Ms": 11.64,
+              "maxMs": 12.16
+            }
+          }
+        },
+        {
+          "size": 1000,
+          "depth": 0,
+          "bytes": 151391,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 11.38,
+            "p95Ms": 11.9,
+            "maxMs": 12.12
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 11.34,
+              "p95Ms": 11.73,
+              "maxMs": 12.22
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.54,
+              "p95Ms": 0.6,
+              "maxMs": 0.63
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.86,
+              "p95Ms": 0.98,
+              "maxMs": 2.72
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 12.78,
+              "p95Ms": 13.54,
+              "maxMs": 14.56
+            }
+          }
+        }
+      ],
+      [
+        {
+          "size": 100,
+          "depth": 40,
+          "bytes": 21371,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 26.5,
+            "p95Ms": 28.62,
+            "maxMs": 30.37
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 26.26,
+              "p95Ms": 28.31,
+              "maxMs": 30.17
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.05,
+              "p95Ms": 0.07,
+              "maxMs": 0.07
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.46,
+              "p95Ms": 0.66,
+              "maxMs": 0.69
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 26.77,
+              "p95Ms": 28.97,
+              "maxMs": 30.69
+            }
+          }
+        },
+        {
+          "size": 300,
+          "depth": 2,
+          "bytes": 64471,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 8.81,
+            "p95Ms": 9.3,
+            "maxMs": 9.6
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 8.59,
+              "p95Ms": 9.04,
+              "maxMs": 9.4
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.07,
+              "p95Ms": 0.1,
+              "maxMs": 0.11
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.6,
+              "p95Ms": 0.76,
+              "maxMs": 0.89
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 9.26,
+              "p95Ms": 9.81,
+              "maxMs": 10.15
+            }
+          }
+        },
+        {
+          "size": 1000,
+          "depth": 0,
+          "bytes": 151391,
+          "rounds": 28,
+          "thread": {
+            "n": 28,
+            "p50Ms": 11.71,
+            "p95Ms": 13.46,
+            "maxMs": 13.66
+          },
+          "metrics": {
+            "plan": {
+              "n": 28,
+              "p50Ms": 11.52,
+              "p95Ms": 13.32,
+              "maxMs": 13.73
+            },
+            "response": {
+              "n": 28,
+              "p50Ms": 0.55,
+              "p95Ms": 0.66,
+              "maxMs": 0.68
+            },
+            "commit": {
+              "n": 28,
+              "p50Ms": 0.93,
+              "p95Ms": 1.25,
+              "maxMs": 1.6
+            },
+            "total": {
+              "n": 28,
+              "p50Ms": 13.12,
+              "p95Ms": 15.05,
+              "maxMs": 15.27
+            }
+          }
+        }
+      ]
+    ]
+  },
+  "concurrentHTTP": {
+    "before": [
+      {
+        "name": "formal-cooperation",
+        "node": "v25.8.0",
+        "pairs": 16,
+        "size": 100,
+        "depth": 40,
+        "success": {
+          "batch": {
+            "n": 16,
+            "p50Ms": 85.29,
+            "p95Ms": 229.19,
+            "maxMs": 229.19
+          },
+          "chat": {
+            "n": 16,
+            "p50Ms": 7.15,
+            "p95Ms": 90.79,
+            "maxMs": 90.79
+          },
+          "chatBeforeBatchEnd": 16
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 16,
+            "p50Ms": 2.83,
+            "p95Ms": 4.26,
+            "maxMs": 4.26
+          },
+          "rowsComputed": [
+            13,
+            9,
+            7,
+            11,
+            10,
+            10,
+            11,
+            14,
+            8,
+            10,
+            12,
+            8,
+            12,
+            9,
+            11,
+            14
+          ],
+          "rowsAfterAbort": [
+            5,
+            5,
+            4,
+            5,
+            4,
+            6,
+            4,
+            10,
+            3,
+            5,
+            8,
+            5,
+            4,
+            3,
+            4,
+            6
+          ],
+          "serverFinished": 0
+        },
+        "sideEffects": {
+          "formal": {
+            "successfulCommits": 17,
+            "abortedCommits": 0,
+            "includesWarmup": true,
+            "unrelatedStateUnchanged": true,
+            "tasks": 0
+          },
+          "chat": {
+            "sessions": 1,
+            "replies": 17,
+            "warmupReplies": 1,
+            "tasks": 17,
+            "events": 205
+          }
+        }
+      },
+      {
+        "name": "formal-cooperation",
+        "node": "v25.8.0",
+        "pairs": 16,
+        "size": 100,
+        "depth": 40,
+        "success": {
+          "batch": {
+            "n": 16,
+            "p50Ms": 117.01,
+            "p95Ms": 257.99,
+            "maxMs": 257.99
+          },
+          "chat": {
+            "n": 16,
+            "p50Ms": 7.27,
+            "p95Ms": 25.13,
+            "maxMs": 25.13
+          },
+          "chatBeforeBatchEnd": 16
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 16,
+            "p50Ms": 3.18,
+            "p95Ms": 8.76,
+            "maxMs": 8.76
+          },
+          "rowsComputed": [
+            20,
+            9,
+            3,
+            15,
+            9,
+            11,
+            9,
+            13,
+            9,
+            16,
+            6,
+            7,
+            9,
+            7,
+            7,
+            6
+          ],
+          "rowsAfterAbort": [
+            9,
+            5,
+            1,
+            5,
+            6,
+            6,
+            4,
+            3,
+            6,
+            8,
+            3,
+            4,
+            3,
+            3,
+            3,
+            3
+          ],
+          "serverFinished": 0
+        },
+        "sideEffects": {
+          "formal": {
+            "successfulCommits": 17,
+            "abortedCommits": 0,
+            "includesWarmup": true,
+            "unrelatedStateUnchanged": true,
+            "tasks": 0
+          },
+          "chat": {
+            "sessions": 1,
+            "replies": 17,
+            "warmupReplies": 1,
+            "tasks": 17,
+            "events": 205
+          }
+        }
+      }
+    ],
+    "after": [
+      {
+        "name": "formal-cooperation",
+        "node": "v25.8.0",
+        "pairs": 16,
+        "size": 100,
+        "depth": 40,
+        "success": {
+          "batch": {
+            "n": 16,
+            "p50Ms": 40.55,
+            "p95Ms": 72.03,
+            "maxMs": 72.03
+          },
+          "chat": {
+            "n": 16,
+            "p50Ms": 5.89,
+            "p95Ms": 11.71,
+            "maxMs": 11.71
+          },
+          "chatBeforeBatchEnd": 16
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 16,
+            "p50Ms": 2.66,
+            "p95Ms": 5.7,
+            "maxMs": 5.7
+          },
+          "rowsComputed": [
+            16,
+            16,
+            17,
+            11,
+            18,
+            12,
+            16,
+            18,
+            15,
+            12,
+            14,
+            22,
+            9,
+            22,
+            28,
+            10
+          ],
+          "rowsAfterAbort": [
+            7,
+            8,
+            8,
+            6,
+            9,
+            9,
+            8,
+            10,
+            9,
+            4,
+            6,
+            10,
+            5,
+            11,
+            12,
+            5
+          ],
+          "serverFinished": 0
+        },
+        "sideEffects": {
+          "formal": {
+            "successfulCommits": 17,
+            "abortedCommits": 0,
+            "includesWarmup": true,
+            "unrelatedStateUnchanged": true,
+            "tasks": 0
+          },
+          "chat": {
+            "sessions": 1,
+            "replies": 17,
+            "warmupReplies": 1,
+            "tasks": 17,
+            "events": 205
+          }
+        }
+      },
+      {
+        "name": "formal-cooperation",
+        "node": "v25.8.0",
+        "pairs": 16,
+        "size": 100,
+        "depth": 40,
+        "success": {
+          "batch": {
+            "n": 16,
+            "p50Ms": 53.48,
+            "p95Ms": 276.25,
+            "maxMs": 276.25
+          },
+          "chat": {
+            "n": 16,
+            "p50Ms": 6.48,
+            "p95Ms": 226.38,
+            "maxMs": 226.38
+          },
+          "chatBeforeBatchEnd": 16
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 16,
+            "p50Ms": 2.72,
+            "p95Ms": 4.17,
+            "maxMs": 4.17
+          },
+          "rowsComputed": [
+            14,
+            9,
+            17,
+            11,
+            16,
+            20,
+            17,
+            15,
+            13,
+            17,
+            15,
+            14,
+            18,
+            6,
+            8,
+            13
+          ],
+          "rowsAfterAbort": [
+            7,
+            2,
+            8,
+            4,
+            8,
+            10,
+            7,
+            6,
+            8,
+            10,
+            8,
+            4,
+            9,
+            3,
+            5,
+            6
+          ],
+          "serverFinished": 0
+        },
+        "sideEffects": {
+          "formal": {
+            "successfulCommits": 17,
+            "abortedCommits": 0,
+            "includesWarmup": true,
+            "unrelatedStateUnchanged": true,
+            "tasks": 0
+          },
+          "chat": {
+            "sessions": 1,
+            "replies": 17,
+            "warmupReplies": 1,
+            "tasks": 17,
+            "events": 205
+          }
+        }
+      }
+    ]
+  },
+  "finalHTTP": {
+    "name": "formal-cooperation",
+    "node": "v25.8.0",
+    "pairs": 32,
+    "size": 100,
+    "depth": 40,
+    "success": {
+      "batch": {
+        "n": 32,
+        "p50Ms": 31.17,
+        "p95Ms": 40.53,
+        "maxMs": 49.93
+      },
+      "chat": {
+        "n": 32,
+        "p50Ms": 5.53,
+        "p95Ms": 7.28,
+        "maxMs": 7.31
+      },
+      "chatBeforeBatchEnd": 32
+    },
+    "cancellation": {
+      "requestedMs": 2,
+      "afterFirstRow": {
+        "n": 32,
+        "p50Ms": 2.57,
+        "p95Ms": 2.68,
+        "maxMs": 2.99
+      },
+      "rowsComputed": [
+        17,
+        17,
+        17,
+        18,
+        21,
+        18,
+        20,
+        21,
+        18,
+        17,
+        20,
+        19,
+        19,
+        17,
+        19,
+        18,
+        21,
+        20,
+        21,
+        19,
+        20,
+        20,
+        20,
+        18,
+        15,
+        20,
+        24,
+        21,
+        21,
+        20,
+        19,
+        20
+      ],
+      "rowsAfterAbort": [
+        8,
+        8,
+        7,
+        8,
+        10,
+        8,
+        10,
+        15,
+        9,
+        8,
+        9,
+        8,
+        9,
+        7,
+        8,
+        8,
+        10,
+        10,
+        10,
+        9,
+        11,
+        10,
+        9,
+        8,
+        5,
+        10,
+        15,
+        10,
+        10,
+        9,
+        11,
+        9
+      ],
+      "serverFinished": 0
+    },
+    "sideEffects": {
+      "formal": {
+        "successfulCommits": 33,
+        "abortedCommits": 0,
+        "includesWarmup": true,
+        "unrelatedStateUnchanged": true,
+        "tasks": 0
+      },
+      "chat": {
+        "sessions": 1,
+        "replies": 33,
+        "warmupReplies": 1,
+        "tasks": 33,
+        "events": 397
+      }
+    }
+  },
+  "browser": {
+    "baseline-precompressed": {
+      "mode": "baseline",
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.113",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cases": 1000,
+      "modelChars": 8000,
+      "rounds": 5,
+      "warmup": {
+        "encodedBytes": 8218287,
+        "decodedBytes": 8218287,
+        "transferBytes": 8218587,
+        "toHeadersMs": 245,
+        "downloadMs": 9.599999994039536,
+        "decodeTailMs": 22.299999982118607,
+        "parseMs": null,
+        "mountMs": 6.200000017881393,
+        "renderMs": 31.100000023841858,
+        "clickToFrameMs": 308.7000000178814,
+        "articles": 20,
+        "elements": 331
+      },
+      "samples": [
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 348.80000001192093,
+          "downloadMs": 7.0999999940395355,
+          "decodeTailMs": 19.5,
+          "parseMs": null,
+          "mountMs": 5.0999999940395355,
+          "renderMs": 32.599999994039536,
+          "clickToFrameMs": 408.2999999821186,
+          "articles": 20,
+          "elements": 331
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 398.59999999403954,
+          "downloadMs": 12.5,
+          "decodeTailMs": 13.100000023841858,
+          "parseMs": null,
+          "mountMs": 3.5,
+          "renderMs": 17.899999976158142,
+          "clickToFrameMs": 442.5,
+          "articles": 20,
+          "elements": 331
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 366.5,
+          "downloadMs": 10.200000017881393,
+          "decodeTailMs": 28.299999982118607,
+          "parseMs": null,
+          "mountMs": 3.4000000059604645,
+          "renderMs": 20.80000001192093,
+          "clickToFrameMs": 426.09999999403954,
+          "articles": 20,
+          "elements": 331
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 299.90000000596046,
+          "downloadMs": 15.5,
+          "decodeTailMs": 24.299999982118607,
+          "parseMs": null,
+          "mountMs": 3.5,
+          "renderMs": 22.599999994039536,
+          "clickToFrameMs": 362.89999997615814,
+          "articles": 20,
+          "elements": 331
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 255.60000002384186,
+          "downloadMs": 9.399999976158142,
+          "decodeTailMs": 14.300000011920929,
+          "parseMs": null,
+          "mountMs": 3.4000000059604645,
+          "renderMs": 21.80000001192093,
+          "clickToFrameMs": 301.40000000596046,
+          "articles": 20,
+          "elements": 331
+        }
+      ],
+      "toHeaders": {
+        "n": 5,
+        "p50Ms": 348.8,
+        "p95Ms": 398.6,
+        "maxMs": 398.6
+      },
+      "download": {
+        "n": 5,
+        "p50Ms": 10.2,
+        "p95Ms": 15.5,
+        "maxMs": 15.5
+      },
+      "decodeTail": {
+        "n": 5,
+        "p50Ms": 19.5,
+        "p95Ms": 28.3,
+        "maxMs": 28.3
+      },
+      "parse": null,
+      "mount": {
+        "n": 5,
+        "p50Ms": 3.5,
+        "p95Ms": 5.1,
+        "maxMs": 5.1
+      },
+      "render": {
+        "n": 5,
+        "p50Ms": 21.8,
+        "p95Ms": 32.6,
+        "maxMs": 32.6
+      },
+      "clickToFrame": {
+        "n": 5,
+        "p50Ms": 408.3,
+        "p95Ms": 442.5,
+        "maxMs": 442.5
+      }
+    },
+    "baseline-reverse": {
+      "mode": "baseline",
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.113",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cases": 1000,
+      "modelChars": 8000,
+      "rounds": 5,
+      "warmup": {
+        "encodedBytes": 8218287,
+        "decodedBytes": 8218287,
+        "transferBytes": 8218587,
+        "toHeadersMs": 375.90000000596046,
+        "downloadMs": 16.19999998807907,
+        "decodeTailMs": 16.099999994039536,
+        "parseMs": null,
+        "mountMs": 10.200000017881393,
+        "renderMs": 33.70000001788139,
+        "clickToFrameMs": 442.90000000596046,
+        "articles": 20,
+        "elements": 331
+      },
+      "samples": [
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 157.30000001192093,
+          "downloadMs": 8.099999994039536,
+          "decodeTailMs": 14.699999988079071,
+          "parseMs": null,
+          "mountMs": 6.300000011920929,
+          "renderMs": 31.600000023841858,
+          "clickToFrameMs": 212.10000002384186,
+          "articles": 20,
+          "elements": 331
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 140.59999999403954,
+          "downloadMs": 8.300000011920929,
+          "decodeTailMs": 19.099999994039536,
+          "parseMs": null,
+          "mountMs": 4.5,
+          "renderMs": 28.400000005960464,
+          "clickToFrameMs": 196.59999999403954,
+          "articles": 20,
+          "elements": 331
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 133.09999999403954,
+          "downloadMs": 7.800000011920929,
+          "decodeTailMs": 22.69999998807907,
+          "parseMs": null,
+          "mountMs": 4.0999999940395355,
+          "renderMs": 29.400000005960464,
+          "clickToFrameMs": 193.40000000596046,
+          "articles": 20,
+          "elements": 331
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 113.90000000596046,
+          "downloadMs": 12.5,
+          "decodeTailMs": 14.700000017881393,
+          "parseMs": null,
+          "mountMs": 3,
+          "renderMs": 21,
+          "clickToFrameMs": 162.40000000596046,
+          "articles": 20,
+          "elements": 331
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 77.40000000596046,
+          "downloadMs": 9.599999994039536,
+          "decodeTailMs": 14.600000023841858,
+          "parseMs": null,
+          "mountMs": 3.399999976158142,
+          "renderMs": 26.899999976158142,
+          "clickToFrameMs": 128.7999999821186,
+          "articles": 20,
+          "elements": 331
+        }
+      ],
+      "toHeaders": {
+        "n": 5,
+        "p50Ms": 133.1,
+        "p95Ms": 157.3,
+        "maxMs": 157.3
+      },
+      "download": {
+        "n": 5,
+        "p50Ms": 8.3,
+        "p95Ms": 12.5,
+        "maxMs": 12.5
+      },
+      "decodeTail": {
+        "n": 5,
+        "p50Ms": 14.7,
+        "p95Ms": 22.7,
+        "maxMs": 22.7
+      },
+      "parse": null,
+      "mount": {
+        "n": 5,
+        "p50Ms": 4.1,
+        "p95Ms": 6.3,
+        "maxMs": 6.3
+      },
+      "render": {
+        "n": 5,
+        "p50Ms": 28.4,
+        "p95Ms": 31.6,
+        "maxMs": 31.6
+      },
+      "clickToFrame": {
+        "n": 5,
+        "p50Ms": 193.4,
+        "p95Ms": 212.1,
+        "maxMs": 212.1
+      }
+    },
+    "baseline-20mbps": {
+      "mode": "baseline",
+      "downloadMbps": 20,
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.113",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cases": 1000,
+      "modelChars": 8000,
+      "rounds": 3,
+      "warmup": {
+        "encodedBytes": 8218287,
+        "decodedBytes": 8218287,
+        "transferBytes": 8218587,
+        "toHeadersMs": 290.30000001192093,
+        "downloadMs": 3420.300000011921,
+        "decodeTailMs": 17.299999982118607,
+        "parseMs": null,
+        "mountMs": 5.700000017881393,
+        "renderMs": 23.200000017881393,
+        "clickToFrameMs": 3752,
+        "articles": 20,
+        "elements": 331
+      },
+      "samples": [
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 347.7000000178814,
+          "downloadMs": 3399.2999999821186,
+          "decodeTailMs": 17.30000001192093,
+          "parseMs": null,
+          "mountMs": 5.0999999940395355,
+          "renderMs": 30.299999982118607,
+          "clickToFrameMs": 3794.899999976158,
+          "articles": 20,
+          "elements": 331
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 214,
+          "downloadMs": 3386.9000000059605,
+          "decodeTailMs": 17.900000005960464,
+          "parseMs": null,
+          "mountMs": 5.399999976158142,
+          "renderMs": 26.69999998807907,
+          "clickToFrameMs": 3645.9000000059605,
+          "articles": 20,
+          "elements": 331
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 251.60000002384186,
+          "downloadMs": 3383.5,
+          "decodeTailMs": 31.19999998807907,
+          "parseMs": null,
+          "mountMs": 4.5,
+          "renderMs": 7.0999999940395355,
+          "clickToFrameMs": 3673.699999988079,
+          "articles": 20,
+          "elements": 331
+        }
+      ],
+      "toHeaders": {
+        "n": 3,
+        "p50Ms": 251.6,
+        "p95Ms": 347.7,
+        "maxMs": 347.7
+      },
+      "download": {
+        "n": 3,
+        "p50Ms": 3386.9,
+        "p95Ms": 3399.3,
+        "maxMs": 3399.3
+      },
+      "decodeTail": {
+        "n": 3,
+        "p50Ms": 17.9,
+        "p95Ms": 31.2,
+        "maxMs": 31.2
+      },
+      "parse": null,
+      "mount": {
+        "n": 3,
+        "p50Ms": 5.1,
+        "p95Ms": 5.4,
+        "maxMs": 5.4
+      },
+      "render": {
+        "n": 3,
+        "p50Ms": 26.7,
+        "p95Ms": 30.3,
+        "maxMs": 30.3
+      },
+      "clickToFrame": {
+        "n": 3,
+        "p50Ms": 3673.7,
+        "p95Ms": 3794.9,
+        "maxMs": 3794.9
+      }
+    },
+    "baseline-final": {
+      "mode": "baseline",
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.113",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cases": 1000,
+      "modelChars": 8000,
+      "rounds": 5,
+      "warmup": {
+        "encodedBytes": 8218287,
+        "decodedBytes": 8218287,
+        "transferBytes": 8218587,
+        "toHeadersMs": 125.39999997615814,
+        "downloadMs": 9.800000011920929,
+        "decodeTailMs": 19.69999998807907,
+        "parseMs": null,
+        "mountMs": 6.600000023841858,
+        "renderMs": 21,
+        "clickToFrameMs": 176.7999999821186,
+        "articles": 20,
+        "elements": 331
+      },
+      "samples": [
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 98.59999999403954,
+          "downloadMs": 8.800000011920929,
+          "decodeTailMs": 17.299999982118607,
+          "parseMs": null,
+          "mountMs": 6.300000011920929,
+          "renderMs": 21.599999994039536,
+          "clickToFrameMs": 146.59999999403954,
+          "articles": 20,
+          "elements": 331
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 104.5,
+          "downloadMs": 10.899999976158142,
+          "decodeTailMs": 14.600000023841858,
+          "parseMs": null,
+          "mountMs": 4.0999999940395355,
+          "renderMs": 26.399999976158142,
+          "clickToFrameMs": 156.69999998807907,
+          "articles": 20,
+          "elements": 331
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 133.69999998807907,
+          "downloadMs": 16.099999994039536,
+          "decodeTailMs": 20.400000005960464,
+          "parseMs": null,
+          "mountMs": 3.5,
+          "renderMs": 25.19999998807907,
+          "clickToFrameMs": 195.59999999403954,
+          "articles": 20,
+          "elements": 331
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 209.5,
+          "downloadMs": 11.400000005960464,
+          "decodeTailMs": 14.099999994039536,
+          "parseMs": null,
+          "mountMs": 3.5999999940395355,
+          "renderMs": 27.5,
+          "clickToFrameMs": 262.90000000596046,
+          "articles": 20,
+          "elements": 331
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 113.90000000596046,
+          "downloadMs": 7.899999976158142,
+          "decodeTailMs": 12.100000023841858,
+          "parseMs": null,
+          "mountMs": 4.0999999940395355,
+          "renderMs": 28.899999976158142,
+          "clickToFrameMs": 163.19999998807907,
+          "articles": 20,
+          "elements": 331
+        }
+      ],
+      "toHeaders": {
+        "n": 5,
+        "p50Ms": 113.9,
+        "p95Ms": 209.5,
+        "maxMs": 209.5
+      },
+      "download": {
+        "n": 5,
+        "p50Ms": 10.9,
+        "p95Ms": 16.1,
+        "maxMs": 16.1
+      },
+      "decodeTail": {
+        "n": 5,
+        "p50Ms": 14.6,
+        "p95Ms": 20.4,
+        "maxMs": 20.4
+      },
+      "parse": null,
+      "mount": {
+        "n": 5,
+        "p50Ms": 4.1,
+        "p95Ms": 6.3,
+        "maxMs": 6.3
+      },
+      "render": {
+        "n": 5,
+        "p50Ms": 26.4,
+        "p95Ms": 28.9,
+        "maxMs": 28.9
+      },
+      "clickToFrame": {
+        "n": 5,
+        "p50Ms": 163.2,
+        "p95Ms": 262.9,
+        "maxMs": 262.9
+      }
+    },
+    "identity-precompressed": {
+      "mode": "identity",
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.113",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cases": 1000,
+      "modelChars": 8000,
+      "rounds": 5,
+      "warmup": {
+        "encodedBytes": 8218287,
+        "decodedBytes": 8218287,
+        "transferBytes": 8218587,
+        "toHeadersMs": 224.59999999403954,
+        "downloadMs": 11.799999982118607,
+        "decodeTailMs": 21.100000023841858,
+        "parseMs": 4.100000023841858,
+        "mountMs": 8.399999976158142,
+        "renderMs": 30.69999998807907,
+        "clickToFrameMs": 289.09999999403954,
+        "articles": 20,
+        "elements": 336
+      },
+      "samples": [
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 145.89999997615814,
+          "downloadMs": 16.100000023841858,
+          "decodeTailMs": 8.5,
+          "parseMs": 3.7000000178813934,
+          "mountMs": 13.099999994039536,
+          "renderMs": 31.599999994039536,
+          "clickToFrameMs": 202.5,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 360.5,
+          "downloadMs": 13.700000017881393,
+          "decodeTailMs": 16.799999982118607,
+          "parseMs": 3.7999999821186066,
+          "mountMs": 5.100000023841858,
+          "renderMs": 21,
+          "clickToFrameMs": 412.39999997615814,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 125.90000000596046,
+          "downloadMs": 6.700000017881393,
+          "decodeTailMs": 12.399999976158142,
+          "parseMs": 1.699999988079071,
+          "mountMs": 4.4000000059604645,
+          "renderMs": 30,
+          "clickToFrameMs": 175.2999999821186,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 82.40000000596046,
+          "downloadMs": 5.699999988079071,
+          "decodeTailMs": 5.300000011920929,
+          "parseMs": 1.5,
+          "mountMs": 11.199999988079071,
+          "renderMs": 20.69999998807907,
+          "clickToFrameMs": 114.40000000596046,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 144.59999999403954,
+          "downloadMs": 6.5999999940395355,
+          "decodeTailMs": 15.5,
+          "parseMs": 2.199999988079071,
+          "mountMs": 4.600000023841858,
+          "renderMs": 25.200000017881393,
+          "clickToFrameMs": 192.30000001192093,
+          "articles": 20,
+          "elements": 336
+        }
+      ],
+      "toHeaders": {
+        "n": 5,
+        "p50Ms": 144.6,
+        "p95Ms": 360.5,
+        "maxMs": 360.5
+      },
+      "download": {
+        "n": 5,
+        "p50Ms": 6.7,
+        "p95Ms": 16.1,
+        "maxMs": 16.1
+      },
+      "decodeTail": {
+        "n": 5,
+        "p50Ms": 12.4,
+        "p95Ms": 16.8,
+        "maxMs": 16.8
+      },
+      "parse": {
+        "n": 5,
+        "p50Ms": 2.2,
+        "p95Ms": 3.8,
+        "maxMs": 3.8
+      },
+      "mount": {
+        "n": 5,
+        "p50Ms": 5.1,
+        "p95Ms": 13.1,
+        "maxMs": 13.1
+      },
+      "render": {
+        "n": 5,
+        "p50Ms": 25.2,
+        "p95Ms": 31.6,
+        "maxMs": 31.6
+      },
+      "clickToFrame": {
+        "n": 5,
+        "p50Ms": 192.3,
+        "p95Ms": 412.4,
+        "maxMs": 412.4
+      }
+    },
+    "identity-reverse": {
+      "mode": "identity",
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.113",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cases": 1000,
+      "modelChars": 8000,
+      "rounds": 5,
+      "warmup": {
+        "encodedBytes": 8218287,
+        "decodedBytes": 8218287,
+        "transferBytes": 8218587,
+        "toHeadersMs": 405.69999998807907,
+        "downloadMs": 27.700000017881393,
+        "decodeTailMs": 15.899999976158142,
+        "parseMs": 3.899999976158142,
+        "mountMs": 11.700000017881393,
+        "renderMs": 32.20000001788139,
+        "clickToFrameMs": 482.40000000596046,
+        "articles": 20,
+        "elements": 336
+      },
+      "samples": [
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 375.7000000178814,
+          "downloadMs": 8.399999976158142,
+          "decodeTailMs": 16.600000023841858,
+          "parseMs": 4,
+          "mountMs": 4,
+          "renderMs": 18.099999994039536,
+          "clickToFrameMs": 419.09999999403954,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 287.30000001192093,
+          "downloadMs": 14.800000011920929,
+          "decodeTailMs": 14,
+          "parseMs": 1.5,
+          "mountMs": 4.0999999940395355,
+          "renderMs": 29.799999982118607,
+          "clickToFrameMs": 346.2999999821186,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 329.90000000596046,
+          "downloadMs": 6.700000017881393,
+          "decodeTailMs": 7.399999976158142,
+          "parseMs": 3,
+          "mountMs": 12.300000011920929,
+          "renderMs": 33.30000001192093,
+          "clickToFrameMs": 377.69999998807907,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 239.7999999821186,
+          "downloadMs": 5.600000023841858,
+          "decodeTailMs": 13,
+          "parseMs": 1.4000000059604645,
+          "mountMs": 3.7999999821186066,
+          "renderMs": 19.599999994039536,
+          "clickToFrameMs": 278.40000000596046,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 184,
+          "downloadMs": 8.699999988079071,
+          "decodeTailMs": 16,
+          "parseMs": 1.899999976158142,
+          "mountMs": 3.600000023841858,
+          "renderMs": 17.600000023841858,
+          "clickToFrameMs": 226.60000002384186,
+          "articles": 20,
+          "elements": 336
+        }
+      ],
+      "toHeaders": {
+        "n": 5,
+        "p50Ms": 287.3,
+        "p95Ms": 375.7,
+        "maxMs": 375.7
+      },
+      "download": {
+        "n": 5,
+        "p50Ms": 8.4,
+        "p95Ms": 14.8,
+        "maxMs": 14.8
+      },
+      "decodeTail": {
+        "n": 5,
+        "p50Ms": 14,
+        "p95Ms": 16.6,
+        "maxMs": 16.6
+      },
+      "parse": {
+        "n": 5,
+        "p50Ms": 1.9,
+        "p95Ms": 4,
+        "maxMs": 4
+      },
+      "mount": {
+        "n": 5,
+        "p50Ms": 4,
+        "p95Ms": 12.3,
+        "maxMs": 12.3
+      },
+      "render": {
+        "n": 5,
+        "p50Ms": 19.6,
+        "p95Ms": 33.3,
+        "maxMs": 33.3
+      },
+      "clickToFrame": {
+        "n": 5,
+        "p50Ms": 346.3,
+        "p95Ms": 419.1,
+        "maxMs": 419.1
+      }
+    },
+    "identity-20mbps": {
+      "mode": "identity",
+      "downloadMbps": 20,
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.113",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cases": 1000,
+      "modelChars": 8000,
+      "rounds": 3,
+      "warmup": {
+        "encodedBytes": 8218287,
+        "decodedBytes": 8218287,
+        "transferBytes": 8218587,
+        "toHeadersMs": 217.2000000178814,
+        "downloadMs": 3428.2999999821186,
+        "decodeTailMs": 14.800000011920929,
+        "parseMs": 4.5999999940395355,
+        "mountMs": 6.799999982118607,
+        "renderMs": 29.099999994039536,
+        "clickToFrameMs": 3690.300000011921,
+        "articles": 20,
+        "elements": 336
+      },
+      "samples": [
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 247.7999999821186,
+          "downloadMs": 3391.9000000059605,
+          "decodeTailMs": 12,
+          "parseMs": 2,
+          "mountMs": 4.200000017881393,
+          "renderMs": 25.099999994039536,
+          "clickToFrameMs": 3677.0999999940395,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 229.59999999403954,
+          "downloadMs": 3401.600000023842,
+          "decodeTailMs": 11.799999982118607,
+          "parseMs": 1.5999999940395355,
+          "mountMs": 3.5999999940395355,
+          "renderMs": 18.099999994039536,
+          "clickToFrameMs": 3661.5,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 297.59999999403954,
+          "downloadMs": 3369.4000000059605,
+          "decodeTailMs": 10.299999982118607,
+          "parseMs": 1.699999988079071,
+          "mountMs": 4,
+          "renderMs": 32.60000002384186,
+          "clickToFrameMs": 3710.2000000178814,
+          "articles": 20,
+          "elements": 336
+        }
+      ],
+      "toHeaders": {
+        "n": 3,
+        "p50Ms": 247.8,
+        "p95Ms": 297.6,
+        "maxMs": 297.6
+      },
+      "download": {
+        "n": 3,
+        "p50Ms": 3391.9,
+        "p95Ms": 3401.6,
+        "maxMs": 3401.6
+      },
+      "decodeTail": {
+        "n": 3,
+        "p50Ms": 11.8,
+        "p95Ms": 12,
+        "maxMs": 12
+      },
+      "parse": {
+        "n": 3,
+        "p50Ms": 1.7,
+        "p95Ms": 2,
+        "maxMs": 2
+      },
+      "mount": {
+        "n": 3,
+        "p50Ms": 4,
+        "p95Ms": 4.2,
+        "maxMs": 4.2
+      },
+      "render": {
+        "n": 3,
+        "p50Ms": 25.1,
+        "p95Ms": 32.6,
+        "maxMs": 32.6
+      },
+      "clickToFrame": {
+        "n": 3,
+        "p50Ms": 3677.1,
+        "p95Ms": 3710.2,
+        "maxMs": 3710.2
+      }
+    },
+    "identity-final": {
+      "mode": "identity",
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.113",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cases": 1000,
+      "modelChars": 8000,
+      "rounds": 5,
+      "warmup": {
+        "encodedBytes": 8218287,
+        "decodedBytes": 8218287,
+        "transferBytes": 8218587,
+        "toHeadersMs": 186,
+        "downloadMs": 7.5999999940395355,
+        "decodeTailMs": 16.700000017881393,
+        "parseMs": 4.5999999940395355,
+        "mountMs": 12.699999988079071,
+        "renderMs": 30.5,
+        "clickToFrameMs": 241.7000000178814,
+        "articles": 20,
+        "elements": 336
+      },
+      "samples": [
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 120,
+          "downloadMs": 6.9000000059604645,
+          "decodeTailMs": 17.19999998807907,
+          "parseMs": 3.699999988079071,
+          "mountMs": 5,
+          "renderMs": 28.900000005960464,
+          "clickToFrameMs": 173.40000000596046,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 132.09999999403954,
+          "downloadMs": 8.400000005960464,
+          "decodeTailMs": 14.799999982118607,
+          "parseMs": 1.5999999940395355,
+          "mountMs": 5,
+          "renderMs": 23.100000023841858,
+          "clickToFrameMs": 178.7000000178814,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 109.80000001192093,
+          "downloadMs": 7,
+          "decodeTailMs": 14.299999982118607,
+          "parseMs": 2.5999999940395355,
+          "mountMs": 4.5,
+          "renderMs": 32.10000002384186,
+          "clickToFrameMs": 163.5,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 96.09999999403954,
+          "downloadMs": 5.9000000059604645,
+          "decodeTailMs": 12.400000005960464,
+          "parseMs": 1.4000000059604645,
+          "mountMs": 4.800000011920929,
+          "renderMs": 30.599999994039536,
+          "clickToFrameMs": 145.2999999821186,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 8218287,
+          "decodedBytes": 8218287,
+          "transferBytes": 8218587,
+          "toHeadersMs": 86,
+          "downloadMs": 6.799999982118607,
+          "decodeTailMs": 12.700000017881393,
+          "parseMs": 1.800000011920929,
+          "mountMs": 4.5,
+          "renderMs": 23.599999994039536,
+          "clickToFrameMs": 129.5,
+          "articles": 20,
+          "elements": 336
+        }
+      ],
+      "toHeaders": {
+        "n": 5,
+        "p50Ms": 109.8,
+        "p95Ms": 132.1,
+        "maxMs": 132.1
+      },
+      "download": {
+        "n": 5,
+        "p50Ms": 6.9,
+        "p95Ms": 8.4,
+        "maxMs": 8.4
+      },
+      "decodeTail": {
+        "n": 5,
+        "p50Ms": 14.3,
+        "p95Ms": 17.2,
+        "maxMs": 17.2
+      },
+      "parse": {
+        "n": 5,
+        "p50Ms": 1.8,
+        "p95Ms": 3.7,
+        "maxMs": 3.7
+      },
+      "mount": {
+        "n": 5,
+        "p50Ms": 4.8,
+        "p95Ms": 5,
+        "maxMs": 5
+      },
+      "render": {
+        "n": 5,
+        "p50Ms": 28.9,
+        "p95Ms": 32.1,
+        "maxMs": 32.1
+      },
+      "clickToFrame": {
+        "n": 5,
+        "p50Ms": 163.5,
+        "p95Ms": 178.7,
+        "maxMs": 178.7
+      }
+    },
+    "gzip-precompressed": {
+      "mode": "gzip",
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.113",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cases": 1000,
+      "modelChars": 8000,
+      "rounds": 5,
+      "warmup": {
+        "encodedBytes": 60737,
+        "decodedBytes": 8218287,
+        "transferBytes": 61037,
+        "toHeadersMs": 188.30000001192093,
+        "downloadMs": 7.199999988079071,
+        "decodeTailMs": 18,
+        "parseMs": 4.699999988079071,
+        "mountMs": 9.200000017881393,
+        "renderMs": 28.099999994039536,
+        "clickToFrameMs": 242.69999998807907,
+        "articles": 20,
+        "elements": 336
+      },
+      "samples": [
+        {
+          "encodedBytes": 61022,
+          "decodedBytes": 8218287,
+          "transferBytes": 61322,
+          "toHeadersMs": 175.5,
+          "downloadMs": 6.9000000059604645,
+          "decodeTailMs": 8.200000017881393,
+          "parseMs": 4.100000023841858,
+          "mountMs": 12.899999976158142,
+          "renderMs": 20.5,
+          "clickToFrameMs": 211.5,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 60700,
+          "decodedBytes": 8218287,
+          "transferBytes": 61000,
+          "toHeadersMs": 150.69999998807907,
+          "downloadMs": 6.300000011920929,
+          "decodeTailMs": 16.5,
+          "parseMs": 2.9000000059604645,
+          "mountMs": 5.9000000059604645,
+          "renderMs": 31,
+          "clickToFrameMs": 204.90000000596046,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 60932,
+          "decodedBytes": 8218287,
+          "transferBytes": 61232,
+          "toHeadersMs": 170.89999997615814,
+          "downloadMs": 6.600000023841858,
+          "decodeTailMs": 5.5999999940395355,
+          "parseMs": 1.5,
+          "mountMs": 12,
+          "renderMs": 24.099999994039536,
+          "clickToFrameMs": 207.5,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 60996,
+          "decodedBytes": 8218287,
+          "transferBytes": 61296,
+          "toHeadersMs": 239.59999999403954,
+          "downloadMs": 9.900000005960464,
+          "decodeTailMs": 6.200000017881393,
+          "parseMs": 1.7000000178813934,
+          "mountMs": 12.099999994039536,
+          "renderMs": 37.19999998807907,
+          "clickToFrameMs": 293.30000001192093,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 60856,
+          "decodedBytes": 8218287,
+          "transferBytes": 61156,
+          "toHeadersMs": 351.09999999403954,
+          "downloadMs": 6.199999988079071,
+          "decodeTailMs": 13.5,
+          "parseMs": 2.0999999940395355,
+          "mountMs": 3.7000000178813934,
+          "renderMs": 24.30000001192093,
+          "clickToFrameMs": 395.30000001192093,
+          "articles": 20,
+          "elements": 336
+        }
+      ],
+      "toHeaders": {
+        "n": 5,
+        "p50Ms": 175.5,
+        "p95Ms": 351.1,
+        "maxMs": 351.1
+      },
+      "download": {
+        "n": 5,
+        "p50Ms": 6.6,
+        "p95Ms": 9.9,
+        "maxMs": 9.9
+      },
+      "decodeTail": {
+        "n": 5,
+        "p50Ms": 8.2,
+        "p95Ms": 16.5,
+        "maxMs": 16.5
+      },
+      "parse": {
+        "n": 5,
+        "p50Ms": 2.1,
+        "p95Ms": 4.1,
+        "maxMs": 4.1
+      },
+      "mount": {
+        "n": 5,
+        "p50Ms": 12,
+        "p95Ms": 12.9,
+        "maxMs": 12.9
+      },
+      "render": {
+        "n": 5,
+        "p50Ms": 24.3,
+        "p95Ms": 37.2,
+        "maxMs": 37.2
+      },
+      "clickToFrame": {
+        "n": 5,
+        "p50Ms": 211.5,
+        "p95Ms": 395.3,
+        "maxMs": 395.3
+      }
+    },
+    "gzip-reverse": {
+      "mode": "gzip",
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.113",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cases": 1000,
+      "modelChars": 8000,
+      "rounds": 5,
+      "warmup": {
+        "encodedBytes": 60555,
+        "decodedBytes": 8218287,
+        "transferBytes": 60855,
+        "toHeadersMs": 116.89999997615814,
+        "downloadMs": 5.600000023841858,
+        "decodeTailMs": 10.099999994039536,
+        "parseMs": 3.7000000178813934,
+        "mountMs": 18.599999994039536,
+        "renderMs": 25.299999982118607,
+        "clickToFrameMs": 158.69999998807907,
+        "articles": 20,
+        "elements": 336
+      },
+      "samples": [
+        {
+          "encodedBytes": 60611,
+          "decodedBytes": 8218287,
+          "transferBytes": 60911,
+          "toHeadersMs": 91.80000001192093,
+          "downloadMs": 6.5999999940395355,
+          "decodeTailMs": 8.599999994039536,
+          "parseMs": 4.0999999940395355,
+          "mountMs": 12.5,
+          "renderMs": 21.900000005960464,
+          "clickToFrameMs": 129.30000001192093,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 60608,
+          "decodedBytes": 8218287,
+          "transferBytes": 60908,
+          "toHeadersMs": 102.40000000596046,
+          "downloadMs": 7.199999988079071,
+          "decodeTailMs": 7.200000017881393,
+          "parseMs": 2.9000000059604645,
+          "mountMs": 14.799999982118607,
+          "renderMs": 28.5,
+          "clickToFrameMs": 145.7000000178814,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 60477,
+          "decodedBytes": 8218287,
+          "transferBytes": 60777,
+          "toHeadersMs": 95.89999997615814,
+          "downloadMs": 5.200000017881393,
+          "decodeTailMs": 4.9000000059604645,
+          "parseMs": 1.600000023841858,
+          "mountMs": 11.199999988079071,
+          "renderMs": 22.799999982118607,
+          "clickToFrameMs": 129.19999998807907,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 60901,
+          "decodedBytes": 8218287,
+          "transferBytes": 61201,
+          "toHeadersMs": 121.80000001192093,
+          "downloadMs": 5.899999976158142,
+          "decodeTailMs": 7.300000011920929,
+          "parseMs": 1.9000000059604645,
+          "mountMs": 12.800000011920929,
+          "renderMs": 26.5,
+          "clickToFrameMs": 161.69999998807907,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 61280,
+          "decodedBytes": 8218287,
+          "transferBytes": 61580,
+          "toHeadersMs": 123.5,
+          "downloadMs": 5.0999999940395355,
+          "decodeTailMs": 8.5,
+          "parseMs": 2.199999988079071,
+          "mountMs": 11.900000005960464,
+          "renderMs": 23.5,
+          "clickToFrameMs": 160.90000000596046,
+          "articles": 20,
+          "elements": 336
+        }
+      ],
+      "toHeaders": {
+        "n": 5,
+        "p50Ms": 102.4,
+        "p95Ms": 123.5,
+        "maxMs": 123.5
+      },
+      "download": {
+        "n": 5,
+        "p50Ms": 5.9,
+        "p95Ms": 7.2,
+        "maxMs": 7.2
+      },
+      "decodeTail": {
+        "n": 5,
+        "p50Ms": 7.3,
+        "p95Ms": 8.6,
+        "maxMs": 8.6
+      },
+      "parse": {
+        "n": 5,
+        "p50Ms": 2.2,
+        "p95Ms": 4.1,
+        "maxMs": 4.1
+      },
+      "mount": {
+        "n": 5,
+        "p50Ms": 12.5,
+        "p95Ms": 14.8,
+        "maxMs": 14.8
+      },
+      "render": {
+        "n": 5,
+        "p50Ms": 23.5,
+        "p95Ms": 28.5,
+        "maxMs": 28.5
+      },
+      "clickToFrame": {
+        "n": 5,
+        "p50Ms": 145.7,
+        "p95Ms": 161.7,
+        "maxMs": 161.7
+      }
+    },
+    "gzip-20mbps-precompressed": {
+      "mode": "gzip",
+      "downloadMbps": 20,
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.113",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cases": 1000,
+      "modelChars": 8000,
+      "rounds": 3,
+      "warmup": {
+        "encodedBytes": 60713,
+        "decodedBytes": 8218287,
+        "transferBytes": 61013,
+        "toHeadersMs": 143.7999999821186,
+        "downloadMs": 24.700000017881393,
+        "decodeTailMs": 15.599999994039536,
+        "parseMs": 3.5999999940395355,
+        "mountMs": 7.5,
+        "renderMs": 19.69999998807907,
+        "clickToFrameMs": 204.7999999821186,
+        "articles": 20,
+        "elements": 336
+      },
+      "samples": [
+        {
+          "encodedBytes": 61642,
+          "decodedBytes": 8218287,
+          "transferBytes": 61942,
+          "toHeadersMs": 210.09999999403954,
+          "downloadMs": 31.5,
+          "decodeTailMs": 18.600000023841858,
+          "parseMs": 3.600000023841858,
+          "mountMs": 3.7999999821186066,
+          "renderMs": 17.599999994039536,
+          "clickToFrameMs": 278.09999999403954,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 61042,
+          "decodedBytes": 8218287,
+          "transferBytes": 61342,
+          "toHeadersMs": 164.89999997615814,
+          "downloadMs": 27.200000017881393,
+          "decodeTailMs": 12.5,
+          "parseMs": 1.5,
+          "mountMs": 4,
+          "renderMs": 20.599999994039536,
+          "clickToFrameMs": 225.59999999403954,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 60501,
+          "decodedBytes": 8218287,
+          "transferBytes": 60801,
+          "toHeadersMs": 125.5,
+          "downloadMs": 25.900000005960464,
+          "decodeTailMs": 12.099999994039536,
+          "parseMs": 2.699999988079071,
+          "mountMs": 4.5,
+          "renderMs": 31.30000001192093,
+          "clickToFrameMs": 195.2000000178814,
+          "articles": 20,
+          "elements": 336
+        }
+      ],
+      "toHeaders": {
+        "n": 3,
+        "p50Ms": 164.9,
+        "p95Ms": 210.1,
+        "maxMs": 210.1
+      },
+      "download": {
+        "n": 3,
+        "p50Ms": 27.2,
+        "p95Ms": 31.5,
+        "maxMs": 31.5
+      },
+      "decodeTail": {
+        "n": 3,
+        "p50Ms": 12.5,
+        "p95Ms": 18.6,
+        "maxMs": 18.6
+      },
+      "parse": {
+        "n": 3,
+        "p50Ms": 2.7,
+        "p95Ms": 3.6,
+        "maxMs": 3.6
+      },
+      "mount": {
+        "n": 3,
+        "p50Ms": 4,
+        "p95Ms": 4.5,
+        "maxMs": 4.5
+      },
+      "render": {
+        "n": 3,
+        "p50Ms": 20.6,
+        "p95Ms": 31.3,
+        "maxMs": 31.3
+      },
+      "clickToFrame": {
+        "n": 3,
+        "p50Ms": 225.6,
+        "p95Ms": 278.1,
+        "maxMs": 278.1
+      }
+    },
+    "gzip-final": {
+      "mode": "gzip",
+      "node": "v25.8.0",
+      "cpu": "Apple M2 Pro",
+      "browser": "159.0.8154.113",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "cases": 1000,
+      "modelChars": 8000,
+      "rounds": 5,
+      "warmup": {
+        "encodedBytes": 60787,
+        "decodedBytes": 8218287,
+        "transferBytes": 61087,
+        "toHeadersMs": 145.7999999821186,
+        "downloadMs": 5,
+        "decodeTailMs": 8.100000023841858,
+        "parseMs": 3.300000011920929,
+        "mountMs": 18.799999982118607,
+        "renderMs": 22,
+        "clickToFrameMs": 181.7000000178814,
+        "articles": 20,
+        "elements": 336
+      },
+      "samples": [
+        {
+          "encodedBytes": 60253,
+          "decodedBytes": 8218287,
+          "transferBytes": 60553,
+          "toHeadersMs": 103.09999999403954,
+          "downloadMs": 5.5999999940395355,
+          "decodeTailMs": 8.900000005960464,
+          "parseMs": 4.200000017881393,
+          "mountMs": 11.799999982118607,
+          "renderMs": 28.099999994039536,
+          "clickToFrameMs": 145.90000000596046,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 61934,
+          "decodedBytes": 8218287,
+          "transferBytes": 62234,
+          "toHeadersMs": 171.2000000178814,
+          "downloadMs": 5,
+          "decodeTailMs": 8.399999976158142,
+          "parseMs": 3.0999999940395355,
+          "mountMs": 13.700000017881393,
+          "renderMs": 27.900000005960464,
+          "clickToFrameMs": 212.90000000596046,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 61969,
+          "decodedBytes": 8218287,
+          "transferBytes": 62269,
+          "toHeadersMs": 223.2999999821186,
+          "downloadMs": 5.0999999940395355,
+          "decodeTailMs": 5.9000000059604645,
+          "parseMs": 1.5,
+          "mountMs": 10.800000011920929,
+          "renderMs": 27.599999994039536,
+          "clickToFrameMs": 262.2999999821186,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 61232,
+          "decodedBytes": 8218287,
+          "transferBytes": 61532,
+          "toHeadersMs": 141.60000002384186,
+          "downloadMs": 6.299999982118607,
+          "decodeTailMs": 6.5,
+          "parseMs": 1.7999999821186066,
+          "mountMs": 10.900000005960464,
+          "renderMs": 23.30000001192093,
+          "clickToFrameMs": 177.90000000596046,
+          "articles": 20,
+          "elements": 336
+        },
+        {
+          "encodedBytes": 61309,
+          "decodedBytes": 8218287,
+          "transferBytes": 61609,
+          "toHeadersMs": 132.19999998807907,
+          "downloadMs": 5,
+          "decodeTailMs": 7.0999999940395355,
+          "parseMs": 2.2999999821186066,
+          "mountMs": 11.200000017881393,
+          "renderMs": 18.100000023841858,
+          "clickToFrameMs": 162.60000002384186,
+          "articles": 20,
+          "elements": 336
+        }
+      ],
+      "toHeaders": {
+        "n": 5,
+        "p50Ms": 141.6,
+        "p95Ms": 223.3,
+        "maxMs": 223.3
+      },
+      "download": {
+        "n": 5,
+        "p50Ms": 5.1,
+        "p95Ms": 6.3,
+        "maxMs": 6.3
+      },
+      "decodeTail": {
+        "n": 5,
+        "p50Ms": 7.1,
+        "p95Ms": 8.9,
+        "maxMs": 8.9
+      },
+      "parse": {
+        "n": 5,
+        "p50Ms": 2.3,
+        "p95Ms": 4.2,
+        "maxMs": 4.2
+      },
+      "mount": {
+        "n": 5,
+        "p50Ms": 11.2,
+        "p95Ms": 13.7,
+        "maxMs": 13.7
+      },
+      "render": {
+        "n": 5,
+        "p50Ms": 27.6,
+        "p95Ms": 28.1,
+        "maxMs": 28.1
+      },
+      "clickToFrame": {
+        "n": 5,
+        "p50Ms": 177.9,
+        "p95Ms": 262.3,
+        "maxMs": 262.3
+      }
+    }
+  },
+  "micro": [
+    {
+      "nodes": 5,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 24.58,
+      "p95us": 47.42
+    },
+    {
+      "nodes": 5,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 3.96,
+      "p95us": 4.92
+    },
+    {
+      "nodes": 250,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 122.25,
+      "p95us": 328.79
+    },
+    {
+      "nodes": 250,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 88.71,
+      "p95us": 162.58
+    },
+    {
+      "name": "replay",
+      "prefix": 0,
+      "expected": "order.query",
+      "n": 250,
+      "p50Ms": 0.02,
+      "p95Ms": 0.04,
+      "p99Ms": 0.23,
+      "maxMs": 0.43
+    },
+    {
+      "name": "replay",
+      "prefix": 2,
+      "expected": "order.cancel",
+      "n": 250,
+      "p50Ms": 0.05,
+      "p95Ms": 0.09,
+      "p99Ms": 0.32,
+      "maxMs": 0.51
+    },
+    {
+      "name": "replay",
+      "prefix": 40,
+      "expected": "order.cancel",
+      "n": 250,
+      "p50Ms": 0.28,
+      "p95Ms": 0.65,
+      "p99Ms": 1.21,
+      "maxMs": 2.02
+    },
+    {
+      "name": "sandbox",
+      "batch": 30,
+      "prefix": 2,
+      "n": 30,
+      "p50Ms": 1.06,
+      "p95Ms": 1.69,
+      "maxMs": 2.24
+    },
+    {
+      "name": "sandbox",
+      "batch": 30,
+      "prefix": 40,
+      "n": 30,
+      "p50Ms": 8.48,
+      "p95Ms": 11.9,
+      "maxMs": 13.38
+    },
+    {
+      "name": "correction",
+      "batch": 100,
+      "n": 60,
+      "p50Ms": 5.81,
+      "p95Ms": 8.84,
+      "maxMs": 11.45
+    }
+  ],
+  "comparison": {
+    "cpu": "New, old, old, new with three warmup batches then 28 batches. Differences limited to intentTerms.ts, speech.ts, server/intentOrder.ts. Empty knowledge search. Thread times measure CPU while plan, response, commit, total are elapsed ms. First comparison shared host with other builds and tests at lower scheduling priority. Repeated identical workload at default priority after the test suites finished. Neither run has exclusive host access.",
+    "concurrentHTTP": "Old, new, new, old. One warmup then 16 pairs, 100 samples x 40 prior inputs, staged prior to final custom eligibility guard.",
+    "browser": "Chrome 159, localhost. In precompressed/reverse the final streaming encoder was enabled. The 20 Mbps download rate only is a Chrome emulation. Old and identity limited runs preceded the incremental compressor, which is unused by those clients. The files tagged final are an earlier whole-buffer gzip implementation. Repetitive synthetic 8000-character replies. Browser benchmark timing varies with system load.",
+    "modified": {
+      "server/workspaceLifetime.ts": "9b30f44688626ed0e880ed8504c0e103814a8f60ccd667961b9d0aedc9db30ae",
+      "server/tenants.ts": "dc6f8064f9cd4c75ae4466e60f128090870d17cb0883e190989d487d578ef1a7",
+      "server/store.ts": "7592b172672d357a7c60971e8f1aeaa24424f65d287725e2d8de98224c4ae0b4",
+      "server/app.ts": "3c72d7e9b43f36920f1cee74a081e6cd5a5c1bcc524d1bf8fd5c3d49ea4c61ea",
+      "server/intent.ts": "29d9df8ee88802ad9cef817668de1f441afefaaa1b427d4969dad32c3c86524c",
+      "server/intentOrder.ts": "250db82b7eb90c047659d4b1786fee020a3146e264e301d8279d840af38e7c7b",
+      "server/orderReference.ts": "d603f18ef0cb9a291ed55639723c82c74fb901d69a5e79d32b97ae9d768fec44",
+      "server/turnResume.ts": "6c449a4967998ed293eed1b7baabd4250b96a689d665afa642876f5111f4e9b7",
+      "server/turnContext.ts": "fe802f558f05984e5eed335d32ad478922b530ed45f9fcfb03f2d25d85a8c348",
+      "server/evaluationContext.ts": "38ab4884b748e106fae2d743bdf67d42b3201b984c66d25c3f8ebc91e3ebec03",
+      "server/refusal.ts": "c0a8dd9d07dabd0830823a3cd9d68ffaef6d592eada09a8d5eb995e77d6c3f6b",
+      "server/taskPlan.ts": "1f6f5f198e0c6e50586bf500ac4119b353a1fca0b500e741d4a274fcdf0c85df",
+      "server/runtime.ts": "f351de71447d2a5318524443c14fcc4f044cdf4aba3e30970b610dd67e5bdc8f",
+      "server/reportEncoding.ts": "0439dab1e1db27e8ec911c2a0e22193b3ec9b5492dddae99a32c98762b7d27c3",
+      "server/replayRequest.ts": "2b0ac35611db80357af4658a4bd879c68be7e09c39947fb4009838ea833b20eb",
+      "server/regression.ts": "10f80431ce5c34ced9afed39cf9353f4a98d94e60854e11cd316715d51622ffe",
+      "server/sandbox.ts": "6bbc50cecf22797265b50091aea5ba3efa8fbe9661e2ee93644abafb61afcbda",
+      "intentTerms.ts": "2f1a5d41f549e851fa39faa3c4065bcbba4ab39c127a5c321f2dd945f1d3958c",
+      "speech.ts": "f89d307bea78cdc656f42724e25d57223798126b3ad1f725ed689c933829ebdb",
+      "conversation.ts": "aacdb7809da8730aced607f74ad37ea0db1a6588f1b04965bd9b4402f80f3004",
+      "web/TurnDialogue.tsx": "b3985a1741976d1f3f75c965cd8277dede2662b00e5a19a064150f69f8c18f48",
+      "web/Operations.tsx": "97fab31b35c961afb499afe869fba42985177a6a554e299c9d81ac53888584f4",
+      "web/evaluationReport.ts": "7b7d07d16494ceccf8c979ded150227461f2736deb08361589780c6a0290c3cc",
+      "web/Tenants.tsx": "378a9e273b2e7fcd5ee690b44ab7ce92b9d3874041beacc44db2a13b89c04a2f",
+      "web/SandboxEvaluation.tsx": "1a0aca87434ae85cf5989b8a02a9eb616cc3b8dfcbffeb6bf786cf611df476f9",
+      "scripts/bench-formal-stages.ts": "e6d4365a01cfcf647f8c0675606051863233ed09f9aad53d7cd641551b757c8d",
+      "scripts/bench-evaluation-report.ts": "ffcd94e70f77d496023b630ee003d47658444d0fa50f66beb66d61f823994970",
+      "scripts/bench-replay-cooperation.ts": "aee7f8ca5b7f27456c3425520f3c9a3218e113c753364eb46d47323cf0a03647",
+      "scripts/verify-intent-flow.sh": "3094b686df82e46dea92d17b466515a466c1d65faa0d79a2c498ac6d957a8d10"
+    },
+    "old": {
+      "intentTerms.ts": "e8248959017d2583940b1c50753ad3b313d1c54213885fecabbee21fa4ba99db",
+      "speech.ts": "efc0b7ec3fcc457274a0e09f680af180a291957dc33da46c818c6be29703f93a",
+      "server/intentOrder.ts": "a233c175fa412b006780e9f4f3a2eeb30b735f895ce27c5122c3c72a10796f15"
+    }
+  }
+}

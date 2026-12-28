@@ -4,14 +4,21 @@ export const actionPrefix =
 
 export const englishAction =
   /^(?:get|getting|obtain|issue|request|download|upload|view|send|edit|modify|update|change|check|track|create|delete|remove|cancel|refund|return|activate|reset|replace|need|want)\b/
-export const englishDenial =
-  /\b(?:not|never|no|cannot|without|unable|(?:don|doesn|didn|can|won|wouldn|shouldn|couldn|isn|wasn)['’]?t)\b/i
+// ASR may omit the apostrophe or put a token boundary on either side.
+// Reuse these spellings for whole-turn refusals and action matching.
+export const englishNegativeCommand = /\b(?:don\s*(?:['‘’ʼ＇]\s*)?t|do\s+not|never|no)\b/i
+export const englishDenial = new RegExp(
+  '(?:' +
+    englishNegativeCommand.source +
+    String.raw`|\b(?:not|cannot|without|unable|(?:doesn|didn|can|won|wouldn|shouldn|couldn|isn|wasn)['’]?t)\b)`,
+  'i',
+)
 
-// A short prefix keeps a refusal local to the action it qualifies. A comma,
-// "but", or an intervening object ends the scope before a second request.
+// An intervening object or "but" ends the scope before a second request.
+// A pause between the negative and "please" alone is not a new request.
 const englishRefusal = new RegExp(
   englishDenial.source +
-    String.raw`(?:\s+(?:please|ever|just|actually|really|want|need|like|ask|asked|asking|you|to|for|request|get|give|me|a|an|my|the)){0,6}\s+$`,
+    String.raw`(?:[\s,，。;；.!！?？、:：…]+(?:please|kindly|ever|just|actually|really|want|need|like|ask|asked|asking|you|to|for|request|get|give|me|a|an|my|the)){0,6}[\s,，。;；.!！?？、:：…]+$`,
 )
 
 const refused =
@@ -45,11 +52,26 @@ export function matchesTerm(lower: string, word: string) {
   return false
 }
 
+// Reuse only configuration text. Match each customer input independently.
+// The editor can change a term in place. Preserve the original trimmed
+// length for ranking even when lowercasing expands a Unicode character.
+type Term = { raw: string; word: string; length: number }
+const normalized = new WeakMap<string[], Term[]>()
 export function keywordScore(lower: string, keywords: string[]) {
+  let terms = normalized.get(keywords)
+  if (!terms || terms.length !== keywords.length) {
+    terms = new Array<Term>(keywords.length)
+    normalized.set(keywords, terms)
+  }
   let score = 0
-  for (const term of keywords) {
-    const word = term.trim()
-    if (word.length > score && matchesTerm(lower, word.toLowerCase())) score = word.length
+  for (let n = 0; n < keywords.length; n++) {
+    const raw = keywords[n]
+    let term = terms[n]
+    if (!term || term.raw !== raw) {
+      const trimmed = raw.trim()
+      term = terms[n] = { raw, word: trimmed.toLowerCase(), length: trimmed.length }
+    }
+    if (term.length > score && matchesTerm(lower, term.word)) score = term.length
   }
   return score
 }

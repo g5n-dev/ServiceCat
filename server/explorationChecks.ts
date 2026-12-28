@@ -1,3 +1,4 @@
+import type { KnowledgeSearch } from './knowledgeQuery.ts'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import type { State, Task } from '../shared.ts'
@@ -19,10 +20,10 @@ const knownActions = new Set([...operations.keys(), 'human.transfer', 'knowledge
 
 // A preflight is a pure projection. It cannot invoke a tool, change a task or
 // post a customer receipt. Only the fixed vocabulary in summary goes to a model.
-export function simulate(state: State, job: Task) {
+export function simulate(state: State, job: Task, search?: KnowledgeSearch) {
   const session = state.sessions.find((s) => s.id === job.sessionId)
   const intent = session?.intents.find((i) => i.id === job.intentId)
-  const plan = inspectPlan(state, session, intent, job)
+  const plan = inspectPlan(state, session, intent, job, search)
   const cap = typeof plan === 'string' ? undefined : plan.cap
   const prior = job.dependsOn
     ? state.tasks.find((t) => t.id === job.dependsOn && t.sessionId === job.sessionId)
@@ -39,12 +40,14 @@ export function simulate(state: State, job: Task) {
       checks.push({ kind: 'external', status: 'unknown', detail: '端侧已有执行回执，仅审核后续步骤' })
     else if (cap.kind !== 'builtin') {
       try {
-        prepare(resolveCapability(state, cap), job.input)
+        prepare(resolveCapability(state, cap), job.input, job.orderOperation ?? null)
         checks.push({ kind: 'binding', status: 'pass', detail: '参数校验通过' })
       } catch {
         checks.push({ kind: 'binding', status: 'blocked', detail: '参数校验失败' })
       }
       checks.push({ kind: 'external', status: 'unknown', detail: '仅校验请求，未调用外部服务' })
+    } else if (cap.id === 'order.query' && intent?.inquiryFor) {
+      checks.push({ kind: 'order', status: 'unknown', detail: '审批后才能查询会话内的操作记录' })
     } else if (operations.has(cap.id)) {
       const order = state.orders?.find((o) => o.id === job.input.orderId)
       orderStatus = order && knownStatus.has(order.status) ? order.status : '未知'

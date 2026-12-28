@@ -10,7 +10,8 @@ import { ordered } from './turnView'
 export function newFeedback(t: Turn) {
   const cause: BadCase['cause'] = t.events.some((e) => e.type === 'asr.failed')
     ? 'voice'
-    : t.jobs.some((j) => j.status === 'failed' || j.status === 'uncertain')
+    : t.jobs.some((j) => j.status === 'failed' || j.status === 'uncertain') ||
+        t.intents.some((i) => i.status === 'partial' || i.status === 'uncertain')
       ? 'action'
       : t.intents.some((i) => i.type === 'unknown')
         ? 'intent'

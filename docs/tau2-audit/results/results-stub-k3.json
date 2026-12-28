@@ -1,0 +1,106 @@
+{
+  "banner": "未运行官方云端榜单：本结果来自本地确定性适配器与模拟环境/模拟用户，不构成 τ²-bench 官方分数。",
+  "upstream": {
+    "sourceUrl": "https://github.com/sierra-research/tau2-bench",
+    "commit": "9daa383b5fe51615248e320759c86a9e100ba5fa",
+    "commitDate": "2026-12-18"
+  },
+  "adapter": {
+    "version": "0.1.0-deterministic",
+    "agent": "stub",
+    "k": 3,
+    "maxSteps": 8,
+    "mode": "text",
+    "domain": "mock"
+  },
+  "simulator": {
+    "mode": "scripted",
+    "reason": "no-model",
+    "modelId": null,
+    "inherited": false
+  },
+  "counts": {
+    "trials": 30,
+    "scored": 30,
+    "errored": 0,
+    "unscored": 0,
+    "missing": 0,
+    "tasks": 10
+  },
+  "meanReward": 0.1,
+  "passK": 0.1,
+  "k": 3,
+  "threshold": 1,
+  "perTask": [
+    {
+      "taskId": "create_task_1",
+      "scored": 3,
+      "meanReward": 0,
+      "bestReward": 0,
+      "passAllK": false
+    },
+    {
+      "taskId": "create_task_1_with_env_assertions",
+      "scored": 3,
+      "meanReward": 0,
+      "bestReward": 0,
+      "passAllK": false
+    },
+    {
+      "taskId": "create_task_1_nl_eval",
+      "scored": 3,
+      "meanReward": 1,
+      "bestReward": 1,
+      "passAllK": true
+    },
+    {
+      "taskId": "update_task_1",
+      "scored": 3,
+      "meanReward": 0,
+      "bestReward": 0,
+      "passAllK": false
+    },
+    {
+      "taskId": "update_task_with_message_history",
+      "scored": 3,
+      "meanReward": 0,
+      "bestReward": 0,
+      "passAllK": false
+    },
+    {
+      "taskId": "update_task_with_initialization_data",
+      "scored": 3,
+      "meanReward": 0,
+      "bestReward": 0,
+      "passAllK": false
+    },
+    {
+      "taskId": "update_task_with_initialization_actions",
+      "scored": 3,
+      "meanReward": 0,
+      "bestReward": 0,
+      "passAllK": false
+    },
+    {
+      "taskId": "update_task_with_history_and_env_assertions",
+      "scored": 3,
+      "meanReward": 0,
+      "bestReward": 0,
+      "passAllK": false
+    },
+    {
+      "taskId": "update_task_with_user_tools",
+      "scored": 3,
+      "meanReward": 0,
+      "bestReward": 0,
+      "passAllK": false
+    },
+    {
+      "taskId": "impossible_task_1",
+      "scored": 3,
+      "meanReward": 0,
+      "bestReward": 0,
+      "passAllK": false
+    }
+  ]
+}

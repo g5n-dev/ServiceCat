@@ -56,7 +56,7 @@ for prefix, title in [("", "员工"), ("client/", "客户")]:
     if prefix:
         actions += " speech"
     if not prefix:
-        actions += " read pause resume"
+        actions += " read pause resume call"
     add(
         title,
         "POST",
@@ -87,7 +87,7 @@ add("模型与语音", "DELETE", "models/:id")
 add(
     "配置",
     "POST",
-    "agents rules flows connections capabilities capabilities/test mcp/discover a2a/discover evaluations evaluations/run preview rules/priority/apply rules/priority/preview policy versions versions/:id/rollback",
+    "agents rules flows connections capabilities capabilities/test mcp/discover a2a/discover evaluations evaluations/run evaluations/rehearse evaluations/collect evaluations/branch preview rules/priority/apply rules/priority/preview policy versions versions/:id/rollback",
 )
 add(
     "配置",

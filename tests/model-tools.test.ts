@@ -118,6 +118,7 @@ test('OpenAI 的决策、结果续轮与最终输出相互隔离，图片仅挂�
       choice({ delta: { content: '已发货' }, finish_reason: 'stop' }),
     ) + done,
   )
+  f.connection.config.vision = true
   const image = 'data:image/png;base64,MTIz'
   const answer = await chat(f.connection, { ...f.input, tools: [], toolRounds: rounds, images: [image] })
   assert.equal(answer.text, '订单已发货')

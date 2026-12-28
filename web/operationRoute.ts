@@ -1,4 +1,5 @@
 import { currentDraft, seedVisitState, navigateHash } from './navigation'
+import { dashboardFilter, carryFilter } from './DashboardFilter'
 import { useState } from 'react'
 import type { PageProps } from './ui'
 
@@ -17,7 +18,9 @@ export function useOpRoute({ page, id }: PageProps) {
     const next = new URLSearchParams()
     for (const [name, value] of Object.entries(filters)) if (value) next.set(name, value)
     const hash = '#' + page + (target ? '/' + target : '') + (next.size ? '?' + next : '')
+    const scope = dashboardFilter()
     if (hash !== location.hash) navigateHash(hash, replace)
+    if (page === 'executions' && !replace) carryFilter(scope)
     seedVisitState('operations.search', search)
     redraw((n) => n + 1)
   }

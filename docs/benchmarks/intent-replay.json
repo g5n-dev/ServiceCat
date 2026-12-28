@@ -1,0 +1,481 @@
+{
+  "localTime": "2026-12-27T02:38:06+08:00",
+  "host": {
+    "cpu": "Apple M2 Pro",
+    "node": "v25.8.0",
+    "macOS": "26.3"
+  },
+  "checks": {
+    "nodeAll": {
+      "tests": 1074,
+      "pass": 1074,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "nodeFocusedSubset": {
+      "tests": 278,
+      "pass": 278,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "nodeAfterSequenceGuard": {
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "chromeGate": 52,
+    "chromeAdditional": [22, 46],
+    "chromeUnique": 120,
+    "chromeAfterSequenceGuard": 15,
+    "bySpec": {
+      "badcases": 4,
+      "branch-replay": 2,
+      "evidence-sandbox": 1,
+      "flow-save": 3,
+      "flow-traces": 5,
+      "intent-discovery": 5,
+      "intent-priority": 3,
+      "intent-sequence": 1,
+      "interaction-sandbox-isolation": 4,
+      "interruption-policy": 3,
+      "phone-flow": 3,
+      "regression-flow": 6,
+      "sandbox-cancellation": 9,
+      "sandbox-desk": 1,
+      "sandbox-evaluation": 1,
+      "sandbox-simulation": 1,
+      "sandbox-trial": 1,
+      "session-apm-return": 1,
+      "studio": 3,
+      "turn-continuation": 1,
+      "ui-local-voice": 1,
+      "ui-operations-chain": 10,
+      "ux-sandbox": 5,
+      "voice-backchannel": 9,
+      "voice-context": 2,
+      "voice-final-order": 9,
+      "voice-logout": 5,
+      "voice-order": 1,
+      "voice-overlap": 4,
+      "voice-partial-identity": 4,
+      "voice-recovery": 4,
+      "voice-replay": 2,
+      "voice-ui": 3,
+      "voice-whisper-interruption": 3
+    },
+    "architectureViolations": 0,
+    "architectureCycles": 0,
+    "buildWarning": "react-compiler-runtime use no memo",
+    "asr": "local Rust + Whisper base, synthetic macOS Tingting speech",
+    "llm": "local Ollama qwen2.5:0.5b",
+    "externalOrders": false,
+    "carrierPhone": false
+  },
+  "performance": {
+    "scriptSha256": "ccd62bc94741d858fb6c55fc18d8d4aa753300ac96e992cc86355e4a231c95f7",
+    "warmupPairs": 1,
+    "order": ["before1", "after1", "after2", "before2"],
+    "variantSha256": {
+      "before": {
+        "server/regression.ts": "f23b7631e35a42154465cd33ac8ac5571e86b086627d808f717a76c872bafe64",
+        "server/knowledge.ts": "b11b06e8222c450b017ab3520bc03c19274f84d8a77f14d9eb6b7accf110ae71",
+        "server/knowledgeCopies.ts": "f653c19c1a21f7758ca84717c3f304fb4d1d7ce635c398b9c2c77f071513626b",
+        "server/branchReplay.ts": "67aa4092681de1c48dcd50f12e60e6d7069fb1661db44fc12c1187a1ddb32d0e",
+        "server/evaluationContext.ts": "bcc67878129daf6528c0e602adc3187c6d29c461418fdafcca9bf2782bc2c3ae",
+        "server/sandbox.ts": "3125e0ee2010f9c124863d74afc260f3131a237f68350cd17ee74825ff3adb92",
+        "server/turnHistory.ts": "757d80940ee10a430442f89eedbab2663b4ea19d7694c6a53de8077ba28de297",
+        "server/app.ts": "7934fc3c373be53114aec572cd57856984e4409ee2fdfda76bda5128fff95b45",
+        "server/evidence.ts": "e224972f93bde5830148b370c69a84d8899f55a2a6b4aae5b5c58acdecbf867b",
+        "server/config.ts": "cb83453a97711fafb49368d1723657b34cc78c44158bd39c739f1f7c8c3038ec"
+      },
+      "after": {
+        "server/regression.ts": "547fae37a2ebb4d7fba994f25e83ba1aff320968c8fa48b07ae23018192817b4",
+        "server/knowledge.ts": "4944ac0cad9333c9d43c09513d4598422ed67e79b20518a90a5a4165efcbbcb6",
+        "server/knowledgeCopies.ts": "0561b5b5a655c04fb2cd124400d04feef17992f4bcfe246958e9646b2ae154e4",
+        "server/branchReplay.ts": "1c5c47f93d84552bdf9a7c98ee4c91710d81bc3b23eb1ba243051e5135ef5c8a",
+        "server/evaluationContext.ts": "d98c1b5bd956c7d2ecc6a2ceaaa27831c0f048a0b6a3b24ebc76f3ea16475808",
+        "server/sandbox.ts": "a215f9822da111d7748c49f25fc9271c124a1951c1e2afc3423565898d00818f",
+        "server/replayCheckpoint.ts": "0f8a7add45f36c7ca03e1e2645d5d1097464ac111a5e080a35bec9aacc7485d4",
+        "server/replayRequest.ts": "8c3cd98faaa5de4ae81766594a4aa3064c07cc7e1136f663156929c6e3cb35e8",
+        "server/turnHistory.ts": "705a9a434c6d026d3ba35f69f64be59d254c277df6e28df3cac6850d628a6169",
+        "server/app.ts": "264bd381dcd9462bc5730e7b2cd099994ca0b134f4d4c45b5d9f270db7e164bb",
+        "server/evidence.ts": "77b1cbc1f9c13ed9e2f8f1f4bad18503d472f24465cc876de86c7bec8ff12466",
+        "server/config.ts": "b62206aec8cb6042cbddc4d8fc77b6f665afc55ff56028cbe512d06c0843e483",
+        "turnHistory.ts": "a112af5842389bdac74f38f7a8bd068d4b271605cb4c0cad4cd13c07f8cfd3e9"
+      }
+    },
+    "rows": [
+      {
+        "variant": "before1",
+        "probe": "chat",
+        "name": "replay-cooperation",
+        "node": "v25.8.0",
+        "pairs": 14,
+        "size": 100,
+        "depth": 40,
+        "success": {
+          "batch": {
+            "n": 14,
+            "p50Ms": 66.52,
+            "p95Ms": 71.85,
+            "maxMs": 71.85
+          },
+          "chat": {
+            "n": 14,
+            "p50Ms": 66.85,
+            "p95Ms": 72.29,
+            "maxMs": 72.29
+          },
+          "chatBeforeBatchEnd": 0
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 14,
+            "p50Ms": 2.58,
+            "p95Ms": 2.62,
+            "maxMs": 2.62
+          },
+          "rowsComputed": [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100],
+          "rowsAfterAbort": [96, 96, 96, 95, 95, 96, 97, 95, 95, 95, 95, 95, 95, 95],
+          "serverFinished": 14
+        },
+        "sideEffects": {
+          "sandbox": {
+            "stateUnchanged": true,
+            "tasks": 0,
+            "events": 0
+          },
+          "chat": {
+            "sessions": 1,
+            "replies": 15,
+            "warmupReplies": 1,
+            "tasks": 15,
+            "events": 166
+          }
+        }
+      },
+      {
+        "variant": "after1",
+        "probe": "chat",
+        "name": "replay-cooperation",
+        "node": "v25.8.0",
+        "pairs": 14,
+        "size": 100,
+        "depth": 40,
+        "success": {
+          "batch": {
+            "n": 14,
+            "p50Ms": 70.09,
+            "p95Ms": 82.47,
+            "maxMs": 82.47
+          },
+          "chat": {
+            "n": 14,
+            "p50Ms": 10.32,
+            "p95Ms": 10.84,
+            "maxMs": 10.84
+          },
+          "chatBeforeBatchEnd": 14
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 14,
+            "p50Ms": 2.58,
+            "p95Ms": 2.63,
+            "maxMs": 2.63
+          },
+          "rowsComputed": [18, 16, 20, 18, 21, 20, 21, 21, 21, 21, 21, 21, 19, 21],
+          "rowsAfterAbort": [14, 13, 16, 14, 17, 15, 16, 16, 17, 17, 16, 16, 15, 17],
+          "serverFinished": 0
+        },
+        "sideEffects": {
+          "sandbox": {
+            "stateUnchanged": true,
+            "tasks": 0,
+            "events": 0
+          },
+          "chat": {
+            "sessions": 1,
+            "replies": 15,
+            "warmupReplies": 1,
+            "tasks": 15,
+            "events": 166
+          }
+        }
+      },
+      {
+        "variant": "after2",
+        "probe": "chat",
+        "name": "replay-cooperation",
+        "node": "v25.8.0",
+        "pairs": 14,
+        "size": 100,
+        "depth": 40,
+        "success": {
+          "batch": {
+            "n": 14,
+            "p50Ms": 72.21,
+            "p95Ms": 81.68,
+            "maxMs": 81.68
+          },
+          "chat": {
+            "n": 14,
+            "p50Ms": 10.51,
+            "p95Ms": 10.86,
+            "maxMs": 10.86
+          },
+          "chatBeforeBatchEnd": 14
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 14,
+            "p50Ms": 2.58,
+            "p95Ms": 2.62,
+            "maxMs": 2.62
+          },
+          "rowsComputed": [18, 18, 18, 18, 20, 19, 19, 19, 21, 19, 21, 19, 21, 20],
+          "rowsAfterAbort": [14, 14, 14, 14, 15, 15, 15, 15, 16, 15, 16, 15, 17, 16],
+          "serverFinished": 0
+        },
+        "sideEffects": {
+          "sandbox": {
+            "stateUnchanged": true,
+            "tasks": 0,
+            "events": 0
+          },
+          "chat": {
+            "sessions": 1,
+            "replies": 15,
+            "warmupReplies": 1,
+            "tasks": 15,
+            "events": 166
+          }
+        }
+      },
+      {
+        "variant": "before2",
+        "probe": "chat",
+        "name": "replay-cooperation",
+        "node": "v25.8.0",
+        "pairs": 14,
+        "size": 100,
+        "depth": 40,
+        "success": {
+          "batch": {
+            "n": 14,
+            "p50Ms": 66.09,
+            "p95Ms": 100.98,
+            "maxMs": 100.98
+          },
+          "chat": {
+            "n": 14,
+            "p50Ms": 66.38,
+            "p95Ms": 99.11,
+            "maxMs": 99.11
+          },
+          "chatBeforeBatchEnd": 0
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 14,
+            "p50Ms": 2.57,
+            "p95Ms": 2.61,
+            "maxMs": 2.61
+          },
+          "rowsComputed": [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100],
+          "rowsAfterAbort": [96, 96, 96, 96, 95, 95, 95, 95, 95, 95, 95, 95, 96, 95],
+          "serverFinished": 14
+        },
+        "sideEffects": {
+          "sandbox": {
+            "stateUnchanged": true,
+            "tasks": 0,
+            "events": 0
+          },
+          "chat": {
+            "sessions": 1,
+            "replies": 15,
+            "warmupReplies": 1,
+            "tasks": 15,
+            "events": 166
+          }
+        }
+      },
+      {
+        "variant": "before1",
+        "probe": "health",
+        "name": "replay-cooperation",
+        "node": "v25.8.0",
+        "pairs": 14,
+        "size": 100,
+        "depth": 40,
+        "success": {
+          "batch": {
+            "n": 14,
+            "p50Ms": 64.68,
+            "p95Ms": 72.23,
+            "maxMs": 72.23
+          },
+          "health": {
+            "n": 14,
+            "p50Ms": 63.6,
+            "p95Ms": 70.58,
+            "maxMs": 70.58
+          },
+          "healthBeforeBatchEnd": 0
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 14,
+            "p50Ms": 2.58,
+            "p95Ms": 2.6,
+            "maxMs": 2.6
+          },
+          "rowsComputed": [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100],
+          "rowsAfterAbort": [96, 96, 96, 97, 95, 95, 95, 95, 96, 96, 96, 95, 95, 95],
+          "serverFinished": 14
+        },
+        "sideEffects": {
+          "stateUnchanged": true,
+          "tasks": 0,
+          "events": 0
+        }
+      },
+      {
+        "variant": "after1",
+        "probe": "health",
+        "name": "replay-cooperation",
+        "node": "v25.8.0",
+        "pairs": 14,
+        "size": 100,
+        "depth": 40,
+        "success": {
+          "batch": {
+            "n": 14,
+            "p50Ms": 66.38,
+            "p95Ms": 148.4,
+            "maxMs": 148.4
+          },
+          "health": {
+            "n": 14,
+            "p50Ms": 8.58,
+            "p95Ms": 14.66,
+            "maxMs": 14.66
+          },
+          "healthBeforeBatchEnd": 14
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 14,
+            "p50Ms": 2.58,
+            "p95Ms": 2.61,
+            "maxMs": 2.61
+          },
+          "rowsComputed": [19, 20, 21, 21, 21, 21, 21, 21, 21, 21, 21, 20, 21, 20],
+          "rowsAfterAbort": [15, 15, 16, 16, 16, 17, 16, 16, 16, 16, 16, 17, 16, 16],
+          "serverFinished": 0
+        },
+        "sideEffects": {
+          "stateUnchanged": true,
+          "tasks": 0,
+          "events": 0
+        }
+      },
+      {
+        "variant": "after2",
+        "probe": "health",
+        "name": "replay-cooperation",
+        "node": "v25.8.0",
+        "pairs": 14,
+        "size": 100,
+        "depth": 40,
+        "success": {
+          "batch": {
+            "n": 14,
+            "p50Ms": 66.11,
+            "p95Ms": 73.55,
+            "maxMs": 73.55
+          },
+          "health": {
+            "n": 14,
+            "p50Ms": 8.45,
+            "p95Ms": 8.95,
+            "maxMs": 8.95
+          },
+          "healthBeforeBatchEnd": 14
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 14,
+            "p50Ms": 2.58,
+            "p95Ms": 2.63,
+            "maxMs": 2.63
+          },
+          "rowsComputed": [19, 18, 21, 21, 21, 20, 21, 21, 21, 21, 21, 21, 21, 21],
+          "rowsAfterAbort": [15, 14, 16, 16, 16, 15, 16, 16, 16, 16, 16, 16, 16, 16],
+          "serverFinished": 0
+        },
+        "sideEffects": {
+          "stateUnchanged": true,
+          "tasks": 0,
+          "events": 0
+        }
+      },
+      {
+        "variant": "before2",
+        "probe": "health",
+        "name": "replay-cooperation",
+        "node": "v25.8.0",
+        "pairs": 14,
+        "size": 100,
+        "depth": 40,
+        "success": {
+          "batch": {
+            "n": 14,
+            "p50Ms": 63.43,
+            "p95Ms": 72.05,
+            "maxMs": 72.05
+          },
+          "health": {
+            "n": 14,
+            "p50Ms": 62.38,
+            "p95Ms": 70.36,
+            "maxMs": 70.36
+          },
+          "healthBeforeBatchEnd": 0
+        },
+        "cancellation": {
+          "requestedMs": 2,
+          "afterFirstRow": {
+            "n": 14,
+            "p50Ms": 2.58,
+            "p95Ms": 2.61,
+            "maxMs": 2.61
+          },
+          "rowsComputed": [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100],
+          "rowsAfterAbort": [96, 95, 95, 95, 95, 95, 95, 95, 95, 95, 95, 95, 95, 95],
+          "serverFinished": 14
+        },
+        "sideEffects": {
+          "stateUnchanged": true,
+          "tasks": 0,
+          "events": 0
+        }
+      }
+    ]
+  }
+}

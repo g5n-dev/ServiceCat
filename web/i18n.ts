@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 
 type Locale = 'zh-CN' | 'en'
 export const Language = createContext<Locale>('zh-CN')
-const identity = (message: string) => message
+export const identity = (message: string) => message
 export const Translation = createContext(identity)
 export function useT() {
   return useContext(Translation)

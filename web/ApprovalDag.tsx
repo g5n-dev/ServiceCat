@@ -1,4 +1,10 @@
-import { useState, useMemo, useRef, useLayoutEffect } from 'react'
+import { FeeStatus, QuoteEvidence, type QuoteReview } from './FeeQuote'
+import { canReportOrderReceipt } from '../receiptHistory'
+import { inquiryTaskLabel } from './OrderInquiry'
+import { orderFlowOutcome } from '../execution'
+import { OrderFlowOutcome } from './OrderFlowOutcome'
+import { beforeExecution } from './WithdrawalNotice'
+import { useState, useMemo, useRef, useLayoutEffect, useId } from 'react'
 import {
   ArrowUpRight,
   Check,
@@ -13,8 +19,17 @@ import {
 } from 'lucide-react'
 import { approvalPaths } from '../approvalPaths'
 import type { State, Task } from '../shared'
-import { Modal, Status, statuses, type PageProps, format } from './ui'
+import { Modal, statuses, type PageProps, format } from './ui'
 import { useT } from './i18n'
+import { ApprovalRequest } from './ApprovalRequest'
+import {
+  orderApprovalIssue,
+  refundBlockSource,
+  withdrawalEvidence,
+  withdrawalMessage,
+  type RequestSource,
+} from './requestEvidence'
+import { openApprovalMessage, takeApprovalFocus } from './navigation'
 import { GraphZoom } from './GraphZoom'
 import { ReceiptReview } from './ReceiptReview'
 import './approval-dag.css'
@@ -22,10 +37,14 @@ import './approval-dag.css'
 type Choice = 'approve' | 'cancel' | 'clarify'
 type Props = {
   state: State
+  quote: QuoteReview
+  source: RequestSource
   task: Task
   go: PageProps['go']
   pin: () => void
+  locateWithdrawal: (messageId: string) => void
   busy: boolean
+  approvalBlocked?: string
   confirm: (choice: 'approve' | 'cancel') => void
 }
 type Item = {
@@ -47,35 +66,96 @@ const icons = { approve: ShieldCheck, cancel: CircleStop, clarify: MessagesSquar
 
 // The decision branches are alternatives. Child tasks on a branch are
 // dependencies, never alternative commands that may skip their parent.
-export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
+export function ApprovalDag({
+  quote,
+  state,
+  source,
+  task,
+  go,
+  pin,
+  locateWithdrawal,
+  busy,
+  approvalBlocked: unavailable,
+  confirm,
+}: Props) {
   const tr = useT()
   const [open, show] = useState(false)
   const [mode, review] = useState<'receipt' | 'accept' | 'reject'>()
   const [selected, choose] = useState('')
   const [zoom, setZoom] = useState(1)
   const canvas = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLElement>(null)
+  const warningId = useId()
+  // A customer may have more than one pending task. Restore the exact
+  // control without taking focus on a copied link or another approval.
+  useLayoutEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const el = panel.current
+      if (!el) return
+      const ref = takeApprovalFocus(task, 'path')
+      if (!ref) return
+      const target =
+        ref.kind === 'clarify'
+          ? el.querySelector<HTMLButtonElement>('.ad-clarify')
+          : Array.from(el.querySelectorAll<HTMLButtonElement>('[data-request-source]')).find(
+              (b) => b.dataset.requestSource === ref.messageId,
+            )
+      const control = target ?? el.querySelector<HTMLButtonElement>('.between button')
+      control?.focus({ preventScroll: true })
+      control?.scrollIntoView({ block: 'nearest' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [task.id])
+  function locate(messageId: string, clarify = false) {
+    pin()
+    openApprovalMessage(task, messageId, clarify ? 'clarify' : 'request')
+  }
   const graph = useMemo(() => approvalPaths(task, state.tasks), [task, state.tasks])
+  const flow = useMemo(
+    () => orderFlowOutcome(state.tasks, task.intentId, task.sessionId),
+    [state.tasks, task.intentId, task.sessionId],
+  )
+  const stopped = flow?.cancelled.some((t) => t.id === task.id)
   const { receipt } = task
   const waiting = task.status === 'waiting_approval'
   const session = state.sessions.find((s) => s.id === task.sessionId)
+  const owner = session?.intents.find((i) => i.id === task.intentId)
+  const issue = orderApprovalIssue(state, session, task)
+  const manual = !issue && canReportOrderReceipt(task, owner, state.tasks)
+  const approvalBlocked =
+    unavailable ||
+    (issue && tr(issue)) ||
+    (!manual && receipt && waiting ? tr('此步骤必须由系统查询，无法确认端侧结果。请标记异常。') : undefined)
   const names = new Map(state.capabilities.map((c) => [c.id, c.name]))
-  const label = (t: Task) => names.get(t.capabilityId) || t.capabilityId
+  const label = (t: Task) => inquiryTaskLabel(t, session, tr) || names.get(t.capabilityId) || t.capabilityId
+  const receiptLabel = tr(manual ? '端侧已执行' : '历史端侧回执')
   const actual = receipt
     ? receipt.review === 'accepted'
       ? 'approve'
       : receipt.review === 'rejected'
         ? 'cancel'
         : undefined
-    : graph.decision
+    : stopped
+      ? undefined
+      : graph.decision
+  const unstarted = beforeExecution(task)
+  const withdrawal =
+    unstarted && task.status === 'cancelled' && task.withdrawalRequest && session
+      ? withdrawalMessage(task, session)
+      : undefined
+  const blockedRefund = quote.authorization === 'blockedRefund'
   const approve = receipt ? '确认端侧结果' : '批准执行',
     cancel = receipt ? '标记异常' : '取消任务'
   const branches: Choice[] =
     session && session.status !== 'ended' && waiting
       ? ['approve', 'cancel', 'clarify']
       : ['approve', 'cancel']
-  const title = { approve, cancel, clarify: '回到会话' }
+  const title =
+    !waiting && !receipt
+      ? { approve: '批准路径', cancel: '取消路径', clarify: '回到会话' }
+      : { approve, cancel, clarify: '回到会话' }
   const hints = {
-    approve: receipt ? '只放行后续步骤' : '按原计划执行',
+    approve: blockedRefund ? '退款已拦截' : receipt ? '只放行后续步骤' : '按原计划执行',
     cancel: receipt ? '拦截后续步骤' : '停止待执行步骤',
     clarify: '保留待审，先核实',
   }
@@ -87,7 +167,7 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
     key: 'source',
     x: 20,
     y: Math.min(y(1), y((graph.leaves + branches.length - 2) / 2)),
-    title: tr(receipt ? '端侧已执行' : '人工审批'),
+    title: receipt ? receiptLabel : tr('人工审批'),
     sub: label(task),
   }
   const items: Item[] = [origin]
@@ -97,7 +177,7 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
       x: 20 + stepX,
       y: y(choice === 'approve' ? root.slot : graph.leaves + idx - 1),
       title: tr(title[choice]),
-      sub: tr(actual === choice ? '已选择此路径' : hints[choice]),
+      sub: tr(actual === choice ? '已选择此路径' : unstarted && actual ? '审批时未选' : hints[choice]),
       from: 'source',
       choice,
       live: actual === choice,
@@ -113,7 +193,7 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
       from: node.parent ? 'job:' + node.parent : 'approve',
       title: label(t),
       sub: node.depth === 0 && receipt ? tr('以回执为准，不重放') : tr(statuses[t.status] ?? t.status),
-      live: actual === 'approve' && (node.depth === 0 || t.attempts > 0),
+      live: actual === 'approve' && (t.attempts > 0 || (node.depth === 0 && !!receipt)),
     })
   }
   const indexed = new Map(items.map((i) => [i.key, i]))
@@ -138,10 +218,20 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
   function select(choice: Choice) {
     if (choice === 'clarify') {
       show(false)
-      go('sessions', task.sessionId)
+      if (blockedRefund) {
+        const trigger = refundBlockSource(task, session)
+        if (trigger) locate(trigger.id, true)
+        else go('sessions', task.sessionId)
+        return
+      }
+      const { current, answer } = withdrawalEvidence(task, session)
+      const target = task.withdrawalChoice?.human ? current : (answer ?? current)
+      if (target) locate(target.id, true)
+      else if (source) locate(source.current.messageId, true)
+      else go('sessions', task.sessionId)
       return
     }
-    if (!waiting || busy) return
+    if (!waiting || busy || (choice === 'approve' && approvalBlocked)) return
     pin()
     show(false)
     if (receipt) review(choice === 'approve' ? 'accept' : 'reject')
@@ -152,25 +242,42 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
     choose('')
     show(true)
   }
-  const hint = !waiting ? tr('查看处理记录') : tr(receipt ? '审核回执' : '人工审批')
-  const badge = actual
-    ? tr(actual === 'approve' ? (receipt ? '审核已通过' : '已批准') : receipt ? '已标记异常' : '已停止')
-    : hint
+  const hint = quote.authorization
+    ? tr('待处理')
+    : !waiting
+      ? tr('查看处理记录')
+      : tr(receipt ? '审核回执' : '人工审批')
+  const badge = unstarted
+    ? tr(unstarted.label)
+    : actual
+      ? tr(actual === 'approve' ? (receipt ? '审核已通过' : '已批准') : receipt ? '已标记异常' : '已停止')
+      : hint
   const direct = graph.nodes.filter((n) => n.depth === 1)
   const note =
-    selected === 'cancel'
-      ? receipt
-        ? '异常将停止待执行的后续任务，端侧结果不会自动回滚。'
-        : '取消当前任务，并停止仍在等待的关联任务。已执行的操作不受影响。'
-      : selected === 'approve'
+    unstarted?.note ??
+    (!waiting && !receipt
+      ? task.status === 'cancelled' && !task.attempts
+        ? '此任务已取消，未执行。'
+        : '审批已结束，仅供查看历史路径。'
+      : selected === 'cancel'
         ? receipt
-          ? '确认端侧结果后只放行后续任务，不再执行当前动作。'
-          : '提交后仍会校验授权和执行条件。后续任务按依赖推进，需审批的节点仍会等待。'
-        : selected === 'clarify'
-          ? '打开客户会话核对信息，任务继续等待审核。'
-          : '实线为已确认的路径，虚线为可能路径。点击节点查看影响。'
+          ? '异常将停止待执行的后续任务，端侧结果不会自动回滚。'
+          : '取消当前任务，并停止仍在等待的关联任务。已执行的操作不受影响。'
+        : selected === 'approve'
+          ? receipt
+            ? '确认端侧结果后只放行后续任务，不再执行当前动作。'
+            : '提交后仍会校验授权和执行条件。后续任务按依赖推进，需审批的节点仍会等待。'
+          : selected === 'clarify'
+            ? '打开客户会话核对信息，任务继续等待审核。'
+            : '实线为已确认的路径，虚线为可能路径。点击节点查看影响。')
   return (
-    <section className="ad-preview" aria-label={tr('审批路径')}>
+    <section
+      ref={panel}
+      className="ad-preview"
+      aria-label={tr('审批路径')}
+      tabIndex={-1}
+      aria-describedby={approvalBlocked ? warningId : undefined}
+    >
       <div className="between">
         <strong>
           <GitFork size={15} />
@@ -181,11 +288,23 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
           {tr('查看分支图')}
         </button>
       </div>
+      {!!(
+        source?.prior.length ||
+        (source === null && !(task.capabilityId === 'knowledge.query' && waiting && approvalBlocked)) ||
+        task.input.orderId ||
+        task.input.shipping_status ||
+        task.input.order_time
+      ) && (
+        <dl className="op-facts ad-request">
+          <ApprovalRequest task={task} source={source} locate={source ? locate : undefined} />
+        </dl>
+      )}
+      <QuoteEvidence proof={quote.proof} locate={locate} retry={quote.retry} />
       {receipt && (
         <div className="ad-receipt">
           <strong>
             <Stamp size={14} />
-            {tr('端侧已执行')} · {tr('不重放')}
+            {receiptLabel} · {tr('不重放')}
           </strong>
           <code>{receipt.receiptId}</code>
           {receipt.withdrawalAt && (
@@ -204,8 +323,15 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
           )}
         </div>
       )}
+      {approvalBlocked && (
+        <p className="op-warning" role="status" id={warningId}>
+          {approvalBlocked}
+        </p>
+      )}
       <div className="ad-mini graph-grid">
-        <div className="ad-anchor">{badge}</div>
+        <div className="ad-anchor" role="status">
+          {badge}
+        </div>
         <div className="ad-choices">
           {branches.map((c) => {
             const Icon = icons[c]
@@ -216,8 +342,9 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
                 key={c}
                 type="button"
                 className={'ad-branch ad-' + c + (pressed ? ' chosen' : '')}
+                aria-current={pressed ? 'step' : undefined}
                 aria-label={tr(waiting ? title[c] : c === 'approve' ? '预览批准路径' : '预览取消路径')}
-                disabled={busy}
+                disabled={busy || (c === 'approve' && !!approvalBlocked)}
                 onClick={() => {
                   if (waiting) select(c)
                   else {
@@ -229,23 +356,27 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
                 <Icon size={16} />
                 <b>{tr(title[c])}</b>
                 <small>
-                  {pressed
-                    ? tr('实际路径')
-                    : !waiting
-                      ? tr('未选择')
-                      : c === 'clarify'
-                        ? tr('保留待审')
-                        : count > 0
-                          ? tr(c === 'approve' ? '后续' : '拦截') + ' ' + count
-                          : tr(
-                              c === 'approve'
-                                ? receipt
-                                  ? '不重放'
-                                  : '需确认'
-                                : receipt
-                                  ? '停止后续'
-                                  : '不执行',
-                            )}
+                  {unstarted && actual
+                    ? tr(pressed ? '审批时选择' : '审批时未选')
+                    : pressed
+                      ? tr('实际路径')
+                      : !waiting
+                        ? tr('未选择')
+                        : c === 'approve' && blockedRefund
+                          ? tr('已拦截')
+                          : c === 'clarify'
+                            ? tr('保留待审')
+                            : count > 0
+                              ? tr(c === 'approve' ? '后续' : '拦截') + ' ' + count
+                              : tr(
+                                  c === 'approve'
+                                    ? receipt
+                                      ? '不重放'
+                                      : '需确认'
+                                    : receipt
+                                      ? '停止后续'
+                                      : '不执行',
+                                )}
                 </small>
               </button>
             )
@@ -267,7 +398,7 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
           </button>
         )}
       </div>
-      {waiting && !receipt && !task.sandbox && (
+      {waiting && manual && !receipt && !task.sandbox && (
         <button
           className="op-link ad-record"
           onClick={() => {
@@ -279,13 +410,45 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
           {tr('登记端侧回执')}
         </button>
       )}
-      {mode && <ReceiptReview task={task} mode={mode} close={() => review(undefined)} />}
+      {waiting && !manual && !issue && !receipt && !task.sandbox && (
+        <p className="muted">{tr('此步骤必须由系统查询，不支持登记端侧回执。')}</p>
+      )}
+      {mode && (manual || mode === 'reject') && (
+        <ReceiptReview source={source} task={task} mode={mode} close={() => review(undefined)} />
+      )}
       {open && (
         <Modal title={tr('审批分支图')} width={1210} onClose={() => show(false)}>
           <div className="ad-modal">
             <div className="ad-summary">
-              <Status value={task.status} />
-              <strong>{label(task)}</strong>
+              {approvalBlocked && (
+                <span className="op-warning" role="status">
+                  {approvalBlocked}
+                </span>
+              )}
+
+              {task.withdrawalChoice && <span className="tag orange">{tr('撤回待确认')}</span>}
+              <FeeStatus task={task} issue={quote.authorization} />
+              <strong>
+                {label(task)}
+                {unstarted && typeof task.input.orderId === 'string' && (
+                  <>
+                    {' '}
+                    · <bdi>{task.input.orderId}</bdi>
+                  </>
+                )}
+              </strong>
+              {withdrawal && (
+                <button
+                  type="button"
+                  className="op-link"
+                  onClick={() => {
+                    show(false)
+                    locateWithdrawal(withdrawal)
+                  }}
+                >
+                  {tr('查看撤回原话')} <ArrowUpRight size={13} aria-hidden="true" />
+                </button>
+              )}
               <span>
                 {tr('后续任务')} {graph.nodes.length - 1}
               </span>
@@ -372,16 +535,29 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
                 />
               </div>
               <div className="ad-inspect" aria-live="polite">
-                <small>{tr(picked.live ? '实际路径' : picked.task ? '任务节点' : '路径预览')}</small>
+                <small>
+                  {tr(
+                    picked.live
+                      ? unstarted && picked.choice
+                        ? '审批记录'
+                        : '实际路径'
+                      : picked.task
+                        ? '任务节点'
+                        : '路径预览',
+                  )}
+                </small>
                 <h3>{picked.title}</h3>
+                <OrderFlowOutcome flow={flow} current={picked.task ?? task} />
                 {picked.task ? (
                   <>
-                    <Status value={picked.task.status} />
+                    <FeeStatus task={picked.task} />
                     <code>{picked.task.id}</code>
                     <p>
                       {tr('执行次数')} {picked.task.attempts}
                     </p>
-                    {picked.task.error && <p>{picked.task.error}</p>}
+                    {picked.task.error && !flow?.cancelled.some((t) => t.id === picked.task?.id) && (
+                      <p>{tr(picked.task.error)}</p>
+                    )}
                     {picked.task.id !== task.id && (
                       <button
                         className="btn sm"
@@ -397,7 +573,9 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
                   </>
                 ) : (
                   <>
-                    <p>{tr(note)}</p>
+                    {!(flow?.cancelled.length && picked.choice) && (
+                      <p>{picked.choice === 'approve' && approvalBlocked ? approvalBlocked : tr(note)}</p>
+                    )}
                     {picked.choice !== 'clarify' && (
                       <div className="ad-affected">
                         {(picked.choice === 'cancel'
@@ -416,7 +594,7 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
                             }}
                           >
                             <span className="ellipsis">{label(n.task)}</span>
-                            <Status value={n.task.status} />
+                            <FeeStatus task={n.task} />
                           </button>
                         ))}
                       </div>
@@ -424,7 +602,7 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
                     {picked.choice && waiting && (
                       <button
                         className={'btn ' + (picked.choice === 'cancel' ? 'danger' : 'primary')}
-                        disabled={busy}
+                        disabled={busy || (picked.choice === 'approve' && !!approvalBlocked)}
                         onClick={() => select(picked.choice!)}
                       >
                         {tr(
@@ -448,7 +626,13 @@ export function ApprovalDag({ state, task, go, pin, busy, confirm }: Props) {
               {tr('实际路径')}
               <span />
               {tr('可能路径')}
-              <p>{tr('选择节点只查看影响，执行仍需确认。')}</p>
+              <p>
+                {tr(
+                  waiting || (task.status === 'paused' && !actual)
+                    ? '选择节点只查看影响，执行仍需确认。'
+                    : '审批已结束，仅供查看历史路径。',
+                )}
+              </p>
             </div>
           </div>
         </Modal>

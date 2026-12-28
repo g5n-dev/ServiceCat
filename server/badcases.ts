@@ -2,11 +2,19 @@ import { routeResult, validSequence, sequenceSeparator } from '../routing.ts'
 import { randomUUID } from 'node:crypto'
 import { Router, type Response } from 'express'
 import { z } from 'zod'
-import { caseCauses, caseStatuses, caseOrigin, matchingCase, type BadCase } from '../badcases.ts'
+import {
+  caseCauses,
+  caseStatuses,
+  caseOrigin,
+  caseEvaluationId,
+  matchingCase,
+  sameSample,
+  type BadCase,
+} from '../badcases.ts'
 import type { Match } from '../knowledge.ts'
 import type { Evaluation } from '../shared.ts'
 import type { openStore } from './store.ts'
-import { planPreview } from './intent.ts'
+import { planEvaluation, prepareEvaluations } from './evaluationContext.ts'
 
 const key = z
   .string()
@@ -133,13 +141,9 @@ export function badCaseRoutes(store: ReturnType<typeof openStore>, search?: (tex
     let evaluations: Evaluation[] | undefined
     if (patch.expected && patch.expected !== item.expected) {
       validate(patch.expected, item.agentId)
-      const formal = state.evaluations.find((e) => e.id === 'bc-' + item.id)
+      const formal = state.evaluations.find((e) => e.id === caseEvaluationId(item))
       if (formal) {
-        if (
-          formal.expected !== item.expected ||
-          formal.text !== item.text ||
-          formal.agentId !== item.agentId
-        ) {
+        if (!sameSample(formal, item)) {
           res.status(409).json({ error: '正式用例已单独修改，请先核对测试评估' })
           return
         }
@@ -147,6 +151,7 @@ export function badCaseRoutes(store: ReturnType<typeof openStore>, search?: (tex
         delete revised.at
         delete revised.passed
         delete revised.actual
+        delete revised.blockedReason
         evaluations = state.evaluations.map((e) => (e === formal ? revised : e))
       }
       delete item.at
@@ -160,7 +165,7 @@ export function badCaseRoutes(store: ReturnType<typeof openStore>, search?: (tex
     const item = draft(req.params.id, version.parse(req.body).updatedAt, res)
     if (!item) return
     if (!item.expected) throw new Error('请先标注预期意图')
-    const { intents } = planPreview(state, item.agentId, item.text, search)
+    const intents = planEvaluation(state, item, search).map((plan) => plan.intent)
     item.at = Date.now()
     Object.assign(item, routeResult(intents, item.expected))
     if (item.status === 'closed' && !item.passed) item.status = 'fixing'
@@ -172,17 +177,44 @@ export function badCaseRoutes(store: ReturnType<typeof openStore>, search?: (tex
     if (!item.expected) throw new Error('请先标注预期意图')
     const { text, agentId, expected } = item
     validate(expected, agentId)
-    const id = 'bc-' + item.id
+    const id = caseEvaluationId(item)
     const existing = state.evaluations.find((e) => e.id === id)
     if (existing) {
-      if (existing.text !== text || existing.expected !== expected || existing.agentId !== agentId) {
+      if (!sameSample(existing, item)) {
         res.status(409).json({ error: '正式用例已单独修改，请先核对测试评估' })
         return
       }
       res.json(item)
       return
     }
-    commit(res, item, 'promoted', [{ id, text, agentId, expected }, ...state.evaluations])
+    // Preserve the original formal ID and its results. A manual edit to
+    // that case must still block a subsequent, conflicting label change.
+    if (item.sessionId && item.messageId) {
+      const prepare = prepareEvaluations(state)
+      const matches = state.evaluations.filter((e) => {
+        if (
+          e.agentId !== agentId ||
+          e.text !== text ||
+          e.origin?.kind !== 'turn' ||
+          e.origin.messageId !== item.messageId
+        )
+          return false
+        return (e.origin.sessionId ?? prepare(e).sessionId) === item.sessionId
+      })
+      if (matches.length > 1 || (matches.length === 1 && matches[0].expected !== expected))
+        return res.status(409).json({ error: '正式用例已单独修改，请先核对测试评估' })
+      if (matches.length) {
+        item.evaluationId = matches[0].id
+        return commit(res, item, 'promoted')
+      }
+    }
+    // A separately collected formal case may have been deleted. Never
+    // resurrect that unrelated ID; start a regular promotion instead.
+    delete item.evaluationId
+    const entry: Evaluation = { id: caseEvaluationId(item), text, agentId, expected }
+    if (item.sessionId && item.messageId)
+      entry.origin = { kind: 'turn', sessionId: item.sessionId, messageId: item.messageId }
+    commit(res, item, 'promoted', [entry, ...state.evaluations])
   })
   return router
 }

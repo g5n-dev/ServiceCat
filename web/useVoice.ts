@@ -6,7 +6,10 @@ import type { PublicVoice, SpeechDecision } from '../workspaceContracts'
 import {
   speechEvidence,
   interruptionAllowed,
+  interruptionFor,
   interruptionAction,
+  phoneExit,
+  phoneConfirmation,
   defaultInterruption,
   rms,
   SpeechGate,
@@ -14,15 +17,36 @@ import {
   type SpeechKind,
 } from '../speech'
 import { rustCapture, type Capture } from './pcm'
-import { api, apiRoot } from './ui'
+import { action, api, apiRoot } from './ui'
 
 type VoiceOptions = {
   state: Pick<State, 'models' | 'policy' | 'interruption'> | PublicVoice
   session?: Session
   delivering: boolean
   onPartial: Capture['partial']
-  onFinal: Capture['final']
-  onInterrupt: () => void
+  onFinal: (
+    text: string,
+    speechId: string,
+    echoed: () => boolean,
+    recognition?: RecognitionEvidence,
+  ) => Promise<boolean | undefined>
+  clientMessageId?: string
+}
+
+type Final = {
+  text: string
+  recognition?: RecognitionEvidence
+  id: string
+  ack?: boolean
+  interrupts?: boolean
+  hasDraft?: boolean
+}
+type Receipt = {
+  id: string
+  sessionId: string
+  status: Session['status']
+  interrupts?: boolean
+  accept: () => void
 }
 
 interface Recognition {
@@ -36,8 +60,10 @@ interface Recognition {
   abort(): void
 }
 
-function configFor(state: VoiceOptions['state']): Interruption {
-  return 'models' in state ? state.interruption : { ...defaultInterruption, mode: state.mode }
+function configFor({ state, session }: VoiceOptions): Interruption {
+  return 'models' in state
+    ? interruptionFor(state.interruption, session?.phone)
+    : { ...defaultInterruption, mode: state.mode }
 }
 
 export async function voiceRequest(path: string, body: object, signal: AbortSignal) {
@@ -66,6 +92,9 @@ function browserRecognition(callbacks: Capture) {
   let timer: number | undefined
   let lastInterim = ''
   let lastGuard: number | undefined
+  // Native recognition has no speechId. Keep the same receipt until its
+  // final, even if the event also includes the next segment's first draft.
+  let speechId = crypto.randomUUID()
   service.lang = 'zh-CN'
   service.continuous = true
   service.interimResults = true
@@ -75,7 +104,8 @@ function browserRecognition(callbacks: Capture) {
     if (complete.text) {
       lastInterim = ''
       lastGuard = undefined
-      final(complete.text, undefined, complete.recognition)
+      final(complete.text, speechId, complete.recognition)
+      speechId = crypto.randomUUID()
     }
     // The same words can acquire lower scores or alternatives. Invalidate
     // earlier speculative work even when the displayed interim did not change.
@@ -87,7 +117,7 @@ function browserRecognition(callbacks: Capture) {
     if (lastInterim !== preview.text || lastGuard !== guard) {
       lastInterim = preview.text
       lastGuard = guard
-      partial(lastInterim, evidence)
+      partial(lastInterim, speechId, evidence)
     }
   }
   service.onerror = ({ error }) => {
@@ -105,8 +135,9 @@ function browserRecognition(callbacks: Capture) {
     if (lastInterim) {
       lastInterim = ''
       lastGuard = undefined
-      partial('')
+      partial('', speechId)
     }
+    speechId = crypto.randomUUID()
     timer = window.setTimeout(() => {
       if (signal.aborted) return
       try {
@@ -260,13 +291,14 @@ export function useVoice(options: VoiceOptions) {
   const holdPlayback = useRef(false)
   const interruptedMessage = useRef<string | undefined>(undefined)
   const level = useRef(0)
-  const deferred = useRef<{ text: string; speechId?: string; recognition?: RecognitionEvidence }[]>([])
+  const deferred = useRef<Final[]>([])
+  const inTransit = useRef<Receipt | undefined>(undefined)
+  const following = useRef<Final[]>([])
   const awaitingEcho = useRef<{ id: string; deadline?: number } | undefined>(undefined)
   const [queueRevision, queueChanged] = useReducer((n: number) => n + 1, 0)
   const echoed =
     !!awaitingEcho.current &&
     !!options.session?.messages.some((m) => m.clientMessageId === awaitingEcho.current?.id)
-  const config = configFor(options.state)
   const [opening, setOpening] = useState<'' | 'permission' | 'connecting'>('')
   const [listening, setListening] = useState(false)
   const [recognizing, setRecognizing] = useState(false)
@@ -317,9 +349,6 @@ export function useVoice(options: VoiceOptions) {
         : undefined
   const asr = model('asr')
   const tts = model('tts')
-  const acousticKey = asr
-    ? ''
-    : [config.threshold, config.attackMs, config.endMs, config.adaptive, config.sustainRatio].join(':')
 
   const silence = useCallback(() => {
     const stream = current.current.session?.messages.findLast((m) => m.streaming)
@@ -330,10 +359,46 @@ export function useVoice(options: VoiceOptions) {
     setSpeaking(false)
   }, [])
 
+  // Never let an in-flight stop target whichever turn happens to be running
+  // when it reaches the server. If the input itself is still in transit,
+  // resolve its receipt to the durable turn ID on the next session update.
+  const stopAfterEcho = useRef<{ sessionId: string; clientMessageId: string } | undefined>(undefined)
+  const requestInterrupt = useCallback(() => {
+    const { session, clientMessageId } = current.current
+    if (!session) return
+    const turnId = session.pendingReply?.turnId ?? null
+    if (!turnId && clientMessageId && !session.messages.some((m) => m.clientMessageId === clientMessageId)) {
+      stopAfterEcho.current = { sessionId: session.id, clientMessageId }
+      return
+    }
+    void action('/sessions/' + session.id + '/interrupt', { turnId })
+  }, [])
+  useLayoutEffect(() => {
+    const stop = stopAfterEcho.current
+    if (!stop) return
+    if (sessionId !== stop.sessionId || status !== 'active') {
+      stopAfterEcho.current = undefined
+      return
+    }
+    const input = messages?.findLast((m) => m.role === 'user' && m.clientMessageId === stop.clientMessageId)
+    if (!input && options.clientMessageId === stop.clientMessageId) return
+    stopAfterEcho.current = undefined
+    if (!input) return
+    if (options.session?.pendingReply?.turnId === input.id) {
+      void action('/sessions/' + sessionId + '/interrupt', { turnId: input.id })
+    }
+    if (
+      latest?.role === 'assistant' &&
+      (latest.turnId === input.id || (!latest.turnId && messages?.at(-2) === input))
+    )
+      interruptedMessage.current = latest.id
+  }, [sessionId, status, messages, options.clientMessageId, options.session?.pendingReply?.turnId, latest])
+
   const mute = useCallback(() => {
     capture.current?.abort()
     capture.current = null
     deferred.current = []
+    following.current = []
     awaitingEcho.current = undefined
     level.current = 0
     holdPlayback.current = false
@@ -345,26 +410,97 @@ export function useVoice(options: VoiceOptions) {
   }, [])
 
   const stop = useCallback(() => {
+    inTransit.current = undefined
     silence()
     mute()
     clearError()
   }, [mute, silence, clearError])
 
-  // A late transcript must never be delivered into another session or to a new provider.
-  useEffect(() => {
+  // Final transcripts arrive in capture order, but concurrent HTTP requests
+  // can reach the server in reverse. Release the next one as soon as this
+  // user message is durable, even while the assistant is still streaming.
+  const submit = useCallback(
+    function submit(turn: Final, typed?: () => Promise<unknown>): Promise<unknown> | undefined {
+      const { session, onFinal } = current.current
+      if (!session || (!capture.current && !typed)) return typed?.()
+      if (inTransit.current) {
+        if (typed) throw new Error('正在处理')
+        if (following.current.length >= 128) {
+          mute()
+          setError('网络传输积压，已暂停麦克风')
+        } else following.current.push(turn)
+        return
+      }
+      const receipts = acknowledgements.current
+      if (turn.ack) {
+        receipts.add(turn.id)
+        if (receipts.size > receiptWindow) receipts.delete(receipts.values().next().value!)
+      } else receipts.clear()
+      let accepted = false
+      let received: (() => void) | undefined
+      const receipt: Receipt = {
+        sessionId: session.id,
+        status: session.status,
+        id: turn.id,
+        interrupts: turn.interrupts,
+        accept: () => finish(true),
+      }
+      inTransit.current = receipt
+      function finish(ok?: boolean) {
+        if (receipt !== inTransit.current) return
+        inTransit.current = undefined
+        const live = current.current.session
+        if (live?.id !== receipt.sessionId || live.status !== receipt.status) return
+        if (!ok) {
+          // Delivery timed out or failed without a durable echo. Never send
+          // later fragments against a different order or an unknown context.
+          if (turn.hasDraft && live.status === 'active') current.current.onPartial('', turn.id)
+          if (capture.current) {
+            mute()
+            setError('连接中断，请检查网络后重试')
+          }
+          return
+        }
+        accepted = true
+        received?.()
+        const next = following.current.shift()
+        if (next) submit(next)
+      }
+      if (typed) {
+        // Text and microphone share a conversation. Reserve the text receipt
+        // before issuing its POST, and release the composer on either echo.
+        const echo = new Promise<void>((resolve) => {
+          received = resolve
+        })
+        const http = typed().then(
+          () => finish(true),
+          (error) => {
+            finish(false)
+            throw error
+          },
+        )
+        return Promise.race([echo, http])
+      }
+      void onFinal(turn.text, turn.id, () => accepted, turn.recognition).then(finish, () => finish(false))
+    },
+    [mute],
+  )
+
+  // Invalidate the old capture before processing an echo on a replacement
+  // session or provider, even if both changes arrive in the same SSE patch.
+  useLayoutEffect(() => {
     return stop
-  }, [
-    sessionId,
-    status,
-    asr?.id,
-    asr?.baseUrl,
-    asr?.model,
-    tts?.id,
-    tts?.baseUrl,
-    tts?.model,
-    acousticKey,
-    stop,
-  ])
+  }, [sessionId, status, asr?.id, asr?.baseUrl, asr?.model, tts?.id, tts?.baseUrl, tts?.model, stop])
+  useLayoutEffect(() => {
+    const receipt = inTransit.current
+    if (
+      receipt &&
+      sessionId === receipt.sessionId &&
+      status === receipt.status &&
+      messages?.some((m) => m.role === 'user' && m.clientMessageId === receipt.id)
+    )
+      receipt.accept()
+  }, [sessionId, status, messages])
 
   // Let the owner's auto-read effect claim playback first. Dispatch exactly one
   // final per idle turn, including its original ASR receipt. The HTTP request
@@ -380,7 +516,7 @@ export function useVoice(options: VoiceOptions) {
     if (!deferred.current.length) return
     const delay = echo?.deadline ? Math.max(0, echo.deadline - performance.now()) : 0
     const timer = window.setTimeout(() => {
-      const { session, delivering, onFinal } = current.current
+      const { session, delivering } = current.current
       if (
         owner.signal.aborted ||
         owner !== capture.current ||
@@ -395,19 +531,26 @@ export function useVoice(options: VoiceOptions) {
         return
       const next = deferred.current.shift()
       if (!next) return
-      const id = next.speechId ?? crypto.randomUUID()
-      awaitingEcho.current = { id }
-      onFinal(next.text, id, next.recognition)
+      awaitingEcho.current = { id: next.id }
+      submit(next)
       if (deferred.current.length) queueChanged()
     }, delay)
     return () => clearTimeout(timer)
-  }, [busyGenerating, speaking, sessionId, status, queueRevision, echoed])
+  }, [busyGenerating, speaking, sessionId, status, queueRevision, echoed, submit])
 
   const speak = useCallback(
     async (value: string, messageId?: string, source: 'auto' | 'manual' = 'auto') => {
       // The server closes the interrupted stream even if only a fragment was
       // generated. Never auto-read that fragment. An explicit replay is allowed.
-      if (source === 'auto' && messageId && messageId === interruptedMessage.current) return
+      if (
+        source === 'auto' &&
+        messageId &&
+        (inTransit.current?.interrupts ||
+          following.current.some((turn) => turn.interrupts) ||
+          messageId === interruptedMessage.current ||
+          current.current.session?.messages.findLast((m) => m.id === messageId)?.interrupted)
+      )
+        return
       const text = value.trim()
       if (!sessionId || !text) return
       playback.current?.controller.abort()
@@ -453,13 +596,14 @@ export function useVoice(options: VoiceOptions) {
     // getUserMedia may stay pending indefinitely when the browser prompt is ignored.
     // Late grants are released below, even after a retry has already connected.
     const startup = window.setTimeout(() => fail('麦克风开启超时，请确认权限后重试'), 45000)
-    let publishedDraft = false
+    let publishedDraft: { speechId?: string } | undefined
     signal.addEventListener(
       'abort',
       () => {
         clearTimeout(startup)
         const { session, onPartial } = current.current
-        if (publishedDraft && session?.id === sessionId && session.status === 'active') onPartial('')
+        if (publishedDraft && session?.id === sessionId && session.status === 'active')
+          onPartial('', publishedDraft.speechId)
       },
       { once: true },
     )
@@ -471,10 +615,14 @@ export function useVoice(options: VoiceOptions) {
       const state = current.current.state
       if (!('models' in state)) return serverMode ?? state.mode
       const allow = interruptionAllowed(state.policy, current.current.session?.agentId)
-      return serverMode ?? (allow ? configFor(state).mode : 'off')
+      return serverMode ?? (allow ? configFor(current.current).mode : 'off')
     }
     const responding = () =>
-      !!(playback.current || current.current.session?.messages.some((m) => m.streaming))
+      !!(
+        playback.current ||
+        current.current.session?.pendingReply ||
+        current.current.session?.messages.some((m) => m.streaming)
+      )
     function interrupt() {
       holdPlayback.current = false
       if (!responding()) return
@@ -483,7 +631,7 @@ export function useVoice(options: VoiceOptions) {
       silence()
       if (!interrupted) {
         interrupted = true
-        current.current.onInterrupt()
+        requestInterrupt()
       }
     }
     function hold(active: boolean) {
@@ -497,11 +645,22 @@ export function useVoice(options: VoiceOptions) {
       recognition?: RecognitionEvidence,
     ) {
       if (signal.aborted) return
-      const { state, session, onPartial, onFinal } = current.current
+      const { session, onPartial } = current.current
       if (!session || session.id !== sessionId) return
       setInterim(confirmed ? '' : text)
       setRecognizing(outstanding || (!confirmed && !!text))
       const strategy = mode()
+      const hasDraft = !!publishedDraft && publishedDraft.speechId === speechId
+      if (confirmed && phoneExit(session.phone, text)) {
+        deferred.current = []
+        following.current = []
+        inTransit.current = undefined
+        awaitingEcho.current = undefined
+        publishedDraft = undefined
+        silence()
+        submit({ text, id: speechId ?? crypto.randomUUID(), hasDraft, recognition })
+        return
+      }
       if (
         deferred.current.length ||
         (strategy === 'off' &&
@@ -510,16 +669,24 @@ export function useVoice(options: VoiceOptions) {
         hold(false)
         if (confirmed) {
           if (!outstanding) interrupted = false
-          publishedDraft = false
+          publishedDraft = undefined
           if (text.trim()) {
-            deferred.current.push({ text: text.trim(), speechId, recognition })
+            deferred.current.push({
+              text: text.trim(),
+              id: speechId ?? crypto.randomUUID(),
+              hasDraft,
+              recognition,
+            })
             queueChanged()
           }
         }
         return
       }
-      const cfg = configFor(state)
-      const kind = serverKind ?? speechEvidence(text, cfg, !confirmed)
+      const cfg = configFor(current.current)
+      const kind =
+        confirmed && session.phone?.phase === 'confirming' && phoneConfirmation(text)
+          ? 'normal'
+          : (serverKind ?? speechEvidence(text, cfg, !confirmed))
       const action = interruptionAction(strategy, text.trim() ? kind : 'empty', confirmed)
       if (action === 'interrupt') interrupt()
       // An earlier ASR receipt cannot resume audio over a newer speech segment.
@@ -527,19 +694,20 @@ export function useVoice(options: VoiceOptions) {
         hold(outstanding || action === 'hold')
       if (confirmed) {
         if (!outstanding) interrupted = false
-        publishedDraft = false
+        publishedDraft = undefined
         if (text.trim()) {
-          if (kind === 'backchannel' && strategy === 'semantic' && session.status === 'active') {
-            speechId ??= crypto.randomUUID()
-            const receipts = acknowledgements.current
-            receipts.add(speechId)
-            if (receipts.size > receiptWindow) receipts.delete(receipts.values().next().value!)
-          } else acknowledgements.current.clear()
-          onFinal(text, speechId, recognition)
+          submit({
+            text,
+            id: speechId ?? crypto.randomUUID(),
+            hasDraft,
+            recognition,
+            ack: kind === 'backchannel' && strategy === 'semantic' && session.status === 'active',
+            interrupts: action === 'interrupt',
+          })
         }
-      } else if (kind !== 'pending') {
-        publishedDraft = !!text
-        onPartial(text, recognition)
+      } else if (kind !== 'pending' && !inTransit.current) {
+        publishedDraft = text ? { speechId } : undefined
+        onPartial(text, speechId, recognition)
       }
     }
     const callbacks: Capture = {
@@ -550,7 +718,7 @@ export function useVoice(options: VoiceOptions) {
         serverMode = nextMode
         serverKind = kind
       },
-      partial: (text, recognition) => handleText(text, false, undefined, recognition),
+      partial: (text, speechId, recognition) => handleText(text, false, speechId, recognition),
       final: (text, speechId, recognition) => handleText(text, true, speechId, recognition),
       overlap(active) {
         if (signal.aborted) return
@@ -587,7 +755,6 @@ export function useVoice(options: VoiceOptions) {
       analyser.fftSize = 1024
       context.createMediaStreamSource(stream).connect(analyser)
       const samples = new Float32Array(analyser.fftSize)
-      const config = configFor(current.current.state)
       let gate: ((volume: number) => void) | undefined
       if (!asr) {
         if ('models' in current.current.state) browserRecognition(callbacks)
@@ -596,7 +763,12 @@ export function useVoice(options: VoiceOptions) {
           // interim still waiting for a decision, even if the request started.
           let pending = Promise.resolve()
           let generation = 0
-          const decide = (text: string, confirmed: boolean, recognition?: RecognitionEvidence) => {
+          const decide = (
+            text: string,
+            confirmed: boolean,
+            speechId?: string,
+            recognition?: RecognitionEvidence,
+          ) => {
             const current = ++generation
             const obsolete = () => signal.aborted || (!confirmed && current !== generation)
             pending = pending
@@ -610,7 +782,7 @@ export function useVoice(options: VoiceOptions) {
                 )
                 if (obsolete()) return
                 callbacks.decision?.(result.mode, result.kind)
-                handleText(text, confirmed, undefined, recognition)
+                handleText(text, confirmed, speechId, recognition)
                 // A browser decision belongs to one transcript only. The next
                 // acoustic onset uses the live projection, including policy edits.
                 serverMode = serverKind = undefined
@@ -621,12 +793,20 @@ export function useVoice(options: VoiceOptions) {
           }
           browserRecognition({
             ...callbacks,
-            partial: (text, recognition) => decide(text, false, recognition),
-            final: (text, _id, recognition) => decide(text, true, recognition),
+            partial: (text, speechId, recognition) => decide(text, false, speechId, recognition),
+            final: (text, speechId, recognition) => decide(text, true, speechId, recognition),
           })
         }
-        const detector = new SpeechGate(config)
+        let active = configFor(current.current)
+        const detector = new SpeechGate(active)
         gate = (volume) => {
+          if ('models' in current.current.state) {
+            const next = configFor(current.current)
+            if (active !== next) {
+              detector.configure(next)
+              active = next
+            }
+          }
           const event = detector.sample(volume, performance.now())
           if (event === 'start') callbacks.overlap(true)
           else if (event === 'submit') callbacks.overlap(false)
@@ -654,7 +834,18 @@ export function useVoice(options: VoiceOptions) {
         fail('麦克风不可用，请检查设备是否被占用后重试')
       else fail(reason instanceof Error ? reason.message : '麦克风启动失败')
     }
-  }, [asr?.id, asr?.baseUrl, asr?.model, sessionId, status, silence, mute, clearError])
+  }, [
+    asr?.id,
+    asr?.baseUrl,
+    asr?.model,
+    sessionId,
+    status,
+    silence,
+    mute,
+    clearError,
+    requestInterrupt,
+    submit,
+  ])
 
   return {
     latest,
@@ -671,6 +862,13 @@ export function useVoice(options: VoiceOptions) {
     mute,
     stop,
     speak,
+    deliverText(session: string, id: string, text: string, post: () => Promise<unknown>) {
+      return session === current.current.session?.id ? submit({ id, text }, post) : post()
+    },
     silence,
+    interrupt() {
+      silence()
+      requestInterrupt()
+    },
   }
 }

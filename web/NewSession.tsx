@@ -90,7 +90,7 @@ export function NewSession({ state, go, onClose, user }: PageProps & { onClose: 
           <select disabled={pending} value={channel} onChange={(e) => setChannel(e.target.value)}>
             <option value="chat">{tr('网页聊天')}</option>
             <option value="voice">{tr('实时语音')}</option>
-            <option value="phone">{tr('电话仿真')}</option>
+            <option value="phone">{tr('电话仿真 · 呼入')}</option>
             <option value="avatar">{tr('数字人仿真')}</option>
           </select>
         </label>

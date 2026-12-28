@@ -18,8 +18,8 @@ export const receiptDecision = z.strictObject({
   note: z.string().trim().min(1).max(500),
 })
 export class ReceiptConflict extends Error {
-  constructor() {
-    super('回执或任务状态已变化，请刷新后核实。')
+  constructor(message = '回执或任务状态已变化，请刷新后核实。') {
+    super(message)
   }
 }
 
@@ -87,7 +87,13 @@ export function controlTask(job: Job, action: TaskAction, control: Control): Tra
   }
   if (action === 'pause' && job.status === 'queued') return { status: 'paused' }
   if (action === 'resume' && job.status === 'paused') return { patch: { feedback: true }, status: 'queued' }
-  if (action === 'retry' && job.status === 'failed' && job.safe)
+  if (
+    action === 'retry' &&
+    job.status === 'failed' &&
+    job.safe &&
+    !job.reconciliation &&
+    !job.withdrawalRequest
+  )
     return {
       patch: { feedback: true, ...(job.approval && { approvedAt: undefined }) },
       event: 'retrying',

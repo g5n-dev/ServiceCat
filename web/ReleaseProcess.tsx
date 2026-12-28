@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRight,
   Check,
@@ -205,6 +205,26 @@ function Checks({ checks }: { checks: ReleaseCheck[] }) {
   )
 }
 
+function RequestId({ id }: { id: string }) {
+  const tr = useT()
+  return (
+    <bdi className="rp-request-id" title={tr('上线申请') + ' · ' + id}>
+      #{id.slice(0, 8)}
+    </bdi>
+  )
+}
+
+function RequestSummary({ item }: { item: ReleaseRequest }) {
+  const tr = useT()
+  return (
+    <div className="rp-experiment">
+      <FlaskConical size={15} aria-hidden="true" />
+      <bdi>{item.name && item.name !== item.reportId ? item.name : tr('候选实验')}</bdi>
+      <small title={item.reportId}>#{item.reportId.slice(0, 6)}</small>
+    </div>
+  )
+}
+
 function Timeline({ item: r }: { item: ReleaseRequest }) {
   const tr = useT()
   const rows = [
@@ -253,15 +273,21 @@ export default function ReleaseProcess({ state, user, go, id }: PageProps) {
   const admin = user?.role === 'admin'
   const [prefill, clearPrefill] = useVisitState<ReleaseConfig | undefined>('assistant.release', undefined)
   const [settings, configure] = useState(admin && !!prefill)
-  const [confirm, ask] = useState(false)
+  const [confirmId, ask] = useState<string>()
   const [busy, lock] = useState(false)
   const [refresh, refreshNow] = useState(0)
   const [error, fail] = useState('')
   const [note, describe] = useVisitState('release.note', '')
-  const [review, reason] = useState('')
+  const [opinion, editOpinion] = useVisitState<{ requestId: string; text: string } | undefined>(
+    'release.review',
+    undefined,
+  )
   const [checks, setChecks] = useState<ReleaseCheck[]>()
   const [checking, wait] = useState(false)
-  const [selection] = useState(
+  // The default route has no ID. Keep its initial choice alongside the note
+  // when returning from an experiment, even if newer reports arrived via SSE.
+  const [selection] = useVisitState(
+    'release.selection',
     () =>
       id ||
       requests.find((r) => allowed(r) || r.status === 'published')?.id ||
@@ -273,6 +299,8 @@ export default function ReleaseProcess({ state, user, go, id }: PageProps) {
   const report = recent.find((r) => r.id === reportId)
   const item =
     exact || requests.find((r) => r.reportId === reportId && !['rejected', 'cancelled'].includes(r.status))
+  // A cancelled application can be replaced while this same report is open.
+  const review = opinion && opinion.requestId === item?.id ? opinion.text : ''
   const live = requests.filter((r) => !!r.publishedAt).sort((a, b) => b.publishedAt! - a.publishedAt!)[0]
   const publication = state.workspaceHistory?.find((v) => v.requestId && v.requestId === item?.id)
   const current =
@@ -297,9 +325,26 @@ export default function ReleaseProcess({ state, user, go, id }: PageProps) {
     }
   }, [])
   const rulesChanged = state.qualityAutomation?.revision
-  const outstandingCases = state.badCases?.filter((r) => r.status !== 'closed').length
-  const sampleCount = state.evaluations.length
-  useEffect(() => {
+  const outstandingCases =
+    config.maxOpenCases === null ? undefined : state.badCases?.filter((r) => r.status !== 'closed').length
+  // Compare the inputs used by the server. SSE also sends new arrays after
+  // retests and reviewer edits, which must not restart an in-flight check.
+  const samples = useMemo(
+    () =>
+      JSON.stringify([
+        state.evaluations.map((e) => [e.id, e.agentId, e.text, e.expected]),
+        state.badCases
+          ?.filter((c) => c.expected.trim())
+          .map((c) => [c.id, c.agentId, c.text, c.expected, c.sessionId, c.messageId]),
+      ]),
+    [state.evaluations, state.badCases],
+  )
+  const workspace = state.workspaceHistory?.[0]?.seq
+  // Credential rotation intentionally does not appear in the public manifest.
+  const connection = state.events.findLast((e) => e.type === 'config.connections.saved')?.id
+  // Retire the previous verdict and any open confirmation before the next paint.
+  useLayoutEffect(() => {
+    ask(undefined)
     if (!config.enabled || !reportId || snapshot || !report || report.appliedAt) {
       setChecks(undefined)
       wait(false)
@@ -334,7 +379,9 @@ export default function ReleaseProcess({ state, user, go, id }: PageProps) {
     refresh,
     rulesChanged,
     outstandingCases,
-    sampleCount,
+    samples,
+    workspace,
+    connection,
   ])
   async function run(action: 'submit' | 'approve' | 'reject' | 'cancel' | 'publish' | 'verify') {
     if (busy) return
@@ -350,14 +397,14 @@ export default function ReleaseProcess({ state, user, go, id }: PageProps) {
       const next = await api<ReleaseRequest>(route + action, body, 'POST', AbortSignal.timeout(30000))
       if (!active.current) return
       describe('')
-      reason('')
+      editOpinion(undefined)
       toast(tr(labels[next.status]))
       if (action === 'submit' || action === 'reject' || action === 'cancel') link(next.id)
     } catch (e) {
       if (active.current) fail((e as Error).message)
     } finally {
       if (active.current) {
-        ask(false)
+        ask(undefined)
         lock(false)
       }
     }
@@ -568,9 +615,13 @@ export default function ReleaseProcess({ state, user, go, id }: PageProps) {
         <aside className="rp-column">
           <section ref={actionPanel} tabIndex={-1} className="panel rp-card">
             <div className="rp-bar">
-              <h2>{tr('上线申请')}</h2>
+              <h2>
+                {tr('上线申请')}
+                {item && <RequestId id={item.id} />}
+              </h2>
               {item && <span className="tag">{tr(labels[item.status])}</span>}
             </div>
+            {item && <RequestSummary item={item} />}
             {error && (
               <div role="alert" className="rp-warn">
                 {tr(error)}
@@ -617,7 +668,7 @@ export default function ReleaseProcess({ state, user, go, id }: PageProps) {
                           aria-label={tr('审批意见')}
                           value={review}
                           maxLength={300}
-                          onChange={(e) => reason(e.target.value)}
+                          onChange={(e) => editOpinion({ requestId: item.id, text: e.target.value })}
                         />
                       </label>
                       <div className="rp-bar">
@@ -644,7 +695,7 @@ export default function ReleaseProcess({ state, user, go, id }: PageProps) {
                   <button
                     className="btn primary"
                     disabled={busy || checking || !passed}
-                    onClick={() => ask(true)}
+                    onClick={() => ask(item.id)}
                   >
                     {tr('确认上线')}
                   </button>
@@ -694,9 +745,9 @@ export default function ReleaseProcess({ state, user, go, id }: PageProps) {
                     aria-current={item?.id === r.id ? 'true' : undefined}
                   >
                     <span>
-                      <b>{r.name || r.note}</b>
+                      <b>{r.name && r.name !== r.reportId ? r.name : r.note}</b>
                       <small>
-                        {r.createdBy} · {format(r.createdAt)} · v{r.configVersion}
+                        <RequestId id={r.id} /> · {r.createdBy} · {format(r.createdAt)} · v{r.configVersion}
                       </small>
                     </span>
                     <span>{tr(labels[r.status])}</span>
@@ -718,16 +769,24 @@ export default function ReleaseProcess({ state, user, go, id }: PageProps) {
           }}
         />
       )}
-      {confirm && item?.status === 'approved' && (
-        <Modal title={tr('确认上线')} onClose={() => !busy && ask(false)}>
+      {item?.status === 'approved' && confirmId === item.id && (
+        <Modal title={tr('确认上线')} onClose={() => !busy && ask(undefined)}>
           <div className="rp-form">
+            <strong>
+              {tr('上线申请')} <RequestId id={item.id} />
+            </strong>
+            <RequestSummary item={item} />
             <p>{tr('系统会再次检查门禁并备份当前策略。上线后请立即复验。')}</p>
             <Differences baseline={item.baseline} candidate={item.candidate} state={state} />
             <div className="rp-bar rp-end">
-              <button className="btn" disabled={busy} onClick={() => ask(false)}>
+              <button className="btn" disabled={busy} onClick={() => ask(undefined)}>
                 {tr('取消')}
               </button>
-              <button className="btn primary" disabled={busy} onClick={() => void run('publish')}>
+              <button
+                className="btn primary"
+                disabled={busy || checking || !passed}
+                onClick={() => void run('publish')}
+              >
                 {tr('立即上线')}
               </button>
             </div>

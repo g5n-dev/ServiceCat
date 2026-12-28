@@ -1,4 +1,6 @@
 import { ButtonGroup } from './ButtonGroup'
+import { Regression } from './Regression'
+import { CopyButton } from './CopyButton'
 import { PreferenceLab } from './PreferenceLab'
 import { ReplyChecks } from './ReplyChecks'
 import { EvidenceRules } from './EvidenceRules'
@@ -293,6 +295,32 @@ export default function Evidence({ go, state, user, id }: PageProps) {
             <MessagesSquare size={15} />
             {tr('工作台会话')}
           </button>
+          {data && !example && (
+            <Regression
+              state={state}
+              go={go}
+              groups={[
+                {
+                  source: { kind: 'evidence', run: data.run.run, revision: data.run.revision },
+                  samples: data.a,
+                  title: 'A · ' + data.run.run,
+                },
+                ...(data.other
+                  ? [
+                      {
+                        source: {
+                          kind: 'evidence' as const,
+                          run: data.other.run,
+                          revision: data.other.revision,
+                        },
+                        samples: data.b,
+                        title: 'B · ' + data.other.run,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          )}
           <button className="btn primary" disabled={!idx} onClick={() => load()}>
             <FileUp size={15} />
             {tr('导入数据')}
@@ -650,21 +678,12 @@ function Access({ idx, refresh, close }: { idx: EvidenceIndex; refresh: () => vo
       wait(false)
     }
   }
-  const line = (value: string) => (
+  const line = (value: string, label: string) => (
     <div className="ev-code">
       <code>{value}</code>
-      <button
-        className="icon-btn"
-        title={tr('复制')}
-        onClick={() =>
-          navigator.clipboard
-            .writeText(value)
-            .then(() => toast(tr('已复制')))
-            .catch(failed)
-        }
-      >
+      <CopyButton className="icon-btn" title={tr('复制')} aria-label={tr(label)} text={value}>
         <Copy size={14} />
-      </button>
+      </CopyButton>
     </div>
   )
   return (
@@ -707,18 +726,22 @@ function Access({ idx, refresh, close }: { idx: EvidenceIndex; refresh: () => vo
             <p>
               <Check size={14} /> {tr('密钥仅显示一次，请保存至受保护的文件。')}
             </p>
-            {line(key)}
+            {line(key, '复制访问密钥')}
           </div>
         )}
         {err && <p role="alert">{tr(err)}</p>}
         <b>HTTP POST · Authorization: Bearer &lt;token&gt;</b>
-        {line(idx.url + '/ingest')}
-        {line(JSON.stringify({ version: 1, run: 'A', rows: [{ sampleId: '001', intent: 'order.query' }] }))}
+        {line(idx.url + '/ingest', '复制地址')}
+        {line(
+          JSON.stringify({ version: 1, run: 'A', rows: [{ sampleId: '001', intent: 'order.query' }] }),
+          '复制示例',
+        )}
         <b>{tr('日志旁路接入')}</b>
         {line(
           'node sdk/evidence.mjs --base-url ' +
             idx.url +
             ' --token-file /path/to/key --run A --file events.jsonl',
+          '复制接入命令',
         )}
         <p>{tr('地址适用于服务所在主机。远程接入请使用受控的 HTTPS 网关。密钥只允许向当前租户写入。')}</p>
         {idx.profiles.length > 0 && (
@@ -727,7 +750,7 @@ function Access({ idx, refresh, close }: { idx: EvidenceIndex; refresh: () => vo
             {idx.profiles.map((p) => (
               <div key={p.id}>
                 {p.name}
-                {line(p.id)}
+                {line(p.id, '复制映射方案编号')}
               </div>
             ))}
           </>

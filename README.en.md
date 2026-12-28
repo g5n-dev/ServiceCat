@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start"><b>Quick start</b></a> · <a href="#system-design">System design</a> · <a href="#human-approval">Human approval</a> · <a href="#workspace">Workspace</a> · <a href="#metrics-and-comparisons">Metrics and comparisons</a> · <a href="#training-labels">Training labels</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#verification">Verification</a>
+  <a href="#quick-start"><b>Quick start</b></a> · <a href="#system-design">System design</a> · <a href="#human-approval">Human approval</a> · <a href="#from-calls-to-regression-tests">From calls to regression tests</a> · <a href="#workspace">Workspace</a> · <a href="#metrics-and-comparisons">Metrics and comparisons</a> · <a href="#training-labels">Training labels</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#verification">Verification</a>
   <br><sub><a href="#retrieval-and-turn-control">Retrieval and turn control</a>　·　<a href="docs/metrics.md">11 layers · 43 metrics</a>　·　<a href="docs/training.md">8 label types · 2 optional reviews · 12 JSONL formats</a>　·　<a href="docs/guide.md">Full guide (中文)</a></sub>
 </p>
 
@@ -30,6 +30,16 @@ Each agent can keep 1–8 scope reminders and 1–8 redirect replies. The two gr
 
 ## Quick start
 
+For this round's Harness / Ontology / UI acceptance record, see [Thirteen optimization and verification rounds](docs/harness-iterations.md) (Chinese), including code changes, independent review, test commands, and known limits. Shared objects, action permissions, audit lineage, ERP accountability, and model-sovereignty boundaries are defined in the [decision-loop contract](docs/harness-ontology.md) (Chinese).
+
+### τ²-bench Standard customer-service model matrix
+
+All **7 distinct models / 8 submissions** on the current official Standard core leaderboard have configurable mappings. OpenAI, Anthropic, Qwen (vLLM / DashScope compatible), GLM (Zhipu compatible), and Gemini (native Vertex `generateContent` / SSE) accept editable model IDs and Base URLs; GPT-5.2 can also be configured independently as the evaluation user simulator. Local loopback contracts pass across the seven models and five transport families. No real cloud credential has been connected and no official leaderboard run has been performed. Vertex requires a user-supplied project/location Base URL and an already-issued OAuth access token; ServiceCat does not exchange or refresh credentials. Official Pass^1–4 values are references, not ServiceCat results. Race reports now persist in `race.sqlite` with schema versions and SHA-256 integrity checks, supporting restart recovery, non-overwriting replay, and original–regression–rerun links.
+
+![τ²-bench Standard customer-service model matrix](docs/screenshots/harness-round10/tau2-standard-matrix.png)
+
+[Leaderboard provenance and exclusions](docs/tau2-audit/leaderboard.md) · [Real dialogue, approval, receipts, and failure regression](docs/tau2-audit/audit.md) · [Same-task races and sealed replay](docs/race-closure.md) (documents in Chinese)
+
 The text demo requires **Node.js 22.16 or later** and npm. On macOS or Linux, the commands below skip Ollama discovery on first launch and use built-in rules and sample orders. No API key is needed.
 
 ```sh
@@ -38,6 +48,8 @@ cd ServiceCat
 npm ci
 SERVICECAT_DETECT=0 npm run dev
 ```
+
+Only one service can write to a data directory. Stop the old version before upgrading. Leave `studio-writer.sqlite` in place while the service runs. The lock is released when the process exits.
 
 Open two tabs to try a request that needs human approval. The demo uses the Chinese interface. Copy the two messages exactly as shown.
 
@@ -72,6 +84,7 @@ Administrators can connect Ollama, an OpenAI-compatible endpoint, or Anthropic. 
 | --- | --- |
 | Separate views by role | Customers see their own chat. Agents manage the queue. Operations staff review intents and tasks. Administrators manage access, usage and approvals. [Dashboards](docs/dashboard.md) |
 | Combine acoustic and semantic signals | In semantic mode, playback can pause when speech starts. A brief acknowledgment resumes playback. A stop request or a new question interrupts it. [Voice policy](docs/agent-evolution.md) |
+| Simulate inbound and outbound calls | The caller speaks first on inbound calls. On outbound calls, the agent explains the purpose and asks whether the customer can talk. Set separate noise thresholds, interruption modes and phrases for inbound calls, outbound openings and confirmed calls. [Setup guide in Chinese](docs/guide.md#呼入呼出和自适应打断) |
 | Check dependencies before acting | Preview the effect of approval. If a client already acted, review its receipt. Reading or labeling the conversation never replays the action. [Human review](docs/human-review.md) |
 | Compare changes on the same inputs | Replay both policies offline, then check release gates, reviews and version history. Measure live effects separately. [Release workflow](docs/strategy-workflow.md) |
 
@@ -113,6 +126,22 @@ When a customer asks to cancel an order, an administrator can check the original
 
 [Full branch diagram](docs/showcase/branches.png) · [Customer confirmation](docs/showcase/result.png) · [Approval and sandbox exploration](docs/human-review.md) · [Client action receipts](sdk/action-receipts.md)
 
+## From calls to regression tests
+
+A customer asks whether their headphones are still under warranty. The agent misses the knowledge query. Select **Create regression cases** from a turn review or a layered evaluation to start with that message.
+
+1. Filter source issues, redact the text, and check the agent and expected intents. Review up to 30 cases at a time. Supply missing targets yourself.
+2. Select **Run in sandbox** to inspect routing and simulated steps. Open the relevant rule from a failure and return to the draft. Saved rules take effect immediately. Run the sandbox again after returning.
+3. Add the reviewed cases, then choose **View these cases → Run these cases**. This checks saved routes without external business calls. Saving a version still runs the full regression suite.
+
+[![One of six synthetic calls misses the expected warranty intent](docs/screenshots/regression-review.png)](docs/voice-agent-review.md)
+
+When earlier turns matter, open **Branch replay** in the turn details. Rewrite the message and add follow-ups. The original resumes an existing cancellation approval. The rewrite looks up a different order. Both use sample orders and mock replies, leaving live tasks untouched.
+
+[![A pending cancellation and a lookup for another order](docs/screenshots/branch-replay.png)](docs/voice-remote-review.md#分支回放)
+
+[Import a read-only PostgreSQL or MySQL view](docs/database-import.md) in dry-run mode by default. Add `--apply` to write samples. Both engines can also store [personal dashboards](docs/dashboard.md). Conversations and tasks remain in SQLite.
+
 ## Workspace
 
 | **Knowledge graph** · Trace an entity to its sources | **Conversation comparison** · Align 2–4 chats by turn or exact wording |
@@ -120,6 +149,8 @@ When a customer asks to cancel an order, an administrator can check the original
 | [![Knowledge graph](docs/screenshots/knowledge-map.png)](docs/knowledge.md) | [![Side-by-side conversations](docs/screenshots/session-compare.png)](docs/quality.md#多会话对比) |
 | **Layered evaluation** · Calculate metrics from available evidence | **Policy comparison** · Test changes on the same samples |
 | [![Layered evaluation](docs/screenshots/evidence.png)](docs/evidence.md) | [![Policy comparison](docs/screenshots/policy-comparison.png)](docs/strategy-workflow.md) |
+| **Tool setup** · Grant access, bind an intent and try it in a sandbox | **Personal dashboard** · Preview metrics and the time range |
+| [![Tool setup](docs/screenshots/connector-rehearsal.png)](docs/connectors.md) | [![Personal dashboard](docs/screenshots/dashboard-preview.png)](docs/dashboard.md) |
 
 - **Customer support and human handoff** · Voice and chat share intent rules. Configure parent and child intents, priorities, and what to say while the customer waits. Combine acoustic and semantic cues to decide when to interrupt playback. [Interruption policies](docs/agent-evolution.md) · [Card designer](docs/screenshots/cards.png)
 - **Review and labeling** · Conversation traces connect speech recognition, intent detection, model calls, and tool use. Save a problematic turn as a Badcase, assign it to independent reviewers, and send disagreements to a human adjudicator. [Turn review](docs/quality.md) · [Labeling statistics](docs/quality.md#标注统计)
@@ -212,6 +243,8 @@ Raising concurrency from 16 to 64 increased order lookup throughput by about 2% 
 | Time for a message to appear on the recipient’s screen | 100 messages in each direction per run | Guest to agent P95 **57.7 ms**, agent to guest P95 **55.3 ms** |
 | Rust + Whisper base on Metal | 3 short synthesized Mandarin phrases, one request at a time. All 45 transcripts matched the expected text. | Median server processing time **96 ms**, excluding capture, segmentation, and reply generation |
 
+[Rust voice benchmarks](docs/voice-remote-review.md) · The local service defaults to two Whisper decoders sharing model weights. With four concurrent requests, batches finished sooner but median request latency rose. Set `SERVICECAT_ASR_WORKERS=1` for a single decoder.
+
 [Methodology and reproduction steps](docs/benchmarks/README.md) · [Raw results for all 18 runs](docs/benchmarks/local.json) · [Earlier long-conversation tests](docs/performance-2026-12-15.md)
 
 ## Architecture and verification
@@ -227,6 +260,26 @@ Raising concurrency from 16 to 64 increased order lookup throughput by about 2% 
 ### Verification
 
 With dependencies and Chromium installed in a full Git clone, run `PW_CHANNEL=chromium SERVICECAT_DETECT=0 npm run verify:iteration`. The suite checks module boundaries, the production build, performance budgets, Node tests and selected browser flows. Each run writes a report under `artifacts/iteration.*`.
+
+#### Pre-merge verification · `harness/ontology-ten-rounds`
+
+2026-12-28 · Final Node run: 1,747 tests (1,733 passed, 14 skipped, 0 failed). Full Chrome run: 714 tests (707 passed, 7 skipped, 0 failed), 41.2 minutes with no retries. The same final build passed all 7 media captures, both GIF conversions, and the documentation/media integrity gate. A clean export also passed `npm ci`, the build, and **92/92** τ²/race/Vertex tests. Skipped tests require their respective external integrations; this does not verify real cloud models or telephone lines.
+
+[Voice agent design review and current results](docs/voice-agent-review.md) · [Browser scenarios](docs/interaction-coverage.md) · [Database checks](docs/database-import.md#可选的本机集成验收)
+
+`npm run verify:interactions` builds the app and checks requests from Chrome traces. After building, run `npm run screenshots -- --workflows` to capture the four workflow screenshots in a disposable tenant.
+
+#### Historical baseline
+
+Built from a clean archive of [`7d25ecb`](https://github.com/g5n-dev/ServiceCat/commit/7d25ecbc1e7258d657b2385cfd257becaede1e39) with the locked dependencies. [Environment, commands, build warnings and results](docs/benchmarks/verification.json)
+
+| Check | Measured result | Scope |
+| --- | --- | --- |
+| Build and architecture | Passed, 310 modules, 0 violations, 0 cycles | TypeScript, Vite and module boundaries |
+| Default Node tests | 831 passed, 0 failed, 11 skipped | 9 require the Rust voice service, 2 require Ollama |
+| Training workflows in Chrome | 7 / 7 passed | Turn review, drafts, record deletion during edits, narrow screens, preferences and export. Sampling used a local HTTP fixture. |
+| Chrome workspace and approvals | 27 / 27 UI tests and 9 / 9 action tests passed | Menu permissions, graphs, selectors, dates, session comparison, approval branches and duplicate receipts |
+| Training code coverage | Lines 100%, branches 98.48%, functions 100% | Only [domain logic](training.ts), [API](server/training.ts) and [sampling](server/trainingSampling.ts) |
 
 [Voice preemption and in-memory vector search](docs/voice-control-benchmark.md) · [Retrieval quality and latency](docs/knowledge-rag-benchmark.md) · [Interaction and network tests](docs/interaction-performance.md) · [Historical results](docs/benchmarks/verification.json)
 

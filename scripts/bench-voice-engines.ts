@@ -188,11 +188,14 @@ try {
     'package-lock.json',
   ])
   execFileSync('tar', ['-xf', tar, '-C', dir])
-  assert.ok(
-    readFileSync('package-lock.json').equals(readFileSync(join(dir, 'package-lock.json'))),
-    'Install the control dependencies separately before comparing different lockfiles',
-  )
-  symlinkSync(join(process.cwd(), 'node_modules'), join(dir, 'node_modules'), 'dir')
+  if (readFileSync('package-lock.json').equals(readFileSync(join(dir, 'package-lock.json')))) {
+    symlinkSync(join(process.cwd(), 'node_modules'), join(dir, 'node_modules'), 'dir')
+  } else {
+    execFileSync('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline'], {
+      cwd: dir,
+      stdio: ['ignore', 'ignore', 'inherit'],
+    })
+  }
   const old = await import(pathToFileURL(join(dir, 'server/simArbitration.ts')).href)
   await checkCancellation(old.arbitrate)
   await checkCancellation(arbitrate)

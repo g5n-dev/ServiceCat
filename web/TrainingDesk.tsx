@@ -26,6 +26,7 @@ import {
   trainingRows,
   trainingInputSchema,
   trainingSteps,
+  trainingTurns,
   type TrainingLabel,
   type TrainingKind,
   type TrainingBoard,
@@ -40,6 +41,7 @@ import { TurnProbe } from './TurnProbe'
 import { duration, ordered, intentName } from './turnView'
 import { TtsReview } from './TtsReview'
 import { TrainingFields } from './TrainingFields'
+import { InterruptedReply } from './InterruptedReply'
 import {
   answerOf,
   example,
@@ -82,6 +84,7 @@ type Draft = {
   savedPreset?: TtsPreset
   dirty: boolean
   sampled: boolean
+  reviewIndex?: number
 }
 
 type Sample = { policy: string; rolloutId: string; responses: string[] }
@@ -118,7 +121,8 @@ function TurnPicker({
         {rows.slice(0, max).map((t) => (
           <button key={t.session.id + ':' + t.input.id} className="ta-turn" onClick={() => choose(t)}>
             <small>
-              {tr(scopes[sourceScope(t)])} · {t.session.name} · {tr('轮次')} {t.ordinal}
+              {tr(scopes[sourceScope(t)])} · {t.session.name} · {tr('轮次')} {t.ordinal}{' '}
+              <InterruptedReply message={t.input} />
             </small>
             <strong>{t.input.text.slice(0, 160)}</strong>
             <small>{answerOf(t).slice(0, 120)}</small>
@@ -191,7 +195,7 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
     if (source) value.input.source = source
     return value
   })
-  const { input, previous, dirty, sampled } = draft
+  const { input, previous, dirty, sampled, reviewIndex = 0 } = draft
   const saveAsNew =
     previous !== null && draft.savedListening !== JSON.stringify(listeningCondition(input.tts))
   const { source, prompt, label } = input
@@ -224,6 +228,14 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
     !!turn &&
     label.kind === 'trajectory' &&
     JSON.stringify(trainingSteps(turn.session, turn.input.id, ending)) !== JSON.stringify(label.steps)
+  // Review numbering starts at 1 inside a slice. Resolve the original turn
+  // by its session ordinal, never by text or position in a filtered list.
+  const reviewSource =
+    turn && kind === 'trajectory' && !missing && !trajectoryStale
+      ? reviewIndex === 0
+        ? turn
+        : endpoints.find((t) => t.ordinal === turn.ordinal + reviewIndex)
+      : undefined
   const reward = kind === 'ppo' || kind === 'grpo'
   const presets = useMemo(() => ttsPresets(state.models), [state.models])
   const activeModels = state.models.filter((m) => m.kind === 'chat' && m.active)
@@ -309,7 +321,12 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
   }
   function patch(change: Partial<TrainingInput>) {
     warn('')
-    edit({ ...draft, dirty: true, input: { ...input, ...change } })
+    const next = change.label
+    const index =
+      next?.kind === 'trajectory' && label.kind === 'trajectory' && next.steps !== label.steps
+        ? Math.min(reviewIndex, Math.max(0, trainingTurns(next.steps).length - 1))
+        : reviewIndex
+    edit({ ...draft, reviewIndex: index, dirty: true, input: { ...input, ...change } })
   }
   function changePrompt(text: string) {
     if (label.kind === 'trajectory')
@@ -326,7 +343,7 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
     if (k === kind) return
     replace(() => setDraft(empty(k, turn, source ? '' : prompt)))
   }
-  function load(row: TrainingRecord) {
+  function load(row: TrainingRecord, index = 0) {
     const { id, revision, source, prompt, label, note, task, tts } = row
     setDraft({
       input: { ...(source && { source }), prompt, label, note, ...(task && { task }), ...(tts && { tts }) },
@@ -335,6 +352,7 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
       savedPreset: tts?.preset,
       dirty: false,
       sampled: label.kind === 'ppo' || label.kind === 'grpo',
+      reviewIndex: index,
     })
     toggle(false)
   }
@@ -412,7 +430,7 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
         if (advance && next) {
           focusNext.current = true
           setDraft(empty(kind, next))
-        } else load(row)
+        } else load(row, reviewIndex)
         reload()
       },
     )
@@ -587,9 +605,12 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
             )}
             <fieldset className="ta-body" disabled={busy}>
               <div className="ta-row ta-between">
-                <label htmlFor="ta-prompt">
-                  <b>{tr('客户原话')} · Prompt</b>
-                </label>
+                <div className="ta-row">
+                  <label htmlFor="ta-prompt">
+                    <b>{tr('客户原话')} · Prompt</b>
+                  </label>
+                  {turn && <InterruptedReply message={turn.input} />}
+                </div>
                 {turn ? (
                   <button
                     type="button"
@@ -762,6 +783,14 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
                 label={label}
                 lockedRollout={sampled}
                 lockedSteps={!!source}
+                cursor={{
+                  index: reviewIndex,
+                  select: (index) => edit({ ...draft, reviewIndex: index }),
+                  source: reviewSource && {
+                    ordinal: reviewSource.ordinal,
+                    open: () => go('quality', reviewSource.input.id, 'metrics'),
+                  },
+                }}
                 onChange={(v) => patch({ label: v })}
               />
               {kind === 'trajectory' && !!source && invalid && <small>{tr(invalid)}</small>}

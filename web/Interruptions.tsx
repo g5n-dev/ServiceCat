@@ -17,7 +17,16 @@ import {
   SlidersHorizontal,
   Zap,
 } from 'lucide-react'
-import { defaultInterruption, interruptionAllowed, type Interruption } from '../speech'
+import {
+  defaultInterruption,
+  interruptionAllowed,
+  phoneConfirmation,
+  phoneExit,
+  phoneStageLabels,
+  type Interruption,
+  type InterruptionProfile,
+  type PhoneStage,
+} from '../speech'
 import { compareInterruptions } from '../interruptionReplay'
 import { api, toast, type PageProps } from './ui'
 import { examples, simulateSpeech, validateWords, type Example } from './interruptionPreview'
@@ -27,7 +36,10 @@ import './interruptions.css'
 const lexicons = {
   backchannels: { label: '短暂附和', hint: '整句匹配，保留当前意图和播报进度。' },
   corrections: { label: '意图修正', hint: '匹配句首，重新判断用户意图。' },
-  stops: { label: '紧急停止', hint: '整句匹配，优先结束当前表达。' },
+  stops: {
+    label: '紧急停止',
+    hint: '「停一下」「别说了」仅停止回复。其他紧急停止词还会尝试撤回可取消的任务。',
+  },
 }
 const labels = {
   noise: '未起话',
@@ -79,39 +91,97 @@ const controls = [
     step: 20,
     hint: '停顿达到此时长后，提交这一段语音。',
   },
+  {
+    key: 'noiseMultiplier',
+    label: '底噪倍数',
+    unit: '×',
+    min: 1,
+    max: 8,
+    step: 0.1,
+    hint: '用估计的背景音量乘以该倍数。数值越高，持续噪声越不容易触发打断。',
+  },
+  {
+    key: 'noiseCeiling',
+    label: '自适应门限上限',
+    unit: 'RMS',
+    min: 0.003,
+    max: 0.2,
+    step: 0.001,
+    hint: '限制底噪带来的门限升高。低于起话阈值时仍按起话阈值检测。',
+  },
 ] as const
 
 type Lexicon = keyof typeof lexicons
+const scopeNames = { global: '通用', ...phoneStageLabels }
+type Scope = keyof typeof scopeNames
+const scopes = Object.keys(scopeNames) as Scope[]
+const stages = Object.keys(phoneStageLabels) as PhoneStage[]
+const noiseDefaults = { noiseMultiplier: 2.8, noiseCeiling: 0.09 }
+const profileKeys = Object.keys({ ...defaultInterruption, ...noiseDefaults }) as (keyof InterruptionProfile)[]
+const stageHints = {
+  global: '实时语音、虚拟形象和未单独配置的电话场景使用这套策略。',
+  inbound: '接听客户来电后生效。',
+  opening: '从客户接听到确认方便通话。拒绝和退订优先处理。',
+  outbound: '客户同意继续后生效。拒绝和退订仍优先处理。',
+}
 const phrases = (text: string) =>
   text
     .split(/[，,、;；\n]/)
     .map((s) => s.trim())
     .filter(Boolean)
+function sameProfile(a?: InterruptionProfile, b?: InterruptionProfile) {
+  if (!a || !b || a === b) return a === b
+  return profileKeys.every((key) => a[key] === b[key] || JSON.stringify(a[key]) === JSON.stringify(b[key]))
+}
 function same(a: Interruption, b: Interruption) {
-  return (Object.keys(defaultInterruption) as (keyof Interruption)[]).every(
-    (key) => JSON.stringify(a[key]) === JSON.stringify(b[key]),
-  )
+  return sameProfile(a, b) && stages.every((key) => sameProfile(a.phone?.[key], b.phone?.[key]))
 }
 
 export function Interruptions({ state, go }: PageProps) {
   const tr = useT()
 
   const saved = state.interruption || defaultInterruption
-  const [edits, setEdits] = useVisitState<Partial<Interruption>>('edits', {})
-  const [texts, setTexts] = useVisitState<Partial<Record<Lexicon, string>>>('texts', {})
+  const [scope, setScope] = useVisitState<Scope>('interruption.stage', 'global')
+  const [draft, setDraft] = useVisitState<Interruption | undefined>('interruption.draft', undefined)
+  const [texts, setTexts] = useVisitState<Partial<Record<Scope, Partial<Record<Lexicon, string>>>>>(
+    'interruption.texts',
+    {},
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [tab, setTab] = useVisitState<Lexicon>('tab', 'backchannels')
   const [base, remember] = useVisitState<Interruption | undefined>('interruption.base', undefined)
-  const config = useMemo(() => ({ ...(base ?? saved), ...edits }), [base, saved, edits])
+  const full = draft ?? saved
+  // Copy only the profile. Passing the full policy to a phone stage or to
+  // tuning would recursively embed sibling stages on every edit.
+  const global = useMemo(() => {
+    const { phone, ...profile } = full
+    return profile
+  }, [full])
+  const inherited = scope !== 'global' && !full.phone?.[scope]
+  const config = scope === 'global' ? global : (full.phone?.[scope] ?? global)
+  const acoustic = {
+    ...config,
+    noiseMultiplier: config.noiseMultiplier ?? noiseDefaults.noiseMultiplier,
+    noiseCeiling: config.noiseCeiling ?? noiseDefaults.noiseCeiling,
+  }
+  // Preserve separators while editing, but never obscure a newer saved list.
+  const raw = texts[scope]?.[tab]
+  const words =
+    raw !== undefined && JSON.stringify(phrases(raw)) === JSON.stringify(config[tab])
+      ? raw
+      : config[tab].join('，')
   const stale = !!base && !same(base, saved)
   const issue = validateWords(config)
-  const dirty = !same(saved, config)
+  const invalid = scopes.find((key) => {
+    const profile = key === 'global' ? global : full.phone?.[key]
+    return profile && validateWords(profile)
+  })
+  const changed = (key: Scope) =>
+    key === 'global' ? !sameProfile(global, saved) : !sameProfile(full.phone?.[key], saved.phone?.[key])
+  const dirty = !!draft
   const protection = !!state.release?.config.protectInterruptions
-  const check = useMemo(
-    () => (dirty ? compareInterruptions(saved, config) : undefined),
-    [dirty, saved, config],
-  )
+  const check = useMemo(() => (dirty ? compareInterruptions(saved, full) : undefined), [dirty, saved, full])
   const blocked = protection && !!check?.regressions.length
   const [selected, select] = useVisitState(
     'interruption.preview.agent',
@@ -120,29 +190,37 @@ export function Interruptions({ state, go }: PageProps) {
   const agent = state.agents.find((a) => a.id === selected) ?? state.agents[0]
   const enabled = interruptionAllowed(state.policy, agent?.id)
   const target = state.agents.find((agent) => agent.id === state.policy.agentId)
-  const update = (change: Partial<Interruption>) => {
-    const next = { ...edits, ...change }
-    if (same(saved, { ...saved, ...next })) {
-      remember(undefined)
-      setEdits({})
-    } else {
-      if (!base) remember(saved)
-      setEdits(next)
+  function replace(profile?: InterruptionProfile) {
+    if (stale || busy) return
+    const phone = { ...full.phone }
+    if (scope !== 'global') {
+      if (profile) phone[scope] = profile
+      else delete phone[scope]
     }
+    const next: Interruption = {
+      ...(scope === 'global' && profile ? profile : global),
+      ...((scope !== 'global' || full.phone) && { phone }),
+    }
+    const reverted = same(saved, next)
+    remember(reverted ? undefined : (base ?? saved))
+    setDraft(reverted ? undefined : next)
     setError('')
   }
-  function reset(values: Partial<Interruption> = {}) {
-    remember(Object.keys(values).length && !same(saved, { ...saved, ...values }) ? saved : undefined)
-    setEdits(values)
+  function update(change: Partial<InterruptionProfile>) {
+    if (!inherited) replace({ ...config, ...change })
+  }
+  function reset() {
+    remember(undefined)
+    setDraft(undefined)
     setTexts({})
     setError('')
   }
   async function save() {
-    if (issue || stale || busy || blocked || !dirty) return
+    if (invalid || stale || busy || blocked || !dirty) return
     setBusy(true)
     setError('')
     try {
-      await api('/interruption', { ...config, previous: base ?? saved })
+      await api('/interruption', { ...full, previous: base ?? saved })
       reset()
       toast(tr('已保存打断设置'))
     } catch (err) {
@@ -161,15 +239,18 @@ export function Interruptions({ state, go }: PageProps) {
         <div className="ip-row">
           <button
             className="btn"
-            disabled={busy || stale || same(config, defaultInterruption)}
-            onClick={() => reset(defaultInterruption)}
+            disabled={busy || stale || inherited || sameProfile(config, defaultInterruption)}
+            onClick={() => {
+              replace(defaultInterruption)
+              setTexts({ ...texts, [scope]: undefined })
+            }}
           >
             <RotateCcw size={15} />
             {tr('恢复默认')}
           </button>
           <button
             className="btn primary"
-            disabled={busy || stale || !!issue || blocked || !dirty}
+            disabled={busy || stale || !!invalid || blocked || !dirty}
             onClick={save}
           >
             <Save size={15} />
@@ -177,6 +258,53 @@ export function Interruptions({ state, go }: PageProps) {
           </button>
         </div>
       </header>
+      <section className="panel ip-scope">
+        <div className="ip-scope-tabs" role="group" aria-label={tr('打断适用场景')}>
+          {scopes.map((key) => (
+            <button
+              key={key}
+              aria-label={tr(scopeNames[key])}
+              aria-pressed={scope === key}
+              disabled={busy}
+              onClick={() => setScope(key)}
+            >
+              {tr(scopeNames[key])}
+              {changed(key) && <i title={tr('未保存')} />}
+            </button>
+          ))}
+        </div>
+        {scope !== 'global' && (
+          <div className="ip-row">
+            <span className={'tag' + (inherited ? '' : ' green')}>
+              {tr(inherited ? '继承通用' : '已单独配置')}
+            </span>
+            <button
+              className="btn sm"
+              disabled={busy || stale}
+              onClick={() => {
+                replace(inherited ? global : undefined)
+                setTexts({ ...texts, [scope]: undefined })
+              }}
+            >
+              {tr(inherited ? '单独配置' : '恢复继承')}
+            </button>
+          </div>
+        )}
+        <p>
+          {tr(stageHints[scope])}
+          {scope !== 'global' &&
+            ' ' + tr(inherited ? '单独配置会复制当前通用设置。' : '恢复继承会放弃本场景的独立设置。')}
+        </p>
+      </section>
+      {invalid && !issue && (
+        <div className="ip-alert" role="alert">
+          <CircleAlert size={16} />
+          {tr(scopeNames[invalid])} · {tr('词组设置有误，暂时无法保存。')}
+          <button className="ip-link" onClick={() => setScope(invalid)}>
+            {tr('查看问题')}
+          </button>
+        </div>
+      )}
       {!state.policy.allowInterrupt && (
         <div className="ip-alert">
           <CircleAlert size={16} />
@@ -222,7 +350,12 @@ export function Interruptions({ state, go }: PageProps) {
               {(Object.keys(modes) as Interruption['mode'][]).map((mode) => {
                 const { title, hint, icon: Icon } = modes[mode]
                 return (
-                  <button key={mode} aria-pressed={mode === config.mode} onClick={() => update({ mode })}>
+                  <button
+                    key={mode}
+                    disabled={inherited || stale}
+                    aria-pressed={mode === config.mode}
+                    onClick={() => update({ mode })}
+                  >
                     <span>
                       <Icon size={16} />
                       {tr(title)}
@@ -248,35 +381,41 @@ export function Interruptions({ state, go }: PageProps) {
                 <input
                   type="checkbox"
                   checked={config.adaptive}
+                  disabled={inherited || stale}
                   onChange={(e) => update({ adaptive: e.target.checked })}
                 />
                 {tr('自适应底噪')}
               </label>
             </div>
-            {controls.map(({ key, label, unit, min, max, step, hint }) => (
-              <div className="ip-control" key={key}>
-                <div className="ip-between">
-                  <b>{tr(label)}</b>
-                  <code>
-                    {key === 'threshold' ? config[key].toFixed(3) : config[key]} {unit}
-                  </code>
+            {controls.map(({ key, label, unit, min, max, step, hint }) => {
+              if (!config.adaptive && key in noiseDefaults) return null
+              const value = acoustic[key]
+              return (
+                <div className="ip-control" key={key}>
+                  <div className="ip-between">
+                    <b>{tr(label)}</b>
+                    <code>
+                      {unit === 'RMS' ? value.toFixed(3) : value} {unit}
+                    </code>
+                  </div>
+                  <div className="ip-row">
+                    <small>{min}</small>
+                    <RangeInput
+                      aria-label={tr(label)}
+                      min={min}
+                      max={max}
+                      step={step}
+                      value={value}
+                      aria-valuetext={(unit === 'RMS' ? value.toFixed(3) : value) + ' ' + unit}
+                      disabled={inherited || stale}
+                      onChange={(e) => update({ [key]: Number(e.target.value) })}
+                    />
+                    <small>{max}</small>
+                  </div>
+                  <small>{tr(hint)}</small>
                 </div>
-                <div className="ip-row">
-                  <small>{min}</small>
-                  <RangeInput
-                    aria-label={tr(label)}
-                    min={min}
-                    max={max}
-                    step={step}
-                    aria-valuetext={(key === 'threshold' ? config[key].toFixed(3) : config[key]) + ' ' + unit}
-                    value={config[key]}
-                    onChange={(e) => update({ [key]: Number(e.target.value) })}
-                  />
-                  <small>{max}</small>
-                </div>
-                <small>{tr(hint)}</small>
-              </div>
-            ))}
+              )
+            })}
             {config.adaptive && (
               <p className="ip-hint">
                 {tr('开启后以起话阈值为下限，随底噪调整检测门限。降噪和麦克风增益也会影响实际效果。')}
@@ -300,10 +439,11 @@ export function Interruptions({ state, go }: PageProps) {
               <textarea
                 aria-label={tr(lexicons[tab].label) + tr('词组')}
                 rows={4}
-                value={texts[tab] ?? config[tab].join('，')}
+                disabled={inherited || stale}
+                value={words}
                 onChange={(e) => {
                   const value = e.target.value
-                  setTexts({ ...texts, [tab]: value })
+                  setTexts({ ...texts, [scope]: { ...texts[scope], [tab]: value } })
                   update({ [tab]: phrases(value) })
                 }}
               />
@@ -319,10 +459,13 @@ export function Interruptions({ state, go }: PageProps) {
           </section>
         </div>
         <Preview
+          key={scope}
+          scope={scope}
           config={config}
           enabled={enabled}
-          dirty={dirty}
+          dirty={changed(scope) || (inherited && changed('global'))}
           disabled={!!issue || stale}
+          inherited={inherited}
           choose={
             <label className="field">
               {tr('试验智能体')}
@@ -337,7 +480,7 @@ export function Interruptions({ state, go }: PageProps) {
           }
           apply={(next) => {
             update(next)
-            setTexts({})
+            setTexts({ ...texts, [scope]: undefined })
           }}
         />
       </div>
@@ -365,6 +508,7 @@ function DraftCheck({
   openGate: () => void
 }) {
   const tr = useT()
+  const translateCase = (name: string) => name.split(' · ').map(tr).join(' · ')
   return (
     <section className="panel ip-validation">
       <div className="ip-between">
@@ -382,7 +526,7 @@ function DraftCheck({
       </div>
       {!!report.regressions.length && (
         <p className="ip-regression" role="status">
-          <b>{report.regressions.map((name) => tr(name)).join(' · ')}</b>
+          <b>{report.regressions.map(translateCase).join(' · ')}</b>
           {tr(protection ? '出现退步，已禁止保存。' : '出现退步，当前仅提示，仍可保存。')}
         </p>
       )}
@@ -397,7 +541,7 @@ function DraftCheck({
           {report.rows.map(({ name, expected, before, after, regressed }) => (
             <li key={name} data-regressed={regressed}>
               <div className="ip-between">
-                <b>{tr(name)}</b>
+                <b>{translateCase(name)}</b>
                 <span className={'tag ' + (after.passed ? 'green' : regressed ? 'red' : 'orange')}>
                   {tr(regressed ? '新增退步' : after.passed ? '已通过' : '未通过')}
                 </span>
@@ -420,26 +564,47 @@ function DraftCheck({
 }
 
 function Preview({
+  scope,
   config,
   enabled,
   dirty,
   disabled,
+  inherited,
   apply,
   choose,
 }: {
-  config: Interruption
+  scope: Scope
+  config: InterruptionProfile
   enabled: boolean
   dirty: boolean
   disabled: boolean
-  apply: (next: Interruption) => void
+  inherited: boolean
+  apply: (next: InterruptionProfile) => void
   choose: React.ReactNode
 }) {
   const tr = useT()
 
-  const [sample, setSample] = useVisitState<Example>('interruption.sample', examples[0])
-  const [selected, setSelected] = useVisitState<number | undefined>('interruption.index', 0)
+  const [sample, setSample] = useVisitState<Example>('interruption.sample.' + scope, examples[0])
+  const [selected, setSelected] = useVisitState<number | undefined>('interruption.index.' + scope, 0)
   const result = simulateSpeech(config, sample, enabled)
-  const scale = Math.max(0.016, sample.volume, config.threshold) * 1.12
+  const scale = Math.max(0.016, sample.volume, ...result.frames.map((frame) => frame.threshold)) * 1.12
+  const exit =
+    scope === 'opening' || scope === 'outbound'
+      ? phoneExit(
+          { direction: 'outbound', phase: scope === 'opening' ? 'confirming' : 'connected' },
+          sample.text,
+        )
+      : undefined
+  const consent = scope === 'opening' && !exit && phoneConfirmation(sample.text)
+  const decision = !result.start
+    ? undefined
+    : exit === 'opted_out'
+      ? '已退订'
+      : exit
+        ? '已婉拒'
+        : consent
+          ? '客户同意继续'
+          : undefined
   const review = examples.map((example) => ({ ...example, trial: simulateSpeech(config, example, enabled) }))
   const correct = review.filter((t) => t.expected === t.trial.kind).length
   function change(patch: Partial<Example>) {
@@ -535,18 +700,28 @@ function Preview({
               <small>{tr('语义')}</small>
               <b>
                 {tr(
-                  !result.start || !enabled || config.mode !== 'semantic'
-                    ? '不参与决策'
-                    : labels[result.kind],
+                  decision ??
+                    (!result.start || !enabled || config.mode !== 'semantic'
+                      ? '不参与决策'
+                      : labels[result.kind]),
                 )}
               </b>
             </li>
             <li>
               <small>{tr('最终动作')}</small>
-              <strong>{tr(result.behavior)}</strong>
+              <strong>
+                {tr(
+                  decision && exit
+                    ? '结束通话'
+                    : decision && consent && enabled && config.mode === 'semantic'
+                      ? '暂停后打断'
+                      : result.behavior,
+                )}
+              </strong>
             </li>
           </ol>
-          {!enabled && <small>{tr('该智能体的运行策略已禁止自动打断。')}</small>}
+          {decision && consent && <small>{tr('确认后切换到呼出通话策略。')}</small>}
+          {!enabled && !exit && <small>{tr('该智能体的运行策略已禁止自动打断。')}</small>}
           <small>
             {result.start === undefined
               ? tr('没有连续达到起话条件。')
@@ -557,7 +732,16 @@ function Preview({
           </small>
         </div>
       </section>
-      <Tuning sample={sample} config={config} enabled={enabled} disabled={disabled} apply={apply} />
+      <Tuning
+        scope={scope}
+        sample={sample}
+        config={config}
+        enabled={enabled}
+        disabled={disabled}
+        apply={apply}
+        inherited={inherited}
+        reserved={!!exit || consent}
+      />
       <section className="panel">
         <div className="ip-between">
           <h2>
@@ -596,22 +780,28 @@ function Preview({
 }
 
 function Tuning({
+  scope,
   sample,
   config,
   enabled,
   disabled,
+  inherited,
+  reserved,
   apply,
 }: {
+  scope: Scope
   sample: Example
-  config: Interruption
+  config: InterruptionProfile
   enabled: boolean
   disabled: boolean
-  apply: (next: Interruption) => void
+  inherited: boolean
+  reserved: boolean
+  apply: (next: InterruptionProfile) => void
 }) {
   const tr = useT()
-  const [cases, change] = useVisitState<LabeledSample[]>('interruption.cases', [])
+  const [cases, change] = useVisitState<LabeledSample[]>('interruption.cases.' + scope, [])
   const [expected, label] = useState<LabeledSample['expected'] | ''>('')
-  const [accepted, applied] = useState<Interruption>()
+  const [accepted, applied] = useState<InterruptionProfile>()
   const report = useMemo(() => tuneInterruption(config, cases, enabled), [config, cases, enabled])
   const proposal = disabled ? undefined : report.candidate
   const holdout = useMemo(
@@ -626,7 +816,7 @@ function Tuning({
   )
   const full = cases.length >= 16 && existing < 0
   function add() {
-    if (!expected || full) return
+    if (!expected || full || reserved) return
     const next = { text: text.trim(), volume, duration, expected }
     change(existing < 0 ? [...cases, next] : cases.map((t, i) => (i === existing ? next : t)))
     applied(undefined)
@@ -659,12 +849,13 @@ function Tuning({
         </select>
         <button
           className="btn"
-          disabled={!expected || full || (expected !== 'noise' && !text.trim())}
+          disabled={!expected || full || reserved || (expected !== 'noise' && !text.trim())}
           onClick={add}
         >
           {tr(existing < 0 ? '加入回放' : '更新标注')}
         </button>
       </div>
+      {reserved && <p className="ip-hint">{tr('通话确认、婉拒和退订由呼出流程处理，不加入词组调优。')}</p>}
       {cases.map((t, i) => (
         <div key={i} className="ip-labeled">
           <div>
@@ -694,7 +885,9 @@ function Tuning({
               {proposal && ' → ' + proposal.passed + ' / ' + report.total}
             </code>
           </div>
-          {accepted && same(accepted, config) && <p>{tr('已填入草稿，保存设置后生效。')}</p>}
+          {accepted && !inherited && sameProfile(accepted, config) && (
+            <p>{tr('已填入草稿，保存设置后生效。')}</p>
+          )}
           {!supported ? (
             <p>{tr('请在允许插话的智能体上试验联合打断。')}</p>
           ) : proposal ? (
@@ -727,15 +920,16 @@ function Tuning({
               )}
               <button
                 className="btn"
-                disabled={unsafe}
+                disabled={unsafe || inherited}
                 onClick={() => {
-                  if (unsafe) return
+                  if (unsafe || inherited) return
                   apply(proposal.config)
                   applied(proposal.config)
                 }}
               >
                 {tr('填入策略草稿')}
               </button>
+              {inherited && <p>{tr('先单独配置此场景，再填入建议。')}</p>}
             </>
           ) : (
             <p>

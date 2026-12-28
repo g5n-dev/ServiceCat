@@ -1,7 +1,42 @@
 import { useLayoutEffect, useState } from 'react'
-import type { Session, State } from '../shared'
+import type { Session, State, Task } from '../shared'
 
-type Visit = { key: string; owner: string; previous?: string; top?: number; rail?: number }
+type ApprovalVisit = {
+  sessionId: string
+  taskId: string
+  messageId: string
+  previous: string
+  kind: 'session' | 'withdrawal' | 'request' | 'clarify'
+}
+// Only immutable references are stored. The current session journal must
+// independently verify the order number, quote and customer messages.
+export type QuoteLink = {
+  id: string
+  previous: string
+  action: 'question' | 'task' | 'pending'
+  request: string
+  position: number
+  taskId: string
+  operation: NonNullable<Task['orderOperation']>
+  createdAt: number
+  capabilityId: string
+  intentId: string
+  question: string
+  revision: string
+  replyId: string
+  lookupId: string
+}
+type Visit = {
+  quote?: QuoteLink
+  quoteFocus?: QuoteLink & { restored?: boolean }
+  approval?: ApprovalVisit
+  approvalFocus?: ApprovalVisit
+  key: string
+  owner: string
+  previous?: string
+  top?: number
+  rail?: number
+}
 const drafts = new Map<string, Map<string, unknown>>()
 let owner = ''
 let currentEntry: { href: string; visit: Visit } | undefined
@@ -80,6 +115,64 @@ export function navigateHash(hash: string, replace = false, newVisit = false) {
   else
     history.pushState({ serviceCat: stamp(current ? location.hash || '#sessions' : undefined) }, '', target)
   window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: location.href }))
+}
+
+// Only an explicit jump from a pinned approval can offer a back action.
+// A copied chat URL never acquires the task or its filters.
+// Keep only opaque references in the account-scoped history entry. This
+// survives a reload without copying customer text or reviving other drafts.
+export function stampLink(
+  entry: Visit,
+  patch: Pick<Visit, 'approval' | 'approvalFocus' | 'quote' | 'quoteFocus'>,
+) {
+  history.replaceState({ ...history.state, serviceCat: { ...entry, ...patch } }, '')
+}
+
+export function openApprovalMessage(task: Task, messageId: string, kind: ApprovalVisit['kind'] = 'session') {
+  const previous = location.hash
+  const entry = visit()
+  const pinned = previous.split('?')[0] === '#executions/' + encodeURIComponent(task.id)
+  const source = { sessionId: task.sessionId, taskId: task.id, messageId, previous, kind }
+  if (entry && pinned) stampLink(entry, { approvalFocus: source })
+  openMessage(task.sessionId, messageId)
+  const chat = visit()
+  if (pinned && chat?.previous === previous) stampLink(chat, { approval: source })
+}
+
+export function fromApproval(sessionId: string, messageId: string, taskId?: string, tasks?: readonly Task[]) {
+  const entry = visit()
+  const source = entry?.approval
+  return (
+    source?.sessionId === sessionId &&
+    source.messageId === messageId &&
+    typeof source.previous === 'string' &&
+    source.previous === entry?.previous &&
+    source.previous.split('?')[0] === '#executions/' + encodeURIComponent(source.taskId) &&
+    (!taskId || source.taskId === taskId) &&
+    (!tasks || tasks.some((t) => t.id === source.taskId && t.sessionId === sessionId))
+  )
+}
+
+// Consume once, after the originating panel remounts. A changed filter,
+// a sibling task or another account must never inherit this focus request.
+export function takeApprovalFocus(task: Task, area: 'detail' | 'path') {
+  const entry = visit()
+  const ref = entry?.approvalFocus
+  if (
+    !entry ||
+    !ref ||
+    ref.previous !== location.hash ||
+    ref.taskId !== task.id ||
+    ref.sessionId !== task.sessionId ||
+    (ref.kind === 'withdrawal' || ref.kind === 'session') !== (area === 'detail')
+  )
+    return
+  stampLink(entry, { approvalFocus: undefined })
+  return ref
+}
+
+export function openMessage(sessionId: string, messageId: string) {
+  navigateHash('sessions/' + encodeURIComponent(sessionId) + '?message=' + encodeURIComponent(messageId))
 }
 
 export function useRestorePosition(key: string) {

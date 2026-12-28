@@ -1,8 +1,151 @@
 export default {
+  '已暂停 · 恢复后需审批': 'Paused · Approval required on resume',
+  '恢复后需先审批，当前任务尚未执行。': 'This task has not run. It will need approval when resumed.',
+  原审批已失效: 'Prior approval invalidated',
+  '已批准 · 排队中': 'Approved · Queued',
+  '已批准 · 已暂停': 'Approved · Paused',
+  '批准后已取消 · 未执行': 'Cancelled after approval · Not executed',
+  '审批已通过，任务正在排队，尚未执行。': 'The approved task is queued and has not run.',
+  '审批已通过，任务已暂停，尚未执行。': 'The approved task is paused and has not run.',
+  '审批通过后，任务在执行前已取消。': 'The task was approved, then cancelled before it ran.',
+  审批时选择: 'Selected at approval',
+  审批时未选: 'Not selected at approval',
+  审批记录: 'Approval record',
+  已记录批准决定: 'Approval recorded',
+  '恢复后将按原计划继续处理任务。请先核对会话和输入。':
+    'Resuming continues the original plan. Check the conversation and inputs first.',
+  '撤回确认状态已变化，请重新核对申请。': 'The withdrawal status changed. Review the request again.',
+  '历史对话中有一条撤回回复未被识别。原申请仍有效，请核对客户后续回复。':
+    'A reply to a withdrawal question was not recognized. The original request is still active. Review the customer’s follow-up.',
+  '客户确认保留 · 仍需审批': 'Request kept · Approval required',
+  客户确认保留: 'Request kept',
+  '原申请仍需审批，本次没有重新提交。':
+    'The original request still needs approval. No new request was submitted.',
+  查看保留原话: 'View confirmation to keep',
+  退款已拦截: 'Refund blocked',
+  '确认取消这条退款待办？本次不会执行退款。': 'Cancel this pending task? No refund will be issued.',
+  客户要求撤回退款: 'Customer requested refund withdrawal',
+  人工接待原话: 'Message to staff',
+  '原申请不会执行，待办尚未取消。': 'The refund will not run. The task still needs to be cancelled.',
+  '客户已要求撤回退款，原申请不会执行。请核对原话并取消待办。':
+    'The customer withdrew the refund request. It will not run. Check the message and cancel the task.',
+  撤回待确认: 'Withdrawal unclear',
+  '客户尚未指明要撤回哪笔申请。原申请仍有效，请先核对。':
+    'The customer has not identified which request to withdraw. The original request is still active. Check with the customer first.',
+  '客户在人工接待时提到撤回，系统未自动取消。请核对业务、订单和后续对话。':
+    'The customer mentioned withdrawal in a staff chat. Nothing was cancelled automatically. Check the request, order and later messages.',
+  '无法核实人工接待原话，请刷新任务并核对来源会话。':
+    'The message to staff could not be verified. Refresh the task and review the conversation.',
+  '人工接待期间客户提出了撤回，请核对最新会话后再操作。':
+    'The customer requested withdrawal in a staff chat. Review the latest messages before proceeding.',
+  '客户随后又发了消息，请一并核对。': 'The customer sent another message. Review it too.',
+  '客户消息已变化，本次确认已失效。请返回任务重新核对。':
+    'The customer’s messages changed. Go back and review this task again.',
+  '人工接待记录已更新。请关闭窗口，核对客户最新消息后重新核实。':
+    'The staff chat changed. Close this dialog and review the latest customer messages before verifying again.',
+  '客户在人工接待时提到撤回。操作已提交，撤回未确认，请在业务系统核实实际结果。':
+    'The customer mentioned withdrawal in a staff chat. The request was submitted and withdrawal is unconfirmed. Verify the outcome in the external system.',
+  '待核实 · 客户提到撤回': 'Verify result · Withdrawal raised',
+  原申请: 'Original request',
+  '服务曾中断，请核实外部执行结果。': 'The service stopped. Check the result in the external system.',
+  核实已执行: 'Verified · Executed',
+  核实未执行: 'Verified · Not executed',
+  核实时的客户异议: 'Customer objection at review',
+  '经人工核实，外部操作已执行。': 'Manual verification confirmed the external action ran.',
+  '发给 AI 的原话': 'Message to AI',
+  '查看发给 AI 的原话': 'View message to AI',
+  查看核实时的后续消息: 'View follow-up at review',
+  '无法定位核实时的后续消息，请核对来源会话。':
+    'The follow-up seen at review is unavailable. Check the original conversation.',
+  此前补号: 'Earlier order reply',
+  查看人工接待原话: 'View message to staff',
+  查看后续消息: 'View latest message',
+  查看补号原话: 'View order reply',
+  '无法核实补号原话，请刷新任务并核对来源会话。':
+    'The order reply could not be verified. Refresh the task and review the conversation.',
+  '历史撤回回复尚未核实，请刷新任务并核对客户原话。':
+    'The earlier withdrawal reply is unverified. Refresh the task and check the customer’s message.',
+  查看澄清原话: 'View clarification',
+  '无法定位澄清消息，请核对来源会话。':
+    'The clarification message is unavailable. Review the original conversation.',
+  '撤回澄清已变化，本次确认已失效。请返回任务重新核对。':
+    'The withdrawal clarification changed. Go back and review this task again.',
+  '我已核对客户意图和订单号，仍要继续办理。':
+    'I checked the customer’s intent and order number and want to proceed.',
+  '任务失败。请核实处理记录，勿按原申请重试。':
+    'Task failed. Check the records and do not retry the original request.',
+  '操作已执行，撤回请求不会自动回滚结果。': 'The operation ran. A withdrawal request does not reverse it.',
+  '正在处理，尚不能确认撤回是否生效。': 'Processing is underway. Withdrawal has not been confirmed.',
+  '请核实实际处理结果，勿按原申请重复办理。': 'Check the actual outcome. Do not submit the request again.',
+  查看撤回原话: 'View withdrawal message',
+  '无法定位撤回消息，请核对来源会话。':
+    'The withdrawal message could not be located. Check the original conversation.',
+  '撤回请求已更新。请关闭窗口，核对撤回原话后重新核实。':
+    'The withdrawal request changed. Close this dialog, check the latest message, then verify again.',
+  '已提交外部系统，撤回未确认': 'Submitted externally, withdrawal unconfirmed',
+  退款申请已撤回: 'Refund request withdrawn',
+  '顾客已撤回退款申请。请取消待办，勿按原申请办理。':
+    'The customer withdrew the refund request. Cancel this task and do not process the original request.',
+  费用授权已撤回: 'Fee consent withdrawn',
+  费用授权待核实: 'Fee consent unverified',
+  '无法核实原费用授权。请先回到会话核对，取消待办后请顾客重新确认费用和申请。':
+    'The original fee consent cannot be verified. Review the conversation, cancel the pending task and ask the customer to confirm the fee and request again.',
+  '第 {query} 轮申请引用了第 {action} 轮报价。此处显示申请当前状态。':
+    'The request in turn {query} uses the quote from turn {action}. This is its current status.',
+  '报价关联已变化，请核对申请轮次。': 'The quote link changed. Review the original request.',
+  返回申请轮次: 'Back to request turn',
+  查看申请: 'View request',
+  修订号: 'Rev.',
+  本单申请原话: 'Request for this order',
+  '原手续费报价已失效或无法核实，本次未执行变更。请重新查询该订单的费用，确认最新报价后再申请。':
+    'The previous fee quote cannot be verified. No change was made. Check the fee again and confirm the new quote before applying.',
+  '知识查询授权已变更，请核对授权或取消任务。':
+    'Knowledge access has changed. Check permissions or cancel this task.',
+  '第 {n} 轮报价': 'Quote from turn {n}',
+  '报价不代表客户授权。': 'A quote alone grants no consent.',
+  '无法核对原报价和客户收到的回复。请取消任务，重新询价后再申请。':
+    'The original quote and reply cannot be verified. Cancel the task and request a fresh quote before applying again.',
+  '正在核对原报价…': 'Checking the original quote…',
+  '顾客已撤回本次费用授权。请取消待办，勿按原申请办理。':
+    'The customer withdrew consent to this fee. Cancel the pending task. Do not act on the original request.',
+  '暂时无法核对报价。请重试后再批准。': 'Unable to verify the quote. Retry before approving.',
+  '原报价已失效。请取消任务，重新询价并请客户确认后再申请。':
+    'The original quote is no longer valid. Cancel this task, get a new quote and ask the customer to confirm before applying again.',
+  重试核价: 'Retry check',
+  查看询价原话: 'View fee question',
+  返回申请: 'Back to request',
+  '追问所依赖的原始问题已失效，请重新说明业务和费用条件。':
+    'The original question is no longer valid. Restate the service and the conditions for the fee.',
+  确认批准执行: 'Confirm approval',
+  确认取消任务: 'Confirm stop',
+  确认暂停: 'Confirm pause',
+  确认继续: 'Resume task',
+  '本步骤检索知识库。请对照客户原话，核实检索问题及适用范围。':
+    'This step searches the knowledge base. Check the proposed question and its scope against the customer’s messages.',
+  返回审批: 'Back to approval',
+  待检索问题: 'Proposed search',
+  '追问依据已变化，请核对前文或取消任务。':
+    'The follow-up context has changed. Review the earlier messages or cancel the task.',
   客户已请求撤回: 'Withdrawal requested',
   '客户已请求撤回，请先核实端侧结果。':
     'The customer requested a withdrawal. Verify the endpoint result first.',
   端侧待审: 'Receipt review',
+  用户限定条件有变化: 'Customer conditions changed',
+  更改前的请求: 'Earlier request',
+  '原请求关联无效，请核对来源会话。': 'Invalid request link. Check the source conversation.',
+  条件更新: 'Condition updated',
+  补充发言: 'Additional message',
+  查看补充发言: 'View additional message',
+  查看本轮发言: 'View complete message',
+  任务文本: 'Task input',
+  变更后地址: 'Requested address',
+  原始请求: 'Original request',
+  查看原始请求: 'View original request',
+  本轮补充: 'Follow-up',
+  用户限定条件: 'Customer conditions',
+  仅限未发货: 'Only if not shipped',
+  仅限已发货: 'Only if shipped',
+  仅限昨天的订单: 'Only orders placed yesterday',
   审批路径: 'Approval paths',
   查看分支图: 'View branches',
   审批分支图: 'Approval branches',

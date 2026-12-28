@@ -7,7 +7,7 @@ import { useT } from './i18n'
 import { Avatar, Empty, format, Status, type PageProps } from './ui'
 import { buckets, grouped, intentRows, question, reasonFor, share, type Bucket } from './adminData'
 import { Heading, Pager, Link } from './ReportControls'
-import { useVisitState } from './navigation'
+import { useVisitState, openMessage } from './navigation'
 import { useReport } from './useReport'
 import { ReportFilters } from './ReportFilters'
 
@@ -16,6 +16,9 @@ const statuses: Record<Bucket, string> = {
   active: '处理中',
   failed: '执行失败',
   missed: '未承接',
+  interrupted: '已打断',
+  partial: '部分完成',
+  uncertain: '待核实',
 }
 
 export default function InsightsPage(props: PageProps) {
@@ -43,7 +46,7 @@ function Insights({ state, rows, go, scope }: ReportProps) {
     key,
     label: tr(statuses[key]),
     size: rows.filter((r) => r.bucket === key).length,
-    tone: (['jade', 'ocean', 'rose', 'amber'] as const)[i],
+    tone: (['jade', 'ocean', 'rose', 'amber', 'iris', 'sky', 'slate'] as const)[i],
   }))
   const complete = totals[0].size
   const query = q.trim().toLowerCase()
@@ -95,7 +98,8 @@ function Insights({ state, rows, go, scope }: ReportProps) {
             </div>
           </div>
           <p className="ad-hint">
-            {tr('已承接包括处理中、已完成和执行失败。全部意图完成率为')} {tr(share(complete, rows.length))}
+            {tr('已承接包括处理中、待核实、已打断、部分完成、已完成和执行失败。全部意图完成率为')}{' '}
+            {tr(share(complete, rows.length))}
             {tr('。')}
           </p>
         </section>
@@ -166,24 +170,33 @@ function Insights({ state, rows, go, scope }: ReportProps) {
         <div className="ad-records">
           {list.slice(current * 8, current * 8 + 8).map(({ intent, session }) => {
             const mapped = state.rules.find((r) => r.type === intent.type)
+            const message = session.messages.find((m) => m.id === intent.messageId)?.id
             return (
               <article key={intent.id} className="ad-intent">
-                <button className="ad-person" onClick={() => go('sessions', session.id)}>
+                <button
+                  className="ad-person"
+                  title={tr(message ? '定位原话' : '查看会话')}
+                  onClick={() => (message ? openMessage(session.id, message) : go('sessions', session.id))}
+                >
                   <Avatar s={session} size={31} />
                   <span>
                     <b>
                       {session.name}
-                      {session.simulation?.sandbox && ' · ' + tr('沙盒')}
+                      {(session.sandbox || session.simulation?.sandbox) && ' · ' + tr('沙盒')}
                       {session.demo && tr(' · 示例')}
                     </b>
                     <small>{format(intent.createdAt)}</small>
                   </span>
                 </button>
-                <button className="ad-question" onClick={() => go('trace', session.id)}>
+                <button
+                  className="ad-question"
+                  title={tr(message ? '查看轮次' : '查看链路')}
+                  onClick={() => (message ? go('quality', message, 'metrics') : go('trace', session.id))}
+                >
                   <span>{question(session, intent) || tr('无文字输入')}</span>
                   <small>
                     {mapped?.name || intent.type} ·{' '}
-                    {intent.reason ||
+                    {(intent.reason && tr(intent.reason)) ||
                       (['blocked', 'missing', 'failed', 'unknown'].includes(intent.status)
                         ? tr(reasonFor(intent))
                         : intent.type)}

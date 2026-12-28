@@ -77,10 +77,13 @@ test('慢到的大盘默认配置不会覆盖选定时段，进入意图洞察�
   const promise = new Promise<void>((release) => {
     resolve = release
   })
-  await page.route('**/api/auth/dashboard', async (route) => {
-    await promise
-    await route.fulfill({ json: { ...dashboardDefaults('admin'), range: 'month', version: 2 } })
-  })
+  await page.route(
+    (url) => url.pathname === '/api/auth/dashboard',
+    async (route) => {
+      await promise
+      await route.fulfill({ json: { ...dashboardDefaults('admin'), range: 'month', version: 2 } })
+    },
+  )
   try {
     await page.goto('/studio#overview')
     await page.getByLabel('数据来源').selectOption('demo')

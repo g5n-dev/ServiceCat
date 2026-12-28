@@ -231,7 +231,11 @@ export function TurnDetail(props: Props) {
               <span
                 className={
                   'tag ' +
-                  (problemTurn(t) ? 'red' : ['待审批', '待补充'].includes(status) ? 'orange' : 'green')
+                  (['待核实', '部分完成', '待审批', '待补充'].includes(status)
+                    ? 'orange'
+                    : problemTurn(t)
+                      ? 'red'
+                      : 'green')
                 }
               >
                 {tr(status)}

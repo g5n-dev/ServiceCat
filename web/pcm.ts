@@ -3,7 +3,7 @@ import type { Interruption, SpeechKind } from '../speech'
 import { apiRoot } from './ui'
 
 export type Capture = {
-  partial: (value: string, recognition?: RecognitionEvidence) => void
+  partial: (value: string, speechId?: string, recognition?: RecognitionEvidence) => void
   final: (value: string, speechId?: string, recognition?: RecognitionEvidence) => void
   fail: (message: string) => void
   overlap: (active: boolean) => void
@@ -53,12 +53,12 @@ export async function rustCapture(
           callbacks.overlap(true)
           break
         case 'partial':
-          callbacks.partial(data.text, normalizeRecognition(data.text, data.recognition))
+          callbacks.partial(data.text, data.speechId, normalizeRecognition(data.text, data.recognition))
           break
         case 'final':
           if (data.text)
             callbacks.final(data.text, data.speechId, normalizeRecognition(data.text, data.recognition))
-          else callbacks.partial('')
+          else callbacks.partial('', data.speechId)
           if (!openSegments) callbacks.overlap(false)
           break
         case 'error':

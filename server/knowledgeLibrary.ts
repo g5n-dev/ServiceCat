@@ -477,6 +477,12 @@ export function library(dir: string, scope: KnowledgeScope) {
     rotate,
     revoke,
     hash,
+    replaySnapshot(now: number) {
+      refreshIndex()
+      const version = indexedVersion
+      const until = index.nextPause(now)
+      return { until, current: (at: number) => now <= at && at < until && head() === version }
+    },
     get indexVersion() {
       return indexedVersion
     },

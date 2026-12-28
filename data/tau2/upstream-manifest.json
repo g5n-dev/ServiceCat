@@ -1,0 +1,96 @@
+{
+  "sourceUrl": "https://github.com/sierra-research/tau2-bench",
+  "commit": "9daa383b5fe51615248e320759c86a9e100ba5fa",
+  "commitDate": "2026-12-18",
+  "adapterVersion": "0.1.0-deterministic",
+  "note": "Bundled snapshot copied from the upstream commit above. Airline/retail/banking/intake task sets and the telecom small sample are vendored for schema validation only; telecom tasks_full.json (2285) is not bundled. Real scoring requires the upstream Python evaluator, environments and LLM judges.",
+  "files": [
+    {
+      "path": "data/tau2/benchmarks/banking.json",
+      "sha256": "19977b12e684537ed93913ec931fb6b4c9e0462cc6135da6f5f8300db01a3752"
+    },
+    {
+      "path": "data/tau2/benchmarks/entity.json",
+      "sha256": "4f65be18e768887cce931bc3dfa9c79888e500e56b9d2a47ba3f819cefc66aca"
+    },
+    {
+      "path": "data/tau2/benchmarks/text.json",
+      "sha256": "ec60753bfc4d750b52196ce5f606284403cfde93bc567c0a0ecf542047562de5"
+    },
+    {
+      "path": "data/tau2/benchmarks/voice-v1.json",
+      "sha256": "6396d8321bd9aa98a1a5b75ce02a2f00e712733c0886e1ed10ed858f0a1212be"
+    },
+    {
+      "path": "data/tau2/benchmarks/voice.json",
+      "sha256": "43408edd4ecaecd1c2fa339ce976bbd392a5e97b8ae817b2fa4dfb3c75f78686"
+    },
+    {
+      "path": "data/tau2/domains/mock/db.json",
+      "sha256": "8661f80b4c693bb15ef2fe6781d24a5765240d61fc74387c770133953f9113ea"
+    },
+    {
+      "path": "data/tau2/domains/mock/policy.md",
+      "sha256": "50ccbefac7c9ba77ce54131d61cfc6882f74b88ace66771115f9d867ec098203"
+    },
+    {
+      "path": "data/tau2/domains/mock/policy_solo.md",
+      "sha256": "2608375977bdeedd9cf34ab437b213403c8e97e9929d5094338355a994ac0c86"
+    },
+    {
+      "path": "data/tau2/domains/mock/tasks.json",
+      "sha256": "0d8bcd14798bf2e6e082432147f62570c57b0897b4e4e388c95bb02ecbe5d8cf"
+    },
+    {
+      "path": "data/tau2/domains/mock/user_db.json",
+      "sha256": "78d424b5177e430b7f483787a956ad3a6a0880e8e5b312be8e373b15c876d51f"
+    },
+    {
+      "path": "data/tau2/domains/airline/tasks.json",
+      "sha256": "ccd8ba737b4cc371415af70151187788f728d6108d0916e73bb4317b40542052"
+    },
+    {
+      "path": "data/tau2/domains/retail/tasks.json",
+      "sha256": "8e03ebce7901bd6218e7a7dc3105faa9324091a68058f7fe61c65262868812e8"
+    },
+    {
+      "path": "data/tau2/domains/banking_knowledge/tasks.json",
+      "sha256": "213c7f3e6dc0420b1184ee271e39e38c6ece3c43edfa362db49a560828ebd543"
+    },
+    {
+      "path": "data/tau2/domains/intake/tasks.json",
+      "sha256": "a0c6cd32dea7f871fd4f017c64a6769df1ea43c5b994183e25ef5a263fc45210"
+    },
+    {
+      "path": "data/tau2/domains/telecom/tasks_small.json",
+      "sha256": "c8ea6f75adc18a8ad363974292cbd26b6e8b0e348ec87d265a4188e0088a8f24"
+    }
+  ],
+  "domainTaskCounts": {
+    "mock": {
+      "bundled": 10,
+      "full": 10
+    },
+    "airline": {
+      "bundled": 50,
+      "full": 50
+    },
+    "retail": {
+      "bundled": 114,
+      "full": 114
+    },
+    "telecom": {
+      "bundled": 20,
+      "full": 2285,
+      "note": "Only tasks_small.json (20) is bundled; tasks_full.json (2285) is not vendored."
+    },
+    "banking_knowledge": {
+      "bundled": 97,
+      "full": 97
+    },
+    "intake": {
+      "bundled": 200,
+      "full": 200
+    }
+  }
+}

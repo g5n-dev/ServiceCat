@@ -1,17 +1,21 @@
 import { check } from './check.ts'
 export { check } from './check.ts'
-import { routeResult, validSequence } from '../routing.ts'
+import { validSequence } from '../routing.ts'
 import { guardDiscovery, retainedDiscoveryAssets } from './intentDiscovery.ts'
-import { additionalBadCases, type BadCase } from '../badcases.ts'
+import { additionalBadCases } from '../badcases.ts'
 import { topicVariantLimit, topicVariantError } from '../topic.ts'
+import { caseConflict, evaluationVersion, sameDefinition } from './evaluationVersion.ts'
+import { formalPlanner, formalResult } from './formalEvaluation.ts'
+import type { replayRequests } from './replayRequest.ts'
+import { prepareEvaluations } from './evaluationContext.ts'
 import { checkTopic } from './topic.ts'
 import { gated, rollbackRelease } from './release.ts'
 import { content, updateProfile } from './phrases.ts'
 import { randomUUID } from 'node:crypto'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { validateWords, type Interruption } from '../speech.ts'
+import { phoneStageLabels, validateWords, type Interruption, type PhoneStage } from '../speech.ts'
 import { compareInterruptions, restoreInterruption } from '../interruptionReplay.ts'
-import { flowError } from '../flowRules.ts'
+import { flowError, parseCondition } from '../flowRules.ts'
 import { maxMemoryDays, maxReads } from '../agentPolicy.ts'
 import { maxAlternatives, modelRouteIssue } from '../modelRouteRules.ts'
 import { Router, type Response } from 'express'
@@ -20,8 +24,8 @@ import { version } from './seed.ts'
 import { isDeepStrictEqual } from 'node:util'
 import { needsApproval } from '../capabilityRules.ts'
 import { validateSql, sqlSources } from './sql.ts'
-import { planPreview, planTurn } from './intent.ts'
-import { evaluateSandbox, mockResult, sandboxSchema } from './sandbox.ts'
+import { planPreview, planTurn, previewPlans } from './intent.ts'
+import { mockResult, sandboxSchema } from './sandbox.ts'
 import { resolveCapability } from './connections.ts'
 import { saveConnection, deleteConnection, discoveryConnection } from './connectionConfig.ts'
 import { callTool, discoverA2A, discoverMCP, discoverMCPPage, prepare } from './tools.ts'
@@ -39,6 +43,26 @@ const name = z.string().trim().min(1).max(100)
 const text = z.string().max(50000)
 const risk = z.enum(['low', 'medium', 'high'])
 const timeoutMs = z.number().int().min(100).max(120000)
+const words = z.array(z.string().trim().min(1).max(60)).max(128)
+const interruptionProfile = z.strictObject({
+  threshold: z.number().min(0.003).max(0.2),
+  attackMs: z.number().int().min(20).max(500).multipleOf(20),
+  endMs: z.number().int().min(200).max(2000).multipleOf(20),
+  adaptive: z.boolean(),
+  noiseMultiplier: z.number().min(1).max(8).optional(),
+  noiseCeiling: z.number().min(0.003).max(0.2).optional(),
+  sustainRatio: z.number().min(0.5).max(1),
+  mode: z.enum(['immediate', 'semantic', 'off']),
+  backchannels: words,
+  corrections: words,
+  stops: words,
+})
+const stages = Object.keys(phoneStageLabels) as PhoneStage[]
+const interruptionSettings = interruptionProfile.extend({
+  sustainRatio: interruptionProfile.shape.sustainRatio.default(1),
+  phone: z.partialRecord(z.enum(stages), interruptionProfile).optional(),
+})
+const interruptionInput = interruptionSettings.extend({ previous: interruptionSettings.optional() })
 const policy = z.object({
   minConfidence: z.number().min(0).max(1),
   approval: z.enum(['all', 'write']),
@@ -164,7 +188,7 @@ const schemas = {
   }),
   evaluations: z.object({
     id,
-    text: name.or(text.min(1)),
+    text: text.trim().min(1),
     expected: z.string().trim().max(1050).refine(validSequence),
     agentId: id,
   }),
@@ -175,6 +199,29 @@ const agentForm = schemas.agents.omit({ avatar: true })
 function known(state: State, key: 'agents' | 'models' | 'flows' | 'capabilities', id: string) {
   return state[key].some((it) => it.id === id)
 }
+function validateFlow(state: State, draft: State['flows'][number]) {
+  const issue = flowError(draft, state.rules)
+  if (issue) throw new Error(issue)
+  for (const node of draft.nodes)
+    if (node.type === 'capability' && node.value.trim())
+      check(known(state, 'capabilities', node.value.trim()), '流程引用了不存在的能力')
+}
+
+// Check references before the rule disappears. A bare, unqualified intent
+// must not silently become a keyword when an operator renames its rule.
+function checkRuleChange(state: State, removed?: string, added?: string) {
+  for (const flow of state.flows) {
+    for (const node of flow.nodes) {
+      if (node.type === 'trigger') check(node.value.trim() !== removed, '请先解除流程与触发意图的绑定')
+      if (node.type !== 'condition') continue
+      if (node.value.trim() === added) throw new Error('新增意图与流程关键词重名，请先将条件改为 text=关键词')
+      const parsed = parseCondition(node.value, state.rules)
+      if (typeof parsed !== 'string' && parsed.field === 'intent')
+        check(parsed.value !== removed, '请先解除流程与条件意图的绑定')
+    }
+  }
+}
+
 function references(state: State) {
   const chats = new Set(state.models.filter((model) => model.kind === 'chat').map((model) => model.id))
   for (const a of state.agents) {
@@ -218,8 +265,8 @@ function references(state: State) {
     check(!r.capabilityId || known(state, 'capabilities', r.capabilityId), '请检查意图规则绑定的能力')
   for (const f of state.flows)
     for (const n of f.nodes)
-      if (n.type === 'capability' && n.value)
-        check(known(state, 'capabilities', n.value), '流程引用了不存在的能力')
+      if (n.type === 'capability' && n.value.trim())
+        check(known(state, 'capabilities', n.value.trim()), '流程引用了不存在的能力')
   check(!state.policy.agentId || known(state, 'agents', state.policy.agentId), '请检查策略生效的智能体')
   check(
     state.sessions.every((s) => s.status === 'ended' || known(state, 'agents', s.agentId)),
@@ -281,6 +328,7 @@ function routedAgents(agents: State['agents']) {
 export function configuration(
   store: ReturnType<typeof openStore>,
   gateway: ReturnType<typeof createGateway>,
+  respond: ReturnType<typeof replayRequests>,
   search?: (text: string) => import('../knowledge.ts').Match[],
   entryAgent?: () => string | undefined,
 ) {
@@ -320,9 +368,12 @@ export function configuration(
         return false
       }
     }
+    checkBinding(agents)
+    return true
+  }
+  function checkBinding(agents: State['agents']) {
     const bound = entryAgent?.()
     check(!bound || agents.some((a) => a.id === bound && a.enabled), '请先关闭对外服务或更换绑定的智能体')
-    return true
   }
   const { state, emit } = store
   function interruptionRegression(next: Interruption) {
@@ -388,6 +439,16 @@ export function configuration(
       )
         return
       const current = state[key].find((x) => x.id === item.id)
+      if (
+        key === 'evaluations' &&
+        !sameDefinition(
+          state.evaluations.find((e) => e.id === item.id),
+          req.body.previous,
+        )
+      )
+        return res.status(409).json(caseConflict)
+      if (key === 'evaluations' && current && 'origin' in current && current.origin)
+        Object.assign(item, { origin: current.origin })
       if (key === 'agents' && req.body.previous !== undefined) {
         const base = req.body.previous === null ? null : agentForm.parse(req.body.previous)
         const saved = current ? agentForm.parse(current) : null
@@ -451,10 +512,7 @@ export function configuration(
           }
         }
       }
-      if ('nodes' in item) {
-        const issue = flowError(item)
-        if (issue) throw new Error(issue)
-      }
+      if ('nodes' in item) validateFlow(state, item)
       // Older editors omit prefetch. Keep an explicit opt-out until an editor enables it.
       if (
         'keywords' in item &&
@@ -464,8 +522,11 @@ export function configuration(
         current.prefetch === false
       )
         item.prefetch = false
-      if ('keywords' in item)
+      if ('keywords' in item) {
         check(!state.rules.some((r) => r.id !== item.id && r.type === item.type), '意图标识重复')
+        const oldType = current && 'keywords' in current ? current.type : undefined
+        if (item.type !== oldType) checkRuleChange(state, oldType, item.type)
+      }
       const list = [...state[key]]
       if (current) list[list.indexOf(current)] = item
       else list.push(item)
@@ -494,7 +555,16 @@ export function configuration(
     })
     router.delete('/' + key + '/:id', (req, res) => {
       const current = state[key].find((i) => i.id === req.params.id)
+      if (
+        key === 'evaluations' &&
+        !sameDefinition(
+          state.evaluations.find((e) => e.id === req.params.id),
+          req.body?.previous,
+        )
+      )
+        return res.status(409).json(caseConflict)
       check(current, '记录不存在')
+      if ('keywords' in current) checkRuleChange(state, current.type)
       if ('kind' in current) check(current.kind !== 'builtin', '内置能力可停用')
       const list = state[key].filter((i) => i !== current)
       if (key === 'agents') check(list.length, '至少保留一个智能体')
@@ -550,26 +620,21 @@ export function configuration(
       res.json({ ok: true })
     })
   router.post('/interruption', (req, res) => {
-    const words = z.array(z.string().trim().min(1).max(60)).max(128)
-    const settings = z.object({
-      threshold: z.number().min(0.003).max(0.2),
-      attackMs: z.number().int().min(20).max(500).multipleOf(20),
-      endMs: z.number().int().min(200).max(2000).multipleOf(20),
-      adaptive: z.boolean(),
-      sustainRatio: z.number().min(0.5).max(1).default(1),
-      mode: z.enum(['immediate', 'semantic', 'off']),
-      backchannels: words,
-      corrections: words,
-      stops: words,
-    })
-    const cfg = settings.parse(req.body)
-    if (
-      req.body.previous !== undefined &&
-      !isDeepStrictEqual(settings.parse(req.body.previous), state.interruption)
-    )
+    const { previous, ...cfg } = interruptionInput.parse(req.body)
+    if (previous?.phone && !Object.keys(previous.phone).length) delete previous.phone
+    if (previous && !isDeepStrictEqual(previous, state.interruption))
       return res.status(409).json({ error: '打断策略已更新，请放弃修改后重新核对。' })
+    // Older clients know only the shared settings. Explicit {} opts every
+    // stage back into inheritance and has the same stored shape as a legacy profile.
+    if (!cfg.phone && state.interruption.phone) cfg.phone = state.interruption.phone
+    else if (cfg.phone && !Object.keys(cfg.phone).length) delete cfg.phone
     const conflict = validateWords(cfg)
     if (conflict) throw new Error(conflict)
+    for (const stage of stages) {
+      const profile = cfg.phone?.[stage]
+      const problem = profile && validateWords(profile)
+      if (problem) throw new Error(phoneStageLabels[stage] + ' · ' + problem)
+    }
     const blocked = interruptionRegression(cfg)
     if (blocked) return res.status(409).json(blocked)
     commit('interruption.saved', { interruption: cfg })
@@ -675,7 +740,7 @@ export function configuration(
       const start = performance.now()
       external(cap)
       prepare(cap, input)
-      const result = mockResult(sandbox, cap)
+      const result = mockResult(sandbox, cap, input)
       res.json({ result, sandbox: true, elapsedMs: Math.round(performance.now() - start) })
       return
     }
@@ -715,7 +780,25 @@ export function configuration(
       agentId,
       text: message,
       flow: draft,
-    } = z.object({ agentId: id, text: text.min(1), flow: flow.optional() }).parse(req.body)
+      evaluationId,
+    } = z
+      .object({ agentId: id, text: text.min(1), flow: flow.optional(), evaluationId: id.optional() })
+      .parse(req.body)
+    if (evaluationId) {
+      check(!draft, '编辑用例时不能同时预览流程草稿')
+      const saved = state.evaluations.find((item) => item.id === evaluationId)
+      if (!sameDefinition(saved, req.body.previous)) return res.status(409).json(caseConflict)
+      if (!saved) return res.status(409).json({ error: '本批用例已变化，请重新选择。' })
+      // Resolve the origin on the server. A changed input is a standalone
+      // trial even when the original evaluation used a session prefix.
+      const context = prepareEvaluations(state, search)({ ...saved, agentId, text: message })
+      return res.json({
+        ...previewPlans(context.plan()),
+        contextCount: context.contextCount,
+        contextError: context.contextError,
+      })
+    }
+    if (draft) validateFlow(state, draft)
     const ctx = draft
       ? {
           ...state,
@@ -725,27 +808,39 @@ export function configuration(
       : state
     res.json(planPreview(ctx, agentId, message, search))
   })
-  function routingCheck(ctx: State, sample: Pick<BadCase, 'agentId' | 'text' | 'expected'>) {
-    return routeResult(planPreview(ctx, sample.agentId, sample.text, search).intents, sample.expected)
-  }
-  function evaluate(ctx: State) {
-    return ctx.evaluations.map((e) => {
-      return {
-        ...e,
-        ...routingCheck(ctx, e),
-        at: Date.now(),
-      }
-    })
+  function currentSuite(token: unknown) {
+    return token === undefined || token === evaluationVersion(state.evaluations)
   }
   router.post('/evaluations/run', (req, res) => {
-    const { sandbox } = z.strictObject({ sandbox: sandboxSchema.optional() }).parse(req.body ?? {})
-    if (sandbox) {
-      res.json(evaluateSandbox(state, sandbox, search))
-      return
-    }
-    commit('evaluations.run', { evaluations: evaluate(state) })
-    res.json(state.evaluations)
+    const input = z
+      .strictObject({
+        ids: z.array(id).min(1).max(30).optional(),
+        evaluationVersion: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+      })
+      .parse(req.body ?? {})
+    if (!currentSuite(input.evaluationVersion)) return res.status(409).json(caseConflict)
+    const ids = input.ids && new Set(input.ids)
+    const suite = ids ? state.evaluations.filter((item) => ids.has(item.id)) : state.evaluations
+    if (input.ids && (ids?.size !== input.ids.length || suite.length !== input.ids.length))
+      return res.status(409).json({ error: '本批用例已变化，请重新选择。' })
+    return respond(req, res, async (replay) => {
+      const results = await formalPlanner(state, replay).evaluate(suite)
+      if (!ids) return formalResult(results, () => commit('evaluations.run', { evaluations: results }))
+      const updated = new Map(results.map((item) => [item.id, item]))
+      const evaluations = state.evaluations.map((item) => updated.get(item.id) ?? item)
+      return formalResult(results, () => commit('evaluations.batch', { evaluations }))
+    })
   })
+  // Publishing and rollback also depend on the live release gate and
+  // backups. They can change without affecting a routing configuration.
+  function releaseGuard() {
+    const { versions, release, policyRevision } = state
+    return () =>
+      versions === state.versions && release === state.release && policyRevision === state.policyRevision
+  }
   function checkVersion(value: unknown) {
     const { expectedVersion } = z
       .object({ expectedVersion: z.int().nonnegative().optional() })
@@ -755,39 +850,55 @@ export function configuration(
   const versionConflict = { error: '工作区版本已更新，请重新核对变更' }
   router.post('/versions', (req, res) => {
     if (!checkVersion(req.body)) return res.status(409).json(versionConflict)
+    if (!currentSuite(req.body?.evaluationVersion)) return res.status(409).json(caseConflict)
     const { note, checkBadCases } = z
       .object({
         note: z.string().trim().min(1).max(300),
         checkBadCases: z.boolean().optional(),
       })
       .parse(req.body)
-    const evaluations = evaluate(state)
-    if (!evaluations.length || !evaluations.every((e) => e.passed)) {
-      commit('evaluations.run', { evaluations })
-      throw new Error('回归测试未通过，请先检查测试评估')
-    }
-    const extra = checkBadCases || state.release?.config.enabled ? additionalBadCases(state) : []
-    const failed = extra.find((item) => !routingCheck(state, item).passed)
-    if (failed) {
-      res.status(409).json({ error: '已标注的 Badcase 未通过，未保存快照', badCaseId: failed.id })
-      return
-    }
-    const v = version(state, note)
-    store.commitConfig(() => {
-      state.evaluations = evaluations
-      state.versions = [v, ...state.versions]
-      emit('config.evaluations.run', '', { operator: actor.getStore() })
-      emit('config.version.created', '', {
-        operator: actor.getStore(),
-        key: v.id,
-        evaluations: evaluations.length,
-        additionalCases: extra.length,
-      })
-    })
-    res.json(v)
+    return respond(
+      req,
+      res,
+      async (replay) => {
+        const planner = formalPlanner(state, replay)
+        const evaluations = await planner.evaluate()
+        if (!evaluations.length || !evaluations.every((e) => e.passed)) {
+          return formalResult(
+            { error: '回归测试未通过，请先检查测试评估' },
+            () => commit('evaluations.run', { evaluations }),
+            400,
+          )
+        }
+        const extra = checkBadCases || state.release?.config.enabled ? additionalBadCases(state) : []
+        const failed = await planner.firstFailure(extra)
+        if (failed)
+          return formalResult(
+            { error: '已标注的 Badcase 未通过，未保存快照', badCaseId: failed.id },
+            undefined,
+            409,
+          )
+        const v = version(state, note)
+        return formalResult(v, () =>
+          store.commitConfig(() => {
+            state.evaluations = evaluations
+            state.versions = [v, ...state.versions]
+            emit('config.evaluations.run', '', { operator: actor.getStore() })
+            emit('config.version.created', '', {
+              operator: actor.getStore(),
+              key: v.id,
+              evaluations: evaluations.length,
+              additionalCases: extra.length,
+            })
+          }),
+        )
+      },
+      releaseGuard(),
+    )
   })
   router.post('/versions/:id/rollback', (req, res) => {
     if (!checkVersion(req.body)) return res.status(409).json(versionConflict)
+    if (!currentSuite(req.body?.evaluationVersion)) return res.status(409).json(caseConflict)
     const target = state.versions.find((v) => v.id === req.params.id)
     const protectedPolicy = !!state.release?.config.enabled
     // The confirmation may have been open while another admin changed the gate.
@@ -819,39 +930,46 @@ export function configuration(
     references(next)
     // Evaluate both configurations now, on the same ordered set of formal cases.
     // A stale result or an existing failure must not prevent recovery.
-    const evaluations = evaluate(next)
-    const live = evaluate(state)
-    check(
-      !evaluations.some((item, index) => live[index].passed && !item.passed),
-      '回滚会导致已通过的正式用例失败，已保留当前配置',
-    )
-    // Unpromoted labels participate in release comparisons too. Recompute on
-    // both sides instead of trusting a possibly stale manual retest result.
-    const regression = additionalBadCases(state).find(
-      (item) => !routingCheck(next, item).passed && routingCheck(state, item).passed,
-    )
-    if (regression) {
-      res
-        .status(409)
-        .json({ error: '回滚会导致已通过的 Badcase 失败，已保留当前配置', badCaseId: regression.id })
-      return
-    }
-    const backup = version(state, '回滚前自动备份')
-    commit(
-      'version.rollback',
-      {
-        policy,
-        flows,
-        rules,
-        agents,
-        interruption,
-        evaluations,
-        versions: [backup, ...state.versions],
-        ...(release ? { release } : {}),
+    return respond(
+      req,
+      res,
+      async (replay) => {
+        const candidate = formalPlanner(next, replay)
+        const baseline = formalPlanner(state, replay)
+        const evaluations = await candidate.evaluate()
+        const live = await baseline.evaluate()
+        if (evaluations.some((item, index) => live[index].passed && !item.passed))
+          return formalResult({ error: '回滚会导致已通过的正式用例失败，已保留当前配置' }, undefined, 400)
+        const regression = await candidate.firstFailure(additionalBadCases(state), baseline.check)
+        if (regression)
+          return formalResult(
+            { error: '回滚会导致已通过的 Badcase 失败，已保留当前配置', badCaseId: regression.id },
+            undefined,
+            409,
+          )
+        const backup = version(state, '回滚前自动备份')
+        return formalResult({ ok: true }, () => {
+          // A new live session or a binding can appear during planning.
+          checkBinding(agents)
+          references({ ...state, policy, flows, rules, agents, interruption })
+          commit(
+            'version.rollback',
+            {
+              policy,
+              flows,
+              rules,
+              agents,
+              interruption,
+              evaluations,
+              versions: [backup, ...state.versions],
+              ...(release ? { release } : {}),
+            },
+            target.id,
+          )
+        })
       },
-      target.id,
+      releaseGuard(),
     )
-    res.json({ ok: true })
   })
   router.post('/settings', (req, res) => {
     const settings = z

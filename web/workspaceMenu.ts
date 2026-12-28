@@ -227,6 +227,8 @@ export function workspaceMenu(data: Data, access: Access) {
             pass: '已通过',
             idle: '未运行',
             evidence: '分层评测',
+            race: '多模型竞跑',
+            leaderboard: 'τ² 榜单矩阵',
           }),
           ...(data.evaluations.length
             ? [{ page: 'evaluations' as const, sub: 'sandbox', label: '沙盒评估', dialog: true }]

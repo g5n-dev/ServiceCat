@@ -2,7 +2,7 @@ import { ButtonGroup } from './ButtonGroup'
 import { branchIndex } from './branchIndex'
 import { DispatchDialog } from './DispatchDialog'
 import { RuleCases } from './RuleCases'
-import type { CaseScope } from '../ruleCases'
+import { caseKey, turnKey, type CaseScope } from '../ruleCases'
 import type { DashboardTurnScope } from '../dashboard'
 import { useMemo, useState } from 'react'
 import {
@@ -36,18 +36,34 @@ import './turns.css'
 
 const nested = (turn: Turn) => turn.intents.some((i) => i.parentIntentId)
 
-// Include both ends of a resume or interruption, even when the search only
-// matches the original request.
-function linkedIntents(turns: Turn[]) {
-  const ids = new Set<string>()
+// Resolve links before filtering. A continuation can be a status read with
+// no intent of its own. Never count the original job against it a second time.
+function turnLinks(turns: Turn[]) {
+  const inputs = new Map(turns.map((t) => [turnKey(t), t]))
+  const intents = new Map<string, Turn>()
+  const sources = new Map<Turn, Turn>()
+  const linked = new Set<Turn>()
+  for (const t of turns) for (const i of t.intents) intents.set(caseKey(t.session.id, i.id), t)
   for (const turn of turns) {
+    const from = turn.input.caseInfo?.continuedFrom
+    if (from) {
+      linked.add(turn)
+      const source = inputs.get(caseKey(turn.session.id, from))
+      if (source && source.ordinal < turn.ordinal) {
+        linked.add(source)
+        sources.set(turn, source)
+      }
+    }
     for (const intent of turn.intents) {
-      if (intent.resumesId) ids.add(intent.resumesId)
-      if (intent.interruptedId) ids.add(intent.interruptedId)
-      if (intent.resumesId || intent.interruptedId) ids.add(intent.id)
+      for (const id of [intent.resumesId, intent.interruptedId]) {
+        if (!id) continue
+        linked.add(turn)
+        const prior = intents.get(caseKey(turn.session.id, id))
+        if (prior) linked.add(prior)
+      }
     }
   }
-  return ids
+  return { linked, sources }
 }
 export function TurnMetrics({ state, go, id, user }: PageProps) {
   const tr = useT()
@@ -56,7 +72,7 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
   const turns = useMemo(() => buildTurns(state), [state.sessions, state.events, state.tasks, state.badCases])
   const forks = useMemo(() => branchIndex(state.sessions), [state.sessions])
   const forkCount = (t: Turn) => forks.get(t.session.id)?.get(t.input.id)?.length ?? 0
-  const linked = useMemo(() => linkedIntents(turns), [turns])
+  const { linked, sources } = useMemo(() => turnLinks(turns), [turns])
   const [snapshot, setSnapshot] = useVisitState<DashboardTurnScope | undefined>('turn.dashboard', undefined)
   const sample = useMemo(() => snapshot && new Set(snapshot.ids), [snapshot])
   const [filter, set] = useVisitState('turn.filters', {
@@ -122,7 +138,7 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
     ['multi', '多意图', scope.filter((t) => t.intents.length > 1)],
     ['nested', '嵌套意图', scope.filter(nested)],
     ['branches', '有分支', scope.filter(forkCount)],
-    ['linked', '跨轮衔接', scope.filter((t) => t.intents.some((i) => linked.has(i.id)))],
+    ['linked', '跨轮衔接', scope.filter((t) => linked.has(t))],
     ['problems', '需关注', scope.filter(problemTurn)],
     ['approval', '待审批', scope.filter((t) => turnStatus(t) === '待审批')],
     ['flag', '已收录', scope.filter((t) => t.issue)],
@@ -325,6 +341,12 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
           const branches = forkCount(t)
           const present = new Set(t.events.map((e) => stage(e.type)))
           const names = ordered(t).map((i) => intentName(state, i))
+          const source = sources.get(t)
+          const continuation = source
+            ? tr('续接') + ' · ' + tr('轮次') + ' ' + source.ordinal
+            : t.input.caseInfo?.continuedFrom
+              ? tr('关联轮次未保留')
+              : undefined
           return (
             <button
               className="tm-grid tm-item"
@@ -364,8 +386,8 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
                   )}
                 </small>
               </span>
-              <span className="tm-decision" title={names.join(' → ')}>
-                <span className="ellipsis">{names[0] || '—'}</span>
+              <span className="tm-decision" title={names.join(' → ') || continuation}>
+                <span className="ellipsis">{names[0] || continuation || '—'}</span>
                 {names.length > 1 && <small>+{names.length - 1}</small>}
                 {nested(t) && <GitBranch size={13} aria-label={tr('嵌套意图')} />}
               </span>

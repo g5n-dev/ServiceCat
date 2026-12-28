@@ -27,3 +27,4 @@ ggml-*.bin
 /docs/iterations.md
 
 voice/target/
+/docs/showcase/.work/

@@ -1,3 +1,4 @@
+import { feeEvidence, serviceFeeText } from './feeEvidence.ts'
 import { isWrite } from '../capabilityRules.ts'
 import type { Session, State } from '../shared.ts'
 import { references } from './customerContext.ts'
@@ -61,7 +62,12 @@ export function builtin(
     const note =
       cached ??
       agentAnswer(String(job.input.text), state.agents.find((a) => a.id === session.agentId)?.knowledge || '')
-    if (note && promptFilter && promptFilter().filterCopies(note) !== note)
+    const fee = note ? feeEvidence(String(job.input.text), state.rules) : undefined
+    if (
+      note &&
+      ((fee ? !fee.matches('', note) : serviceFeeText(note)) ||
+        (promptFilter && promptFilter().filterCopies(note) !== note))
+    )
       return { message: unconfirmedAnswer, knowledgeNeedsReview: true }
     if (!note && external) {
       if (promptFilter && promptFilter().filterCopies(external.message) !== external.message)

@@ -2,6 +2,8 @@ import { isDeepStrictEqual } from 'node:util'
 import { checkEvidence } from './knowledgeEvidence.ts'
 import { references } from './customerContext.ts'
 import type { Message, Session, Task } from '../shared.ts'
+import { useOrderReceipt } from './orderReply.ts'
+import { orderNotice } from './orderConnector.ts'
 import { interpolate } from './tools.ts'
 import {
   resolveAnswer,
@@ -101,6 +103,8 @@ export function deliveryJob(job: Job, { search, promptFilter, externalAnswer }: 
 }
 
 export function toolAnswer(job: Job) {
+  const notice = orderNotice(job)
+  if (notice) return notice
   if (job.receipt) {
     if (job.receipt.review === 'rejected') return '端侧执行结果未获认可，请联系人工核实。'
     if (job.receipt.review === 'accepted') return '端侧执行结果已由人工核实。'
@@ -129,7 +133,10 @@ export function toolAnswer(job: Job) {
   // Preserve the full response in trace and task details. Only verified plain
   // text belongs in a customer message and in the speech synthesis queue.
   const text = typeof value === 'string' && value.trim() && !/^\s*[{[<]/.test(value) ? value : '操作已完成。'
-  if (job.template) {
+  if (
+    job.template &&
+    !useOrderReceipt(job.orderOperation ?? job.capabilityId, job.input.intent, job.template)
+  ) {
     try {
       return interpolate(job.template, { ...job.input, result: text })
     } catch {

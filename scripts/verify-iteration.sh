@@ -18,11 +18,17 @@ npm run build
 reference=$(mktemp -d)
 trap 'rm -rf -- "$reference"' EXIT
 git archive "$base" | tar -x -C "$reference"
-cmp package-lock.json "$reference/package-lock.json" || {
-  echo "Lockfile changed. Review and rebuild the reference with its own dependencies." >&2
-  exit 1
+# A branch can add dependencies without changing the pinned comparison targets.
+# Always use the target's lock when it differs from this checkout.
+install_reference() {
+  local target="$1"
+  if cmp -s package-lock.json "$target/package-lock.json"; then
+    ln -s "$PWD/node_modules" "$target/node_modules"
+  else
+    (cd "$target" && npm ci --ignore-scripts --no-audit --no-fund --prefer-offline)
+  fi
 }
-ln -s "$PWD/node_modules" "$reference/node_modules"
+install_reference "$reference"
 (cd "$reference" && node_modules/.bin/vite build --logLevel error)
 
 failed=0
@@ -40,8 +46,7 @@ lane_base=da74ea9331c49aa187b13937f4a9f24964d5ffac
 lane_reference="$reference/lane-reference"
 mkdir "$lane_reference"
 git archive "$lane_base" | tar -x -C "$lane_reference"
-cmp package-lock.json "$lane_reference/package-lock.json"
-ln -s "$PWD/node_modules" "$lane_reference/node_modules"
+install_reference "$lane_reference"
 measure voice-preemption node --import tsx scripts/bench-voice-preemption.ts "$lane_reference"
 measure realtime-fragments node --import tsx scripts/bench-realtime-fragments.ts
 measure vector-index node --expose-gc --import tsx scripts/bench-vector-index.ts "$lane_reference"

@@ -1,0 +1,1254 @@
+/* Motion & polish system.
+   One set of easing curves and durations for the whole workspace. Entrances
+   use `backwards` fill only, so no transform remains after an animation ends
+   and fixed or sticky descendants keep their normal containing blocks.
+   Individual transform properties (`translate`, `scale`, `rotate`) compose
+   with any `transform` a component already uses for positioning. */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --dur-4: 500ms;
+  --stagger: 36ms;
+  --lift-shadow: 0 12px 30px rgb(16 36 56 / 10%), 0 3px 8px rgb(16 36 56 / 6%);
+}
+:root[data-theme='dark'] {
+  --lift-shadow: 0 14px 36px rgb(0 0 0 / 48%), 0 3px 10px rgb(0 0 0 / 28%);
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes m-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes m-rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes m-rise-sm {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+@keyframes m-slide-left {
+  from {
+    opacity: 0;
+    translate: -6px 0;
+  }
+}
+@keyframes m-pop {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 6px;
+  }
+}
+@keyframes m-badge {
+  0% {
+    scale: 0.6;
+    opacity: 0;
+  }
+  60% {
+    scale: 1.12;
+    opacity: 1;
+  }
+}
+@keyframes m-press {
+  0% {
+    scale: 0.97;
+  }
+}
+@keyframes m-pill-y {
+  from {
+    scale: 1 0.25;
+    opacity: 0;
+  }
+}
+@keyframes m-ink {
+  from {
+    scale: 0 1;
+    opacity: 0;
+  }
+}
+@keyframes m-grow-y {
+  from {
+    height: 0;
+  }
+}
+@keyframes m-grow-x {
+  from {
+    width: 0;
+  }
+}
+@keyframes m-scale-x {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes m-draw-y {
+  from {
+    scale: 1 0;
+  }
+}
+@keyframes m-ping {
+  0% {
+    scale: 1;
+    opacity: 0.55;
+  }
+  80%,
+  100% {
+    scale: 2.6;
+    opacity: 0;
+  }
+}
+@keyframes m-halo {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px var(--tone-pale);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--tone) 22%, transparent);
+  }
+}
+@keyframes m-swap {
+  from {
+    rotate: -90deg;
+    scale: 0.4;
+    opacity: 0;
+  }
+}
+@keyframes m-ring {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  20% {
+    rotate: 14deg;
+  }
+  40% {
+    rotate: -11deg;
+  }
+  60% {
+    rotate: 7deg;
+  }
+  80% {
+    rotate: -3deg;
+  }
+}
+@keyframes m-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -7px;
+  }
+}
+@keyframes m-float-sm {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -4px;
+  }
+}
+@keyframes m-breathe {
+  0%,
+  100% {
+    scale: 1;
+    opacity: 1;
+  }
+  50% {
+    scale: 1.035;
+    opacity: 0.75;
+  }
+}
+@keyframes m-countdown {
+  from {
+    scale: 1 1;
+  }
+  to {
+    scale: 0 1;
+  }
+}
+@keyframes m-toast-out {
+  to {
+    opacity: 0;
+    translate: 0 10px;
+    scale: 0.97;
+  }
+}
+
+/* ---------- Stagger index ----------
+   Groups whose children cascade in. Items beyond the tenth share the last
+   delay so long lists never wait noticeably. */
+:is(
+    .page,
+    .session-list,
+    .command,
+    .subnav,
+    .mini-trace,
+    .ad-stats,
+    .dm-stats,
+    .ad-legend,
+    .sc-entry form,
+    .menu-flyout .subnav,
+    .st-agent-grid,
+    .mg-presets > div
+  )
+  > * {
+  --i: 10;
+}
+:is(
+    .page,
+    .session-list,
+    .command,
+    .subnav,
+    .mini-trace,
+    .ad-stats,
+    .dm-stats,
+    .ad-legend,
+    .sc-entry form,
+    .menu-flyout .subnav,
+    .st-agent-grid,
+    .mg-presets > div
+  )
+  > :nth-child(1) {
+  --i: 0;
+}
+:is(
+    .page,
+    .session-list,
+    .command,
+    .subnav,
+    .mini-trace,
+    .ad-stats,
+    .dm-stats,
+    .ad-legend,
+    .sc-entry form,
+    .menu-flyout .subnav,
+    .st-agent-grid,
+    .mg-presets > div
+  )
+  > :nth-child(2) {
+  --i: 1;
+}
+:is(
+    .page,
+    .session-list,
+    .command,
+    .subnav,
+    .mini-trace,
+    .ad-stats,
+    .dm-stats,
+    .ad-legend,
+    .sc-entry form,
+    .menu-flyout .subnav,
+    .st-agent-grid,
+    .mg-presets > div
+  )
+  > :nth-child(3) {
+  --i: 2;
+}
+:is(
+    .page,
+    .session-list,
+    .command,
+    .subnav,
+    .mini-trace,
+    .ad-stats,
+    .dm-stats,
+    .ad-legend,
+    .sc-entry form,
+    .menu-flyout .subnav,
+    .st-agent-grid,
+    .mg-presets > div
+  )
+  > :nth-child(4) {
+  --i: 3;
+}
+:is(
+    .page,
+    .session-list,
+    .command,
+    .subnav,
+    .mini-trace,
+    .ad-stats,
+    .dm-stats,
+    .ad-legend,
+    .sc-entry form,
+    .menu-flyout .subnav,
+    .st-agent-grid,
+    .mg-presets > div
+  )
+  > :nth-child(5) {
+  --i: 4;
+}
+:is(
+    .page,
+    .session-list,
+    .command,
+    .subnav,
+    .mini-trace,
+    .ad-stats,
+    .dm-stats,
+    .ad-legend,
+    .sc-entry form,
+    .menu-flyout .subnav,
+    .st-agent-grid,
+    .mg-presets > div
+  )
+  > :nth-child(6) {
+  --i: 5;
+}
+:is(
+    .page,
+    .session-list,
+    .command,
+    .subnav,
+    .mini-trace,
+    .ad-stats,
+    .dm-stats,
+    .ad-legend,
+    .sc-entry form,
+    .menu-flyout .subnav,
+    .st-agent-grid,
+    .mg-presets > div
+  )
+  > :nth-child(7) {
+  --i: 6;
+}
+:is(
+    .page,
+    .session-list,
+    .command,
+    .subnav,
+    .mini-trace,
+    .ad-stats,
+    .dm-stats,
+    .ad-legend,
+    .sc-entry form,
+    .menu-flyout .subnav,
+    .st-agent-grid,
+    .mg-presets > div
+  )
+  > :nth-child(8) {
+  --i: 7;
+}
+:is(
+    .page,
+    .session-list,
+    .command,
+    .subnav,
+    .mini-trace,
+    .ad-stats,
+    .dm-stats,
+    .ad-legend,
+    .sc-entry form,
+    .menu-flyout .subnav,
+    .st-agent-grid,
+    .mg-presets > div
+  )
+  > :nth-child(9) {
+  --i: 8;
+}
+:is(
+    .page,
+    .session-list,
+    .command,
+    .subnav,
+    .mini-trace,
+    .ad-stats,
+    .dm-stats,
+    .ad-legend,
+    .sc-entry form,
+    .menu-flyout .subnav,
+    .st-agent-grid,
+    .mg-presets > div
+  )
+  > :nth-child(10) {
+  --i: 9;
+}
+
+/* ---------- Controls ---------- */
+button {
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    opacity var(--dur-2) var(--ease-out),
+    translate var(--dur-2) var(--ease-out),
+    scale var(--dur-1) var(--ease-out);
+}
+/* A physical press: shrink on pointer down, spring back on release. */
+:is(.btn, .icon-btn, .cmd, .profile, .ops-launch):not(:disabled):active {
+  scale: 0.95;
+  filter: none;
+  transition-duration: 60ms;
+}
+.btn.primary:not(:disabled):hover {
+  translate: 0 -1px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 24%),
+    0 6px 18px color-mix(in srgb, var(--primary, var(--accent)) 32%, transparent),
+    0 2px 4px rgb(0 0 0 / 8%);
+}
+.btn.primary:not(:disabled):active {
+  translate: 0 0;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 14%),
+    0 1px 2px rgb(0 0 0 / 10%);
+}
+.btn:not(.primary):not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+  box-shadow:
+    var(--inner-highlight),
+    0 3px 10px rgb(16 36 56 / 6%);
+}
+/* Directional icons lean toward where they lead. */
+:is(button, a)
+  svg:is(.lucide-arrow-right, .lucide-arrow-up-right, .lucide-chevron-right, .lucide-external-link) {
+  transition: translate var(--dur-2) var(--ease-out);
+}
+:is(button, a):not(:disabled):hover > svg:is(.lucide-arrow-right, .lucide-chevron-right) {
+  translate: 2px 0;
+}
+:is(button, a):not(:disabled):hover > svg:is(.lucide-arrow-up-right, .lucide-external-link) {
+  translate: 1.5px -1.5px;
+}
+/* Keep sidebar chevrons still; they rotate to show expansion instead. */
+.sidebar :is(button, a):hover > svg.lucide-chevron-right {
+  translate: none;
+}
+input:not([type='checkbox'], [type='radio'], [type='range']),
+textarea,
+select {
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-3) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
+}
+input:not([type='checkbox'], [type='radio'], [type='range']):hover:not(:focus, :disabled),
+textarea:hover:not(:focus, :disabled) {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+}
+input[type='checkbox'],
+input[type='radio'] {
+  transition: scale var(--dur-1) var(--ease-out);
+}
+input[type='checkbox']:active,
+input[type='radio']:active {
+  scale: 0.88;
+}
+:focus-visible {
+  transition: outline-offset var(--dur-1) var(--ease-out);
+}
+.tag {
+  transition:
+    background-color var(--dur-2),
+    color var(--dur-2),
+    box-shadow var(--dur-2);
+}
+/* Interactive cards lift slightly under the pointer. */
+:is(button, a).panel {
+  transition:
+    translate var(--dur-3) var(--ease-out),
+    box-shadow var(--dur-3) var(--ease-out),
+    border-color var(--dur-2);
+}
+:is(button, a).panel:not(:disabled):hover {
+  translate: 0 -2px;
+  box-shadow: var(--inner-highlight), var(--lift-shadow);
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+}
+.panel {
+  transition:
+    box-shadow var(--dur-3) var(--ease-out),
+    border-color var(--dur-2);
+}
+
+/* ---------- Shell ---------- */
+@media (min-width: 961px) {
+  .app {
+    transition: grid-template-columns var(--dur-3) var(--ease-out);
+  }
+  .sidebar {
+    overflow: hidden;
+  }
+}
+.sidebar .navlink > span,
+.sidebar .brand span {
+  animation: m-fade var(--dur-3) var(--ease-out) backwards;
+}
+.navlink {
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    scale var(--dur-1) var(--ease-out);
+}
+.navlink > svg:first-child {
+  transition:
+    scale var(--dur-2) var(--ease-spring),
+    color var(--dur-2);
+}
+.navlink:not(.selected):hover > svg:first-child {
+  scale: 1.1;
+}
+.navlink:active {
+  scale: 0.98;
+}
+.navlink.selected {
+  animation: m-press var(--dur-3) var(--ease-spring);
+}
+.sidebar .navlink.selected::before {
+  animation: m-pill-y var(--dur-3) var(--ease-spring);
+}
+.navlink small {
+  animation: m-badge var(--dur-3) var(--ease-spring) backwards;
+}
+.nav-arrow svg,
+.menu-heading svg {
+  transition:
+    transform var(--dur-3) var(--ease-spring),
+    color var(--dur-2);
+}
+.subnav {
+  animation: m-fade var(--dur-2) var(--ease-out);
+}
+.subnav > button {
+  animation: m-slide-left var(--dur-3) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 26ms);
+  transition:
+    color var(--dur-2) var(--ease-out),
+    border-color var(--dur-3) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
+}
+.workspace {
+  transition:
+    background-color var(--dur-2),
+    border-color var(--dur-2),
+    box-shadow var(--dur-2);
+}
+.workspace:hover {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+  box-shadow:
+    var(--inner-highlight),
+    0 3px 10px rgb(16 36 56 / 6%);
+}
+.menu-flyout {
+  animation: m-pop var(--dur-2) var(--ease-out);
+  transform-origin: left top;
+  background: color-mix(in srgb, var(--panel) 95%, transparent);
+  backdrop-filter: blur(12px);
+}
+.brand img,
+.brand svg {
+  transition: rotate var(--dur-4) var(--ease-spring);
+}
+.brand:hover img,
+.brand:hover svg {
+  rotate: -8deg;
+}
+@media (max-width: 960px) {
+  .sidebar {
+    transition:
+      transform var(--dur-3) var(--ease-out),
+      box-shadow var(--dur-3) var(--ease-out);
+  }
+  .mobile-nav .sidebar {
+    box-shadow: 12px 0 40px rgb(10 22 36 / 20%);
+  }
+  .nav-mask {
+    animation: m-fade var(--dur-3) var(--ease-out);
+    backdrop-filter: blur(3px);
+  }
+}
+
+/* Live connection: a soft sonar ring while online. */
+.connection .dot {
+  position: relative;
+}
+.connection .dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  animation: m-ping 2.4s var(--ease-out) infinite;
+}
+.connection.offline .dot {
+  animation: m-breathe 1s var(--ease-in-out) infinite;
+}
+.connection.offline .dot::after {
+  display: none;
+}
+.alert-icon i {
+  animation: m-badge var(--dur-3) var(--ease-spring) backwards;
+}
+.alert-icon i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  animation: m-ping 2s var(--ease-out) infinite;
+}
+.alert-icon svg {
+  transform-origin: 50% 10%;
+}
+.alert-icon:hover svg {
+  animation: m-ring 0.7s var(--ease-out);
+}
+.theme-quick svg {
+  animation: m-swap var(--dur-4) var(--ease-spring);
+}
+.cmd {
+  transition:
+    background-color var(--dur-2),
+    border-color var(--dur-2),
+    box-shadow var(--dur-2),
+    scale var(--dur-1) var(--ease-out);
+}
+.cmd:hover {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.profile img {
+  transition:
+    box-shadow var(--dur-2),
+    scale var(--dur-2) var(--ease-spring);
+}
+.profile:hover img {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px color-mix(in srgb, var(--accent) 48%, transparent);
+}
+
+/* Strategy guide progress ribbon. */
+.sg-bar button {
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+.sg-steps button[aria-current] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.sg-steps button[aria-current] span {
+  animation: m-badge var(--dur-3) var(--ease-spring);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+/* ---------- Page transitions ----------
+   Each route remounts its body, so these run once per navigation and never
+   on live data updates. A short delay on the loader avoids a flash on fast
+   chunk loads. */
+.content > .splash {
+  animation: m-fade var(--dur-3) var(--ease-out) 160ms backwards;
+}
+.content > :not(.splash, .page) {
+  animation: m-rise var(--dur-3) var(--ease-out) backwards;
+}
+.content > .page {
+  animation: m-fade var(--dur-2) var(--ease-out) backwards;
+}
+.content > .page > :nth-child(-n + 8) {
+  animation: m-rise var(--dur-4) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger));
+}
+
+/* ---------- Overlays ---------- */
+.dialog[open] {
+  animation: m-pop var(--dur-3) var(--ease-out);
+}
+.dialog[open]::backdrop {
+  animation: m-fade var(--dur-3) var(--ease-out);
+}
+.command > .navlink:nth-child(-n + 10) {
+  animation: m-rise-sm var(--dur-3) var(--ease-out) backwards;
+  animation-delay: calc(40ms + var(--i, 0) * 18ms);
+}
+.ops-launch img {
+  transition:
+    scale var(--dur-3) var(--ease-spring),
+    rotate var(--dur-3) var(--ease-spring);
+}
+.ops-launch:hover img {
+  scale: 1.08;
+  rotate: -6deg;
+}
+.ops-panel {
+  animation: m-pop var(--dur-3) var(--ease-out);
+  transform-origin: right top;
+  background: color-mix(in srgb, var(--panel) 95%, transparent);
+  backdrop-filter: blur(14px);
+}
+.notice {
+  animation: m-pop var(--dur-3) var(--ease-spring);
+  overflow: hidden;
+}
+.notice .notice-timer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: color-mix(in srgb, currentColor 32%, transparent);
+  transform-origin: left;
+  animation: m-countdown 3.4s linear forwards;
+}
+.notice.leaving {
+  animation: m-toast-out var(--dur-2) var(--ease-in-out) forwards;
+}
+.notice.leaving .notice-timer {
+  animation-play-state: paused;
+}
+@supports (appearance: base-select) {
+  @media (pointer: fine) and (forced-colors: none) {
+    select::picker-icon {
+      transition:
+        rotate var(--dur-3) var(--ease-spring),
+        color var(--dur-2);
+    }
+    select:not([multiple], [size])::picker(select) {
+      transition:
+        opacity var(--dur-2) var(--ease-out),
+        translate var(--dur-2) var(--ease-out),
+        display var(--dur-2) allow-discrete,
+        overlay var(--dur-2) allow-discrete;
+    }
+    select:not([multiple], [size]):not(:open)::picker(select) {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+    @starting-style {
+      select:not([multiple], [size]):open::picker(select) {
+        opacity: 0;
+        translate: 0 -4px;
+      }
+    }
+    select option {
+      transition:
+        background-color var(--dur-1),
+        color var(--dur-1);
+    }
+  }
+}
+[popover]:popover-open {
+  animation: m-pop var(--dur-2) var(--ease-out);
+}
+
+/* ---------- Conversations & Customer Portal ---------- */
+.session-list > * {
+  animation: m-rise-sm var(--dur-3) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 24ms);
+}
+.session-list .session-item {
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    scale var(--dur-1) var(--ease-out);
+}
+.session-list .session-item:active {
+  scale: 0.985;
+}
+.session-list .session-item.selected {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.session-list .session-item.selected::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+  animation: m-pill-y var(--dur-3) var(--ease-spring);
+}
+.session-item .avatar {
+  transition: scale var(--dur-3) var(--ease-spring);
+}
+.session-item:hover .avatar {
+  scale: 1.06;
+}
+.chosen:after {
+  animation: m-ink var(--dur-3) var(--ease-out);
+}
+.message {
+  animation: m-rise var(--dur-3) var(--ease-out) backwards;
+}
+.message .bubble {
+  border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  box-shadow: 0 1px 2px rgb(16 36 56 / 4%);
+  transform-origin: left top;
+}
+.message.outgoing .bubble {
+  border-color: color-mix(in srgb, var(--accent) 18%, transparent);
+  transform-origin: right top;
+}
+.tool-call {
+  animation: m-pop var(--dur-3) var(--ease-out) backwards;
+}
+.tool-call button:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  background: var(--tint);
+}
+.result-card {
+  box-shadow: var(--inner-highlight), var(--panel-shadow);
+  transition:
+    translate var(--dur-3) var(--ease-out),
+    box-shadow var(--dur-3) var(--ease-out),
+    border-color var(--dur-2);
+}
+.result-card:hover {
+  border-color: color-mix(in srgb, var(--tone) 32%, var(--line));
+  box-shadow: var(--inner-highlight), var(--lift-shadow);
+}
+.rc-stop[aria-current] i {
+  animation: m-halo 2.4s var(--ease-in-out) infinite;
+}
+.confidence i {
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  transform-origin: left;
+  animation: m-scale-x var(--dur-4) var(--ease-out) 120ms backwards;
+}
+.mini-trace > .stage {
+  animation: m-slide-left var(--dur-3) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 42ms);
+}
+.mini-trace > .stage:not(:last-of-type):before {
+  transform-origin: top;
+  animation: m-draw-y var(--dur-4) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 42ms + 110ms);
+}
+.stage .ico {
+  transition: scale var(--dur-2) var(--ease-spring);
+}
+.stage:hover .ico {
+  scale: 1.12;
+}
+.conversation .composer:focus-within,
+.portal form:focus-within,
+.voice-footer form:focus-within {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent),
+    var(--panel-shadow);
+}
+.portal-turn {
+  animation: m-rise var(--dur-3) var(--ease-out) backwards;
+}
+.portal-turn p {
+  border: 1px solid color-mix(in srgb, var(--line) 68%, transparent);
+}
+.portal-turn.user p {
+  border-color: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.questions button {
+  box-shadow: var(--inner-highlight), var(--panel-shadow);
+  transition:
+    translate var(--dur-2) var(--ease-out),
+    border-color var(--dur-2),
+    box-shadow var(--dur-2);
+}
+.questions button:hover {
+  translate: 0 -2px;
+  box-shadow: var(--inner-highlight), var(--lift-shadow);
+}
+
+/* ---------- Dashboard ---------- */
+.ad-stats > *,
+.dm-stats > * {
+  animation: m-rise var(--dur-4) var(--ease-out) backwards;
+  animation-delay: calc(70ms + var(--i, 0) * 42ms);
+}
+.dm-monitor .dm-stats button,
+.ad .ad-stats button {
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+.dm-monitor .dm-stats button:hover,
+.ad .ad-stats button:hover {
+  background: color-mix(in srgb, var(--accent) 4.5%, transparent);
+}
+.dm-monitor .dm-stats button:hover strong {
+  color: var(--accent);
+}
+.dm-monitor .dm-stats button:hover > span svg:last-child,
+.ad .ad-stats button:hover > span svg:last-child {
+  color: var(--accent);
+  translate: 2px -2px;
+}
+.dm-monitor .dm-stats button > span svg:last-child,
+.ad .ad-stats button > span svg:last-child {
+  transition:
+    translate var(--dur-2) var(--ease-out),
+    color var(--dur-2);
+}
+.ad .ad-bars > button > span {
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--accent) 72%, var(--panel)),
+    color-mix(in srgb, var(--accent2) 92%, white)
+  );
+  transition:
+    height var(--dur-3) var(--ease-out),
+    background var(--dur-2),
+    box-shadow var(--dur-2),
+    filter var(--dur-2);
+  animation: m-grow-y 0.65s var(--ease-out) backwards;
+  animation-delay: 130ms;
+}
+.ad .ad-bars > button:hover > span,
+.ad .ad-bars > button[aria-pressed='true'] > span {
+  background: linear-gradient(to top, var(--accent), var(--accent2));
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.ad-bars > button:nth-child(2) > span {
+  animation-delay: 160ms;
+}
+.ad-bars > button:nth-child(3) > span {
+  animation-delay: 190ms;
+}
+.ad-bars > button:nth-child(4) > span {
+  animation-delay: 220ms;
+}
+.ad-bars > button:nth-child(5) > span {
+  animation-delay: 250ms;
+}
+.ad-bars > button:nth-child(6) > span {
+  animation-delay: 280ms;
+}
+.ad-bars > button:nth-child(7) > span {
+  animation-delay: 310ms;
+}
+.ad-bars > button:nth-child(8) > span {
+  animation-delay: 340ms;
+}
+.ad-bars > button:nth-child(9) > span {
+  animation-delay: 370ms;
+}
+.ad-bars > button:nth-child(10) > span {
+  animation-delay: 400ms;
+}
+.ad-bars > button:nth-child(n + 11) > span {
+  animation-delay: 430ms;
+}
+.ad-bars > button > span small {
+  animation: m-fade var(--dur-3) var(--ease-out) 0.55s backwards;
+}
+.ad-bars > button {
+  border-radius: 6px 6px 0 0;
+}
+.ad-stripe i {
+  transition:
+    width var(--dur-4) var(--ease-out),
+    filter var(--dur-2);
+  animation: m-grow-x 0.75s var(--ease-out) 150ms backwards;
+}
+.ad-stripe i:hover {
+  filter: brightness(1.1);
+}
+.ad-legend > * {
+  animation: m-slide-left var(--dur-3) var(--ease-out) backwards;
+  animation-delay: calc(180ms + var(--i, 0) * 38ms);
+}
+.ad-legend i {
+  transition: scale var(--dur-2) var(--ease-spring);
+}
+.ad-legend button:hover i,
+.ad-legend button[aria-pressed='true'] i {
+  scale: 1.35;
+}
+.ad-records > button {
+  transition:
+    color var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
+}
+.ad-records > button:hover {
+  background: color-mix(in srgb, var(--soft) 62%, transparent);
+}
+.ad-ring {
+  animation: m-pop var(--dur-4) var(--ease-out) 120ms backwards;
+  transition: scale var(--dur-3) var(--ease-spring);
+}
+.ad-ring:hover {
+  scale: 1.03;
+}
+
+/* ---------- Studio, Models, Operations, Knowledge & Voice ---------- */
+.st-agent-grid > * {
+  animation: m-rise var(--dur-4) var(--ease-out) backwards;
+  animation-delay: calc(60ms + var(--i, 0) * 45ms);
+}
+.st .st-agent {
+  transition:
+    translate var(--dur-3) var(--ease-out),
+    box-shadow var(--dur-3) var(--ease-out),
+    border-color var(--dur-2);
+}
+.st .st-agent:hover {
+  translate: 0 -2px;
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
+  box-shadow: var(--inner-highlight), var(--lift-shadow);
+}
+.st .st-agent .st-icon {
+  transition:
+    scale var(--dur-3) var(--ease-spring),
+    rotate var(--dur-3) var(--ease-spring);
+}
+.st .st-agent:hover .st-icon {
+  scale: 1.08;
+  rotate: -4deg;
+}
+.st .st-toggle i {
+  transition: background-color var(--dur-2) var(--ease-out);
+}
+.st .st-toggle i:before {
+  transition:
+    transform var(--dur-3) var(--ease-spring),
+    scale var(--dur-1) var(--ease-out);
+}
+.st .st-toggle:active i:before {
+  scale: 1.12 0.92;
+}
+.st-tabs button,
+.v-switch button,
+.pref-modes .pref-choice {
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    scale var(--dur-1) var(--ease-out);
+}
+.st-tabs button[aria-pressed='true'],
+.v-switch button.active {
+  animation: m-press var(--dur-2) var(--ease-spring);
+}
+.mg-page .mg-route > button {
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+.mg-page .mg-route > button .mg-icon {
+  transition:
+    scale var(--dur-3) var(--ease-spring),
+    background-color var(--dur-2),
+    color var(--dur-2);
+}
+.mg-page .mg-route > button:hover .mg-icon {
+  scale: 1.07;
+  background: var(--tint);
+  color: var(--accent);
+}
+.mg-presets > div > * {
+  animation: m-rise-sm var(--dur-3) var(--ease-out) backwards;
+  animation-delay: calc(80ms + var(--i, 0) * 32ms);
+}
+.mg-page .mg-presets button {
+  box-shadow: var(--inner-highlight), var(--panel-shadow);
+  transition:
+    translate var(--dur-2) var(--ease-out),
+    border-color var(--dur-2),
+    color var(--dur-2),
+    box-shadow var(--dur-2);
+}
+.mg-page .mg-presets button:hover {
+  translate: 0 -2px;
+  box-shadow: var(--inner-highlight), var(--lift-shadow);
+}
+.mg-page .mg-presets button svg:last-child {
+  transition:
+    rotate var(--dur-3) var(--ease-spring),
+    color var(--dur-2);
+}
+.mg-page .mg-presets button:hover svg:last-child {
+  rotate: 90deg;
+  color: var(--accent);
+}
+.op-rows .op-selectable {
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+.kb-grid > svg:last-child {
+  transition:
+    translate var(--dur-2) var(--ease-out),
+    color var(--dur-2);
+}
+.kb-grid:hover > svg:last-child {
+  translate: 3px 0;
+  color: var(--accent);
+}
+.kb .empty > svg,
+.mg-empty > svg {
+  animation: m-float-sm 4.2s var(--ease-in-out) infinite;
+}
+.ps-scenes button {
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    scale var(--dur-1) var(--ease-out);
+}
+.ps-scenes button:active {
+  scale: 0.97;
+}
+.ps-scenes button[aria-pressed='true'] {
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.pref-choice {
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    scale var(--dur-1) var(--ease-out);
+}
+.pref-choice:active {
+  scale: 0.97;
+}
+.pref-swatch {
+  pointer-events: none;
+  transition: scale var(--dur-3) var(--ease-spring);
+}
+.pref-choice:hover .pref-swatch,
+.pref-choice:has(:checked) .pref-swatch {
+  scale: 1.08;
+}
+.pref-preview,
+.pref-preview > span,
+.pref-preview p,
+.pref-preview div:last-child {
+  transition:
+    background-color var(--dur-3) var(--ease-out),
+    border-color var(--dur-3) var(--ease-out),
+    color var(--dur-3) var(--ease-out);
+}
+.voice-stage :is(.round, .call-now, .send-text) {
+  transition:
+    transform var(--dur-3) var(--ease-spring),
+    box-shadow var(--dur-3) var(--ease-out),
+    background-color var(--dur-2),
+    scale var(--dur-1) var(--ease-out);
+}
+.voice-stage .call-now {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 22%),
+    0 8px 24px color-mix(in srgb, var(--primary, var(--accent)) 30%, transparent);
+}
+.voice-stage .call-now:hover:enabled {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 26%),
+    0 12px 30px color-mix(in srgb, var(--primary, var(--accent)) 38%, transparent);
+}
+.voice-stage :is(.round, .call-now, .send-text):not(:disabled):active {
+  scale: 0.94;
+}
+.voice-stage .mic-btn.on {
+  position: relative;
+}
+.voice-stage .mic-btn.on::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid var(--primary, var(--accent));
+  animation: m-ping 2.2s var(--ease-out) infinite;
+  pointer-events: none;
+}
+
+/* ---------- Sign-in ---------- */
+.sc-cover {
+  animation: m-fade 0.7s var(--ease-out) backwards;
+}
+.sc-orbit {
+  animation: m-pop 0.9s var(--ease-out) 120ms backwards;
+}
+.sc-orbit-item {
+  animation: m-float 5.5s var(--ease-in-out) infinite;
+}
+.sc-orbit-item:nth-child(6) {
+  animation-delay: -1.4s;
+  animation-duration: 6.2s;
+}
+.sc-orbit-item:nth-child(7) {
+  animation-delay: -2.8s;
+  animation-duration: 4.8s;
+}
+.sc-orbit-item:nth-child(8) {
+  animation-delay: -4.1s;
+  animation-duration: 5.9s;
+}
+.sc-core::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid #bfffe9a8;
+  animation: m-ping 3.6s var(--ease-out) infinite;
+  pointer-events: none;
+}
+.sc-orbit i {
+  animation: m-breathe 7s var(--ease-in-out) infinite;
+}
+.sc-orbit i:nth-child(2) {
+  animation-delay: -2.3s;
+}
+.sc-orbit i:nth-child(3) {
+  animation-delay: -4.6s;
+}
+.sc-motto > * {
+  animation: m-rise 0.7s var(--ease-out) backwards;
+}
+.sc-motto > :nth-child(2) {
+  animation-delay: 120ms;
+}
+.sc-entry form > * {
+  animation: m-rise var(--dur-4) var(--ease-out) backwards;
+  animation-delay: calc(120ms + var(--i, 0) * 55ms);
+}
+
+/* ---------- Theme switch ----------
+   The quick toggle reveals the new theme as a circle from the button. The
+   default cross-fade is turned off only for that transition. */
+:root.theme-switching::view-transition-old(root),
+:root.theme-switching::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root.theme-switching::view-transition-new(root) {
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+  .connection .dot::after,
+  .alert-icon i::after,
+  .sc-core::after,
+  .voice-stage .mic-btn.on::after {
+    display: none;
+  }
+  .rc-stop[aria-current] i,
+  .kb .empty > svg,
+  .mg-empty > svg {
+    animation: none;
+  }
+}

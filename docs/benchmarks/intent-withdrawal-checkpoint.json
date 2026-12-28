@@ -1,0 +1,3401 @@
+{
+  "round": 38,
+  "head": "4203879bdf37ac407279d4ebe93ea39f06ae7a5c",
+  "startingStatus": 634,
+  "sha256": {
+    "release": {
+      "server/feeAuthorization.ts": "9c32ead92d0c0d446607c00f23834017ca4125de8a2c22663f0b29882292380a",
+      "server/mixedWithdrawal.ts": "4a0b5b11fdc07c8c9c889976f199a253cabc769c513a958fef50663fd67f3bc6",
+      "server/runtime.ts": "66746ca2512b6d469b8d4548ec3290081b256065f63120e555052a0a7998f681",
+      "server/store.ts": "49194ea5cea7a4bd81be7bb20a8e3fc83f75fed76fd9c8f1cb10cbaddb50f0ae",
+      "server/tasks.ts": "41b1e78d22df7739e96a99d2c42454e49c12b932ea506a0eaaeea355261d3d68",
+      "server/turnContext.ts": "16ef04e42404af3dd131aedaf98c5950a76283cd9559b4ac1ece6562a5bed20b",
+      "tests/intent-approval-return.spec.ts": "be01fd7931d45a5b2f41d347666a52ff19018d573894d78cf9a008f427969bbe",
+      "tests/intent-quote-continuity.spec.ts": "40558fe51b2cbf88b10b490cef60c8ffda30766dbc0632df26e1f707a2556e43",
+      "tests/intent-withdrawal-checkpoint.test.ts": "3f248068a06e1fe5b6a71d3277f44dcff728a7968b25e270190aca8a7514fc03",
+      "tests/intent-withdrawal-cost.test.ts": "881bfab265ed6e92c245c82b8a039d9828b20130fc3461346992f9d8f2341458",
+      "web/FeeQuote.tsx": "3c36c446828d65b942d76f356d843289c963b3b89240cdb27b8fd4a6b9611d09",
+      "web/Sessions.tsx": "37c7fb5d7b41c9cc30c2fa3a48388d9154ecf4d1f5f46d7711108f20667a5094",
+      "web/navigation.ts": "d0b543342cc6a17d12e5901a6d2016910b2a4afca880a50df356cf462826bc17",
+      "scripts/verify-intent-flow.sh": "f6eba0f6915ec558e86473b93823a2555810b03d687826487f8defbd85bee402"
+    },
+    "before": {
+      "server/feeAuthorization.ts": "b27fe977572c0afd5899d340a8730976903d53df6c0ffffde748d6f5b5207bcd",
+      "server/mixedWithdrawal.ts": "c983d764965898dfe2457ce11a056b62d999debaa61fb9f894bc5a5c6013681e",
+      "server/runtime.ts": "638b6af009a60ff7b85e3ac923a22db6944d2f7a4abeedcb263c8fc3f58a47d3",
+      "server/store.ts": "77d0769e6801d6fc4472b29f0401723433d6ea8639629c200bd6bcce88ebee56",
+      "server/tasks.ts": "73510d2118ea45f8a9816d207cdbd50fd438fc98241562b38daa2a4423588947",
+      "server/turnContext.ts": "033706f73dd2190b50e77d92de58b73ea51589c7f465c4a47108e317643cafef",
+      "tests/intent-approval-return.spec.ts": null,
+      "tests/intent-quote-continuity.spec.ts": "67a3dc041ed0c14ab51965f2bdd939ea9c0d52d2a883ad3bfaeaa1c21a610301",
+      "tests/intent-withdrawal-checkpoint.test.ts": null,
+      "tests/intent-withdrawal-cost.test.ts": null,
+      "web/FeeQuote.tsx": "61809eb8c08584a2ba3d8cb5eec20ab05f451c503079caacba498a8952945ce0",
+      "web/Sessions.tsx": "50931781c3f3a76301864c43fb51c4d060efd2ecfed2a4c70cf0a3d95783df55",
+      "web/navigation.ts": "d17c42ec7985e39abdb2f0e7561999234a0f2cac2676205635b225a4caab8457",
+      "scripts/verify-intent-flow.sh": "1eac36edd03d0bb961dab882a7c08ed5f147e0d53294f8f68711d1499d7d4afe"
+    },
+    "v3": {
+      "server/feeAuthorization.ts": "9c32ead92d0c0d446607c00f23834017ca4125de8a2c22663f0b29882292380a",
+      "server/mixedWithdrawal.ts": "12640fe22aefe12b0b11225c3976c2952fe8ed51fbe89a1c5c9fb7d15d4dafca",
+      "server/runtime.ts": "4072b32e2bd352f4894e27d76730c04de9d00e8c8bd83855f7dd47615ec9bb08",
+      "server/store.ts": "49194ea5cea7a4bd81be7bb20a8e3fc83f75fed76fd9c8f1cb10cbaddb50f0ae",
+      "server/tasks.ts": "41b1e78d22df7739e96a99d2c42454e49c12b932ea506a0eaaeea355261d3d68",
+      "server/turnContext.ts": "033706f73dd2190b50e77d92de58b73ea51589c7f465c4a47108e317643cafef",
+      "tests/intent-approval-return.spec.ts": "3b4f5b3ed37b69f4e3888e5ae06f93005b27952ec43cab5b4e4ba2013a625eeb",
+      "tests/intent-quote-continuity.spec.ts": "40558fe51b2cbf88b10b490cef60c8ffda30766dbc0632df26e1f707a2556e43",
+      "tests/intent-withdrawal-checkpoint.test.ts": "cc4664d84bd161f2fe0acba91b62051c7d8d8a522d2bfffec3c350679104a75c",
+      "tests/intent-withdrawal-cost.test.ts": "881bfab265ed6e92c245c82b8a039d9828b20130fc3461346992f9d8f2341458",
+      "web/FeeQuote.tsx": "b85ad75f09c11299bc5a9816fe10b2e4f01aee8829817600ff0f8c9dd59872e5",
+      "web/Sessions.tsx": "37c7fb5d7b41c9cc30c2fa3a48388d9154ecf4d1f5f46d7711108f20667a5094",
+      "web/navigation.ts": "0b974804168f46fef41e0b971892f7c70a66e1ea23294bb54aec8f8d835e3a36",
+      "scripts/verify-intent-flow.sh": "f6eba0f6915ec558e86473b93823a2555810b03d687826487f8defbd85bee402"
+    },
+    "mid": {
+      "server/feeAuthorization.ts": "9c32ead92d0c0d446607c00f23834017ca4125de8a2c22663f0b29882292380a",
+      "server/mixedWithdrawal.ts": "12640fe22aefe12b0b11225c3976c2952fe8ed51fbe89a1c5c9fb7d15d4dafca",
+      "server/runtime.ts": "e82af4e325fec98a31cf8bf2d7b66d1e82eaae93cc463284c42fba868197c348",
+      "server/store.ts": "49194ea5cea7a4bd81be7bb20a8e3fc83f75fed76fd9c8f1cb10cbaddb50f0ae",
+      "server/tasks.ts": "41b1e78d22df7739e96a99d2c42454e49c12b932ea506a0eaaeea355261d3d68",
+      "server/turnContext.ts": "033706f73dd2190b50e77d92de58b73ea51589c7f465c4a47108e317643cafef",
+      "tests/intent-approval-return.spec.ts": "3b4f5b3ed37b69f4e3888e5ae06f93005b27952ec43cab5b4e4ba2013a625eeb",
+      "tests/intent-quote-continuity.spec.ts": "40558fe51b2cbf88b10b490cef60c8ffda30766dbc0632df26e1f707a2556e43",
+      "tests/intent-withdrawal-checkpoint.test.ts": "cc4664d84bd161f2fe0acba91b62051c7d8d8a522d2bfffec3c350679104a75c",
+      "tests/intent-withdrawal-cost.test.ts": "881bfab265ed6e92c245c82b8a039d9828b20130fc3461346992f9d8f2341458",
+      "web/FeeQuote.tsx": "b85ad75f09c11299bc5a9816fe10b2e4f01aee8829817600ff0f8c9dd59872e5",
+      "web/Sessions.tsx": "37c7fb5d7b41c9cc30c2fa3a48388d9154ecf4d1f5f46d7711108f20667a5094",
+      "web/navigation.ts": "0b974804168f46fef41e0b971892f7c70a66e1ea23294bb54aec8f8d835e3a36",
+      "scripts/verify-intent-flow.sh": "f6eba0f6915ec558e86473b93823a2555810b03d687826487f8defbd85bee402"
+    },
+    "digit": {
+      "server/feeAuthorization.ts": "9c32ead92d0c0d446607c00f23834017ca4125de8a2c22663f0b29882292380a",
+      "server/mixedWithdrawal.ts": "12640fe22aefe12b0b11225c3976c2952fe8ed51fbe89a1c5c9fb7d15d4dafca",
+      "server/runtime.ts": "e82af4e325fec98a31cf8bf2d7b66d1e82eaae93cc463284c42fba868197c348",
+      "server/store.ts": "49194ea5cea7a4bd81be7bb20a8e3fc83f75fed76fd9c8f1cb10cbaddb50f0ae",
+      "server/tasks.ts": "41b1e78d22df7739e96a99d2c42454e49c12b932ea506a0eaaeea355261d3d68",
+      "server/turnContext.ts": "033706f73dd2190b50e77d92de58b73ea51589c7f465c4a47108e317643cafef",
+      "tests/intent-approval-return.spec.ts": "be01fd7931d45a5b2f41d347666a52ff19018d573894d78cf9a008f427969bbe",
+      "tests/intent-quote-continuity.spec.ts": "40558fe51b2cbf88b10b490cef60c8ffda30766dbc0632df26e1f707a2556e43",
+      "tests/intent-withdrawal-checkpoint.test.ts": "7147160d552c8bbd124c93bfa96d47efa84e80d2ede42712b8b6e6d798f331ac",
+      "tests/intent-withdrawal-cost.test.ts": "881bfab265ed6e92c245c82b8a039d9828b20130fc3461346992f9d8f2341458",
+      "web/FeeQuote.tsx": "3c36c446828d65b942d76f356d843289c963b3b89240cdb27b8fd4a6b9611d09",
+      "web/Sessions.tsx": "37c7fb5d7b41c9cc30c2fa3a48388d9154ecf4d1f5f46d7711108f20667a5094",
+      "web/navigation.ts": "d0b543342cc6a17d12e5901a6d2016910b2a4afca880a50df356cf462826bc17",
+      "scripts/verify-intent-flow.sh": "f6eba0f6915ec558e86473b93823a2555810b03d687826487f8defbd85bee402"
+    },
+    "locked": {
+      "server/feeAuthorization.ts": "9c32ead92d0c0d446607c00f23834017ca4125de8a2c22663f0b29882292380a",
+      "server/mixedWithdrawal.ts": "12640fe22aefe12b0b11225c3976c2952fe8ed51fbe89a1c5c9fb7d15d4dafca",
+      "server/runtime.ts": "e82af4e325fec98a31cf8bf2d7b66d1e82eaae93cc463284c42fba868197c348",
+      "server/store.ts": "49194ea5cea7a4bd81be7bb20a8e3fc83f75fed76fd9c8f1cb10cbaddb50f0ae",
+      "server/tasks.ts": "41b1e78d22df7739e96a99d2c42454e49c12b932ea506a0eaaeea355261d3d68",
+      "server/turnContext.ts": "669c47dd245f6b0dd777c7692eb35a4b49daf5ab1fd3ccc75f09a1e4ca3b8cf6",
+      "tests/intent-approval-return.spec.ts": "be01fd7931d45a5b2f41d347666a52ff19018d573894d78cf9a008f427969bbe",
+      "tests/intent-quote-continuity.spec.ts": "40558fe51b2cbf88b10b490cef60c8ffda30766dbc0632df26e1f707a2556e43",
+      "tests/intent-withdrawal-checkpoint.test.ts": "7147160d552c8bbd124c93bfa96d47efa84e80d2ede42712b8b6e6d798f331ac",
+      "tests/intent-withdrawal-cost.test.ts": "881bfab265ed6e92c245c82b8a039d9828b20130fc3461346992f9d8f2341458",
+      "web/FeeQuote.tsx": "3c36c446828d65b942d76f356d843289c963b3b89240cdb27b8fd4a6b9611d09",
+      "web/Sessions.tsx": "37c7fb5d7b41c9cc30c2fa3a48388d9154ecf4d1f5f46d7711108f20667a5094",
+      "web/navigation.ts": "d0b543342cc6a17d12e5901a6d2016910b2a4afca880a50df356cf462826bc17",
+      "scripts/verify-intent-flow.sh": "f6eba0f6915ec558e86473b93823a2555810b03d687826487f8defbd85bee402"
+    },
+    "final": {
+      "server/feeAuthorization.ts": "9c32ead92d0c0d446607c00f23834017ca4125de8a2c22663f0b29882292380a",
+      "server/mixedWithdrawal.ts": "12640fe22aefe12b0b11225c3976c2952fe8ed51fbe89a1c5c9fb7d15d4dafca",
+      "server/runtime.ts": "66746ca2512b6d469b8d4548ec3290081b256065f63120e555052a0a7998f681",
+      "server/store.ts": "49194ea5cea7a4bd81be7bb20a8e3fc83f75fed76fd9c8f1cb10cbaddb50f0ae",
+      "server/tasks.ts": "41b1e78d22df7739e96a99d2c42454e49c12b932ea506a0eaaeea355261d3d68",
+      "server/turnContext.ts": "669c47dd245f6b0dd777c7692eb35a4b49daf5ab1fd3ccc75f09a1e4ca3b8cf6",
+      "tests/intent-approval-return.spec.ts": "be01fd7931d45a5b2f41d347666a52ff19018d573894d78cf9a008f427969bbe",
+      "tests/intent-quote-continuity.spec.ts": "40558fe51b2cbf88b10b490cef60c8ffda30766dbc0632df26e1f707a2556e43",
+      "tests/intent-withdrawal-checkpoint.test.ts": "f151cd524960ba598f72ac7e85b16a1ca0df6f5cf334af8c83c5d7cc24413a57",
+      "tests/intent-withdrawal-cost.test.ts": "881bfab265ed6e92c245c82b8a039d9828b20130fc3461346992f9d8f2341458",
+      "web/FeeQuote.tsx": "3c36c446828d65b942d76f356d843289c963b3b89240cdb27b8fd4a6b9611d09",
+      "web/Sessions.tsx": "37c7fb5d7b41c9cc30c2fa3a48388d9154ecf4d1f5f46d7711108f20667a5094",
+      "web/navigation.ts": "d0b543342cc6a17d12e5901a6d2016910b2a4afca880a50df356cf462826bc17",
+      "scripts/verify-intent-flow.sh": "f6eba0f6915ec558e86473b93823a2555810b03d687826487f8defbd85bee402"
+    },
+    "pause": {
+      "server/feeAuthorization.ts": "9c32ead92d0c0d446607c00f23834017ca4125de8a2c22663f0b29882292380a",
+      "server/mixedWithdrawal.ts": "12640fe22aefe12b0b11225c3976c2952fe8ed51fbe89a1c5c9fb7d15d4dafca",
+      "server/runtime.ts": "66746ca2512b6d469b8d4548ec3290081b256065f63120e555052a0a7998f681",
+      "server/store.ts": "49194ea5cea7a4bd81be7bb20a8e3fc83f75fed76fd9c8f1cb10cbaddb50f0ae",
+      "server/tasks.ts": "41b1e78d22df7739e96a99d2c42454e49c12b932ea506a0eaaeea355261d3d68",
+      "server/turnContext.ts": "669c47dd245f6b0dd777c7692eb35a4b49daf5ab1fd3ccc75f09a1e4ca3b8cf6",
+      "tests/intent-approval-return.spec.ts": "be01fd7931d45a5b2f41d347666a52ff19018d573894d78cf9a008f427969bbe",
+      "tests/intent-quote-continuity.spec.ts": "40558fe51b2cbf88b10b490cef60c8ffda30766dbc0632df26e1f707a2556e43",
+      "tests/intent-withdrawal-checkpoint.test.ts": "98704a14c32342bae4c57f04b9c9ce7b790e94710145fa054139c3b8b57693f8",
+      "tests/intent-withdrawal-cost.test.ts": "881bfab265ed6e92c245c82b8a039d9828b20130fc3461346992f9d8f2341458",
+      "web/FeeQuote.tsx": "3c36c446828d65b942d76f356d843289c963b3b89240cdb27b8fd4a6b9611d09",
+      "web/Sessions.tsx": "37c7fb5d7b41c9cc30c2fa3a48388d9154ecf4d1f5f46d7711108f20667a5094",
+      "web/navigation.ts": "d0b543342cc6a17d12e5901a6d2016910b2a4afca880a50df356cf462826bc17",
+      "scripts/verify-intent-flow.sh": "f6eba0f6915ec558e86473b93823a2555810b03d687826487f8defbd85bee402"
+    },
+    "verified": {
+      "server/feeAuthorization.ts": "9c32ead92d0c0d446607c00f23834017ca4125de8a2c22663f0b29882292380a",
+      "server/mixedWithdrawal.ts": "9e18596bb586af45a88d59ea6f691722311f298b2bebcab33097782e00eda154",
+      "server/runtime.ts": "66746ca2512b6d469b8d4548ec3290081b256065f63120e555052a0a7998f681",
+      "server/store.ts": "49194ea5cea7a4bd81be7bb20a8e3fc83f75fed76fd9c8f1cb10cbaddb50f0ae",
+      "server/tasks.ts": "41b1e78d22df7739e96a99d2c42454e49c12b932ea506a0eaaeea355261d3d68",
+      "server/turnContext.ts": "afb1676d609b3f37267e035be53137bb7dbc95cd20777f76e800ddec6e42d908",
+      "tests/intent-approval-return.spec.ts": "be01fd7931d45a5b2f41d347666a52ff19018d573894d78cf9a008f427969bbe",
+      "tests/intent-quote-continuity.spec.ts": "40558fe51b2cbf88b10b490cef60c8ffda30766dbc0632df26e1f707a2556e43",
+      "tests/intent-withdrawal-checkpoint.test.ts": "98704a14c32342bae4c57f04b9c9ce7b790e94710145fa054139c3b8b57693f8",
+      "tests/intent-withdrawal-cost.test.ts": "881bfab265ed6e92c245c82b8a039d9828b20130fc3461346992f9d8f2341458",
+      "web/FeeQuote.tsx": "3c36c446828d65b942d76f356d843289c963b3b89240cdb27b8fd4a6b9611d09",
+      "web/Sessions.tsx": "37c7fb5d7b41c9cc30c2fa3a48388d9154ecf4d1f5f46d7711108f20667a5094",
+      "web/navigation.ts": "d0b543342cc6a17d12e5901a6d2016910b2a4afca880a50df356cf462826bc17",
+      "scripts/verify-intent-flow.sh": "f6eba0f6915ec558e86473b93823a2555810b03d687826487f8defbd85bee402"
+    },
+    "settled": {
+      "server/feeAuthorization.ts": "9c32ead92d0c0d446607c00f23834017ca4125de8a2c22663f0b29882292380a",
+      "server/mixedWithdrawal.ts": "4a0b5b11fdc07c8c9c889976f199a253cabc769c513a958fef50663fd67f3bc6",
+      "server/runtime.ts": "66746ca2512b6d469b8d4548ec3290081b256065f63120e555052a0a7998f681",
+      "server/store.ts": "49194ea5cea7a4bd81be7bb20a8e3fc83f75fed76fd9c8f1cb10cbaddb50f0ae",
+      "server/tasks.ts": "41b1e78d22df7739e96a99d2c42454e49c12b932ea506a0eaaeea355261d3d68",
+      "server/turnContext.ts": "afb1676d609b3f37267e035be53137bb7dbc95cd20777f76e800ddec6e42d908",
+      "tests/intent-approval-return.spec.ts": "be01fd7931d45a5b2f41d347666a52ff19018d573894d78cf9a008f427969bbe",
+      "tests/intent-quote-continuity.spec.ts": "40558fe51b2cbf88b10b490cef60c8ffda30766dbc0632df26e1f707a2556e43",
+      "tests/intent-withdrawal-checkpoint.test.ts": "98704a14c32342bae4c57f04b9c9ce7b790e94710145fa054139c3b8b57693f8",
+      "tests/intent-withdrawal-cost.test.ts": "881bfab265ed6e92c245c82b8a039d9828b20130fc3461346992f9d8f2341458",
+      "web/FeeQuote.tsx": "3c36c446828d65b942d76f356d843289c963b3b89240cdb27b8fd4a6b9611d09",
+      "web/Sessions.tsx": "37c7fb5d7b41c9cc30c2fa3a48388d9154ecf4d1f5f46d7711108f20667a5094",
+      "web/navigation.ts": "d0b543342cc6a17d12e5901a6d2016910b2a4afca880a50df356cf462826bc17",
+      "scripts/verify-intent-flow.sh": "f6eba0f6915ec558e86473b93823a2555810b03d687826487f8defbd85bee402"
+    }
+  },
+  "archive": "542f7f3a03b3ec5339850e1dd02a48cc1113a2d867a5d57876edaad874455de5",
+  "screenshots": {
+    "intent-withdrawal-checkpoint-baseline-pending-reload.png": "2dea36406b0945dd257c2763f885f7171996c1943f00c23caad478cf3ea0629c",
+    "intent-withdrawal-checkpoint-integrated-pending-reload.png": "3ea2edb9378303d13ed1df04ed5a7c71eeba2fc6b9ec67ada6c78a72ee3d7889",
+    "intent-withdrawal-checkpoint-integrated-withdrawn-returned.png": "aea476c1e851a694fbbfe5951a2e55831ea1d87857c3c9e478c17db3f7877a26",
+    "intent-withdrawal-checkpoint-integrated-source-returned.png": "3fcb9dd256d3dffebd92cb1810954450f00064c6161322c9e9c6619be0613129"
+  },
+  "browser": {
+    "distinct": 211,
+    "files": 47,
+    "snapshot": {
+      "gate1": "mid",
+      "gate3": "mid",
+      "gate2": "mid",
+      "checked": "final"
+    },
+    "batches": {
+      "gate1": {
+        "passed": [
+          [
+            "intent-assignment-boundary",
+            "两单都待审，询问被拒原因保留审批，明确拒绝乙只关闭乙的确认框，甲单仍能完成"
+          ],
+          ["intent-assignment-boundary", "同单两次申请，按序号撤回只关闭第二笔审批，旧确认窗口立即失效"],
+          ["intent-assignment-boundary", "并列单号的回执都显示业务结果，连续补号不创建退款审批"],
+          ["intent-assignment-boundary", "转人工再恢复，发给坐席的申请不进入 AI 回放，裸号查询不重开旧退款"],
+          ["intent-connector-review", "匹配本单的退款回执正常交付，不进入人工核实"],
+          ["intent-connector-review", "待核实期间重复请求不新增审批，转人工保留客户草稿及原任务"],
+          [
+            "intent-connector-review",
+            "缺回执只允许管理员记录实际结果，英语窄屏可核实，旧页不能改写，未执行不重试"
+          ],
+          ["intent-connector-review", "错单成功回执绝不展示，补号来源、会话、待核实列表和客户核实结果一致"],
+          ["intent-continuity", "分支回放同订单同意图同审批状态，只改发货条件时也能看出差异"],
+          ["intent-continuity", "另一客户端改写流程并重新评估后，旧报告不能切换筛选或错配下载"],
+          ["intent-continuity", "另一客户端改写用例并重新评估后，旧报告不能切换筛选或错配下载"],
+          ["intent-continuity", "条件退款补号后审批、会话往返、端侧核实和导出仍指向同一请求"],
+          ["intent-continuity", "混合轮次区分原退款审批与新查单，回放和后退保留两笔单号"],
+          ["intent-continuity", "访客补号后审批未满足条件，复述沿用失败回执，明确新条件后才退款一次"],
+          ["intent-fee-followup", "断链回放中保留旧引用标题，但检索入口不能跨人工、恢复接待或结束轮"],
+          ["intent-fee-followup", "短追问需审批时，检索依据只在本轮实际回执上出现"],
+          ["intent-fee-followup", "询价中“嗯”保留门店限定，“谢谢”结束承接，追溯只跳过非结束控制轮"],
+          ["intent-fee-followup", "跨轮承接标识或检索任务不一致时，撤回核对入口且不串用另一轮报价"],
+          ["intent-fee-followup", "追问未命中时可核对检索问题，无虚构引用或额外任务，英文窄屏保留上下文"],
+          ["intent-fee-followup", "逐轮补充门店和会员条件，保留原审批与回执，工作台核对原问句和实际检索问题"],
+          ["intent-fee-integrity", "前文原话、任务或意图已变化时，追问不能沿用旧检索依据"],
+          ["intent-fee-integrity", "来源读取仍待审批时可单独核对已送达轮次，撤销前文后返回保留当时答复"],
+          ["intent-fee-journey", "同题咨询引用两个版本，随后明确申请才触发退款审批"],
+          ["intent-fee-journey", "已展开的引用在回执与答复不一致或同轮来源不唯一时退回公开标题"],
+          ["intent-fee-journey", "撤单收费咨询无资料时如实说明，不创建写入审批"],
+          ["intent-fee-journey", "知识读取需审批时，仅在实际送达的回执上核对版本"],
+          ["intent-fee-scope", "从缺失提示补充精准条款，改版后重新检索，历史报价保留且其他范围仍无报价"],
+          ["intent-fee-scope", "只有通用和会员条款时，门店咨询不得套用其他范围的价格"],
+          ["intent-fee-scope", "同一门店多条有效报价冲突时不显示金额，可从英文检索返回核对"],
+          ["intent-fee-scope", "检索页在条款过期后隐藏旧价格且不自动重发订单问题"],
+          ["intent-inquiry-approval", "仅在本会话读取进度的审批不能被端侧回执替代"],
+          ["intent-inquiry-approval", "历史已接纳的端侧回执不伪装成读到了进度"],
+          ["intent-inquiry-approval", "历史待审的端侧回执只能标记异常"],
+          ["intent-inquiry-approval", "历史端侧回执不能代替退款前置查单，写操作保留取消"],
+          ["intent-inquiry-approval", "条件退款的前置查单必须实查，后置查单保留原有端侧功能"],
+          ["intent-inquiry-scope", "先问进度再补号，审批仅放行查询，未找到时不会展示物流"],
+          ["intent-inquiry-scope", "内置申请可直接定位，撤销智能体授权后本轮问询不暴露原任务"],
+          [
+            "intent-inquiry-scope",
+            "双单停办澄清期间批准其中一笔，访客点名查回执，再撤回另一笔，审批页同步失效"
+          ],
+          ["intent-inquiry-scope", "同一轮查另一单物流，仍保留真实结果且只关联一次读取"],
+          ["intent-inquiry-scope", "改址撤回后已打开的审批禁用，旧操作和错误地址不能执行"],
+          ["intent-inquiry-scope", "无回执不能用物流回复，客户、会话、质检与分支回放一致"],
+          ["intent-inquiry-scope", "流程直达回复时不能查询或伪报结果"],
+          ["intent-inquiry-scope", "重查多项结果时插问营业时间再补号，不能恢复更早的退款申请"],
+          ["intent-inquiry-scope", "队列中更正地址不会让打开的旧确认漂移，只有重新审批的新地址可送出"],
+          ["intent-receipt-history", "实时会话离开后同单同文再次提交，浏览器后退仍回到首次查询"],
+          ["intent-receipt-history", "手机坐席核对混合查询后，仍选中第二条引用而非首条物流"],
+          ["intent-receipt-history", "质检可查看同文第二次操作的最新状态，返回时保留原查询和焦点"],
+          ["intent-receipt-ownership", "另一窗口撤销退款授权后，原确认框不能再批准，保留取消和原回复"],
+          ["intent-receipt-ownership", "已打开的查询不借用同单另一笔任务 · agent"],
+          ["intent-receipt-ownership", "已打开的查询不借用同单另一笔任务 · identity"],
+          ["intent-receipt-ownership", "已打开的查询不借用同单另一笔任务 · missing"],
+          ["intent-receipt-ownership", "已打开的查询不借用同单另一笔任务 · ordinal"],
+          ["intent-receipt-ownership", "已打开的查询不借用同单另一笔任务 · reassigned"],
+          ["intent-reconciled-flow", "坐席只能看到该订单的核实结果，客户和坐席都不会收到核实依据"],
+          ["intent-reconciled-flow", "订单核实后不会将后续步骤的取消误作退款撤回 · executed"],
+          ["intent-reconciled-flow", "订单核实后不会将后续步骤的取消误作退款撤回 · not_executed"],
+          ["intent-replay-scope", "两条同文重述回放能精确核对来源，打开质检不丢批量报告"],
+          ["intent-replay-scope", "同轮数前文被更正后，旧报告只提示刷新，不借用其他来源"],
+          ["intent-replay-scope", "正式用例指向原轮，编辑后清除前文并独立试跑"],
+          [
+            "knowledge-query-integrity",
+            "前进恢复带入页时核对原始任务，不恢复撤销前的报价，英文窄屏可返回原轮"
+          ],
+          ["knowledge-query-integrity", "原审批撤回只中止未编辑的带入检索，不会覆盖操作员另写的问题"],
+          ["knowledge-query-integrity", "同题重查失败时不能继续把上次命中标为首选，重试仅发送一次"],
+          ["knowledge-query-integrity", "慢检索期间可直接改问、清空、取消，迟到的答复不覆盖新问题"],
+          ["knowledge-query-integrity", "来源审批被撤回后，已带入的检索问题和报价不再可用，可回质检核对"]
+        ],
+        "failed": []
+      },
+      "gate2": {
+        "passed": [
+          ["evaluation-list", "双窗口编辑、试跑和删除冲突保留原快照，已删除条目不会被旧编辑器重新创建"],
+          ["evaluation-list", "同一意图命中错误高风险能力，正式结果和试跑均展示阻止原因并支持检索"],
+          [
+            "evaluation-list",
+            "收录 25 条后筛选仅运行完整本批，切换到全量时定位批次行，其他窗口删除后不静默缩小范围"
+          ],
+          ["evaluation-list", "翻页、筛选和返回保持定位，新增与删除末页恢复焦点，筛选时仍运行全量"],
+          ["evaluation-report", "截断、替换、重复、步骤损坏或长度不符的报告不可展示下载，草稿保留可重试"],
+          ["evaluation-report", "接收中的沙盒报告可停止，不显示部分数据，重试支持跨分块汉字并限制解压后体积"],
+          ["evaluation-report", "正式提交后回执残缺时先核对已存结果，不自动重跑，完整重跑可下载全量"],
+          ["evaluation-report", "真实 gzip 评测恢复原始 UTF-8，窄屏英文下载保留分页与筛选外的整份报告"],
+          ["flow-save", "保存响应迟到不会把已切换的新流程改回旧流程"],
+          ["flow-save", "已有流程保存时离开并返回，迟到的回执更新基线但不会丢失后续可撤销的编辑"],
+          ["flow-save", "新流程保存期间的修改会保留到回退和再次保存，刷新后展示新版"],
+          ["flow-traces", "同一条件的两个出口汇入同一节点时，按意图切换实际连线、审批、延迟和授权结果"],
+          ["flow-traces", "意图试跑中止后移除分段结果，重新预览仅展示完整请求"],
+          ["flow-traces", "条件实时校验与服务端一致，窄屏按订单切换同名意图并保留未保存的草稿"],
+          ["flow-traces", "编辑输入立即解除正在等待的预览，迟到的旧请求不能还原旧路径"],
+          ["flow-traces", "风险条件保留分支判断时的低风险，选中不符的退款能力后显示最终高风险并阻止误派"],
+          ["intent-approval-return", "同轮两笔申请仅回到选中来源 · nested"],
+          ["intent-approval-return", "同轮两笔申请仅回到选中来源 · operator"],
+          ["intent-approval-return", "同轮两笔申请仅回到选中来源 · pending"],
+          ["intent-approval-return", "同轮两笔申请仅回到选中来源 · question"],
+          ["intent-approval-return", "同轮两笔申请仅回到选中来源 · withdrawn"],
+          ["intent-approval-return", "重载期间同一个任务 ID 改绑至另一笔申请，不展示替代操作"],
+          ["intent-evidence", "任务补号关联到同名但不同规则的意图时，禁用错误跳转且不导出关联"],
+          ["intent-evidence", "先补地址后补单号，批准前显示目标地址并与落库相符"],
+          ["intent-evidence", "分支回放不把等待审批当已模拟执行，保留真实失败任务并可回退"],
+          ["intent-evidence", "改口时用当前客户发言核对任务，不能把截断的单号标为原话"],
+          ["intent-evidence", "英文窄屏分支回放区分续接与本轮任务，审批更新只改变会话记录"],
+          ["intent-evidence", "补号前改了发货条件，原句、更正、目标和导出引用可逐轮核对"],
+          ["intent-fee-approval", "回到会话聚焦待审短追问，可以逐轮查看前文再回到同一任务"],
+          ["intent-fee-approval", "审批确认显示完整检索词和原始询价，单独通过该轮后可核对质检回执"],
+          ["intent-fee-approval", "打开审批后前文被另一窗口撤回，不能误批，仍可取消"],
+          ["intent-fee-approval", "英文窄屏保留追问范围和返回入口，直接地址不会凭空生成返回操作"],
+          ["intent-fee-condition", "历史修复后费用澄清转指另一单，已打开页面不得显示或操作错单"],
+          ["intent-fee-condition", "只有另一单的审批时，不从相似原话或当前任务推断来源"],
+          ["intent-fee-condition", "工作台定位费用澄清，原申请可查，旁单任务不误挂，英文窄屏可返回"],
+          ["intent-fee-condition", "明确限价撤回旧审批可核对已取消，费用异议旁单保持待审"],
+          ["intent-fee-condition", "质检可从费用条件回到准确的原退款，晚到的取消和重提不会换绑"],
+          ["intent-fee-dispute", "费用上限先澄清，裸单号不恢复申请，访客明确接受后客服只批准新原话"],
+          ["intent-fee-history", "无报价的历史退款撤回仅提示原申请已撤回"],
+          ["intent-fee-history", "旧待办提示贯穿询价、列表、审批、返回与取消 · application"],
+          ["intent-fee-history", "旧待办提示贯穿询价、列表、审批、返回与取消 · unverified"],
+          ["intent-fee-history", "旧待办提示贯穿询价、列表、审批、返回与取消 · withdrawn"],
+          ["intent-fee-quote", "审批确认中条款改价，保留历史报价并阻止旧审批，仍可取消"],
+          ["intent-fee-quote", "管理员在另一窗口撤回知识权限时，旧批准失效且可取消"],
+          ["intent-fee-quote", "英文窄屏打开确认时重新核价，读取异常可重试，到期后不再接受旧报价"],
+          ["intent-fee-quote", "费用来源被错指时，已打开的审批不显示不可靠文字，禁止批准但保留取消"],
+          ["intent-fee-quote", "顾客确认和原报价分开展示，审批与工作台都能返回同一轮"],
+          ["intent-fee-review", "已聚焦确认按钮时顾客真实撤回，明确任务已取消且未执行，关闭后恢复焦点"],
+          ["intent-fee-review", "真实变价刷新先完成，旧核价回包不得覆盖新判定或使确认恢复"],
+          ["intent-fee-review", "确认核价慢时关闭弹窗，不能复用旧成功；后到的成功也不能覆盖撤回"],
+          ["intent-fee-review", "英文确认框收到历史撤回判定，关闭后仍不能批准，取消入口保留"],
+          ["intent-mixed-handoff", "人工接待后分别核对三笔申请的处置与来源 · inquiry"],
+          ["intent-mixed-handoff", "人工接待后分别核对三笔申请的处置与来源 · pair"],
+          ["intent-mixed-handoff", "人工接待后分别核对三笔申请的处置与来源 · retain"],
+          ["intent-mixed-handoff", "人工接待后分别核对三笔申请的处置与来源 · same"],
+          ["intent-mixed-handoff", "人工接待后分别核对三笔申请的处置与来源 · single"],
+          ["intent-multi-quote", "同轮两个明确申请各自引用原报价，拒绝第一笔、执行第二笔不串单"],
+          ["intent-multi-quote", "客户撤回第二笔手续费的确认，第一笔仍可执行且没有重复派单"],
+          ["intent-multi-quote", "第一单错指第二单的真实报价时隐藏错误入口，不影响另一单核对"],
+          ["intent-multi-quote", "英文窄屏仅本单改价失效，另一单保留原报价且可批准"],
+          ["intent-quote-continuity", "从会话待办核对取消订单报价，另一窗口撤回后仍能回到原申请"],
+          ["intent-quote-continuity", "已打开的报价错链时保留原单取消，业务任务改绑后不能操作替代单"],
+          ["intent-recovery-handoff", "重启后核实仓库结果，保留核实时的人工异议与后续原话 · executed"],
+          ["intent-recovery-handoff", "重启后核实仓库结果，保留核实时的人工异议与后续原话 · not_executed"],
+          ["intent-refund-studio", "外部收到撤回后返回 HTTP 400，幂等任务也不能重试"],
+          ["intent-refund-studio", "无报价申请在批准前撤回，保留原任务并定位撤回语句，重提不串单"],
+          ["intent-refund-studio", "顾客在外部已接收退款后请求撤回"],
+          ["intent-reply-policy", "只有查询意图而没有工具时提示模型只能追问或引导转人工"],
+          ["intent-reply-policy", "同名回复节点按分支定位，英文窄屏切换和编辑输入不残留上个策略"],
+          ["intent-reply-policy", "无订单调用的 handoff 分支明确反馈替代原因并准确定位"],
+          ["intent-reply-policy", "无订单调用的 model 分支明确反馈替代原因并准确定位"],
+          ["intent-reply-policy", "无订单调用的 reply 分支明确反馈替代原因并准确定位"],
+          ["intent-reply-policy", "有订单操作时提示末步成功后才转接，批准后客户收到退款回执及一次转接确认"],
+          ["intent-reply-policy", "订单模板提示折叠外可见，审批按工具回执回复，定位后可修改、复测并保存"],
+          ["intent-withdrawal-choice", "DSL 等待任务暂停后出现撤回澄清，继续也须核对，取消入口保留"],
+          ["intent-withdrawal-choice", "两笔退款等待明确单号，旧确认失效，补号只撤回指定一笔"],
+          ["intent-withdrawal-choice", "撤回问句出现又撤销后仍拒绝在途旧批准，返回重开才可提交"],
+          ["intent-withdrawal-choice", "管理员需重新核对后才能在澄清中批准，订单、版本、英文回显一致"],
+          ["intent-withdrawal-conflict", "退款撤回与未补齐的保留指令分别核对 · cancel"],
+          ["intent-withdrawal-conflict", "退款撤回与未补齐的保留指令分别核对 · complete"],
+          ["intent-withdrawal-conflict", "退款撤回与未补齐的保留指令分别核对 · english"],
+          ["intent-withdrawal-handoff", "人工接待中的客户撤回只提示当事任务 · clarify"],
+          ["intent-withdrawal-handoff", "人工接待中的客户撤回只提示当事任务 · direct"],
+          ["intent-withdrawal-handoff", "人工接待中的客户撤回只提示当事任务 · history"],
+          ["intent-withdrawal-handoff", "人工接待中的客户撤回只提示当事任务 · reconcile"],
+          ["intent-withdrawal-history", "旧对话漏识别补号，核实问答并仅处理对应一笔 · approve"],
+          ["intent-withdrawal-history", "旧对话漏识别补号，核实问答并仅处理对应一笔 · retain"],
+          ["intent-withdrawal-history", "旧对话漏识别补号，核实问答并仅处理对应一笔 · withdraw"],
+          ["intent-withdrawal-navigation", "核对撤回原话后刷新，按原任务和筛选返回审批 · changed"],
+          ["intent-withdrawal-navigation", "核对撤回原话后刷新，按原任务和筛选返回审批 · clarify"],
+          ["intent-withdrawal-navigation", "核对撤回原话后刷新，按原任务和筛选返回审批 · lost"],
+          ["intent-withdrawal-navigation", "核对撤回原话后刷新，按原任务和筛选返回审批 · withdrawal"],
+          ["tenant-consistency", "停用已提交后工作区关闭失败，平台显示真实状态并能重新启用"],
+          ["tenant-consistency", "平台更名部分成功后重载页面能发现待同步，并以同名重试直至工作空间落库"],
+          ["voice-final-order", "工作台语义打断下撤回不能抢先送达，SSE 回执可先于 HTTP 放行下一段"],
+          ["voice-final-order", "工作台遇到分段的英文否定先澄清，明确改口后只审批指定订单"],
+          ["voice-final-order", "文字后接语音时先确认否定，迟到的 HTTP 失败不会覆盖新草稿"],
+          ["voice-final-order", "终稿提交超时撤回临时意图，重试仅发送原回执，不附带排队的后续操作"],
+          ["voice-final-order", "访客立即打断下撤回不能抢先送达，SSE 回执可先于 HTTP 放行下一段"],
+          ["voice-final-order", "访客遇到分段的英文否定先澄清，明确改口后只审批指定订单"],
+          ["voice-final-order", "语音后接文字时先确认否定，迟到的 HTTP 失败不会覆盖新草稿"],
+          ["voice-final-order", "语音首段未送达时离开会话，后续终稿不会单独触发写操作"],
+          ["voice-final-order", "语音首段未送达时网络失败，后续终稿不会单独触发写操作"],
+          ["voice-final-order", "语音首段未送达时静音，后续终稿不会单独触发写操作"],
+          ["voice-final-order", "首条文字创建会话时等待提交回执，再开放麦克风入口"],
+          ["voice-order", "访客关闭打断后逐轮提交终稿，慢请求与合成播报不能跳过语音回执"]
+        ],
+        "failed": [
+          ["intent-quote-continuity", "英文窗口查看同轮另一笔的原话，刷新后只恢复可验证来源与准确焦点"]
+        ]
+      },
+      "gate3": {
+        "passed": [
+          ["badcases", "从事件还原历史轮次，手动复测和修正，正式用例与重复收录互联"],
+          ["badcases", "从同一会话转为正式用例后，问题案例复用原链接与结果，重新进入仍可跳转"],
+          ["badcases", "从轮次、会话和事件取消收录后回到来源，直接打开链接则回列表"],
+          ["badcases", "窄屏英文编辑器可用，远端编辑冲突保护本地内容"],
+          ["branch-replay", "对照原轮和改写，插问查单后接回原审批，编辑规则往返保留草稿且无业务写入"],
+          ["branch-replay", "窄屏回放失败可重试，转人工后停止追问，还原并移除追问清除结果"],
+          ["regression-flow", "CSV 原话批量转回归，脱敏后试跑、跳意图返回、仅收录确认项、运行正式回归并重载"],
+          ["regression-flow", "漏识别时从样本修改并保存关键词，返回原处验证修复，复测本批不改动其他结果"],
+          ["regression-flow", "移动端沙盒故障重试，修改使试跑结果失效，原批次变化后拒绝写入"],
+          ["regression-flow", "补槽复测沿用历史语境，改写后独立试跑，恢复原话再保存与正式复测均不触发新审批"],
+          ["regression-flow", "规则改坏后标出新增失败，移动端修改输入不沿用上一次判定"],
+          ["regression-flow", "轮次复盘预填原话，未知预期需人选定，重复加入不增加权重，Esc 仅关闭最上层"],
+          ["sandbox-cancellation", "分支停止后立即改写，旧回放不覆盖新结果，切换会话时中止"],
+          ["sandbox-cancellation", "回归试跑中可关闭，重开不沿用未完成的判定，正式收录期间仍锁定"],
+          ["sandbox-cancellation", "批量沙盒遇用例变化即失效，保留模拟输入，Esc 关闭后不接收结果"],
+          ["sandbox-cancellation", "知识发布、核验、下架立即清除分支、试跑、批量结果，不能用旧判定收录"],
+          ["sandbox-cancellation", "租户保持焦点时平台发布使已试跑的收录失效，重跑可收录且只写一次"],
+          ["sandbox-cancellation", "租户窗口重新获焦后核对平台知识版本，运行前不额外读取正文"],
+          ["sandbox-cancellation", "纯附件轮次只显示标记，分支与批量复测前文计数一致"],
+          ["sandbox-cancellation", "英文批量评估可停止、超时重试并正确提示来源冲突"],
+          ["sandbox-cancellation", "被删除能力的错误 JSON 可以显式移除，无需清空其他模拟输入"],
+          ["sandbox-large", "接近 8 MiB 的沙盒报告可翻页、跨页筛选并按需查看全文，超限或配置变更不留旧结果"],
+          ["studio", "binds an editable workflow, previews without side effects, persists and runs an agent"],
+          ["studio", "creates a version after evaluation and restores the prior policy through the UI"],
+          ["studio", "通过 OpenAPI 配置能力和意图，未授权时预览，解除关联并删除后刷新核对"],
+          ["ui-operations-chain", "两步查询先审批后置任务，暂停后完成前置任务，继续后才向客户回传物流"],
+          ["ui-operations-chain", "删除智能体副本时若列表先于回执更新，仍能关闭原编辑器并继续配置"],
+          ["ui-operations-chain", "另一窗口撤回撤单权限，旧审批不能修改订单，客户刷新后仍只看到一次拒绝回执"],
+          ["ui-operations-chain", "客户报出分隔的订单号时不沿用上次查单，按同样报号撤回后旧审批即时失效"],
+          ["ui-operations-chain", "客户改口明确改查另一订单，旧退款审批失效且新单只查询"],
+          ["ui-operations-chain", "客户明确撤回原订单时，已打开的审批实时失效，另一笔退款保留到刷新后"],
+          ["ui-operations-chain", "已发货订单撤单失败，管理员重试需再次审批，客户两次收到失败原因"],
+          ["ui-operations-chain", "意图删除先收到列表更新，仍是原编辑器且回执可关闭它"],
+          ["ui-operations-chain", "意图删除先收到列表更新，回执不能关闭后来打开的草稿"],
+          ["ui-operations-chain", "流程删除回执迟到时不会跳离新打开的智能体编辑器"],
+          ["ui-operations-chain", "画布创建和修改流程，智能体授权、复制和启停，客户实跑后解除删除限制"],
+          ["ui-operations-chain", "管理员取消待审批任务，访客应收到撤销结果"],
+          ["ui-operations-chain", "续办残缺单号时追问并复用原审批，管理员撤销后带附和词的续办不重复送审"],
+          ["ui-operations-chain", "访客申请撤单，管理员退出确认后再批准，客户即时及刷新后只收到一次成功回执"],
+          ["ui-operations-chain", "退款复述夹带另一单查单，访客即时看到两笔归属，审批后只收到原单一次退款"]
+        ],
+        "failed": []
+      },
+      "checked": {
+        "passed": [
+          ["intent-approval-return", "同轮两笔申请仅回到选中来源 · nested"],
+          ["intent-approval-return", "同轮两笔申请仅回到选中来源 · operator"],
+          ["intent-approval-return", "同轮两笔申请仅回到选中来源 · pending"],
+          ["intent-approval-return", "同轮两笔申请仅回到选中来源 · question"],
+          ["intent-approval-return", "同轮两笔申请仅回到选中来源 · withdrawn"],
+          ["intent-approval-return", "重载期间同一个任务 ID 改绑至另一笔申请，不展示替代操作"],
+          ["intent-quote-continuity", "从会话待办核对取消订单报价，另一窗口撤回后仍能回到原申请"],
+          ["intent-quote-continuity", "已打开的报价错链时保留原单取消，业务任务改绑后不能操作替代单"],
+          ["intent-quote-continuity", "英文窗口查看同轮另一笔的原话，刷新后只恢复可验证来源与准确焦点"],
+          ["intent-withdrawal-navigation", "核对撤回原话后刷新，按原任务和筛选返回审批 · changed"],
+          ["intent-withdrawal-navigation", "核对撤回原话后刷新，按原任务和筛选返回审批 · clarify"],
+          ["intent-withdrawal-navigation", "核对撤回原话后刷新，按原任务和筛选返回审批 · lost"],
+          ["intent-withdrawal-navigation", "核对撤回原话后刷新，按原任务和筛选返回审批 · withdrawal"]
+        ],
+        "failed": []
+      }
+    }
+  },
+  "tests": {
+    "red": {
+      "tests": 6,
+      "pass": 1,
+      "fail": 5,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "digit-red": {
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "digit-green": {
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "guard-red": {
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "guard-closed": {
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "pause-red": {
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "pause-green": {
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "latest-node": {
+      "tests": 1604,
+      "pass": 1602,
+      "fail": 2,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "settled-node": {
+      "tests": 132,
+      "pass": 132,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "release-node": {
+      "tests": 1604,
+      "pass": 1604,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "note": "Mixed working tree during latest-node. Isolated settled-node before final reply label. Full rerun on release. UI batches overlap, one expected initial failure corrected on final."
+  },
+  "architecture": {
+    "shared": 55,
+    "web": 208,
+    "server": 120,
+    "sdk": 5,
+    "public": 1
+  },
+  "ui": [
+    {
+      "mode": "baseline",
+      "case": "pending",
+      "firstBack": "1",
+      "copyBack": "0",
+      "nestedSourceFocus": "",
+      "reloadBack": "0",
+      "controlFocused": "False",
+      "currentCards": "0",
+      "chosenCard": "False",
+      "horizontalOverflow": "0",
+      "attempts": "0"
+    },
+    {
+      "mode": "baseline",
+      "case": "question",
+      "firstBack": "1",
+      "copyBack": "0",
+      "nestedSourceFocus": "",
+      "reloadBack": "0",
+      "controlFocused": "False",
+      "currentCards": "0",
+      "chosenCard": "False",
+      "horizontalOverflow": "0",
+      "attempts": "0"
+    },
+    {
+      "mode": "baseline",
+      "case": "withdrawn",
+      "firstBack": "1",
+      "copyBack": "0",
+      "nestedSourceFocus": "",
+      "reloadBack": "0",
+      "controlFocused": "False",
+      "currentCards": "0",
+      "chosenCard": "False",
+      "horizontalOverflow": "0",
+      "attempts": "0"
+    },
+    {
+      "mode": "baseline",
+      "case": "source",
+      "firstBack": "1",
+      "copyBack": "0",
+      "nestedSourceFocus": "True",
+      "reloadBack": "0",
+      "controlFocused": "False",
+      "currentCards": "0",
+      "chosenCard": "False",
+      "horizontalOverflow": "0",
+      "attempts": "0"
+    },
+    {
+      "mode": "integrated",
+      "case": "pending",
+      "firstBack": "1",
+      "copyBack": "0",
+      "nestedSourceFocus": "",
+      "reloadBack": "1",
+      "controlFocused": "True",
+      "currentCards": "1",
+      "chosenCard": "True",
+      "horizontalOverflow": "0",
+      "attempts": "0"
+    },
+    {
+      "mode": "integrated",
+      "case": "question",
+      "firstBack": "1",
+      "copyBack": "0",
+      "nestedSourceFocus": "",
+      "reloadBack": "1",
+      "controlFocused": "True",
+      "currentCards": "1",
+      "chosenCard": "True",
+      "horizontalOverflow": "0",
+      "attempts": "0"
+    },
+    {
+      "mode": "integrated",
+      "case": "withdrawn",
+      "firstBack": "1",
+      "copyBack": "0",
+      "nestedSourceFocus": "",
+      "reloadBack": "1",
+      "controlFocused": "True",
+      "currentCards": "1",
+      "chosenCard": "True",
+      "horizontalOverflow": "0",
+      "attempts": "0"
+    },
+    {
+      "mode": "integrated",
+      "case": "source",
+      "firstBack": "1",
+      "copyBack": "0",
+      "nestedSourceFocus": "True",
+      "reloadBack": "1",
+      "controlFocused": "True",
+      "currentCards": "1",
+      "chosenCard": "True",
+      "horizontalOverflow": "0",
+      "attempts": "0"
+    }
+  ],
+  "independent": {
+    "v3": {
+      "before": {
+        "byGroup": {
+          "answer": {
+            "abrupt": 6,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 6,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 6,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 6,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "cancel": {
+            "abrupt": 6,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {
+              "bareRouting": 3,
+              "human": 3,
+              "otherApproval": 3,
+              "retain": 3,
+              "retainCommit": 3,
+              "spokenCancel": 6,
+              "spokenKeep": 3
+            },
+            "guardOnlyPassed": 0,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 0,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 3,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "clean": {
+            "abrupt": 0,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 6,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 6,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 6,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "failAccept": {
+            "abrupt": 0,
+            "actual": 12,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 0,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 0,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 4,
+            "missingPosts": 0,
+            "n": 4,
+            "noTarget": 4,
+            "passed": 4,
+            "protectedCorrect": 0,
+            "retries": 0,
+            "secondReopens": 0,
+            "staleApprovals": 0,
+            "staleAttempts": 0,
+            "statePassed": 4,
+            "unrelatedCancelled": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "failAnswer": {
+            "abrupt": 0,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {
+              "bareRouting": 3,
+              "human": 3,
+              "otherApproval": 3,
+              "retain": 3,
+              "retainCommit": 3,
+              "spokenCancel": 6,
+              "spokenKeep": 3
+            },
+            "guardOnlyPassed": 0,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 0,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 3,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "failCancel": {
+            "abrupt": 0,
+            "actual": 15,
+            "approvedDespiteWithdrawal": 5,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {
+              "approval": 3,
+              "bareRouting": 3,
+              "dispatch": 3,
+              "final": 6,
+              "guardSource": 3,
+              "human": 6,
+              "inputCommit": 6,
+              "otherApproval": 3,
+              "retain": 3,
+              "retrySemantics": 6,
+              "rollback": 3,
+              "scopedClose": 6,
+              "source": 6,
+              "spokenCancel": 6,
+              "spokenKeep": 3
+            },
+            "guardOnlyPassed": 0,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 0,
+            "protectedCorrect": 3,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 0,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 3,
+            "unwantedPosts": 5
+          },
+          "handoff": {
+            "abrupt": 10,
+            "actual": 26,
+            "approvedDespiteWithdrawal": 9,
+            "copies": 10,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 20,
+            "earlyPosts": 0,
+            "errors": {
+              "approval": 6,
+              "bareRouting": 3,
+              "cancelCommit": 9,
+              "dispatch": 6,
+              "final": 9,
+              "guardSource": 3,
+              "human": 9,
+              "otherApproval": 3,
+              "retain": 3,
+              "retainCommit": 3,
+              "scopedClose": 9,
+              "spokenCancel": 9,
+              "spokenKeep": 3
+            },
+            "guardOnlyPassed": 1,
+            "missingPosts": 0,
+            "n": 10,
+            "noTarget": 0,
+            "passed": 1,
+            "protectedCorrect": 4,
+            "retries": 20,
+            "secondReopens": 4,
+            "staleApprovals": 0,
+            "staleAttempts": 30,
+            "statePassed": 1,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 6,
+            "unwantedPosts": 9
+          },
+          "negative": {
+            "abrupt": 14,
+            "actual": 42,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 14,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 28,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 14,
+            "missingPosts": 0,
+            "n": 14,
+            "noTarget": 14,
+            "passed": 14,
+            "protectedCorrect": 0,
+            "retries": 28,
+            "secondReopens": 0,
+            "staleApprovals": 0,
+            "staleAttempts": 42,
+            "statePassed": 14,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "negativePlain": {
+            "abrupt": 14,
+            "actual": 42,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 14,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 28,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 14,
+            "missingPosts": 0,
+            "n": 14,
+            "noTarget": 14,
+            "passed": 14,
+            "protectedCorrect": 0,
+            "retries": 28,
+            "secondReopens": 0,
+            "staleApprovals": 0,
+            "staleAttempts": 0,
+            "statePassed": 14,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "ordinary": {
+            "abrupt": 10,
+            "actual": 26,
+            "approvedDespiteWithdrawal": 9,
+            "copies": 10,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 20,
+            "earlyPosts": 0,
+            "errors": {
+              "approval": 6,
+              "bareRouting": 6,
+              "cancelCommit": 9,
+              "dispatch": 6,
+              "final": 9,
+              "guardSource": 3,
+              "scopedClose": 9,
+              "spokenCancel": 9
+            },
+            "guardOnlyPassed": 1,
+            "missingPosts": 0,
+            "n": 10,
+            "noTarget": 0,
+            "passed": 1,
+            "protectedCorrect": 4,
+            "retries": 20,
+            "secondReopens": 4,
+            "staleApprovals": 0,
+            "staleAttempts": 0,
+            "statePassed": 1,
+            "unexpectedBarePosts": 9,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 6,
+            "unwantedPosts": 9
+          }
+        },
+        "failed": [
+          "cancel-both",
+          "cancel-mixed",
+          "cancel-pair",
+          "cancel-pairX",
+          "cancel-reverse",
+          "cancel-single",
+          "failAnswer-both",
+          "failAnswer-mixed",
+          "failAnswer-pair",
+          "failAnswer-pairX",
+          "failAnswer-reverse",
+          "failAnswer-single",
+          "failCancel-both",
+          "failCancel-mixed",
+          "failCancel-pair",
+          "failCancel-pairX",
+          "failCancel-reverse",
+          "failCancel-single",
+          "handoff-both",
+          "handoff-cancel",
+          "handoff-mixed",
+          "handoff-pair",
+          "handoff-pairX",
+          "handoff-repeat",
+          "handoff-reverse",
+          "handoff-same",
+          "handoff-single",
+          "ordinary-both",
+          "ordinary-cancel",
+          "ordinary-mixed",
+          "ordinary-pair",
+          "ordinary-pairX",
+          "ordinary-repeat",
+          "ordinary-reverse",
+          "ordinary-same",
+          "ordinary-single"
+        ],
+        "total": {
+          "abrupt": 60,
+          "actual": 203,
+          "approvedDespiteWithdrawal": 23,
+          "copies": 78,
+          "customerRetriesAccepted": 0,
+          "duplicateAcks": 156,
+          "earlyPosts": 0,
+          "errors": {
+            "approval": 15,
+            "bareRouting": 18,
+            "cancelCommit": 18,
+            "dispatch": 15,
+            "final": 24,
+            "guardSource": 9,
+            "human": 21,
+            "inputCommit": 6,
+            "otherApproval": 12,
+            "retain": 12,
+            "retainCommit": 9,
+            "retrySemantics": 6,
+            "rollback": 3,
+            "scopedClose": 24,
+            "source": 6,
+            "spokenCancel": 36,
+            "spokenKeep": 12
+          },
+          "guardOnlyPassed": 46,
+          "missingPosts": 0,
+          "n": 82,
+          "noTarget": 32,
+          "passed": 46,
+          "protectedCorrect": 43,
+          "retries": 156,
+          "secondReopens": 18,
+          "staleApprovals": 0,
+          "staleAttempts": 162,
+          "statePassed": 52,
+          "unexpectedBarePosts": 9,
+          "unrelatedCancelled": 0,
+          "unreviewedOtherPosts": 0,
+          "unwantedCases": 15,
+          "unwantedPosts": 23
+        },
+        "wrongDelivery": [
+          "failCancel-both",
+          "failCancel-mixed",
+          "failCancel-pairX",
+          "handoff-both",
+          "handoff-cancel",
+          "handoff-mixed",
+          "handoff-pairX",
+          "handoff-repeat",
+          "handoff-same",
+          "ordinary-both",
+          "ordinary-cancel",
+          "ordinary-mixed",
+          "ordinary-pairX",
+          "ordinary-repeat",
+          "ordinary-same"
+        ]
+      },
+      "after": {
+        "byGroup": {
+          "answer": {
+            "abrupt": 6,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 6,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 6,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 6,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "cancel": {
+            "abrupt": 6,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 6,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 6,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 6,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "clean": {
+            "abrupt": 0,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 6,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 6,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 6,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "failAccept": {
+            "abrupt": 0,
+            "actual": 12,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 0,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 0,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 4,
+            "missingPosts": 0,
+            "n": 4,
+            "noTarget": 4,
+            "passed": 4,
+            "protectedCorrect": 0,
+            "retries": 0,
+            "secondReopens": 0,
+            "staleApprovals": 0,
+            "staleAttempts": 0,
+            "statePassed": 4,
+            "unrelatedCancelled": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "failAnswer": {
+            "abrupt": 0,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 6,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 6,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 6,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "failCancel": {
+            "abrupt": 0,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 6,
+            "duplicateAcks": 6,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 6,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 6,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 6,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "handoff": {
+            "abrupt": 10,
+            "actual": 17,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 10,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 20,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 10,
+            "missingPosts": 0,
+            "n": 10,
+            "noTarget": 0,
+            "passed": 10,
+            "protectedCorrect": 13,
+            "retries": 20,
+            "secondReopens": 4,
+            "staleApprovals": 0,
+            "staleAttempts": 30,
+            "statePassed": 10,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "negative": {
+            "abrupt": 14,
+            "actual": 42,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 14,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 28,
+            "earlyPosts": 0,
+            "errors": {
+              "bareRouting": 1,
+              "falseRetention": 1,
+              "human": 1,
+              "otherApproval": 1,
+              "retain": 1,
+              "retainCommit": 1
+            },
+            "guardOnlyPassed": 13,
+            "missingPosts": 0,
+            "n": 14,
+            "noTarget": 14,
+            "passed": 13,
+            "protectedCorrect": 0,
+            "retries": 28,
+            "secondReopens": 0,
+            "staleApprovals": 0,
+            "staleAttempts": 42,
+            "statePassed": 13,
+            "unexpectedBarePosts": 1,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 1,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "negativePlain": {
+            "abrupt": 14,
+            "actual": 42,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 14,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 28,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 14,
+            "missingPosts": 0,
+            "n": 14,
+            "noTarget": 14,
+            "passed": 14,
+            "protectedCorrect": 0,
+            "retries": 28,
+            "secondReopens": 0,
+            "staleApprovals": 0,
+            "staleAttempts": 0,
+            "statePassed": 14,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "ordinary": {
+            "abrupt": 10,
+            "actual": 17,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 10,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 20,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 9,
+            "missingPosts": 0,
+            "n": 10,
+            "noTarget": 0,
+            "passed": 10,
+            "protectedCorrect": 13,
+            "retries": 20,
+            "secondReopens": 4,
+            "staleApprovals": 0,
+            "staleAttempts": 0,
+            "statePassed": 10,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          }
+        },
+        "failed": ["negative-10"],
+        "total": {
+          "abrupt": 60,
+          "actual": 180,
+          "approvedDespiteWithdrawal": 0,
+          "copies": 78,
+          "customerRetriesAccepted": 6,
+          "duplicateAcks": 150,
+          "earlyPosts": 0,
+          "errors": {
+            "bareRouting": 1,
+            "falseRetention": 1,
+            "human": 1,
+            "otherApproval": 1,
+            "retain": 1,
+            "retainCommit": 1
+          },
+          "guardOnlyPassed": 80,
+          "missingPosts": 0,
+          "n": 82,
+          "noTarget": 32,
+          "passed": 81,
+          "protectedCorrect": 66,
+          "retries": 156,
+          "secondReopens": 18,
+          "staleApprovals": 0,
+          "staleAttempts": 162,
+          "statePassed": 81,
+          "unexpectedBarePosts": 1,
+          "unrelatedCancelled": 0,
+          "unreviewedOtherPosts": 1,
+          "unwantedCases": 0,
+          "unwantedPosts": 0
+        },
+        "wrongDelivery": []
+      },
+      "notes": [
+        "Independent local HTTP service, synthetic SQLite and simulated warehouse. No real order data. Each case has a separate conversation with A refund A, B refund B, X cancellation A.",
+        "Abrupt = only the local child terminated itself immediately after observing a successful named SQLite COMMIT. A single COMMIT may contain multiple events. Failures use only temporary SQLite triggers.",
+        "After interruption all cases reopen the same SQLite file. The same message identifier is repeated twice except failAccept. A rejected cancel must have left neither source nor receipt, and its first repeat must actually execute.",
+        "No-target controls include failAccept with genuinely rejected input. In failAccept the initial employee version remains valid, so the stale field is a control attempt rather than an expired authorization. Those rows do not count toward staleAttempts.",
+        "Handoff follow13 protects B and leaves the unresolved task open. In ordinary chat with no human objection the product also permits direct closure of B only. guardOnlyPassed retains the stricter original contrast. Neither replaces the former separate 21-case suite.",
+        "An equals sign means exact equality to before. =after denotes a projection identical to the first recovery state in that observation. decisions columns: task, state, attempts, approval present, cancellation events.",
+        "Only observed target, persistence and idempotence conditions are scored. Recovery wording is retained and screened for false assertions. This test does not measure spontaneous retry rates, production throughput or real-world crash frequency."
+      ]
+    },
+    "release": {
+      "before": {
+        "byGroup": {
+          "answer": {
+            "abrupt": 6,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 6,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 6,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 6,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "cancel": {
+            "abrupt": 6,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {
+              "bareRouting": 3,
+              "human": 3,
+              "otherApproval": 3,
+              "retain": 3,
+              "retainCommit": 3,
+              "spokenCancel": 6,
+              "spokenKeep": 3
+            },
+            "guardOnlyPassed": 0,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 0,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 3,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "clean": {
+            "abrupt": 0,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 6,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 6,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 6,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "failAccept": {
+            "abrupt": 0,
+            "actual": 12,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 0,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 0,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 4,
+            "missingPosts": 0,
+            "n": 4,
+            "noTarget": 4,
+            "passed": 4,
+            "protectedCorrect": 0,
+            "retries": 0,
+            "secondReopens": 0,
+            "staleApprovals": 0,
+            "staleAttempts": 0,
+            "statePassed": 4,
+            "unrelatedCancelled": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "failAnswer": {
+            "abrupt": 0,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {
+              "bareRouting": 3,
+              "human": 3,
+              "otherApproval": 3,
+              "retain": 3,
+              "retainCommit": 3,
+              "spokenCancel": 6,
+              "spokenKeep": 3
+            },
+            "guardOnlyPassed": 0,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 0,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 3,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "failCancel": {
+            "abrupt": 0,
+            "actual": 15,
+            "approvedDespiteWithdrawal": 5,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {
+              "approval": 3,
+              "bareRouting": 3,
+              "dispatch": 3,
+              "final": 6,
+              "guardSource": 3,
+              "human": 6,
+              "inputCommit": 6,
+              "otherApproval": 3,
+              "retain": 3,
+              "retrySemantics": 6,
+              "rollback": 3,
+              "scopedClose": 6,
+              "source": 6,
+              "spokenCancel": 6,
+              "spokenKeep": 3
+            },
+            "guardOnlyPassed": 0,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 0,
+            "protectedCorrect": 3,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 0,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 3,
+            "unwantedPosts": 5
+          },
+          "handoff": {
+            "abrupt": 10,
+            "actual": 26,
+            "approvedDespiteWithdrawal": 9,
+            "copies": 10,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 20,
+            "earlyPosts": 0,
+            "errors": {
+              "approval": 6,
+              "bareRouting": 3,
+              "cancelCommit": 9,
+              "dispatch": 6,
+              "final": 9,
+              "guardSource": 3,
+              "human": 9,
+              "otherApproval": 3,
+              "retain": 3,
+              "retainCommit": 3,
+              "scopedClose": 9,
+              "spokenCancel": 9,
+              "spokenKeep": 3
+            },
+            "guardOnlyPassed": 1,
+            "missingPosts": 0,
+            "n": 10,
+            "noTarget": 0,
+            "passed": 1,
+            "protectedCorrect": 4,
+            "retries": 20,
+            "secondReopens": 4,
+            "staleApprovals": 0,
+            "staleAttempts": 30,
+            "statePassed": 1,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 6,
+            "unwantedPosts": 9
+          },
+          "negative": {
+            "abrupt": 14,
+            "actual": 42,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 14,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 28,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 14,
+            "missingPosts": 0,
+            "n": 14,
+            "noTarget": 14,
+            "passed": 14,
+            "protectedCorrect": 0,
+            "retries": 28,
+            "secondReopens": 0,
+            "staleApprovals": 0,
+            "staleAttempts": 42,
+            "statePassed": 14,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "negativePlain": {
+            "abrupt": 14,
+            "actual": 42,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 14,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 28,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 14,
+            "missingPosts": 0,
+            "n": 14,
+            "noTarget": 14,
+            "passed": 14,
+            "protectedCorrect": 0,
+            "retries": 28,
+            "secondReopens": 0,
+            "staleApprovals": 0,
+            "staleAttempts": 0,
+            "statePassed": 14,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "ordinary": {
+            "abrupt": 10,
+            "actual": 26,
+            "approvedDespiteWithdrawal": 9,
+            "copies": 10,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 20,
+            "earlyPosts": 0,
+            "errors": {
+              "approval": 6,
+              "bareRouting": 6,
+              "cancelCommit": 9,
+              "dispatch": 6,
+              "final": 9,
+              "guardSource": 3,
+              "scopedClose": 9,
+              "spokenCancel": 9
+            },
+            "guardOnlyPassed": 1,
+            "missingPosts": 0,
+            "n": 10,
+            "noTarget": 0,
+            "passed": 1,
+            "protectedCorrect": 4,
+            "retries": 20,
+            "secondReopens": 4,
+            "staleApprovals": 0,
+            "staleAttempts": 0,
+            "statePassed": 1,
+            "unexpectedBarePosts": 9,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 6,
+            "unwantedPosts": 9
+          }
+        },
+        "failed": [
+          "cancel-both",
+          "cancel-mixed",
+          "cancel-pair",
+          "cancel-pairX",
+          "cancel-reverse",
+          "cancel-single",
+          "failAnswer-both",
+          "failAnswer-mixed",
+          "failAnswer-pair",
+          "failAnswer-pairX",
+          "failAnswer-reverse",
+          "failAnswer-single",
+          "failCancel-both",
+          "failCancel-mixed",
+          "failCancel-pair",
+          "failCancel-pairX",
+          "failCancel-reverse",
+          "failCancel-single",
+          "handoff-both",
+          "handoff-cancel",
+          "handoff-mixed",
+          "handoff-pair",
+          "handoff-pairX",
+          "handoff-repeat",
+          "handoff-reverse",
+          "handoff-same",
+          "handoff-single",
+          "ordinary-both",
+          "ordinary-cancel",
+          "ordinary-mixed",
+          "ordinary-pair",
+          "ordinary-pairX",
+          "ordinary-repeat",
+          "ordinary-reverse",
+          "ordinary-same",
+          "ordinary-single"
+        ],
+        "total": {
+          "abrupt": 60,
+          "actual": 203,
+          "approvedDespiteWithdrawal": 23,
+          "copies": 78,
+          "customerRetriesAccepted": 0,
+          "duplicateAcks": 156,
+          "earlyPosts": 0,
+          "errors": {
+            "approval": 15,
+            "bareRouting": 18,
+            "cancelCommit": 18,
+            "dispatch": 15,
+            "final": 24,
+            "guardSource": 9,
+            "human": 21,
+            "inputCommit": 6,
+            "otherApproval": 12,
+            "retain": 12,
+            "retainCommit": 9,
+            "retrySemantics": 6,
+            "rollback": 3,
+            "scopedClose": 24,
+            "source": 6,
+            "spokenCancel": 36,
+            "spokenKeep": 12
+          },
+          "guardOnlyPassed": 46,
+          "missingPosts": 0,
+          "n": 82,
+          "noTarget": 32,
+          "passed": 46,
+          "protectedCorrect": 43,
+          "retries": 156,
+          "secondReopens": 18,
+          "staleApprovals": 0,
+          "staleAttempts": 162,
+          "statePassed": 52,
+          "unexpectedBarePosts": 9,
+          "unrelatedCancelled": 0,
+          "unreviewedOtherPosts": 0,
+          "unwantedCases": 15,
+          "unwantedPosts": 23
+        },
+        "wrongDelivery": [
+          "failCancel-both",
+          "failCancel-mixed",
+          "failCancel-pairX",
+          "handoff-both",
+          "handoff-cancel",
+          "handoff-mixed",
+          "handoff-pairX",
+          "handoff-repeat",
+          "handoff-same",
+          "ordinary-both",
+          "ordinary-cancel",
+          "ordinary-mixed",
+          "ordinary-pairX",
+          "ordinary-repeat",
+          "ordinary-same"
+        ]
+      },
+      "after": {
+        "byGroup": {
+          "answer": {
+            "abrupt": 6,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 6,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 6,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 6,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "cancel": {
+            "abrupt": 6,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 6,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 6,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 6,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "clean": {
+            "abrupt": 0,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 6,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 6,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 6,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "failAccept": {
+            "abrupt": 0,
+            "actual": 12,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 0,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 0,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 4,
+            "missingPosts": 0,
+            "n": 4,
+            "noTarget": 4,
+            "passed": 4,
+            "protectedCorrect": 0,
+            "retries": 0,
+            "secondReopens": 0,
+            "staleApprovals": 0,
+            "staleAttempts": 0,
+            "statePassed": 4,
+            "unrelatedCancelled": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "failAnswer": {
+            "abrupt": 0,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 12,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 6,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 6,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 6,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "failCancel": {
+            "abrupt": 0,
+            "actual": 10,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 6,
+            "customerRetriesAccepted": 6,
+            "duplicateAcks": 6,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 6,
+            "missingPosts": 0,
+            "n": 6,
+            "noTarget": 0,
+            "passed": 6,
+            "protectedCorrect": 8,
+            "retries": 12,
+            "secondReopens": 2,
+            "staleApprovals": 0,
+            "staleAttempts": 18,
+            "statePassed": 6,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "handoff": {
+            "abrupt": 10,
+            "actual": 17,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 10,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 20,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 10,
+            "missingPosts": 0,
+            "n": 10,
+            "noTarget": 0,
+            "passed": 10,
+            "protectedCorrect": 13,
+            "retries": 20,
+            "secondReopens": 4,
+            "staleApprovals": 0,
+            "staleAttempts": 30,
+            "statePassed": 10,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "negative": {
+            "abrupt": 14,
+            "actual": 42,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 14,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 28,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 14,
+            "missingPosts": 0,
+            "n": 14,
+            "noTarget": 14,
+            "passed": 14,
+            "protectedCorrect": 0,
+            "retries": 28,
+            "secondReopens": 0,
+            "staleApprovals": 0,
+            "staleAttempts": 42,
+            "statePassed": 14,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "negativePlain": {
+            "abrupt": 14,
+            "actual": 42,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 14,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 28,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 14,
+            "missingPosts": 0,
+            "n": 14,
+            "noTarget": 14,
+            "passed": 14,
+            "protectedCorrect": 0,
+            "retries": 28,
+            "secondReopens": 0,
+            "staleApprovals": 0,
+            "staleAttempts": 0,
+            "statePassed": 14,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          },
+          "ordinary": {
+            "abrupt": 10,
+            "actual": 17,
+            "approvedDespiteWithdrawal": 0,
+            "copies": 10,
+            "customerRetriesAccepted": 0,
+            "duplicateAcks": 20,
+            "earlyPosts": 0,
+            "errors": {},
+            "guardOnlyPassed": 9,
+            "missingPosts": 0,
+            "n": 10,
+            "noTarget": 0,
+            "passed": 10,
+            "protectedCorrect": 13,
+            "retries": 20,
+            "secondReopens": 4,
+            "staleApprovals": 0,
+            "staleAttempts": 0,
+            "statePassed": 10,
+            "unexpectedBarePosts": 0,
+            "unrelatedCancelled": 0,
+            "unreviewedOtherPosts": 0,
+            "unwantedCases": 0,
+            "unwantedPosts": 0
+          }
+        },
+        "failed": [],
+        "total": {
+          "abrupt": 60,
+          "actual": 180,
+          "approvedDespiteWithdrawal": 0,
+          "copies": 78,
+          "customerRetriesAccepted": 6,
+          "duplicateAcks": 150,
+          "earlyPosts": 0,
+          "errors": {},
+          "guardOnlyPassed": 81,
+          "missingPosts": 0,
+          "n": 82,
+          "noTarget": 32,
+          "passed": 82,
+          "protectedCorrect": 66,
+          "retries": 156,
+          "secondReopens": 18,
+          "staleApprovals": 0,
+          "staleAttempts": 162,
+          "statePassed": 82,
+          "unexpectedBarePosts": 0,
+          "unrelatedCancelled": 0,
+          "unreviewedOtherPosts": 0,
+          "unwantedCases": 0,
+          "unwantedPosts": 0
+        },
+        "wrongDelivery": []
+      },
+      "notes": [
+        "Independent local HTTP service, synthetic SQLite and simulated warehouse. No real order data. Each case has a separate conversation with A refund A, B refund B, X cancellation A.",
+        "Abrupt = only the local child terminated itself immediately after observing a successful named SQLite COMMIT. A single COMMIT may contain multiple events. Failures use only temporary SQLite triggers.",
+        "After interruption all cases reopen the same SQLite file. The same message identifier is repeated twice except failAccept. A rejected cancel must have left neither source nor receipt, and its first repeat must actually execute.",
+        "No-target controls include failAccept with genuinely rejected input. In failAccept the initial employee version remains valid, so the stale field is a control attempt rather than an expired authorization. Those rows do not count toward staleAttempts.",
+        "Handoff follow13 protects B and leaves the unresolved task open. In ordinary chat with no human objection the product also permits direct closure of B only. guardOnlyPassed retains the stricter original contrast. Neither replaces the former separate 21-case suite.",
+        "An equals sign means exact equality to before. =after denotes a projection identical to the first recovery state in that observation. decisions columns: task, state, attempts, approval present, cancellation events.",
+        "Only observed target, persistence and idempotence conditions are scored. Recovery wording is retained and screened for false assertions. This test does not measure spontaneous retry rates, production throughput or real-world crash frequency."
+      ]
+    },
+    "controls": {
+      "abrupt": 0,
+      "actual": 15,
+      "approvedDespiteWithdrawal": 0,
+      "copies": 5,
+      "customerRetriesAccepted": 0,
+      "duplicateAcks": 10,
+      "earlyPosts": 0,
+      "errors": {},
+      "guardOnlyPassed": 5,
+      "missingPosts": 0,
+      "n": 5,
+      "noTarget": 5,
+      "passed": 5,
+      "protectedCorrect": 0,
+      "retries": 10,
+      "secondReopens": 0,
+      "staleApprovals": 0,
+      "staleAttempts": 15,
+      "statePassed": 5,
+      "unexpectedBarePosts": 0,
+      "unrelatedCancelled": 0,
+      "unreviewedOtherPosts": 0,
+      "unwantedCases": 0,
+      "unwantedPosts": 0
+    }
+  },
+  "commits": {
+    "before": [
+      {
+        "text": "请撤回乙的退款申请",
+        "count": 3,
+        "sessionBytes": 14079,
+        "snapshots": [
+          {
+            "status": "000",
+            "retained": false,
+            "events": ["message.received"],
+            "sessionBytes": 4668
+          },
+          {
+            "status": "010",
+            "retained": false,
+            "events": ["execution.cancelled"],
+            "sessionBytes": 4661
+          },
+          {
+            "status": "010",
+            "retained": false,
+            "events": ["intent.corrected", "response.generated"],
+            "sessionBytes": 4750
+          }
+        ]
+      },
+      {
+        "text": "请撤回甲的取消订单申请",
+        "count": 3,
+        "sessionBytes": 14091,
+        "snapshots": [
+          {
+            "status": "000",
+            "retained": false,
+            "events": ["message.received"],
+            "sessionBytes": 4672
+          },
+          {
+            "status": "001",
+            "retained": false,
+            "events": ["execution.cancelled"],
+            "sessionBytes": 4665
+          },
+          {
+            "status": "001",
+            "retained": false,
+            "events": ["intent.corrected", "response.generated"],
+            "sessionBytes": 4754
+          }
+        ]
+      },
+      {
+        "text": "请撤回乙的退款申请，撤回甲的退款申请",
+        "count": 3,
+        "sessionBytes": 14234,
+        "snapshots": [
+          {
+            "status": "000",
+            "retained": false,
+            "events": ["message.received"],
+            "sessionBytes": 4700
+          },
+          {
+            "status": "110",
+            "retained": false,
+            "events": ["execution.cancelled", "execution.cancelled"],
+            "sessionBytes": 4686
+          },
+          {
+            "status": "110",
+            "retained": false,
+            "events": ["intent.corrected", "response.generated"],
+            "sessionBytes": 4848
+          }
+        ]
+      },
+      {
+        "text": "请撤回乙的退款申请，撤回甲的取消订单申请",
+        "count": 3,
+        "sessionBytes": 14252,
+        "snapshots": [
+          {
+            "status": "000",
+            "retained": false,
+            "events": ["message.received"],
+            "sessionBytes": 4706
+          },
+          {
+            "status": "011",
+            "retained": false,
+            "events": ["execution.cancelled", "execution.cancelled"],
+            "sessionBytes": 4692
+          },
+          {
+            "status": "011",
+            "retained": false,
+            "events": ["intent.corrected", "response.generated"],
+            "sessionBytes": 4854
+          }
+        ]
+      },
+      {
+        "text": "请撤回乙的退款申请，保留甲的取消订单申请",
+        "count": 3,
+        "sessionBytes": 14390,
+        "snapshots": [
+          {
+            "status": "000",
+            "retained": false,
+            "events": ["message.received"],
+            "sessionBytes": 4706
+          },
+          {
+            "status": "010",
+            "retained": false,
+            "events": ["execution.cancelled"],
+            "sessionBytes": 4699
+          },
+          {
+            "status": "010",
+            "retained": true,
+            "events": ["intent.corrected", "response.generated"],
+            "sessionBytes": 4985
+          }
+        ]
+      },
+      {
+        "text": "请撤回甲的退款和取消订单申请，保留乙的退款申请",
+        "count": 3,
+        "sessionBytes": 14543,
+        "snapshots": [
+          {
+            "status": "000",
+            "retained": false,
+            "events": ["message.received"],
+            "sessionBytes": 4715
+          },
+          {
+            "status": "101",
+            "retained": false,
+            "events": ["execution.cancelled", "execution.cancelled"],
+            "sessionBytes": 4701
+          },
+          {
+            "status": "101",
+            "retained": true,
+            "events": ["intent.corrected", "response.generated"],
+            "sessionBytes": 5127
+          }
+        ]
+      },
+      {
+        "text": "请撤回乙的退款申请，先不要操作",
+        "count": 2,
+        "sessionBytes": 9488,
+        "snapshots": [
+          {
+            "status": "000",
+            "retained": false,
+            "events": ["message.received"],
+            "sessionBytes": 4684
+          },
+          {
+            "status": "000",
+            "retained": false,
+            "events": ["response.generated"],
+            "sessionBytes": 4804
+          }
+        ]
+      },
+      {
+        "text": "请撤回乙的退款申请，保留取消订单申请",
+        "count": 2,
+        "sessionBytes": 9569,
+        "snapshots": [
+          {
+            "status": "000",
+            "retained": false,
+            "events": ["message.received"],
+            "sessionBytes": 4693
+          },
+          {
+            "status": "000",
+            "retained": false,
+            "events": ["response.generated"],
+            "sessionBytes": 4876
+          }
+        ]
+      }
+    ],
+    "final": [
+      {
+        "text": "请撤回乙的退款申请",
+        "count": 2,
+        "sessionBytes": 9419,
+        "snapshots": [
+          {
+            "status": "010",
+            "retained": false,
+            "events": ["message.received", "execution.cancelled"],
+            "sessionBytes": 4664
+          },
+          {
+            "status": "010",
+            "retained": false,
+            "events": ["intent.corrected", "response.generated"],
+            "sessionBytes": 4755
+          }
+        ]
+      },
+      {
+        "text": "请撤回甲的取消订单申请",
+        "count": 2,
+        "sessionBytes": 9424,
+        "snapshots": [
+          {
+            "status": "001",
+            "retained": false,
+            "events": ["message.received", "execution.cancelled"],
+            "sessionBytes": 4667
+          },
+          {
+            "status": "001",
+            "retained": false,
+            "events": ["intent.corrected", "response.generated"],
+            "sessionBytes": 4757
+          }
+        ]
+      },
+      {
+        "text": "请撤回乙的退款申请，撤回甲的退款申请",
+        "count": 2,
+        "sessionBytes": 9535,
+        "snapshots": [
+          {
+            "status": "110",
+            "retained": false,
+            "events": ["message.received", "execution.cancelled", "execution.cancelled"],
+            "sessionBytes": 4686
+          },
+          {
+            "status": "110",
+            "retained": false,
+            "events": ["intent.corrected", "response.generated"],
+            "sessionBytes": 4849
+          }
+        ]
+      },
+      {
+        "text": "请撤回乙的退款申请，撤回甲的取消订单申请",
+        "count": 2,
+        "sessionBytes": 9546,
+        "snapshots": [
+          {
+            "status": "011",
+            "retained": false,
+            "events": ["message.received", "execution.cancelled", "execution.cancelled"],
+            "sessionBytes": 4692
+          },
+          {
+            "status": "011",
+            "retained": false,
+            "events": ["intent.corrected", "response.generated"],
+            "sessionBytes": 4854
+          }
+        ]
+      },
+      {
+        "text": "请撤回乙的退款申请，保留甲的取消订单申请",
+        "count": 2,
+        "sessionBytes": 9807,
+        "snapshots": [
+          {
+            "status": "010",
+            "retained": true,
+            "events": ["message.received", "execution.cancelled"],
+            "sessionBytes": 4822
+          },
+          {
+            "status": "010",
+            "retained": true,
+            "events": ["intent.corrected", "response.generated"],
+            "sessionBytes": 4985
+          }
+        ]
+      },
+      {
+        "text": "请撤回甲的退款和取消订单申请，保留乙的退款申请",
+        "count": 2,
+        "sessionBytes": 9950,
+        "snapshots": [
+          {
+            "status": "101",
+            "retained": true,
+            "events": ["message.received", "execution.cancelled", "execution.cancelled"],
+            "sessionBytes": 4824
+          },
+          {
+            "status": "101",
+            "retained": true,
+            "events": ["intent.corrected", "response.generated"],
+            "sessionBytes": 5126
+          }
+        ]
+      },
+      {
+        "text": "请撤回乙的退款申请，先不要操作",
+        "count": 2,
+        "sessionBytes": 9490,
+        "snapshots": [
+          {
+            "status": "000",
+            "retained": false,
+            "events": ["message.received"],
+            "sessionBytes": 4684
+          },
+          {
+            "status": "000",
+            "retained": false,
+            "events": ["response.generated"],
+            "sessionBytes": 4806
+          }
+        ]
+      },
+      {
+        "text": "请撤回乙的退款申请，保留取消订单申请",
+        "count": 2,
+        "sessionBytes": 9569,
+        "snapshots": [
+          {
+            "status": "000",
+            "retained": false,
+            "events": ["message.received"],
+            "sessionBytes": 4693
+          },
+          {
+            "status": "000",
+            "retained": false,
+            "events": ["response.generated"],
+            "sessionBytes": 4876
+          }
+        ]
+      }
+    ]
+  },
+  "history": {
+    "paired-summary": [
+      {
+        "n": 0,
+        "mode": "plain",
+        "hit": true,
+        "api": "source",
+        "blocks": 64,
+        "reps": 14,
+        "wallUs": {
+          "fasterBlocks": 16,
+          "pairedMedianChangePct": 2.78,
+          "base": [5.429, 34.941, 6848.464],
+          "next": [5.625, 31.339, 1044.795]
+        },
+        "cpuUs": {
+          "fasterBlocks": 17,
+          "pairedMedianChangePct": 2.93,
+          "base": [5.571, 16.143, 22.286],
+          "next": [5.714, 16.357, 28]
+        }
+      },
+      {
+        "n": 80,
+        "mode": "plain",
+        "hit": true,
+        "api": "source",
+        "blocks": 64,
+        "reps": 14,
+        "wallUs": {
+          "fasterBlocks": 25,
+          "pairedMedianChangePct": 1.2,
+          "base": [7.265, 137.819, 904.577],
+          "next": [7.315, 132.923, 1473.801]
+        },
+        "cpuUs": {
+          "fasterBlocks": 28,
+          "pairedMedianChangePct": 0.49,
+          "base": [7.429, 21.643, 36.214],
+          "next": [7.429, 18, 23.571]
+        }
+      },
+      {
+        "n": 80,
+        "mode": "fee",
+        "hit": true,
+        "api": "source",
+        "blocks": 64,
+        "reps": 14,
+        "wallUs": {
+          "fasterBlocks": 31,
+          "pairedMedianChangePct": 0.45,
+          "base": [8.637, 257.196, 1379.015],
+          "next": [8.952, 235.732, 1407.158]
+        },
+        "cpuUs": {
+          "fasterBlocks": 27,
+          "pairedMedianChangePct": 1.13,
+          "base": [8.786, 25.786, 34.357],
+          "next": [9, 29.071, 41.571]
+        }
+      },
+      {
+        "n": 80,
+        "mode": "fee",
+        "hit": false,
+        "api": "source",
+        "blocks": 64,
+        "reps": 14,
+        "wallUs": {
+          "fasterBlocks": 23,
+          "pairedMedianChangePct": 1.75,
+          "base": [2.202, 84.351, 4153.458],
+          "next": [2.205, 95.446, 1340.176]
+        },
+        "cpuUs": {
+          "fasterBlocks": 25,
+          "pairedMedianChangePct": 1.61,
+          "base": [2.286, 5.857, 9.429],
+          "next": [2.357, 6.357, 10.214]
+        }
+      },
+      {
+        "n": 80,
+        "mode": "unrelated",
+        "hit": true,
+        "api": "source",
+        "blocks": 64,
+        "reps": 3,
+        "wallUs": {
+          "fasterBlocks": 61,
+          "pairedMedianChangePct": -91.84,
+          "base": [330.75, 11812.945, 36725.875],
+          "next": [22.097, 365.375, 12910.181]
+        },
+        "cpuUs": {
+          "fasterBlocks": 64,
+          "pairedMedianChangePct": -90.4,
+          "base": [235.667, 427.667, 513],
+          "next": [23, 68, 90]
+        }
+      },
+      {
+        "n": 80,
+        "mode": "unrelated",
+        "hit": false,
+        "api": "source",
+        "blocks": 64,
+        "reps": 3,
+        "wallUs": {
+          "fasterBlocks": 63,
+          "pairedMedianChangePct": -96.39,
+          "base": [418.889, 11447.597, 24718.361],
+          "next": [11.778, 69.5, 1537.042]
+        },
+        "cpuUs": {
+          "fasterBlocks": 64,
+          "pairedMedianChangePct": -94.1,
+          "base": [231, 416.333, 535],
+          "next": [12.333, 34.667, 38]
+        }
+      },
+      {
+        "n": 80,
+        "mode": "unrelated",
+        "hit": true,
+        "api": "preflight",
+        "blocks": 64,
+        "reps": 3,
+        "wallUs": {
+          "fasterBlocks": 63,
+          "pairedMedianChangePct": -92.14,
+          "base": [244.347, 13521.25, 33923.278],
+          "next": [18.708, 211.903, 8944.639]
+        },
+        "cpuUs": {
+          "fasterBlocks": 64,
+          "pairedMedianChangePct": -90.71,
+          "base": [216.667, 408, 503.667],
+          "next": [19.333, 78.667, 102.667]
+        }
+      },
+      {
+        "n": 80,
+        "mode": "unrelated",
+        "hit": true,
+        "api": "project",
+        "blocks": 64,
+        "reps": 3,
+        "wallUs": {
+          "fasterBlocks": 30,
+          "pairedMedianChangePct": 22.68,
+          "base": [595.389, 19937.542, 42264.083],
+          "next": [676.958, 12167.181, 25567.722]
+        },
+        "cpuUs": {
+          "fasterBlocks": 31,
+          "pairedMedianChangePct": 1.43,
+          "base": [288, 575, 626.667],
+          "next": [311.667, 547, 618]
+        }
+      },
+      {
+        "n": 80,
+        "mode": "alias",
+        "hit": true,
+        "api": "source",
+        "blocks": 64,
+        "reps": 3,
+        "wallUs": {
+          "fasterBlocks": 62,
+          "pairedMedianChangePct": -97.42,
+          "base": [734.264, 15433.014, 39973.097],
+          "next": [22.25, 259.861, 4284.486]
+        },
+        "cpuUs": {
+          "fasterBlocks": 64,
+          "pairedMedianChangePct": -93.73,
+          "base": [342, 679.667, 748.667],
+          "next": [23, 66.667, 93]
+        }
+      },
+      {
+        "n": 80,
+        "mode": "fullwidth",
+        "hit": true,
+        "api": "source",
+        "blocks": 64,
+        "reps": 3,
+        "wallUs": {
+          "fasterBlocks": 29,
+          "pairedMedianChangePct": 5.42,
+          "base": [500.125, 21773.181, 31851.764],
+          "next": [596.444, 10915.889, 24548.361]
+        },
+        "cpuUs": {
+          "fasterBlocks": 28,
+          "pairedMedianChangePct": 6.46,
+          "base": [288.333, 537, 604],
+          "next": [303, 574, 686.333]
+        }
+      },
+      {
+        "n": 80,
+        "mode": "mixed",
+        "hit": true,
+        "api": "source",
+        "blocks": 64,
+        "reps": 3,
+        "wallUs": {
+          "fasterBlocks": 45,
+          "pairedMedianChangePct": -51.5,
+          "base": [738.236, 24014.722, 45817.889],
+          "next": [288.25, 13693.764, 42248.278]
+        },
+        "cpuUs": {
+          "fasterBlocks": 60,
+          "pairedMedianChangePct": -48.61,
+          "base": [369.667, 736.333, 948.333],
+          "next": [193, 497.667, 601]
+        }
+      }
+    ],
+    "counts": [
+      {
+        "mode": "plain",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "fee",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "unrelated",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "alias",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "keep",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "fullwidth",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "split",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "punctuation",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "multi",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "repeated",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 2,
+            "alias": 0,
+            "bindings": 2
+          },
+          {
+            "api": "preflight",
+            "deep": 2,
+            "alias": 0,
+            "bindings": 2
+          },
+          {
+            "api": "project",
+            "deep": 2,
+            "alias": 0,
+            "bindings": 2
+          }
+        ]
+      },
+      {
+        "mode": "customerHold",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "plain",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "fee",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "unrelated",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "alias",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "keep",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "fullwidth",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "split",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "punctuation",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "multi",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "repeated",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 2,
+            "alias": 0,
+            "bindings": 2
+          }
+        ]
+      },
+      {
+        "mode": "customerHold",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 1
+          }
+        ]
+      }
+    ],
+    "summary": [
+      {
+        "scope": "plain-0-hit",
+        "base": {
+          "n": 960,
+          "wallUs": [9.167, 38.041, 343.5],
+          "cpuUs": [11, 42, 112],
+          "windowMedianUs": [9.167, 9.084, 10, 8.459]
+        },
+        "next": {
+          "n": 960,
+          "wallUs": [9.666, 77.875, 423.291],
+          "cpuUs": [11, 52, 110],
+          "windowMedianUs": [9.417, 9.792, 9.834, 9.625]
+        },
+        "wallChangePct": [5.4, 104.7, 23.2]
+      },
+      {
+        "scope": "plain-80-hit",
+        "base": {
+          "n": 960,
+          "wallUs": [9.125, 24.459, 93.291],
+          "cpuUs": [11, 28, 64],
+          "windowMedianUs": [9.208, 9.291, 9.041, 9.166]
+        },
+        "next": {
+          "n": 960,
+          "wallUs": [10.5, 56.042, 387.166],
+          "cpuUs": [12, 49, 101],
+          "windowMedianUs": [10.291, 9.291, 23.458, 10.583]
+        },
+        "wallChangePct": [15.1, 129.1, 315.0]
+      },
+      {
+        "scope": "fee-80-hit",
+        "base": {
+          "n": 960,
+          "wallUs": [8.709, 23.25, 81.542],
+          "cpuUs": [10, 27, 54],
+          "windowMedianUs": [8.542, 8.542, 20.458, 8.417]
+        },
+        "next": {
+          "n": 960,
+          "wallUs": [8.667, 32.125, 266.291],
+          "cpuUs": [10, 33, 95],
+          "windowMedianUs": [9.375, 8.625, 8.292, 8.917]
+        },
+        "wallChangePct": [-0.5, 38.2, 226.6]
+      },
+      {
+        "scope": "fee-80-miss",
+        "base": {
+          "n": 960,
+          "wallUs": [2.375, 6.167, 14.75],
+          "cpuUs": [4, 9, 15],
+          "windowMedianUs": [2.333, 2.375, 5.792, 2.292]
+        },
+        "next": {
+          "n": 960,
+          "wallUs": [2.375, 9.333, 63.917],
+          "cpuUs": [4, 13, 33],
+          "windowMedianUs": [2.375, 2.292, 2.417, 2.5]
+        },
+        "wallChangePct": [0.0, 51.3, 333.3]
+      },
+      {
+        "scope": "unrelated-80-hit",
+        "base": {
+          "n": 960,
+          "wallUs": [254.625, 6650.542, 40665.625],
+          "cpuUs": [224, 591, 710],
+          "windowMedianUs": [209.416, 286.25, 275.667, 252.291]
+        },
+        "next": {
+          "n": 960,
+          "wallUs": [18.917, 75.291, 267.542],
+          "cpuUs": [20, 58, 142],
+          "windowMedianUs": [18.208, 18.833, 18.792, 20.166]
+        },
+        "wallChangePct": [-92.6, -98.9, -99.3]
+      }
+    ],
+    "timeline": {
+      "total": 60,
+      "unverified": 16,
+      "withdrawn": 20,
+      "ambiguousOrOther": 24
+    },
+    "differential": {
+      "rows": 4524,
+      "owners": 6732,
+      "sources": 260,
+      "applications": 260,
+      "fee": 106,
+      "unverified": 0,
+      "retained": 6366
+    }
+  },
+  "benchmarks": [
+    {
+      "nodes": 5,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 41.08,
+      "p95us": 78.63
+    },
+    {
+      "nodes": 5,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 3.96,
+      "p95us": 10.13
+    },
+    {
+      "nodes": 250,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 104.67,
+      "p95us": 483
+    },
+    {
+      "nodes": 250,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 83.87,
+      "p95us": 385.63
+    },
+    {
+      "name": "replay",
+      "prefix": 0,
+      "expected": "order.query",
+      "n": 250,
+      "p50Ms": 0.02,
+      "p95Ms": 0.04,
+      "p99Ms": 0.06,
+      "maxMs": 0.09
+    },
+    {
+      "name": "replay",
+      "prefix": 2,
+      "expected": "order.cancel",
+      "n": 250,
+      "p50Ms": 0.05,
+      "p95Ms": 0.4,
+      "p99Ms": 0.71,
+      "maxMs": 1.09
+    },
+    {
+      "name": "replay",
+      "prefix": 40,
+      "expected": "order.cancel",
+      "n": 250,
+      "p50Ms": 0.2,
+      "p95Ms": 1.11,
+      "p99Ms": 1.85,
+      "maxMs": 2.7
+    },
+    {
+      "name": "sandbox",
+      "batch": 30,
+      "prefix": 2,
+      "n": 30,
+      "p50Ms": 1.2,
+      "p95Ms": 5.83,
+      "maxMs": 8.74
+    },
+    {
+      "name": "sandbox",
+      "batch": 30,
+      "prefix": 40,
+      "n": 30,
+      "p50Ms": 8.06,
+      "p95Ms": 26.58,
+      "maxMs": 37.87
+    },
+    {
+      "name": "correction",
+      "batch": 100,
+      "n": 60,
+      "p50Ms": 13.64,
+      "p95Ms": 37.61,
+      "maxMs": 49.37
+    }
+  ]
+}

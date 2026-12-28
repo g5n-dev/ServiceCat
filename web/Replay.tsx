@@ -1,36 +1,72 @@
 import { RangeInput } from './RangeInput'
 import { useT } from './i18n'
-import { useEffect, useRef, useState } from 'react'
-import { Activity, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, UserRound } from 'lucide-react'
-import type { EventRecord, Session } from '../shared'
-import { channels, Json, Modal, stamp } from './ui'
+import { useEffect, useRef, useState, useMemo } from 'react'
+import {
+  Activity,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  RotateCcw,
+  UserRound,
+  ArrowUpRight,
+} from 'lucide-react'
+import { type EventRecord, type Session } from '../shared'
+import { Json, Modal, stamp } from './ui'
 import { clock, label } from './OperationControls'
+import { inquiryName } from './OrderInquiry'
+import { receiptTitles } from './OrderFlowOutcome'
+import { phoneSummary } from './phoneView'
 
 export default function Replay({
   session,
   events,
+  focus,
+  refresh,
   close,
 }: {
   session: Session
   events: EventRecord[]
+  focus?: string
+  refresh?: () => void
   close: () => void
 }) {
   const tr = useT()
-  const [sequence] = useState(() =>
-    [
+  const sequence = useMemo(() => {
+    // A later approval can change the inquiry outcome. Preserve the exact
+    // reply and only identify the subject of unambiguous single-intent turns.
+    const subjects = new Map<string, string>()
+    for (const intent of session.intents) {
+      if (!intent.messageId) continue
+      const subject = inquiryName(intent)
+      subjects.set(intent.messageId, subjects.has(intent.messageId) || !subject ? '' : tr(subject))
+    }
+    return [
       ...session.messages.map((m) => ({
         id: m.id,
         at: m.createdAt,
-        role: { user: session.name, assistant: tr('智能体'), operator: tr('人工客服'), system: tr('系统') }[
-          m.role
-        ],
+        role: m.outcome
+          ? tr(receiptTitles[m.outcome])
+          : {
+              user: session.name,
+              assistant: (m.turnId && subjects.get(m.turnId)) || tr('智能体'),
+              operator: tr('人工客服'),
+              system: tr('系统'),
+            }[m.role],
         name: m.text || tr('附件'),
         data: undefined,
       })),
       ...events.map((e) => ({ id: e.id, at: e.time, role: label(e, tr), name: e.type, data: e.data })),
-    ].sort((a, b) => a.at - b.at),
+    ].sort((a, b) => a.at - b.at)
+  }, [session, events, tr])
+  const [index, jump] = useState(() =>
+    focus
+      ? Math.max(
+          0,
+          sequence.findIndex((step) => step.id === focus),
+        )
+      : 0,
   )
-  const [index, jump] = useState(0)
   const [playing, play] = useState(false)
   const [speed, setSpeed] = useState(1)
   const active = useRef<HTMLButtonElement>(null)
@@ -45,8 +81,16 @@ export default function Replay({
   return (
     <Modal title={tr('会话回放 · ') + session.name} onClose={close} width={740}>
       <p className="muted">
-        {tr(channels[session.channel])} · {session.id} {tr('· 按步骤回放历史记录，不重新调用模型或接口。')}
+        {phoneSummary(session, tr)} · {session.id} {tr('· 按步骤回放历史记录，不重新调用模型或接口。')}
       </p>
+      {refresh && (
+        <div role="status">
+          <button className="op-link" onClick={refresh}>
+            {tr('查看最新核实结果')}
+            <ArrowUpRight size={13} />
+          </button>
+        </div>
+      )}
       <div className="op-replay">
         <div>
           {sequence.map((step, n) => (

@@ -489,6 +489,25 @@
   border: 1px solid var(--line);
   border-radius: 20px;
 }
+.tool-call button:has(.tool-withdrawal) {
+  position: relative;
+  max-width: 100%;
+  padding-right: 26px;
+  justify-content: center;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  overflow-wrap: anywhere;
+}
+.tool-call button:has(.tool-withdrawal) > svg:last-child {
+  position: absolute;
+  right: 8px;
+}
+.tool-withdrawal {
+  color: var(--orange);
+}
+.tool-withdrawal[data-reviewed] {
+  color: var(--muted);
+}
 .tool-call button:is(:hover, :focus-visible) {
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
@@ -990,6 +1009,15 @@
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+/* The approval link focuses the whole turn, including its source and time. */
+.transcript .turn[data-match]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 5px;
+  border-radius: 10px;
+}
+.transcript .turn[data-match]:focus-visible .bubble {
+  outline: none;
+}
 .composer .send-error {
   color: var(--red);
   background: color-mix(in srgb, var(--red) 7%, transparent);
@@ -1274,4 +1302,37 @@
     opacity: 0.55;
     translate: 18px 0;
   }
+}
+.session-attention {
+  max-height: min(26dvh, 160px);
+  overflow-y: auto;
+  flex: none;
+}
+.session-attention .approve {
+  color: var(--secondary);
+}
+.session-attention .approve svg {
+  color: var(--orange);
+}
+.session-attention .approve > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.session-attention .approve .btn,
+.session-attention .approve svg {
+  flex: none;
+}
+.system-line[data-outcome] {
+  color: var(--secondary);
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.55;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.system-line[data-outcome='uncertain'] {
+  background: color-mix(in srgb, var(--orange) 9%, transparent);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 10px 12px;
 }

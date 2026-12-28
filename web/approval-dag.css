@@ -103,8 +103,10 @@
 .ad-clarify svg {
   color: var(--blue);
 }
-.ad-branch.chosen,
 .ad-branch:hover {
+  border-color: var(--accent);
+}
+.ad-branch.chosen {
   border-color: var(--accent);
   background: var(--tint);
   color: var(--accent);
@@ -344,4 +346,31 @@
       background 0.16s,
       box-shadow 0.16s;
   }
+}
+
+.op-facts.ad-request {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  grid-template-columns: fit-content(34%) minmax(0, 1fr);
+  gap: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--soft);
+  align-items: baseline;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ad-request .op-link {
+  display: block;
+  min-height: 28px;
+  text-align: start;
+  white-space: normal;
+}
+.op-facts .receipt-message {
+  max-height: 20dvh;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.ad-condition {
+  font-weight: 600;
 }

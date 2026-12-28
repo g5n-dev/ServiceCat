@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { AddressInfo } from 'node:net'
+import { captureWorkflows } from './screenshots-workflows.ts'
 import { createApp } from '../server/app.ts'
 
 const dir = mkdtempSync(join(tmpdir(), 'sc-docs-'))
@@ -21,7 +22,7 @@ const browser = await chromium.launch({
   args: ['--no-proxy-server'],
   channel: process.env.PW_CHANNEL || 'chrome',
 })
-try {
+async function render() {
   const output = 'docs/screenshots'
   mkdirSync(output, { recursive: true })
   const page = await browser.newPage({
@@ -39,6 +40,7 @@ try {
     name: 'admin',
     password: readFileSync(join(dir, 'admin-password'), 'utf8').trim(),
   })
+  if (process.argv.includes('--workflows')) return captureWorkflows(page, output)
   const articles = [
     ['会员积分规则', '积分有效期为一年。积分可在会员中心兑换礼品。', '积分,兑换,会员'],
     ['发票开具指南', '完成订单后，前往「我的订单」申请电子发票。', '电子发票,开票'],
@@ -455,6 +457,7 @@ try {
   await page.locator('.an-ledger').waitFor()
   await screenshot('annotation-detail')
   await page.keyboard.press('Escape')
+  await captureWorkflows(page, output)
   await page.goto('/studio#capabilities')
   await page.locator('.connector-shortcuts').waitFor()
   await screenshot('connectors')
@@ -496,6 +499,9 @@ try {
   await page.evaluate(() => document.fonts.ready)
   await page.locator('.v-status').click()
   await page.screenshot({ animations: 'disabled', path: output + '/voice-en.png' })
+}
+try {
+  await render()
 } finally {
   await browser.close()
   server.closeAllConnections()

@@ -3,7 +3,9 @@ import {
   SpeechGate,
   interruptionAction,
   classifySpeech,
+  phoneStageLabels,
   type Interruption,
+  type PhoneStage,
 } from './speech.ts'
 
 export const replayLead = 320
@@ -156,20 +158,31 @@ function assess(cfg: Interruption, sample: Scenario) {
   return { kind: trial.kind, action, passed }
 }
 
-// Check the workspace profile itself, independent of agent overrides. Never
-// offset a newly missed command with an improvement on some other case.
-export function compareInterruptions(saved: Interruption, draft: Interruption) {
-  const rows = scenarios.map((sample) => {
+function compareProfiles(saved: Interruption, draft: Interruption, prefix = '') {
+  return scenarios.map((sample) => {
     const before = assess(saved, sample)
     const after = assess(draft, sample)
     return {
-      name: sample.name,
+      name: prefix + sample.name,
       expected: sample.expected,
       before,
       after,
       regressed: before.passed && !after.passed,
     }
   })
+}
+
+// A removed override inherits the proposed workspace profile. A newly added
+// override is measured against the previous workspace profile. Block each
+// regression even if the total passing count improved across stages.
+export function compareInterruptions(saved: Interruption, draft: Interruption) {
+  const rows = compareProfiles(saved, draft)
+  for (const stage of Object.keys(phoneStageLabels) as PhoneStage[]) {
+    const before = saved.phone?.[stage]
+    const after = draft.phone?.[stage]
+    if (before || after)
+      rows.push(...compareProfiles(before ?? saved, after ?? draft, phoneStageLabels[stage] + ' · '))
+  }
   return {
     suite: interruptionSuite,
     rows,

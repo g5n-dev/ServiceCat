@@ -18,6 +18,8 @@ export const caseStatuses = {
 } as const
 
 export type BadCase = {
+  // Set only when promotion reuses a formal case collected from this turn.
+  evaluationId?: string
   autoReasons?: import('./qualityConfig.ts').InspectionRule[]
   id: string
   agentId: string
@@ -32,6 +34,8 @@ export type BadCase = {
   sessionId?: string
   messageId?: string
   eventId?: string
+  // Traceable source when the case was promoted from a race outcome.
+  race?: RaceCaseSource
   createdAt: number
   updatedAt: number
   createdBy: string
@@ -39,9 +43,22 @@ export type BadCase = {
   actual?: string
   passed?: boolean
   at?: number
+  // Persisted fresh re-run race report that captured the regression result.
+  rerunReportId?: string
 }
 
 export type CaseSource = { sessionId?: string; messageId?: string; eventId?: string }
+
+export type RaceCaseSource = {
+  reportId: string
+  outcomeId: string
+  modelId: string
+  provider: string
+  model: string
+  inputHash: string
+  caseKey?: string
+}
+
 export type CaseFields = Pick<BadCase, 'expected' | 'cause' | 'owner' | 'outcome' | 'notes' | 'status'>
 
 // A promoted case only duplicates its formal test while both still describe the same check.
@@ -49,13 +66,46 @@ export function sameSample(test: Evaluation, item: BadCase) {
   return test.agentId === item.agentId && test.text === item.text && test.expected === item.expected
 }
 
-export function additionalBadCases(state: { evaluations: Evaluation[]; badCases?: BadCase[] }) {
-  if (!state.badCases?.length) return []
-  const formal = new Map(state.evaluations.map((test) => [test.id, test]))
-  return state.badCases.filter((item) => {
-    const test = formal.get('bc-' + item.id)
-    return item.expected.trim() && (!test || !sameSample(test, item))
-  })
+export const caseEvaluationId = (item: BadCase) => item.evaluationId ?? 'bc-' + item.id
+
+type CaseSuite = { evaluations: Evaluation[]; badCases?: BadCase[]; sessions?: Session[] }
+
+// Do not double-count the same original turn collected through two different
+// routes. Distinct turns with identical text can have different slot histories.
+// Keep independently edited inputs and expectations as separate checks.
+export function coveredCases(state: CaseSuite) {
+  const matches = new Map<string, string>()
+  if (!state.badCases?.length) return matches
+  const promoted = new Map(state.badCases.map((item) => [caseEvaluationId(item), item]))
+  const byTurn = new Map<string, BadCase>()
+  const key = (sessionId: string, messageId: string) => JSON.stringify([sessionId, messageId])
+  for (const item of state.badCases)
+    if (item.sessionId && item.messageId) byTurn.set(key(item.sessionId, item.messageId), item)
+  let legacy: Map<string, string | undefined> | undefined
+  for (const test of state.evaluations) {
+    let item = promoted.get(test.id)
+    const origin = test.origin
+    if (!item && origin?.kind === 'turn') {
+      let id = origin.sessionId
+      if (id === undefined && state.sessions) {
+        if (!legacy) {
+          legacy = new Map()
+          for (const session of state.sessions)
+            for (const message of session.messages)
+              legacy.set(message.id, legacy.has(message.id) ? undefined : session.id)
+        }
+        id = legacy.get(origin.messageId)
+      }
+      if (id) item = byTurn.get(key(id, origin.messageId))
+    }
+    if (item && sameSample(test, item)) matches.set(test.id, item.id)
+  }
+  return matches
+}
+
+export function additionalBadCases(state: CaseSuite) {
+  const covered = new Set(coveredCases(state).values())
+  return (state.badCases ?? []).filter((item) => item.expected.trim() && !covered.has(item.id))
 }
 
 // Resolve the same immutable origin in the editor and on the server. In

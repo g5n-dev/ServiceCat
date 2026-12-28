@@ -1,4 +1,6 @@
 import { resultReader, unchangedResult } from './lazyResult.ts'
+import { orderClosures } from './journalPosition.ts'
+import { workspaceWriter, workspaceLifetime } from './workspaceLifetime.ts'
 import type { AuditEntry } from './auditOutbox.ts'
 import { recordWorkspaceVersion } from './workspaceVersions.ts'
 import type { Token } from '../workspaceContracts.ts'
@@ -9,6 +11,8 @@ import { chmodSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { State, EventRecord, Intent, Session, Task, TurnReview } from '../shared.ts'
+import type { TaskDecision, DecisionAction } from '../execution.ts'
+import { taskDecision } from './decisionLog.ts'
 import type { Comparison, PolicyReport } from '../quality.ts'
 import type { ReleaseRequest } from '../release.ts'
 import { seed, attachDemoCard, version } from './seed.ts'
@@ -20,10 +24,23 @@ export type Changes = {
   events: EventRecord[]
   config: boolean
   fullConfig?: boolean
+  orders?: boolean
   reset: boolean
 }
 export type { Token } from '../workspaceContracts.ts'
 export type Observation = Pick<EventRecord, 'type' | 'data'>
+
+// A transaction's write set is independent of whether it publishes audit events.
+// Only review changes have a narrower audience than the session itself.
+type WriteScope = {
+  appendOnly?: boolean
+  session?: Session
+  reviewed?: Session
+  tasks?: Task[]
+  config?: boolean
+  experiment?: Comparison | PolicyReport
+  full?: boolean
+}
 
 // This is the UI/trace replay window only. Usage migrations read the original
 // events independently and must still fail if a counter cannot be rebuilt.
@@ -61,9 +78,20 @@ function recentEvents(db: DatabaseSync, reader: ReturnType<typeof resultReader>)
 
 export function openStore(dir: string, demos: boolean, tenantId = 'default') {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const file = join(dir, 'studio.sqlite')
-  const db = new DatabaseSync(file)
-  chmodSync(file, 0o600)
+  const resources = workspaceLifetime()
+  try {
+    resources.keep(workspaceWriter(dir))
+    const file = join(dir, 'studio.sqlite')
+    const db = resources.keep(new DatabaseSync(file))
+    chmodSync(file, 0o600)
+    return loadStore(db, dir, demos, tenantId, resources.close)
+  } catch (error) {
+    resources.close()
+    throw error
+  }
+}
+
+function loadStore(db: DatabaseSync, dir: string, demos: boolean, tenantId: string, release: () => void) {
   let closed = false
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
  CREATE TABLE IF NOT EXISTS workspace (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);
@@ -71,6 +99,11 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
  CREATE TABLE IF NOT EXISTS experiment_summaries(id TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL);
  CREATE TRIGGER IF NOT EXISTS expire_experiment AFTER DELETE ON experiment_summaries
  BEGIN DELETE FROM policy_experiments WHERE id=OLD.id; END;
+ CREATE TABLE IF NOT EXISTS task_decisions(id TEXT PRIMARY KEY, taskId TEXT NOT NULL, sessionId TEXT NOT NULL, traceId TEXT NOT NULL, at INTEGER NOT NULL, body TEXT NOT NULL) STRICT;
+ CREATE INDEX IF NOT EXISTS idx_task_decisions_task ON task_decisions(taskId, at, id);
+ CREATE INDEX IF NOT EXISTS idx_task_decisions_trace ON task_decisions(traceId, at, id);
+ CREATE TRIGGER IF NOT EXISTS task_decisions_no_update BEFORE UPDATE ON task_decisions BEGIN SELECT RAISE(FAIL, 'task decisions are immutable'); END;
+ CREATE TRIGGER IF NOT EXISTS task_decisions_no_delete BEFORE DELETE ON task_decisions BEGIN SELECT RAISE(FAIL, 'task decisions are immutable'); END;
  CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, time INTEGER, body TEXT NOT NULL);
@@ -111,6 +144,9 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     db.prepare('INSERT INTO ' + table + ' VALUES (?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body')
   const saveSession = persist('sessions'),
     saveTask = persist('jobs')
+  const saveDecision = db.prepare(
+    'INSERT INTO task_decisions(id,taskId,sessionId,traceId,at,body) VALUES (?,?,?,?,?,?)',
+  )
   const sessionById = db.prepare('SELECT body FROM sessions WHERE id=?')
   const insert = db.prepare('INSERT INTO events VALUES (?,?,?)')
   const deleteOldEvents = db.prepare('DELETE FROM events WHERE time<?')
@@ -143,6 +179,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     jobs = new Map<string, Task>()
   const traces = new Map<string, string>()
   let pending: EventRecord[] = doc ? [] : [...state.events]
+  let pendingDecisions: TaskDecision[] = []
   let notify: NodeJS.Timeout | undefined
   const changes = {
     sessions: new Set<Session>(),
@@ -151,6 +188,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     events: [] as EventRecord[],
     config: false,
     fullConfig: false,
+    orders: false,
     reset: false,
   }
   const tokens = new Map<string, Token>()
@@ -164,6 +202,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
         events: changes.events,
         config: changes.config,
         fullConfig: changes.fullConfig,
+        orders: changes.orders,
         reset: changes.reset,
       }
       const clips = [...tokens.values()]
@@ -173,6 +212,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       changes.events = []
       changes.config = false
       changes.fullConfig = false
+      changes.orders = false
       changes.reset = false
       tokens.clear()
       for (const fn of listeners) fn(update, clips)
@@ -196,43 +236,31 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     }
     return s
   }
-  // Only a public checkpoint may infer a full save from an empty journal.
-  // Scoped writers know exactly which rows they own even without events.
+  const stageClosures = orderClosures(db, legacy ? [] : state.tasks, getSession)
+  // Public save() supports legacy callers that mutate state directly without
+  // events. Scoped writers below always identify the rows they own.
   function save(all = false) {
     flush({ full: all || !pending.length })
   }
-  type Scope = {
-    reviewed?: Session
-    task?: Task
-    successors?: Task[]
-    config?: boolean
-    appendOnly?: boolean
-  }
-  function flush(
-    scope: Scope & {
-      full?: boolean
-      session?: Session
-      experiment?: Comparison | PolicyReport
-      fullConfig?: boolean
-    },
-  ) {
+  function flush(scope: WriteScope, eventStart = 0) {
     if (closed) return
     const start = performance.now()
-    const { full = false, session, reviewed, experiment, appendOnly, task } = scope
+    const { full = false, session, reviewed, experiment, appendOnly } = scope
     const config =
       full ||
       scope.config ||
       (!appendOnly && pending.some((e) => !e.sessionId || e.type.startsWith('config.')))
     const orders =
-      config || pending.some((e) => e.type === 'execution.completed')
+      config ||
+      scope.tasks?.some((t) => t.input.orderId) ||
+      pending.some((e) => e.type === 'execution.completed')
         ? JSON.stringify(state.orders)
         : committedOrders
+    const ordersChanged = orders !== committedOrders
     const sessions = new Set<Session>(full ? [...state.sessions].reverse() : []),
-      tasks = new Set<Task>(full ? [...state.tasks].reverse() : [])
+      tasks = new Set<Task>(full ? [...state.tasks].reverse() : scope.tasks)
     if (full) index()
-    if (session && session !== reviewed) sessions.add(session)
-    if (task) tasks.add(task)
-    if (scope.successors) for (const child of scope.successors) tasks.add(child)
+    if (session) sessions.add(session)
     for (const e of pending) {
       if (!appendOnly && e.sessionId) {
         const s = getSession(e.sessionId)
@@ -251,11 +279,12 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     const savedEvents: [EventRecord, number][] = []
     // A committed action, its task, customer feedback and audit events share a transaction.
     let usage = state.modelUsage
+    let publishClosures: (() => void) | undefined
     db.exec('BEGIN IMMEDIATE')
     try {
-      if (config || orders !== committedOrders) {
+      if (config || ordersChanged) {
         const { events, sessions, tasks, modelUsage, ...other } = state
-        put.run(JSON.stringify(other))
+        if (!put.run(JSON.stringify(other)).changes) throw Error('工作空间未保存')
       }
       if (experiment && 'rows' in experiment) {
         addReport.run(experiment.id, JSON.stringify(experiment))
@@ -263,20 +292,39 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
         trimExperiments()
       } else if (experiment) updateReport.run(JSON.stringify(experiment), experiment.id)
       if (cutoff !== undefined) deleteExpired(cutoff)
-      for (const s of sessions) saveSession.run(s.id, JSON.stringify(s))
-      if (reviewed && !sessions.has(reviewed)) saveSession.run(reviewed.id, JSON.stringify(reviewed))
+      for (const s of sessions)
+        if (!saveSession.run(s.id, JSON.stringify(s)).changes) throw Error('会话未保存')
+      if (
+        reviewed &&
+        !sessions.has(reviewed) &&
+        !saveSession.run(reviewed.id, JSON.stringify(reviewed)).changes
+      )
+        throw Error('会话复核未保存')
       for (const t of tasks) {
         if (unchangedResult(t)) continue
         const body = JSON.stringify(t)
-        saveTask.run(t.id, body)
+        if (!saveTask.run(t.id, body).changes) throw Error('任务未保存')
         savedTasks.push([t, body.length])
       }
+      for (const decision of pendingDecisions)
+        if (
+          !saveDecision.run(
+            decision.id,
+            decision.taskId,
+            decision.sessionId,
+            decision.traceId,
+            decision.at,
+            JSON.stringify(decision),
+          ).changes
+        )
+          throw Error('决策台账未保存')
       for (const event of pending) {
         const body = JSON.stringify(event)
         savedEvents.push([event, body.length])
         if (!insert.run(event.id, event.time, body).changes) throw Error('事件未保存')
         if (event.type === 'model.completed') meter.record(event)
       }
+      if (tasks.size) publishClosures = stageClosures(tasks, pending)
       if (pending.some((e) => e.type === 'model.completed')) usage = meter.read()
       db.exec('COMMIT')
       committedOrders = orders
@@ -284,6 +332,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       db.exec('ROLLBACK')
       throw err
     }
+    publishClosures?.()
     for (const [t, length] of savedTasks) {
       jobs.set(t.id, t)
       reader.task(t, length)
@@ -293,7 +342,10 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     // A staged message must not evict an unrelated conversation's trace if its write rolls back.
     while (traces.size > 30000) traces.delete(traces.keys().next().value!)
     state.modelUsage = usage
-    if (state.interruption !== publishedSpeech) {
+    if (
+      state.interruption !== publishedSpeech ||
+      (speechListeners.size && pending.some((e) => e.type === 'phone.confirmed'))
+    ) {
       publishedSpeech = state.interruption
       for (const refresh of speechListeners) {
         try {
@@ -314,9 +366,11 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       }
       for (const t of tasks) changes.tasks.add(t)
       changes.events.push(...pending)
-      changes.config ||= !!config
-      changes.fullConfig ||= !!scope.fullConfig
-      changes.reset ||= full
+      changes.config ||= config
+      // An eventless edit must survive coalescing with a later policy-only edit.
+      changes.fullConfig ||= !!scope.config && !pending.some((e, i) => i >= eventStart && !e.sessionId)
+      changes.orders ||= ordersChanged
+      changes.reset ||= !!full
       queue()
     }
     if (commitListeners.size) {
@@ -330,39 +384,28 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       }
     }
     pending = []
+    pendingDecisions = []
     if (state.events.length > 3000) state.events.splice(0, state.events.length - 3000)
   }
   // Only for synchronous changes to shallow fields, appended messages and
   // the provisional intent at the end of a session.
   // Roll back in place because SSE, receipt lookup and the scheduler all hold
   // references to these objects. Never copy the full attachment history.
-  function commitInteraction(
-    session: Session | undefined,
-    objects: object[],
-    keys: string[],
-    stage: () => void,
-    scope: Scope = {},
-  ) {
+  function commitInteraction(scope: WriteScope, objects: object[], keys: string[], stage: () => void) {
     if (closed) throw new Error('工作空间已关闭')
+    const session = scope.session ?? scope.reviewed
     if (session) objects.push(session)
     const before = objects.map((target) => [target, { ...target }] as const)
     const messageCount = session?.messages.length
     const intentCount = session?.intents.length
     const lastIntent = session?.intents.at(-1)
     const queued = pending.length
+    const queuedDecisions = pendingDecisions.length
     const eventCount = state.events.length
     const traceKeys = keys.map((key) => [key, traces.get(key)] as const)
     try {
       stage()
-      flush({
-        ...scope,
-        session,
-        // Normal task transitions name each changed child in its own event.
-        successors: pending.length === queued ? scope.successors : undefined,
-        // A configuration edit lacking a global event cannot be reconstructed
-        // from event types, even when a different edit shares the same batch.
-        fullConfig: scope.config && !pending.slice(queued).some((e) => !e.sessionId),
-      })
+      flush(scope, queued)
     } catch (error) {
       for (const [target, snapshot] of before) {
         for (const key of Object.keys(target))
@@ -375,6 +418,7 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
         if (lastIntent) session.intents[intentCount! - 1] = lastIntent
       }
       pending.length = queued
+      pendingDecisions.length = queuedDecisions
       state.events.length = eventCount
       for (const [key, value] of traceKeys) {
         if (value === undefined) traces.delete(key)
@@ -391,15 +435,9 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     for (const { data } of observations) {
       if (typeof data.speechId === 'string') keys.push('audio:' + sessionId + ':' + data.speechId)
     }
-    commitInteraction(
-      undefined,
-      [],
-      keys,
-      () => {
-        for (const { type, data } of observations) emit(type, sessionId, data)
-      },
-      { appendOnly: pending.length === 0 },
-    )
+    commitInteraction({ appendOnly: pending.length === 0 }, [], keys, () => {
+      for (const { type, data } of observations) emit(type, sessionId, data)
+    })
   }
   function commitTask(
     job: Task,
@@ -415,11 +453,10 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     const order = job.input.orderId && state.orders?.find((o) => o.id === job.input.orderId)
     if (order) objects.push(order)
     commitInteraction(
-      getSession(job.sessionId),
+      { session: getSession(job.sessionId), tasks: [job, ...successors] },
       objects,
       [job.id, job.intentId, job.sessionId, ...successors.flatMap((child) => [child.id, child.intentId])],
       stage,
-      { task: job, successors },
     )
   }
   // Configuration writers replace top-level fields. Existing nested objects
@@ -427,16 +464,10 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
   function commitConfig(stage: () => void, reviewed?: Session) {
     const before = { ...state }
     const queued = pending.length
-    commitInteraction(
-      reviewed,
-      [state],
-      [],
-      () => {
-        stage()
-        recordWorkspaceVersion(state, before, pending.length > queued ? pending.at(-1) : undefined)
-      },
-      { reviewed, config: true },
-    )
+    commitInteraction({ config: true, reviewed }, [state], [], () => {
+      stage()
+      recordWorkspaceVersion(state, before, pending.length > queued ? pending.at(-1) : undefined)
+    })
   }
   const recorded = db.prepare('SELECT 1 FROM events WHERE id=?')
   function acceptAudit(entry: AuditEntry) {
@@ -453,14 +484,18 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     // invalidate that lookup or a retry will acknowledge a phantom session.
     state.sessions.unshift(session)
     try {
-      commitSession(session, () =>
+      commitSession(session, () => {
         emit('session.started', session.id, {
           channel: session.channel,
           simulation: session.simulation?.sandbox
             ? { delayMs: session.simulation.delayMs, fail: session.simulation.fail, sandbox: true }
             : session.simulation,
-        }),
-      )
+        })
+        if (session.phone)
+          emit(session.phone.phase === 'ringing' ? 'phone.ringing' : 'phone.answered', session.id, {
+            direction: session.phone.direction,
+          })
+      })
     } catch (error) {
       state.sessions.shift()
       lookup.delete(session.id)
@@ -473,11 +508,35 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     messageId?: string,
     provisional?: Intent,
     related: object[] = [],
+    candidates?: Task[],
   ) {
     const keys = [session.id, 'draft:' + session.id]
     if (messageId) keys.push('turn:' + session.id + ':' + messageId)
-    if (provisional) keys.push(provisional.id)
-    commitInteraction(session, provisional ? [provisional, ...related] : [...related], keys, stage)
+    const objects = [...related]
+    if (provisional) {
+      objects.push(provisional)
+      keys.push(provisional.id)
+    }
+    // An input can close pending steps in its receipt transaction. Snapshot
+    // only this session's candidates and mutable owners. flush() writes just
+    // the rows selected by the staged execution events.
+    if (candidates?.length) {
+      const owners = new Set<string>()
+      for (const job of candidates) {
+        if (job.sessionId !== session.id) throw new Error('任务与会话不匹配')
+        objects.push(job)
+        owners.add(job.intentId)
+        keys.push(job.id, job.intentId)
+      }
+      for (const owner of session.intents)
+        if (owner.status === 'missing' || owners.has(owner.id)) objects.push(owner)
+    }
+    commitInteraction({ session }, objects, keys, stage)
+  }
+  // WebSocket receipts are sent only once this event and its trace bindings
+  // are durable. A failed preview must not claim the next input's trace.
+  function recordSpeech(session: Session, type: string, data: Record<string, unknown>) {
+    appendEvents(session.id, [{ type, data }])
   }
   // A reply may span committed tasks, model streaming and other turns. On a
   // failed flush restore only this session's last durable checkpoint. Reading
@@ -761,6 +820,41 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
   }
   if (legacy || migrateCards) save(true)
   trim()
+  function recordDecision(
+    job: Task,
+    action: DecisionAction,
+    actor: { id?: string; name: string } | undefined,
+    outcome: string,
+    note?: string,
+  ) {
+    const session = getSession(job.sessionId)
+    if (!session) throw new Error('决策关联会话不存在')
+    const previous = db
+      .prepare('SELECT id FROM task_decisions WHERE taskId=? ORDER BY at DESC,rowid DESC LIMIT 1')
+      .get(job.id) as { id: string } | undefined
+    const traceId =
+      traces.get(job.id) ?? state.events.findLast((event) => event.taskId === job.id)?.traceId ?? ''
+    pendingDecisions.push(
+      taskDecision(state, session, job, {
+        action,
+        actor,
+        outcome,
+        note,
+        traceId,
+        tenantId,
+        priorDecisionId: pendingDecisions.findLast((item) => item.taskId === job.id)?.id ?? previous?.id,
+      }),
+    )
+  }
+  function listDecisions(taskId: string) {
+    return (
+      db.prepare('SELECT body FROM task_decisions WHERE taskId=? ORDER BY at,rowid').all(taskId) as {
+        body: string
+      }[]
+    )
+      .map((row) => JSON.parse(row.body) as TaskDecision)
+      .filter((row) => row.tenantId === tenantId && row.taskId === taskId)
+  }
   const timer = setInterval(trim, 3600000).unref()
   return {
     state,
@@ -778,6 +872,9 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
       appendEvents(sessionId, [{ type, data }])
     },
     commitSession,
+    recordSpeech,
+    recordDecision,
+    listDecisions,
     saveReply,
     commitExperiment,
     saveExperiment,
@@ -797,13 +894,17 @@ export function openStore(dir: string, demos: boolean, tenantId = 'default') {
     getTask: (id: string) => jobs.get(id),
     hasSession: (id: string) => lookup.has(id),
     close() {
+      if (closed) return
       clearInterval(timer)
-      save(true)
-      closed = true
-      speechListeners.clear()
-      commitListeners.clear()
-      clearTimeout(notify)
-      db.close()
+      try {
+        save(true)
+      } finally {
+        closed = true
+        speechListeners.clear()
+        commitListeners.clear()
+        clearTimeout(notify)
+        release()
+      }
     },
   }
 }

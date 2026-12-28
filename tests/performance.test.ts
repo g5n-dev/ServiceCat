@@ -1,5 +1,6 @@
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -305,9 +306,23 @@ test('媒体事件独立提交失败后清理未提交的观察和轨迹，再�
   const invalid: Record<string, unknown> = { speechId: 'bad' }
   invalid.ref = invalid
   assert.throws(() => store.appendEvent('audio.speech.started', id, invalid))
+  const session = store.getSession(id)!
+  const failed = randomUUID()
+  assert.throws(() => store.recordSpeech(session, 'audio.speech.started', { speechId: failed, invalid }))
   assert.equal(store.state.events.length, count)
   store.appendEvent('sim.delivery', id, { waitMs: 10 })
   assert.equal(store.state.events.length, count + 1)
+  // Only committed audio receipts can claim a later message's trace.
+  const submit = async (clientMessageId: string) => {
+    await env.admin.call('/sessions/' + id + '/messages', { text: '查订单 SC20260519', clientMessageId })
+    const receipt = store.state.events.findLast((e) => e.sessionId === id && e.type === 'message.received')
+    assert.ok(receipt)
+    return receipt.traceId
+  }
+  assert.notEqual(await submit(failed), failed)
+  const accepted = randomUUID()
+  store.recordSpeech(session, 'asr.preview', { speechId: accepted })
+  assert.equal(await submit(accepted), accepted)
   await env.reopenWorkspace()
   assert.equal(
     env.store.state.events.filter((e) => e.sessionId === id && e.type === 'audio.speech.started').length,

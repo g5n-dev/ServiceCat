@@ -58,6 +58,15 @@ function fixture(t: TestContext) {
         risk: 'low',
         createdAt: Date.now(),
       }
+      // Scheduler fixtures use the same durable customer anchor as a live
+      // turn. Several ranked jobs may share one request.
+      if (!session.messages.some((m) => m.id === messageId))
+        session.messages.push({
+          id: messageId,
+          role: 'user',
+          text: '本地调度验证',
+          createdAt: intent.createdAt,
+        })
       session.intents.push(intent)
       return tasks.create(
         session,
@@ -105,11 +114,22 @@ const cancel = { id: 'order.cancel', approval: true }
 
 test('同轮可执行根按优先级先启动后并发，跨轮不等待', async (t) => {
   const f = fixture(t)
+  // Synchronous SQLite commits may consume the entire 100 ms window under
+  // load. Advance the DSL clock only after all three roots are registered.
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() })
   f.session.simulation = { delayMs: 30, fail: false }
   // A lower rank can reach the ready queue first, for example after a restart.
   f.create('low', 2, [logistics])
   f.create('high', 1, [{ ...query, waitMs: 100 }])
   f.create('other', 1, [query], { messageId: 'other-turn' })
+  await tick()
+  t.mock.timers.tick(99)
+  await tick()
+  assert.deepEqual(f.dispatches(), ['other'])
+  t.mock.timers.tick(1)
+  await tick()
+  assert.deepEqual(f.dispatches(), ['other', 'high', 'low'])
+  t.mock.timers.tick(30)
   await f.wait()
   assert.deepEqual(f.dispatches(), ['other', 'high', 'low'])
   const index = (intent: string, type: string) =>
@@ -181,9 +201,18 @@ test('重启后保留审批依赖和执行次序，父任务结果不明或引�
   const [parent] = f.create('parent', 1, [cancel])
   f.create('child', 2, [query], { parentIntentId: 'parent' })
   f.create('mismatch', 1, [query], { messageId: 'second', parentIntentId: 'parent' })
-  f.create('orphan', 3, [cancel], { parentIntentId: 'absent' })
-  const [uncertain] = f.create('uncertain', 4, [cancel])
-  f.create('unsafe', 5, [query], { parentIntentId: 'uncertain' })
+  // These are independent application turns. A single customer message
+  // with three competing cancellations cannot authorize any one of them.
+  f.create('orphan', 3, [cancel], { parentIntentId: 'absent', messageId: 'orphan-turn' })
+  const [uncertain] = f.create('uncertain', 4, [cancel], {
+    messageId: 'uncertain-turn',
+    orderId: 'SC20260519',
+  })
+  f.create('unsafe', 5, [query], {
+    parentIntentId: 'uncertain',
+    messageId: 'uncertain-turn',
+    orderId: 'SC20260519',
+  })
   // Simulate the recovered checkpoint of a dispatched, non-idempotent write.
   uncertain.safe = false
   uncertain.status = 'running'
@@ -204,6 +233,29 @@ test('重启后保留审批依赖和执行次序，父任务结果不明或引�
   await tick()
   assert.deepEqual(done.dispatches(), ['parent', 'child'])
   assert.equal(done.state.orders![0].status, '已取消')
+})
+
+test('旧记录中同一句话关联多个撤单，即使其他申请已取消或结果不明也不代选，子任务不派发', async (t) => {
+  const f = fixture(t)
+  const [parent] = f.create('parent', 1, [cancel])
+  f.create('child', 2, [query], { parentIntentId: 'parent' })
+  f.create('orphan', 3, [cancel], { parentIntentId: 'absent' })
+  const [uncertain] = f.create('uncertain', 4, [cancel])
+  uncertain.safe = false
+  uncertain.status = 'running'
+  const restored = f.restart()
+  await restored.wait()
+  assert.equal(restored.job('orphan').status, 'cancelled')
+  assert.equal(restored.job('uncertain').status, 'uncertain')
+  restored.tasks.task(parent.id, 'approve')
+  const recovered = f.restart()
+  await recovered.wait()
+  assert.equal(recovered.job('parent').status, 'failed')
+  assert.match(recovered.job('parent').error!, /多项变更/)
+  assert.equal(recovered.job('parent').attempts, 0)
+  assert.equal(recovered.job('child').status, 'cancelled')
+  assert.deepEqual(recovered.dispatches(), [])
+  assert.equal(recovered.state.orders![0].status, '未发货')
 })
 
 test('HTTP 真实意图识别后暂停嵌套写入，重启和恢复都不能越过父子审批', async (t) => {

@@ -11,11 +11,24 @@ import { endNavigation, startNavigation } from './navigation'
 import { clearSessionMemory } from './sessionMemory'
 import { streamingTokens } from './streamingDrafts'
 
-const Login = lazy(() => import('./Access').then((x) => ({ default: x.Login })))
-const Desk = lazy(() => import('./Access').then((x) => ({ default: x.Desk })))
+// A deployment may remove an older chunk. Reload the document only when
+// requested, so the browser can read the current asset manifest.
+function ReloadEntry() {
+  const tr = useT()
+  return (
+    <div className="splash connection-retry" role="alert">
+      {tr('操作未成功，请稍后重试')}
+      <button className="btn" onClick={() => window.location.reload()}>
+        {tr('刷新页面')}
+      </button>
+    </div>
+  )
+}
+const unavailable = () => ({ default: ReloadEntry })
+const Login = lazy(() => import('./Access').then((m) => ({ default: m.Login }), unavailable))
+const Desk = lazy(() => import('./Access').then((m) => ({ default: m.Desk }), unavailable))
+const Customer = lazy(() => import('./Customer').then((m) => ({ default: m.Customer }), unavailable))
 
-// Customer microphone and playback dependencies are unnecessary on staff routes.
-const Customer = lazy(() => import('./Customer').then((x) => ({ default: x.Customer })))
 const quietLimit = 35_000 // Allow three missed 10-second heartbeats.
 type Row = Record<string, unknown>
 const record = (value: unknown): value is Row =>
@@ -344,6 +357,14 @@ export function Workspace({ Studio, Loading }: { Studio: ComponentType<Identity>
     }
   }, [user, epoch, problem])
   const account = tenantPrefix + '/' + (user?.id || 'guest')
+  // The guest and the returning account can prefer different languages.
+  // Avoid displaying the guest's language before identity is known.
+  if (user === undefined && online && !problem)
+    return (
+      <div className="splash" role="status">
+        ServiceCat
+      </div>
+    )
   if (problem || user === undefined || (user && !state))
     return (
       <PreferencesProvider key={account} account={account}>

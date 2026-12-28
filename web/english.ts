@@ -32,6 +32,8 @@ import evidenceRules from './locales/evidenceRules'
 import evidence from './locales/evidence'
 import evidenceImport from './locales/evidenceImport'
 import exploration from './locales/exploration'
+import race from './locales/race'
+import leaderboard from './locales/leaderboard'
 import sandbox from './locales/sandbox'
 import connections from './locales/connections'
 import binding from './locales/binding'
@@ -83,6 +85,8 @@ const english: Record<string, string> = {
   ...quickModel,
   ...connectors,
   ...sandbox,
+  ...race,
+  ...leaderboard,
   ...exploration,
   ...receiptReview,
   ...approvalDag,

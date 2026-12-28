@@ -44,6 +44,7 @@ type Context = {
   distance?: number
   candidate?: Policy
   reportId?: string
+  releaseDistance?: number
 }
 function initial({ page, sub }: PageProps): Context | undefined {
   if (page === 'policies' && sub === 'release') return { track: 'policy', step: 'publish' }
@@ -196,6 +197,9 @@ export function ProcessGuide(props: PageProps) {
   function go(next: Step) {
     if (next === 'configure') return edit()
     if (next === step && props.page !== 'deployment') return
+    // Go back to the actual request and its drafts. The same report may
+    // already have been resubmitted as a different release request.
+    if (next === 'publish' && context.releaseDistance) return history.go(-context.releaseDistance)
     if (track !== 'policy' && (next === 'publish' || (next === 'validate' && track !== 'intents'))) {
       open(next)
       return
@@ -209,6 +213,8 @@ export function ProcessGuide(props: PageProps) {
       (props.page === 'quality' && (props.sub === 'policy' || props.sub === 'ab')
         ? props.id
         : context.reportId)
+    const releasing = props.page === 'policies' && props.sub === 'release'
+    const inspecting = next === 'observe' || next === 'invoke' || next === 'train'
     const candidate =
       track === 'policy' && inEditor
         ? (currentDraft<Policy>('policy') ?? props.state.policy)
@@ -228,6 +234,8 @@ export function ProcessGuide(props: PageProps) {
       ...context,
       candidate,
       reportId,
+      releaseDistance:
+        inspecting && (releasing || context.releaseDistance) ? (context.releaseDistance ?? 0) + 1 : undefined,
       step: next,
       distance: context.editor ? (context.distance ?? 0) + 1 : undefined,
     } satisfies Context)

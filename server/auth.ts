@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { Router, type Request, type Response } from 'express'
 import { z } from 'zod'
+import { dashboardRoutes, type LayoutStore } from './dashboard.ts'
 import { createDirectory, type DirectoryAudit } from './scim.ts'
-import { dashboardDefaults, dashboardFields, metricIds, periods } from '../dashboard.ts'
 import { workspaceRoles, type User, type Role } from '../workspaceContracts.ts'
 export type { User, Role } from '../workspaceContracts.ts'
 
@@ -38,22 +38,6 @@ const change = z
   .strict()
   .refine((item) => item.password !== undefined || item.enabled !== undefined || item.role !== undefined)
 const login = z.object({ name, password: z.string().min(1).max(128) }).strict()
-const dashboardLayout = z.strictObject({
-  range: z.enum(periods),
-  metrics: z
-    .array(z.enum(metricIds))
-    .min(1)
-    .max(64)
-    .transform((items) => [...new Set(items)])
-    .refine((items) => items.length <= 6),
-})
-const dashboardUpdate = dashboardLayout.extend({
-  version: z
-    .number()
-    .int()
-    .nonnegative()
-    .max(Number.MAX_SAFE_INTEGER - 1),
-})
 const encode = (token: string) => createHash('sha256').update(token).digest('hex')
 
 function key(req: Request, expected: string) {
@@ -95,6 +79,7 @@ export function createAuth(
   tenantId = 'default',
   initialAdmin?: Credentials,
   audit?: DirectoryAudit,
+  layoutStore?: LayoutStore,
 ) {
   let closed = false
   const subscriptions = new Map<string, Set<() => void>>()
@@ -132,14 +117,6 @@ export function createAuth(
       hash TEXT PRIMARY KEY, account_id TEXT REFERENCES accounts(id), guest_id TEXT, expires INTEGER NOT NULL,
       CHECK((account_id IS NULL) != (guest_id IS NULL))
     );
-    CREATE TABLE IF NOT EXISTS dashboard_layouts (
-      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-      role TEXT NOT NULL CHECK(role IN ('admin','operator')),
-      version INTEGER NOT NULL CHECK(version>=1),
-      period TEXT NOT NULL CHECK(period IN ('hour','day','week','month')),
-      metrics TEXT NOT NULL CHECK(json_valid(metrics) AND json_type(metrics)='array' AND json_array_length(metrics) BETWEEN 1 AND 6),
-      PRIMARY KEY(account_id,role)
-    ) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS login_owner ON logins(account_id);
     CREATE INDEX IF NOT EXISTS login_expiry ON logins(expires);`)
   const insert = db.prepare('INSERT INTO accounts(id,name,normalized,role,salt,digest) VALUES(?,?,?,?,?,?)')
@@ -220,54 +197,7 @@ export function createAuth(
   router.get('/me', (req, res) => {
     res.json({ user: identify(req) })
   })
-  function dashboardOwner(req: Request, res: Response) {
-    const user = identify(req)
-    if (user && (user.role === 'admin' || user.role === 'operator') && !/\/api\/client\//i.test(req.baseUrl))
-      return user
-    res.status(user ? 403 : 401).json({ error: user ? '仅管理员和运营可配置个人看板' : '请先登录' })
-  }
-  const readDashboard = db.prepare(
-    'SELECT version,period,metrics FROM dashboard_layouts WHERE account_id=? AND role=?',
-  )
-  router.get('/dashboard', (req, res) => {
-    const owner = dashboardOwner(req, res)
-    if (!owner) return
-    const saved = readDashboard.get(owner.id, owner.role)
-    // Retired or newly restricted metrics must not leak through a saved layout.
-    // Keep its revision so replacing it still requires a fresh read.
-    const parsed =
-      saved &&
-      dashboardLayout.safeParse({
-        range: saved.period,
-        metrics: JSON.parse(String(saved.metrics)),
-      })
-    const allowed = dashboardFields(owner.role)
-    const layout =
-      parsed?.success && parsed.data.metrics.every((id) => allowed.includes(id))
-        ? parsed.data
-        : dashboardDefaults(owner.role)
-    res.json({ version: saved?.version ?? 0, ...layout })
-  })
-  const firstLayout = db.prepare(`INSERT INTO dashboard_layouts(account_id,role,version,period,metrics)
-    VALUES(?,?,1,?,?) ON CONFLICT(account_id,role) DO NOTHING`)
-  const reviseLayout = db.prepare(`UPDATE dashboard_layouts SET period=?,metrics=?,version=version+1
-    WHERE account_id=? AND role=? AND version=?`)
-  router.put('/dashboard', (req, res) => {
-    const owner = dashboardOwner(req, res)
-    if (!owner) return
-    const { version, range, metrics } = dashboardUpdate.parse(req.body)
-    const allowed = dashboardFields(owner.role)
-    if (!metrics.every((id) => allowed.includes(id)))
-      return res.status(400).json({ error: '所选指标不适用于当前角色' })
-    // Each write compares and advances the version in a single statement.
-    const data = JSON.stringify(metrics)
-    const result =
-      version === 0
-        ? firstLayout.run(owner.id, owner.role, range, data)
-        : reviseLayout.run(range, data, owner.id, owner.role, version)
-    if (!result.changes) return res.status(409).json({ error: '个人看板已更新，请刷新后重试' })
-    res.json({ version: version + 1, range, metrics })
-  })
+  router.use('/dashboard', dashboardRoutes(db, identify, layoutStore))
   router.post('/guest', (req, res) => {
     const current = identify(req)
     if (current) {

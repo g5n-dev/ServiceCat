@@ -1,3 +1,4 @@
+import { combinedTurnIntents, continuationIntents } from '../conversation'
 import { useState } from 'react'
 import { FlaskConical, X } from 'lucide-react'
 import type { Intent, State } from '../shared'
@@ -17,7 +18,11 @@ export function TurnProbe({ turn: t, state }: { turn: Turn; state: State }) {
   const [error, fail] = useState('')
   const [text, edit] = useState(t.input.text)
   const plan = t.input.caseInfo?.dispatch
-  const historical = sequence(ordered(t))
+  const historical = sequence(
+    t.input.caseInfo?.continuedFrom
+      ? combinedTurnIntents(ordered(t), continuationIntents(t.input.caseInfo, t.session.intents))
+      : ordered(t),
+  )
   async function preview() {
     if (loading || !text.trim()) return
     wait(true)

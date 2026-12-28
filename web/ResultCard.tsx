@@ -1,3 +1,4 @@
+import { CopyButton } from './CopyButton'
 import { useT } from './i18n'
 import { useState, type CSSProperties } from 'react'
 import {
@@ -13,7 +14,6 @@ import {
   Truck,
 } from 'lucide-react'
 import type { CardBlock, CardSnapshot } from '../cards'
-import { toast } from './ui'
 import './cards.css'
 
 export const cardIcons = {
@@ -36,28 +36,19 @@ type Props = {
 function CopyText({ value, label }: { value: string; label?: string }) {
   const tr = useT()
   const [copied, set] = useState(false)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value)
-      set(true)
-      toast(tr('已复制'))
-    } catch {
-      toast(tr('无法访问剪贴板，请选中文字复制'), true)
-    }
-  }
   return (
-    <button
-      type="button"
+    <CopyButton
+      text={value}
+      onCopied={() => set(true)}
       className="rc-copy"
       title={tr('复制')}
       aria-label={tr('复制 ') + (label || value)}
       onMouseLeave={() => set(false)}
       onBlur={() => set(false)}
-      onClick={() => void copy()}
     >
       <span>{label || value}</span>
       {copied ? <Check size={12} /> : <Copy size={12} />}
-    </button>
+    </CopyButton>
   )
 }
 

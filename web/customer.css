@@ -217,6 +217,7 @@
 }
 .portal-turn small {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   color: var(--muted);
@@ -425,6 +426,40 @@
   color: var(--orange);
   margin-bottom: 8px;
 }
+.portal-recipient-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (max-width: 550px), (pointer: coarse) {
+  .portal-tools button,
+  .portal form button,
+  .portal-recipient-actions .btn {
+    min-height: 44px;
+  }
+  .portal form button {
+    width: 44px;
+  }
+  .portal-tools button {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+  .portal-recipient-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 6px;
+  }
+  .portal-recipient-actions .btn {
+    height: auto;
+    min-width: 0;
+    padding: 6px;
+    white-space: normal;
+  }
+}
+.portal footer {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  flex-shrink: 0;
+}
 :root[data-skin] .portal form button.af-picker {
   color: var(--secondary);
   background: var(--soft);
@@ -538,4 +573,22 @@
   .portal .voice-call h1 {
     font-size: 19px;
   }
+}
+
+.portal-turn[data-outcome] p {
+  line-height: 1.6;
+  background: var(--tint);
+}
+.portal-turn[data-outcome] p strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+.portal-turn[data-outcome='uncertain'] p {
+  background: color-mix(in srgb, var(--orange) 10%, var(--panel));
+}
+.portal-tools button[data-attention] {
+  background: var(--tint);
+  color: var(--text);
+  font-weight: 600;
 }

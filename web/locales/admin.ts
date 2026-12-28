@@ -62,8 +62,8 @@ export default {
   意图承接: 'Intent coverage',
   查看全部意图: 'View all intents',
   承接率: 'Coverage',
-  '已承接包括处理中、已完成和执行失败。全部意图完成率为':
-    'Handled intents include those in progress, completed and failed. Overall completion rate',
+  '已承接包括处理中、待核实、已打断、部分完成、已完成和执行失败。全部意图完成率为':
+    'Handled intents include those in progress, awaiting verification, interrupted, partially completed, completed or failed. Overall completion rate',
   未承接归因: 'Why intents went unhandled',
   暂无未承接意图: 'No unhandled intents',
   意图明细: 'Intent details',
@@ -225,6 +225,16 @@ export default {
   阿里云百炼: 'Alibaba Cloud Model Studio',
   自定义服务: 'Custom service',
   '本机 Rust 语音': 'Local Rust voice',
+  OpenAI: 'OpenAI',
+  Anthropic: 'Anthropic',
+  Ollama: 'Ollama',
+  DeepSeek: 'DeepSeek',
+  'Qwen3.8 Distill': 'Qwen3.8 Distill',
+  'OpenAI 语音合成': 'OpenAI speech synthesis',
+  云端服务: 'Cloud services',
+  本机部署: 'Local services',
+  模型用途: 'Model purpose',
+  模型设置: 'Model settings',
   模型配置已更新: 'Model settings updated',
   模型已添加: 'Model added',
   '服务没有返回可用模型，请手动输入模型 ID': 'No models returned. Enter a model ID manually.',
@@ -262,6 +272,9 @@ export default {
   温度: 'Temperature',
   模型默认: 'Model default',
   流式输出: 'Stream output',
+  允许图片输入: 'Allow image input',
+  '仅控制是否发送图片，不代表零留存/不训练':
+    'Only controls whether images are sent; it does not imply zero retention or no training.',
   设为默认: 'Set as default',
   '测试通过 ·': 'Test passed ·',
   测试连接: 'Test connection',
@@ -292,8 +305,10 @@ export default {
   服务地址由管理员维护: 'Endpoint managed by an administrator',
   个智能体: 'agents',
   编辑: 'Edit',
+  '编辑 ': 'Edit ',
   删除模型: 'Delete model',
   删除: 'Delete',
+  '删除 ': 'Delete ',
   快速接入: 'Quick setup',
   '密钥由服务端加密保存。测试连接会实际调用所选服务，可能产生费用。':
     'The server encrypts stored keys. Connection tests call the selected provider and may incur charges.',
@@ -319,6 +334,10 @@ export default {
     'Saved on the platform. Save the name again to retry workspace sync.',
   租户已启用: 'Tenant enabled',
   租户已停用: 'Tenant disabled',
+  '租户已停用，关闭工作区时保存失败。请核对最后一次操作。':
+    'Tenant disabled. The final workspace save failed. Check the last operation.',
+  '此工作区已有运行中的服务。请使用现有服务，或停止它后再启动。':
+    'This workspace is already open. Use the running service or stop it before restarting.',
   '操作未完成，请重试': 'Couldn’t complete this action. Please try again.',
   '停用后，员工和客户将暂时无法访问此租户。':
     'Staff and customers will lose access until this tenant is enabled again.',
@@ -483,6 +502,26 @@ export default {
   '现有接入凭证将立即失效。': 'The current token will stop working immediately.',
   确认操作: 'Confirm',
   模拟客户提问: 'Test a customer question',
+  取消检索: 'Cancel search',
+  '已取消检索。': 'Search cancelled.',
+  '原轮次的检索依据已失效。请返回核对或重新输入问题。':
+    'The original lookup can no longer be verified. Review the turn or enter a new question.',
+  返回原轮次: 'Return to original turn',
+  重试检索: 'Retry search',
+  '正在检索…': 'Searching…',
+  '知识已更新或复核状态已变化，请重新检索收费条款。':
+    'An article or its review status changed. Search again to check the current fee terms.',
+  重新检索: 'Search again',
+  未找到适用于本次提问的收费条款: 'No applicable fee terms found',
+  生效的收费条款给出了不同报价: 'Published fee terms disagree',
+  '请核对业务、门店和会员条件。确认适用范围前，请勿引用其他条款报价。':
+    'Check the service, store and membership requirements. Only quote a fee once you confirm the terms apply.',
+  '请核对同一适用范围的条款，统一报价后重新检索。核实前请勿向客户报价。':
+    'Review the terms that cover this case. Resolve the discrepancy and search again before quoting a fee.',
+  查看租户知识: 'Review tenant articles',
+  查看平台知识: 'Review platform articles',
+  调整问题: 'Edit question',
+  补充租户知识: 'Add tenant article',
   '仅检索已发布的标题、关键词和正文。匹配程度相近时优先引用租户知识。':
     'Search published titles, keywords and article text. Tenant articles take priority when scores are similar.',
   模拟问题: 'Test question',

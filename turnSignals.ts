@@ -1,4 +1,4 @@
-import { problemTurn, turnStatus, type Turn } from './turns.ts'
+import { interruptedTurn, problemTurn, turnStatus, type Turn } from './turns.ts'
 import { controlCodes, controlLabels, orchestrationGroups } from './turnOrchestration.ts'
 
 const valid = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0
@@ -15,10 +15,7 @@ export function eventDuration(t: Turn, type: string, field = 'latencyMs') {
   return valid(n) ? n : undefined
 }
 export const interrupted = (t: Turn) =>
-  !!t.input.caseInfo?.interrupted ||
-  t.events.some(
-    (e) => e.type === 'sim.interrupted' || (e.type === 'runtime.interrupted' && e.data.generation),
-  )
+  interruptedTurn(t) || t.events.some((e) => e.type === 'sim.interrupted')
 export const settled = (t: Turn) =>
   !t.input.streaming && t.session.pendingReply?.turnId !== t.input.id && !t.responses.some((r) => r.streaming)
 export const needsReview = (t: Turn) => !t.review && !t.issue && settled(t)
@@ -139,14 +136,7 @@ export function diagnosticFilters(turns: Turn[]): Signal[] {
       '模型降级',
       turns.filter((t) => t.input.caseInfo?.model?.failed || t.events.some((e) => e.type === 'model.failed')),
     ),
-    count(
-      '生成被打断',
-      turns.filter(
-        (t) =>
-          t.input.caseInfo?.interrupted ||
-          t.events.some((e) => e.type === 'runtime.interrupted' && e.data.generation),
-      ),
-    ),
+    count('生成被打断', turns.filter(interruptedTurn)),
     count(
       '待补充',
       turns.filter((t) => turnStatus(t) === '待补充'),

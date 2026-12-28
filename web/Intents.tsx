@@ -336,7 +336,8 @@ function RuleEditor({
   const [words, setWords] = useState(() => initial.join('，'))
   const { busy, alert, run, isCurrent } = useMutation()
   const live = state.rules.find((r) => r.id === rule.id)
-  const exists = !!live
+  const [exists] = useState(!!live)
+  const removed = !discovery && exists && !live
   const updating = discovery ? !!rule.type : exists
   const stale = !!discovery && updating && JSON.stringify(live) !== JSON.stringify(rule)
   const outdated =
@@ -375,7 +376,7 @@ function RuleEditor({
         }}
         onSubmit={(e) => {
           e.preventDefault()
-          if (stale || outdated || tooMany || needsExpression) return
+          if (removed || stale || outdated || tooMany || needsExpression) return
           run(async () => {
             if (!keywords.length) throw Error('请添加至少一个关键词')
             if (state.rules.some((r) => r.id !== draft.id && r.type === draft.type.trim()))
@@ -579,13 +580,22 @@ function RuleEditor({
         )}
         {alert}
         <footer className="st-submit">
+          {removed && <span role="status">{tr('意图已移除')}</span>}
           {exists && !discovery && (
-            <Remove name={rule.name} path={'/rules/' + encodeURIComponent(rule.id)} onClose={onClose} />
+            <Remove
+              disabled={removed}
+              name={rule.name}
+              path={'/rules/' + encodeURIComponent(rule.id)}
+              onClose={onClose}
+            />
           )}
           <button className="btn" type="button" onClick={onClose}>
             {tr('取消')}
           </button>
-          <button className="btn primary" disabled={busy || stale || outdated || tooMany || needsExpression}>
+          <button
+            className="btn primary"
+            disabled={busy || removed || stale || outdated || tooMany || needsExpression}
+          >
             <Check size={16} />
             {tr('保存意图')}
           </button>

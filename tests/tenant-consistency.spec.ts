@@ -48,3 +48,32 @@ test('平台更名部分成功后重载页面能发现待同步，并以同名�
     db.close()
   }
 })
+
+test('停用已提交后工作区关闭失败，平台显示真实状态并能重新启用', async ({ page }) => {
+  const { prefix, file } = await newWorkspace(page)
+  const slug = prefix.slice(3)
+  const row = page.locator('[data-slug="' + slug + '"]')
+  await page.goto('/studio#tenants')
+  await page.getByLabel('搜索租户').fill(slug)
+  await row.getByRole('button', { name: '停用', exact: true }).click()
+  const db = new DatabaseSync(file)
+  try {
+    db.exec('BEGIN IMMEDIATE')
+    const update = page.waitForResponse(
+      (r) => r.request().method() === 'PATCH' && r.url().endsWith('/tenants/' + slug),
+    )
+    await page.getByRole('button', { name: '确认停用租户' }).click()
+    expect((await update).status()).toBe(202)
+    await expect(page.getByText('租户已停用，关闭工作区时保存失败。请核对最后一次操作。')).toBeVisible()
+    await expect(row).toContainText('已停用')
+    expect((await page.request.get(prefix + '/api/state')).status()).toBe(404)
+  } finally {
+    db.close()
+  }
+  await page.reload()
+  await page.getByLabel('搜索租户').fill(slug)
+  await row.getByRole('button', { name: '启用', exact: true }).click()
+  await page.getByRole('button', { name: '确认启用租户' }).click()
+  await expect(row).toContainText('已启用')
+  expect((await page.request.get(prefix + '/api/state')).status()).toBe(401)
+})

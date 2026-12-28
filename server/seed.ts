@@ -145,7 +145,7 @@ export function seed(demos: boolean, tenantId = 'default'): State {
       allowPredict: true,
       maxConcurrent: 4,
     },
-    flows: [flow],
+    flows: [structuredClone(flow)],
     versions: [],
     settings: {
       workspace: '默认工作空间',

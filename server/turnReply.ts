@@ -1,3 +1,11 @@
+import { clarifyFeeOrder } from './feeDecision.ts'
+import { staleQuote } from './feeQuote.ts'
+import { unresolvedFee, unresolvedCombined } from './feeRestriction.ts'
+import { unavailableInquiry } from './receiptInquiry.ts'
+import { unsupportedCondition, externalCondition, conditionChanged } from './orderCondition.ts'
+import { unverifiedQueryReply, unverifiedOrderReply, missingPriorRequest } from './orderReply.ts'
+import { restateCondition } from './turnPlanning.ts'
+import { addressConflict } from './turnResume.ts'
 import type { Agent, Intent, Message, Session, State, Task } from '../shared.ts'
 import { cardForTask } from '../cards.ts'
 import { checkDirectAnswer } from './intent.ts'
@@ -83,17 +91,29 @@ export function decideReply(
   session: Pick<Session, 'name' | 'status'>,
   text: string,
   hasChat: boolean,
+  resolution?: {
+    withdrawals: string[]
+    overrides: ReadonlyMap<Plan, string>
+    approvalDetail: (intent: Intent, pending: Task) => string
+  },
 ) {
   const phrase = (scene: Scene, reason?: string, service?: string) =>
     responseText(agent, session, scene, reason, service)
   const handoffs: string[] = []
   const completed: Intent[] = []
   const human = session.status === 'human'
-  const responses: string[] = []
+  const responses = resolution?.withdrawals.slice() ?? []
+  const mixed = groups.length > 1 || responses.length > 0
   let card: Message['card'], source: Message['source']
-  let controlled = false
+  let controlled = responses.length > 0
   for (const { plan, jobs } of groups) {
     const { intent } = plan
+    const override = resolution?.overrides.get(plan)
+    if (override !== undefined) {
+      controlled = true
+      responses.push(override)
+      continue
+    }
     if (!jobs.length && intent.status === 'failed' && intent.reason) {
       controlled = true
       responses.push(intent.reason)
@@ -107,10 +127,37 @@ export function decideReply(
     if (intent.status === 'blocked' || intent.status === 'missing') {
       controlled = true
       const clarification = intent.disambiguation && agent.clarification?.[intent.disambiguation.reason]
+      // Keep the persisted condition reason stable for alias and
+      // replay guards. Only tailor the customer's recovery guidance.
+      if (intent.reason === unsupportedCondition && /免(?:手续|服务)?费/.test(plan.inputText ?? text)) {
+        responses.push('无法核实这项费用条件，未提交变更。请转人工核实是否可以免收费用。')
+        continue
+      }
+      if (intent.feeDecision && intent.entities.orderId && intent.reason) {
+        responses.push('订单 ' + intent.entities.orderId + ' · ' + intent.reason)
+        continue
+      }
       responses.push(
         intent.status === 'missing'
           ? (clarification ?? phrase('missing', intent.reason!))
-          : phrase('blocked'),
+          : intent.inquiryFor
+            ? unavailableInquiry
+            : [
+                  addressConflict,
+                  unsupportedCondition,
+                  externalCondition,
+                  conditionChanged,
+                  restateCondition,
+                  unresolvedFee,
+                  unresolvedCombined,
+                  staleQuote,
+                  clarifyFeeOrder,
+                  unverifiedOrderReply,
+                  unverifiedQueryReply,
+                  missingPriorRequest,
+                ].includes(intent.reason ?? '')
+              ? intent.reason!
+              : phrase('blocked'),
       )
       continue
     }
@@ -124,7 +171,9 @@ export function decideReply(
           : pending.status === 'failed' && agent.phrases
             ? [toolAnswer(pending), phrase('failure')].join(' ')
             : pending.status === 'waiting_approval'
-              ? phrase('approval', toolAnswer(pending), name || pending.capabilityId)
+              ? (mixed && pending.input.orderId ? '订单 ' + pending.input.orderId + ' · ' : '') +
+                phrase('approval', toolAnswer(pending), name || pending.capabilityId) +
+                (resolution?.approvalDetail(intent, pending) ?? '')
               : (name ? name + ' · ' : '') + toolAnswer(pending),
       )
       continue

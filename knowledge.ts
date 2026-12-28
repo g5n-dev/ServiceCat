@@ -40,6 +40,7 @@ export type Match = {
   rankScore?: number
   retrieval?: RecallRank
   semantic?: { model: 'local' | 'private'; cosine: number }
+  pauseAt?: number
 }
 export type LibraryView = {
   providers?: string[]
@@ -98,6 +99,8 @@ export type SearchExplanation = {
   external?: ExternalRecall
   semanticReview?: boolean
   semanticStatus?: Record<KnowledgeScope, 'local' | 'private' | 'disabled' | 'unavailable' | 'capacity'>
+  feeQuery?: true
+  feeIssue?: 'scope' | 'conflict'
   matchedAlias?: string
   indexVersion?: string
   hits: Match[]

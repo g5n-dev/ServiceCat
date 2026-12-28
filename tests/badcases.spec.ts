@@ -140,3 +140,45 @@ test('从轮次、会话和事件取消收录后回到来源，直接打开链�
   await expect(direct).toHaveURL('/studio#quality?tab=cases')
   await expect(button(direct, '新建案例')).toBeVisible()
 })
+
+test('从同一会话转为正式用例后，问题案例复用原链接与结果，重新进入仍可跳转', async ({ page, request }) => {
+  const post = async (path: string, data: object) => {
+    const response = await request.post('/api' + path, { data })
+    expect(response.ok()).toBeTruthy()
+    return response.json()
+  }
+  const { id: sessionId } = await post('/sessions', { agentId: 'mia', channel: 'chat' })
+  const text = 'SC' + String(Date.now())
+  for (const message of ['查物流', text])
+    await post('/sessions/' + sessionId + '/messages', { text: message })
+  const state = async (): Promise<State> => (await request.get('/api/state')).json()
+  const session = (await state()).sessions.find((s) => s.id === sessionId)!
+  const { id: messageId } = session.messages.findLast((m) => m.role === 'user')!
+  const expected = 'logistics.query'
+  const { ids } = await post('/evaluations/collect', {
+    source: { kind: 'turn', sessionId },
+    agentId: 'mia',
+    rows: [{ id: messageId, text, expected }],
+  })
+  const [original] = await post('/evaluations/run', { ids })
+  expect(original.passed).toBeTruthy()
+  const issue = await post('/badcases', {
+    sessionId,
+    messageId,
+    expected,
+    cause: 'intent',
+    status: 'closed',
+    outcome: '',
+    notes: '',
+    owner: '',
+  })
+  await page.goto('/studio#quality/' + issue.id + '?tab=cases')
+  await button(page, '转为正式用例').click()
+  await expect(button(page, '查看正式用例')).toBeVisible()
+  await page.reload()
+  await button(page, '查看正式用例').click()
+  await expect(page).toHaveURL(new RegExp('#evaluations/' + original.id))
+  await expect(page.getByRole('dialog').getByLabel('用户输入')).toHaveValue(text)
+  const after = (await state()).evaluations.filter((e) => e.text === text)
+  expect(after).toEqual([original])
+})

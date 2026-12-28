@@ -3,7 +3,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type
 import { Clock3, Columns2, FilePenLine, Plus, Search } from 'lucide-react'
 import type { Session } from '../shared'
 import { useT } from './i18n'
-import { navigateHash, useVisitState } from './navigation'
+import { DashboardFilter, matchesSession, carryFilter, ranges, type Drilldown } from './DashboardFilter'
+import { phoneSummary, phoneStatus } from './phoneView'
+import { navigateHash, seedVisitState, useVisitState } from './navigation'
 import { draftKey, type SessionMemory } from './sessionMemory'
 import { searchConversations } from './sessionSearch'
 import { StreamingText } from './streamingTokens'
@@ -13,15 +15,21 @@ import { MatchText } from './MatchText'
 
 export function useInbox(sessions: Session[], { sub }: PageProps, memory: SessionMemory) {
   const sorted = useMemo(() => [...sessions].sort((a, b) => b.updatedAt - a.updatedAt), [sessions])
+  const [scope, setScope] = useVisitState<Drilldown | undefined>('dashboard.filter', undefined)
+  const cutoff = scope ? Date.now() - ranges[scope.range] : 0
   const tab = ['active', 'human', 'ended'].includes(sub || '') ? sub! : ''
-  const [q, search] = useVisitState('inbox.q', memory.q)
-  const [channel, filter] = useVisitState('inbox.channel', memory.channel)
-  const [queue, setQueue] = useVisitState<SessionMemory['queue']>('inbox.queue', memory.queue)
+  const [q, search] = useVisitState('inbox.q', scope ? '' : memory.q)
+  const [channel, filter] = useVisitState('inbox.channel', scope ? '' : memory.channel)
+  const [queue, setQueue] = useVisitState<SessionMemory['queue']>('inbox.queue', scope ? '' : memory.queue)
   const term = q.trim().toLowerCase()
   const { matches, snippets, waiting } = useMemo(() => {
     const rows = sorted.filter(
       (s) =>
-        (!channel || channel === s.channel) &&
+        (!scope ||
+          ((scope.interval || s.updatedAt >= cutoff) &&
+            matchesSession(s, scope) &&
+            (scope.metric !== 'active' || s.status !== 'ended'))) &&
+        (!channel || channel === s.channel || channel === s.phone?.direction) &&
         (!tab || (tab === 'active' ? s.status === 'active' || s.status === 'paused' : tab === s.status)),
     )
     const snippets = new Map<string, { text: string; id: string }>()
@@ -41,7 +49,7 @@ export function useInbox(sessions: Session[], { sub }: PageProps, memory: Sessio
       .sort((a, b) => a.since - b.since)
       .map((item) => item.session)
     return { matches, snippets, waiting }
-  }, [sorted, term, channel, tab])
+  }, [sorted, term, channel, tab, scope, cutoff])
   const badges = useSyncExternalStore(memory.subscribe, memory.snapshot)
   const drafts = useMemo(
     () => matches.filter((s) => memory.drafts.has(draftKey(s))),
@@ -58,12 +66,15 @@ export function useInbox(sessions: Session[], { sub }: PageProps, memory: Sessio
     if (list[0] && !list.some((row) => row.id === first)) remember(list[0].id)
   }, [first, list, remember])
   useLayoutEffect(() => {
+    if (scope) return
     memory.q = q
     memory.channel = channel
     memory.queue = queue
-  }, [memory, q, channel, queue])
+  }, [memory, q, channel, queue, scope])
   return {
     first,
+    scope,
+    setScope,
     tab,
     sorted,
     q,
@@ -98,6 +109,8 @@ export function SessionInbox({
   compare,
   tab,
   sorted,
+  scope,
+  setScope,
   q,
   search,
   channel,
@@ -115,8 +128,8 @@ export function SessionInbox({
   const inbox = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
   useLayoutEffect(() => {
-    if (inbox.current) inbox.current.scrollTop = memory.inboxTop
-  }, [memory, id])
+    if (!scope && inbox.current) inbox.current.scrollTop = memory.inboxTop
+  }, [memory, id, scope])
   useEffect(() => {
     function focus(event: globalThis.KeyboardEvent) {
       if (
@@ -146,25 +159,36 @@ export function SessionInbox({
   }, [])
   function activate(item: Session) {
     const hit = snippets.get(item.id)
-    if (!hit) return open(item)
-    const params = new URLSearchParams({ message: hit.id })
-    if (tab) params.set('tab', tab)
-    navigateHash('sessions/' + encodeURIComponent(item.id) + '?' + params.toString())
+    if (!hit) open(item)
+    else {
+      const params = new URLSearchParams({ message: hit.id })
+      if (tab) params.set('tab', tab)
+      navigateHash('sessions/' + encodeURIComponent(item.id) + '?' + params.toString())
+    }
+    carryInbox(queue)
+  }
+  function carryInbox(nextQueue: SessionMemory['queue']) {
+    if (!scope) return
+    carryFilter(scope)
+    seedVisitState('inbox.q', q)
+    seedVisitState('inbox.channel', channel)
+    seedVisitState('inbox.queue', nextQueue)
   }
   function resetScroll() {
-    memory.inboxTop = 0
+    if (!scope) memory.inboxTop = 0
     if (inbox.current) inbox.current.scrollTop = 0
   }
   function changeQueue(next: SessionMemory['queue']) {
     resetScroll()
-    memory.queue = next
+    if (!scope) memory.queue = next
     setQueue(next)
   }
   function clearFilters() {
+    setScope(undefined)
     search('')
     filter('')
     changeQueue('')
-    memory.channel = memory.q = ''
+    if (!scope) memory.channel = memory.q = ''
     if (tab) navigateHash('sessions' + (id ? '/' + encodeURIComponent(id) : ''), true)
   }
   function move(event: KeyboardEvent<HTMLElement>) {
@@ -262,6 +286,8 @@ export function SessionInbox({
                 {tr(name)}
               </option>
             ))}
+            <option value="inbound">{tr('电话呼入')}</option>
+            <option value="outbound">{tr('电话呼出')}</option>
           </select>
         </div>
         <ButtonGroup variant="underline" className="filters">
@@ -278,12 +304,20 @@ export function SessionInbox({
               onClick={() => {
                 changeQueue('')
                 props.onSub?.(key || 'all')
+                carryInbox('')
               }}
             >
               {label}
             </button>
           ))}
         </ButtonGroup>
+        {scope && (
+          <DashboardFilter
+            scope={scope}
+            agent={props.state.agents.find((a) => a.id === scope.agent)?.name}
+            clear={clearFilters}
+          />
+        )}
         <ButtonGroup variant="chip" className="inbox-queues" aria-label={tr('快捷筛选')}>
           <button
             aria-pressed={queue === 'waiting'}
@@ -307,7 +341,7 @@ export function SessionInbox({
         className="session-list"
         ref={inbox}
         onScroll={(e) => {
-          if (e.currentTarget.clientHeight) memory.inboxTop = e.currentTarget.scrollTop
+          if (!scope && e.currentTarget.clientHeight) memory.inboxTop = e.currentTarget.scrollTop
         }}
       >
         {s && !list.includes(s) && (
@@ -347,12 +381,13 @@ export function SessionInbox({
                 ) : (
                   item.messages.at(-1)?.text ||
                   item.messages.at(-1)?.attachments?.[0]?.name ||
+                  phoneStatus(item, tr) ||
                   tr('等待输入…')
                 )}
               </span>
               <span className="source">
                 <ChannelIcon channel={item.channel} />
-                {tr(channels[item.channel])}
+                {phoneSummary(item, tr)}
                 {item.simulation?.sandbox && <span className="tag orange">{tr('沙盒')}</span>}
                 {item.status === 'human' && <span className="tag orange">{tr('人工')}</span>}
                 <span className="space" />

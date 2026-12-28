@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Message, Session } from '../conversation.ts'
+import { buildTurns } from '../turns.ts'
+import { answerOf, example } from '../web/trainingDraft.ts'
 import {
   changeTrajectorySteps,
   relativeRewards,
@@ -371,6 +373,22 @@ const message = (id: string, role: Message['role'], text: string, turnId?: strin
   text,
   turnId,
   createdAt: 1,
+})
+
+test('打断片段保留在原轮，不能预填为标准答案、评分或偏好候选，人工补答仍可采用', () => {
+  const session = dialogue([
+    { ...message('u1', 'user', prompt), caseInfo: { interrupted: true } },
+    { ...message('a1', 'assistant', '快递目前在', 'u1'), interrupted: true, streaming: false },
+  ])
+  const read = () => buildTurns({ sessions: [session], events: [], tasks: [] })[0]
+  const turn = read()
+  assert.equal(answerOf(turn), '')
+  for (const kind of ['pointwise', 'dimensions', 'pairwise', 'listwise'] as const) {
+    assert.deepEqual(example(kind, prompt, turn), example(kind, prompt))
+  }
+  assert.equal(turn.responses[0].text, '快递目前在')
+  session.messages.push(message('agent', 'operator', response, 'u1'))
+  assert.equal(answerOf(read()), response)
 })
 
 test('从选中用户消息提取轨迹，剔除旧轮迟到回执、无关系统消息和附件，仅保留角色与文本', () => {

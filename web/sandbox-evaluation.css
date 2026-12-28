@@ -7,6 +7,48 @@
   flex-wrap: wrap;
   gap: 8px 12px;
 }
+.sandbox-evaluation .sandbox-pager {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 6px;
+  gap: 4px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  color: var(--secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.sandbox-pager .row {
+  gap: 4px;
+  margin-left: auto;
+}
+.sandbox-pager input[type='number'] {
+  width: 58px;
+  padding: 6px;
+  text-align: center;
+}
+.sandbox-evaluation-step .btn {
+  justify-self: start;
+  scroll-margin-top: 78px;
+}
+@media (max-width: 430px) {
+  .sandbox-evaluation > .between h3 {
+    flex-basis: 100%;
+  }
+  .sandbox-pager .row {
+    gap: 1px;
+  }
+  .sandbox-pager input[type='number'] {
+    width: 50px;
+    padding-inline: 2px;
+  }
+}
+@media (max-height: 480px) {
+  .sandbox-evaluation .sandbox-pager {
+    position: static;
+  }
+}
 .sandbox-evaluation > div:not([hidden]):has(.sandbox-panel) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -1,9 +1,18 @@
 import { StreamingText } from './streamingTokens'
 import { lazy, Suspense, useState } from 'react'
 import { settled } from '../turnSignals'
+import type { Intent } from '../shared'
 import { GitFork } from 'lucide-react'
 import { TurnBranches } from './TurnBranches'
 import { TurnProbe } from './TurnProbe'
+import { FeeClarification, useFeeLinks } from './FeeClarification'
+import { useLookupHistory } from './lookupHistory'
+import { KnowledgeCitation } from './KnowledgeCitation'
+import { receiptTitles } from './OrderFlowOutcome'
+import { BranchReplay } from './BranchReplay'
+import { combinedTurnIntents, continuationIntents } from '../conversation'
+import { Regression } from './Regression'
+import { useLayoutEffect } from 'react'
 import {
   ArrowUpRight,
   Clock3,
@@ -14,9 +23,10 @@ import {
   Tags,
 } from 'lucide-react'
 import { turnKey } from '../ruleCases'
-import type { Turn } from '../turns'
+import { interruptedTurn, type Turn } from '../turns'
+import { InterruptedReply } from './InterruptedReply'
 import { caseCauses, caseStatuses } from '../badcases'
-import { turnTimings, duration, messageText } from './turnView'
+import { turnTimings, duration, messageText, ordered } from './turnView'
 import { useT } from './i18n'
 import { Avatar, format, stamp, navigateHash, type PageProps } from './ui'
 import { seedVisitState } from './navigation'
@@ -32,18 +42,31 @@ type Props = Pick<PageProps, 'go' | 'state'> & {
 export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }: Props) {
   const tr = useT()
   const [fork, showFork] = useState(false)
+  const lookup = useLookupHistory(t.session, state.tasks).get(t.input.id)
+  const feeLinks = useFeeLinks(t.session, state.tasks)
+  // Restoring a visit can reopen a child dialog. Let the parent finish
+  // showModal first so it cannot cover a restored editor in the top layer.
+  const [mounted, setMounted] = useState(false)
+  useLayoutEffect(() => setMounted(true), [])
   const received = t.events.find((e) => e.type === 'message.received' || e.type === 'message.user')
   const metrics = turnTimings(t)
+  const interrupted = interruptedTurn(t)
   const versions = [
     ['提示词版本', received?.data.promptVersion ?? t.input.caseInfo?.promptVersion],
     ['策略版本', received?.data.policyVersion ?? t.input.caseInfo?.policyVersion],
   ] as const
   const agent = state.agents.find((a) => a.id === t.session.agentId)
   const issue = t.issue
+  const historyIntents = t.input.caseInfo?.continuedFrom
+    ? combinedTurnIntents(ordered(t), continuationIntents(t.input.caseInfo, t.session.intents))
+    : ordered(t)
+  const fingerprint = (items: Intent[]) => items.map((i) => i.type).join(' → ')
   function tune() {
     const scene = t.intents.some((i) => i.status === 'blocked')
       ? 'blocked'
-      : t.intents.some((i) => i.status === 'missing')
+      : t.input.caseInfo?.feeClarification ||
+          t.input.caseInfo?.feeWithoutOrder ||
+          t.intents.some((i) => i.status === 'missing')
         ? 'missing'
         : t.jobs.some((j) => j.status === 'waiting_approval')
           ? 'approval'
@@ -94,47 +117,64 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
       </div>
       <TurnBranches key={t.input.id} state={state} turn={t} go={go} />
       <div className="td-messages">
-        <div className="td-sender">
+        <div className="td-sender" style={{ flexWrap: 'wrap' }}>
           <Avatar s={t.session} size={23} />
           <b>{t.session.name}</b>
+          <InterruptedReply message={t.input} />
           <time>{stamp(t.input.createdAt, true)}</time>
         </div>
         <div className="tm-copy">{messageText(t.input)}</div>
+        {(t.input.caseInfo?.feeClarification || t.input.caseInfo?.feeWithoutOrder) && (
+          <FeeClarification
+            input={t.input}
+            session={t.session}
+            link={feeLinks.get(t.input.id)}
+            state={state}
+            open={(id) => go('executions', id)}
+          />
+        )}
         {t.responses.map((m) => (
           <div className="tm-answer" key={m.id}>
-            <div className="td-sender">
+            <div className="td-sender" style={{ flexWrap: 'wrap' }}>
               {m.role === 'assistant' ? <Avatar size={23} /> : <FileText size={16} />}
               <b>
                 {m.role === 'system'
-                  ? tr('执行反馈')
+                  ? tr(m.outcome ? receiptTitles[m.outcome] : '执行反馈')
                   : m.role === 'operator'
                     ? tr('人工回复')
                     : agent?.name || tr('智能体')}
               </b>
+              <InterruptedReply message={m} />
               <time>{stamp(m.createdAt, true)}</time>
             </div>
             <div className="td-bubble">
-              {m.streaming ? (
+              {m.streaming && !m.interrupted ? (
                 <StreamingText message={m} fallback={tr('生成中')} />
               ) : (
                 messageText(m) || tr('生成中')
               )}
-              {m.source && (
-                <small>
-                  {tr('知识来源')} · {m.source.title}
-                </small>
+              {(m.source || lookup?.follow) && (
+                <KnowledgeCitation
+                  reply={m}
+                  session={t.session}
+                  lookup={m.turnId === t.input.id ? lookup : undefined}
+                  quality
+                />
               )}
             </div>
           </div>
         ))}
-        {!t.responses.length && (
+        {!t.responses.length && !t.input.caseInfo?.playbackPause && (
           <small className="td-quiet">
             {tr(
-              t.session.pendingReply?.turnId === t.input.id
-                ? '生成中'
-                : t.events.some((e) => e.type === 'interaction.backchannel')
-                  ? '短回应'
-                  : '暂无回复',
+              interrupted
+                ? '已在回复生成前打断，原话已保留。'
+                : t.session.pendingReply?.turnId === t.input.id
+                  ? '生成中'
+                  : t.input.caseInfo?.backchannel ||
+                      t.events.some((e) => e.type === 'interaction.backchannel')
+                    ? '短回应'
+                    : '暂无回复',
             )}
           </small>
         )}
@@ -173,6 +213,44 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
               {tr('本体标签')}
             </button>
           )}
+          {mounted &&
+            t.input.text.trim() &&
+            !busy &&
+            !t.input.streaming &&
+            t.session.pendingReply?.turnId !== t.input.id &&
+            !t.responses.some((m) => m.streaming) && (
+              <>
+                {agent?.enabled &&
+                  !t.input.phoneControl &&
+                  !t.input.caseInfo?.playbackPause &&
+                  !t.input.caseInfo?.backchannel && (
+                    <BranchReplay key={'branch.' + t.input.id} turn={t} state={state} go={go} />
+                  )}
+                <Regression
+                  key={t.input.id}
+                  state={state}
+                  go={go}
+                  groups={[
+                    {
+                      source: { kind: 'turn', sessionId: t.session.id },
+                      agent: t.session.agentId,
+                      title: t.session.name + ' · ' + tr('轮次') + ' ' + t.ordinal,
+                      samples: [
+                        {
+                          id: t.input.id,
+                          sources: ['studio'],
+                          data: {
+                            userText: t.input.text,
+                            intent: fingerprint(historyIntents),
+                            expectedIntent: issue?.expected,
+                          },
+                        },
+                      ],
+                    },
+                  ]}
+                />
+              </>
+            )}
           {agent && (
             <button className="btn sm" data-anchor="tune" onClick={tune}>
               <SlidersHorizontal size={13} />

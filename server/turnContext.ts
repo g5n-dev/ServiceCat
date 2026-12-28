@@ -1,6 +1,6 @@
 import type { Plan } from './intentPlan.ts'
 import type { RuntimeContext } from './tasks.ts'
-import { superseded } from './intentOrder.ts'
+import { retireContext, superseded } from './intentOrder.ts'
 import type { IntentChange } from '../conversation.ts'
 import type { Intent, Session } from '../shared.ts'
 
@@ -64,6 +64,10 @@ export function restoreContext(
     const intent = prior.get(id)
     if (intent) closeRequest(copy, intent)
   }
+  for (const id of change.retired ?? []) {
+    const intent = prior.get(id)
+    if (intent) retireContext(intent, copy)
+  }
   return copy
 }
 
@@ -75,6 +79,7 @@ export function registerIntent(
   intentChange: IntentChange,
   plan: Plan,
   emit: RuntimeContext['emit'],
+  flowId?: string,
 ) {
   const id = session.id
   const { intent, steps } = plan
@@ -106,6 +111,7 @@ export function registerIntent(
       parentIntentId: intent.parentIntentId,
       resumesId: intent.resumesId,
       interruptedId: intent.interruptedId,
+      ...(intent.inquiryFor && { inquiryFor: intent.inquiryFor }),
       ...(intent.disambiguation && { disambiguation: intent.disambiguation }),
       confidence: intent.confidence,
       entities: intent.entities,
@@ -117,7 +123,23 @@ export function registerIntent(
   emit(
     'policy.evaluated',
     id,
-    { status: intent.status, reason: intent.reason, risk: intent.risk, steps },
+    {
+      status: intent.status,
+      reason: intent.reason,
+      risk: intent.risk,
+      steps,
+      ...(plan.nodeIds && {
+        flowId,
+        nodeIds: plan.nodeIds,
+        edgeIds: plan.edgeIds ?? [],
+        branches:
+          plan.conditions?.map(({ nodeId, branch, evaluatedRisk }) => ({
+            nodeId,
+            branch,
+            ...(evaluatedRisk && { evaluatedRisk }),
+          })) ?? [],
+      }),
+    },
     undefined,
     intent.id,
   )

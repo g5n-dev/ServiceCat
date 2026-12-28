@@ -6,6 +6,7 @@ import { formatCount, estimateNote } from './tokenText'
 import { sceneLabels } from './TokenUsage'
 import { useT } from './i18n'
 import { navigateHash, useVisitState } from './navigation'
+import { DashboardFilter, matchesSession, ranges, type Drilldown } from './DashboardFilter'
 import './system-apm.css'
 
 const states: Record<CallState, string> = {
@@ -30,8 +31,22 @@ export function SystemApm({ state, go, external }: PageProps & { external?: Reac
   const tr = useT()
   const [filters, change] = useVisitState('system.apm.filters', initial)
   const { model, scene, result } = filters
-  const { calls, receipts } = useMemo(() => recentCalls(state.events), [state.events])
+  const [scope, setScope] = useVisitState<Drilldown | undefined>('dashboard.filter', undefined)
+  const { calls: available, receipts } = useMemo(() => recentCalls(state.events), [state.events])
   const sessions = useMemo(() => new Map(state.sessions.map((s) => [s.id, s])), [state.sessions])
+  const cutoff = scope ? Date.now() - ranges[scope.range] : 0
+  const calls = scope
+    ? available.filter((c) => {
+        if (c.event.time < cutoff) return false
+        if ((scope.metric === 'tokens' || scope.metric === 'sessionCalls') && c.status !== 'success')
+          return false
+        if (scope.metric === 'latency' && c.duration === undefined) return false
+        if (scope.metric === 'success' && c.status !== 'success' && c.status !== 'failed') return false
+        if (scope.metric !== 'sessionCalls' && scope.source === 'all' && !scope.agent) return true
+        const s = sessions.get(c.event.sessionId)
+        return s && s.updatedAt >= cutoff && matchesSession(s, scope)
+      })
+    : available
   const rows = useMemo(
     () =>
       calls.filter(
@@ -68,6 +83,13 @@ export function SystemApm({ state, go, external }: PageProps & { external?: Reac
       </header>
       {external}
       <section className="sap-local">
+        {scope && (
+          <DashboardFilter
+            scope={scope}
+            agent={state.agents.find((a) => a.id === scope.agent)?.name}
+            clear={() => setScope(undefined)}
+          />
+        )}
         <header className="sap-bar">
           <h2>
             <Activity size={17} />
@@ -123,7 +145,7 @@ export function SystemApm({ state, go, external }: PageProps & { external?: Reac
         </header>
         <p className="sap-note">
           {tr('仅统计已记录的服务调用，排除本地规则与沙盒模拟。非会话来源可能仅记录成功结果。')}
-          {!!receipts && (
+          {!scope && !!receipts && (
             <>
               {' '}
               {tr('另有个人配对回执，无法核实上游调用次数，未计入。')} ({receipts})
@@ -132,10 +154,10 @@ export function SystemApm({ state, go, external }: PageProps & { external?: Reac
         </p>
         {!rows.length ? (
           <section className="panel sap-empty">
-            <h3>{tr(calls.length ? '没有符合条件的调用' : '近期事件未采集到模型调用')}</h3>
+            <h3>{tr(available.length ? '没有符合条件的调用' : '近期事件未采集到模型调用')}</h3>
             <p>
               {tr(
-                calls.length
+                available.length
                   ? '请调整模型、来源或结果筛选。'
                   : '通过已启用的模型完成一次会话或话术预览。外部调用可在分层评测中导入。',
               )}

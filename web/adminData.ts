@@ -2,6 +2,15 @@ import { estimate, modelUsage, tokenCounts } from '../usage.ts'
 import type { EventRecord, Intent, Session, State } from '../shared'
 
 export type Source = 'all' | 'production' | 'demo' | 'sandbox'
+export const buckets = [
+  'completed',
+  'active',
+  'failed',
+  'missed',
+  'interrupted',
+  'partial',
+  'uncertain',
+] as const
 // A restricted session can carry the public sandbox flag without simulation details.
 export function matchesSource(session: Session, source: Source) {
   const sandbox = !!(session.sandbox || session.simulation?.sandbox)
@@ -10,10 +19,11 @@ export function matchesSource(session: Session, source: Source) {
   if (source === 'sandbox') return sandbox
   return true
 }
-export const buckets = ['completed', 'active', 'failed', 'missed'] as const
 export type Bucket = (typeof buckets)[number]
 export function bucketFor(intent: Intent): Bucket | null {
   if (['cancelled', 'provisional'].includes(intent.status)) return null
+  if (intent.status === 'uncertain' || intent.status === 'partial') return intent.status
+  if (intent.status === 'interrupted') return 'interrupted'
   if (intent.status === 'completed') return 'completed'
   if (intent.status === 'failed') return 'failed'
   if (['matched', 'executing', 'waiting_approval'].includes(intent.status)) return 'active'

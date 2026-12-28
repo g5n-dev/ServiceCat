@@ -32,7 +32,14 @@ export function SessionComposer({ s, memory, generating, go, send, interrupt }: 
   useEffect(() => {
     if (pending) edited.current = false
     if (!edited.current || s.status !== 'active' || generating || !draft) return
-    const timer = setTimeout(() => void action('/sessions/' + s.id + '/partial', { text: draft }), 260)
+    const timer = setTimeout(
+      () =>
+        void action('/sessions/' + s.id + '/partial', {
+          text: draft,
+          turnId: s.pendingReply?.turnId ?? null,
+        }),
+      260,
+    )
     return () => clearTimeout(timer)
   }, [draft, s.id, s.status, generating, pending])
   const snippet = human
@@ -61,7 +68,11 @@ export function SessionComposer({ s, memory, generating, go, send, interrupt }: 
         value={draft}
         onChange={(e) => {
           write(e.target.value)
-          if (!e.target.value && !human) void action('/sessions/' + s.id + '/partial', { text: '' })
+          if (!e.target.value && !human)
+            void action('/sessions/' + s.id + '/partial', {
+              text: '',
+              turnId: s.pendingReply?.turnId ?? null,
+            })
         }}
         placeholder={human ? tr('输入人工回复…') : tr('模拟客户发送消息…')}
         aria-label={human ? tr('输入人工回复…') : tr('模拟客户发送消息…')}

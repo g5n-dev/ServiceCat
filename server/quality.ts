@@ -1,5 +1,5 @@
 import { routeResult } from '../routing.ts'
-import { sameSample } from '../badcases.ts'
+import { coveredCases } from '../badcases.ts'
 import { Router } from 'express'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
@@ -16,8 +16,9 @@ import {
   type PromptContent,
   type Scene,
 } from '../quality.ts'
-import { localRead } from './turnPrefetch.ts'
-import { effectivePolicy, planTurn } from './intent.ts'
+import { canPreviewWaitingOrder, localRead } from './turnPrefetch.ts'
+import { effectivePolicy } from './intent.ts'
+import { prepareEvaluations } from './evaluationContext.ts'
 import { gated, releaseRoutes } from './release.ts'
 import type { openStore } from './store.ts'
 import { generationFields, type Generate } from '../models.ts'
@@ -88,17 +89,20 @@ function metricChecks(thresholds: Thresholds, next: PolicyStats, total: number, 
 function compare(state: State, policy: Policy, search?: Search) {
   const proposed = { ...state, policy }
   const cases = state.badCases || []
-  const linked = new Map(cases.map((c) => ['bc-' + c.id, c]))
+  const linked = coveredCases(state)
   const all = [
     ...state.evaluations
-      .filter((e) => {
-        const link = linked.get(e.id)
-        return !link || !sameSample(e, link)
-      })
+      .filter((e) => !linked.has(e.id))
       .map((e) => ({ ...e, source: 'evaluation' as const })),
     ...cases.map((c) => ({ ...c, source: 'badcase' as const })),
   ]
-  const samples = all.filter((sample) => sample.expected.trim())
+  const prepare = prepareEvaluations(state, search)
+  const samples = all
+    .filter((sample) => sample.expected.trim())
+    .map((sample) => ({
+      ...sample,
+      context: prepare(sample),
+    }))
   const excluded = all.length - samples.length
   // Global checks still cover every agent, including those that fall back
   // to defaults when narrowing the policy to one agent.
@@ -110,15 +114,18 @@ function compare(state: State, policy: Policy, search?: Search) {
   // Retests and edits to assignment or notes do not change the evaluation set.
   const sampleVersion = digest(
     samples
-      .map(({ source, id, agentId, text, expected }) => [source, id, agentId, text, expected])
+      .map(({ source, id, agentId, text, expected, context }) => {
+        const version = context.version
+        return [source, id, agentId, text, expected, ...(version ? [version] : [])]
+      })
       .sort(([a, i], [b, j]) => a.localeCompare(b) || i.localeCompare(j)),
   ).slice(0, 12)
   const stats = (): PolicyStats => ({ passed: 0, blocked: 0, approval: 0, calls: 0, predictions: 0 })
   const live = stats(),
     next = stats()
   function evaluate(ctx: State, sample: (typeof samples)[number], total: PolicyStats): PolicyOutcome {
-    const { text, expected, agentId } = sample
-    const plans = planTurn(ctx, agentId, text, undefined, search)
+    const { expected, agentId } = sample
+    const plans = sample.context.plan(ctx)
     const intent = plans[0].intent
     const blocked = plans.some((p) => p.intent.status === 'blocked')
     const steps = plans.flatMap((p) => p.steps)
@@ -133,7 +140,11 @@ function compare(state: State, policy: Policy, search?: Search) {
     if (approval) total.approval++
     total.calls += calls.length
     const policy = effectivePolicy(ctx, agentId)
-    if (plans.some((plan) => localRead(ctx, policy, plan))) total.predictions++
+    if (
+      plans.some((plan) => localRead(ctx, policy, plan)) ||
+      canPreviewWaitingOrder(ctx, policy, plans, sample.text)
+    )
+      total.predictions++
     return {
       actual,
       status: intent.status,
@@ -155,8 +166,8 @@ function compare(state: State, policy: Policy, search?: Search) {
       source,
       agentId,
       agentName: agentNames.get(agentId),
-      sessionId: s.source === 'badcase' ? s.sessionId : undefined,
-      messageId: s.source === 'badcase' ? s.messageId : undefined,
+      sessionId: s.source === 'badcase' ? s.sessionId : s.context.sessionId,
+      messageId: s.source === 'badcase' ? s.messageId : s.context.messageId,
       expected,
       text,
       live: a,
@@ -203,6 +214,11 @@ function compare(state: State, policy: Policy, search?: Search) {
     state.agents,
     state.capabilities.map(({ secret, ...c }) => c),
     ...connections,
+    // A different prefix can produce the same label while referring to a
+    // different order. Keep the prefix private and invalidate the old gate.
+    ...(samples.some((s) => s.context.messageId)
+      ? [{ sampleVersion, interruption: state.interruption }]
+      : []),
     // Keep pre-revision reports valid only until the first real policy change.
     ...(baselineRevision ? [{ baselineRevision }] : []),
   ])

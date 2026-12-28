@@ -1,5 +1,6 @@
 import { prepareSql, sqlLookup } from './sql.ts'
 import { checkInput } from './toolValidation.ts'
+import { checkOrderBinding, checkOrderResult, type OrderScope } from './orderConnector.ts'
 import { overridesMethod } from '../capabilityRules.ts'
 import type { Capability, Connection } from '../shared.ts'
 import { agentCard, a2aRequest, a2aResponse } from './a2a.ts'
@@ -49,7 +50,7 @@ function parameters(cap: Capability, input: Values): Values {
   return payload as Values
 }
 
-export function prepare(cap: Capability, input: Values) {
+export function prepare(cap: Capability, input: Values, scope?: OrderScope) {
   const payload = parameters(cap, input)
   if (cap.kind === 'sql') {
     const lookup = prepareSql(cap, payload)
@@ -65,6 +66,7 @@ export function prepare(cap: Capability, input: Values) {
         url.searchParams.set(key, typeof value === 'string' ? value : JSON.stringify(value))
     }
   }
+  checkOrderBinding(cap, input, url, payload, scope)
   return { url, payload }
 }
 
@@ -287,11 +289,13 @@ export async function callTool(
   signal: AbortSignal,
   connection?: Connection,
   {
+    scope,
     purpose,
     prepared,
     revalidate,
     sqlDir,
   }: {
+    scope?: OrderScope
     purpose?: 'evidence'
     prepared?: ReturnType<typeof prepare>
     revalidate?: () => void
@@ -303,7 +307,7 @@ export async function callTool(
     throw new ToolError('请选择可用的低风险只读 HTTP GET 能力')
   if (cap.connectionId !== undefined && cap.connectionId !== connection?.id)
     throw new ToolError('绑定的连接不可用')
-  const { url, payload, lookup } = prepared ?? prepare(cap, input)
+  const { url, payload, lookup } = prepared ?? prepare(cap, input, scope)
   if (cap.kind === 'sql') {
     if (!lookup || connection || token) throw new ToolError('SQL 仅使用租户数据源，不能附带网络地址或凭据')
     return mapReply(cap, await sqlLookup(sqlDir, cap, lookup, signal))
@@ -314,7 +318,7 @@ export async function callTool(
   if (cap.kind === 'mcp') {
     const { rpc } = await mcp(url, token, signal, connection, undefined, revalidate)
     const res = await rpc('tools/call', { name: cap.tool, arguments: payload }, false, key)
-    return res.structuredContent ?? res.content
+    return checkOrderResult(cap, input, res.structuredContent ?? res.content, 200, scope)
   }
   const { headers: h, secrets } = credentials(token, connection)
   if (cap.kind === 'a2a') {
@@ -327,7 +331,7 @@ export async function callTool(
     const response = await remote(url, { method: 'POST', headers: h, signal, body: JSON.stringify(body) })
     const result = a2aResponse(version, await read(response, secrets, body.id))
     if ('error' in result) throw new ToolError(result.error, result.uncertain)
-    return result
+    return checkOrderResult(cap, input, result, 200, scope)
   }
   const method = cap.method || 'POST'
   h.set('Idempotency-Key', key)
@@ -340,7 +344,10 @@ export async function callTool(
   })
   const result = await read(response, secrets, undefined, purpose === 'evidence')
   if (purpose === 'evidence' && result == null) throw new ToolError('接口未返回有效的评测数据')
-  const value = httpResult(result, response.status)
+  const value = httpResult(
+    purpose === 'evidence' ? result : checkOrderResult(cap, input, result, response.status, scope),
+    response.status,
+  )
   return purpose === 'evidence' ? value : mapReply(cap, value)
 }
 

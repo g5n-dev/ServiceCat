@@ -1,0 +1,2009 @@
+{
+  "round": 39,
+  "head": "4203879bdf37ac407279d4ebe93ea39f06ae7a5c",
+  "startingStatus": 644,
+  "sha256": {
+    "release": {
+      "server/app.ts": "fc03a76a2a584e51dad796fbdc830e7e44b0cbbb786eba9fca81008669a2bcc5",
+      "server/feeAuthorization.ts": "e4da4399d28b04953a854238e02adb09b30604e82f7934f028c8c10dbf0ff77f",
+      "server/mixedWithdrawal.ts": "c5be39510aa44785d32ddc0b89b78e788480d5d503be8cbc17f15ae549d4984b",
+      "server/runtime.ts": "73cc341123ec6b27855d3413f461750a350766316d25ddd2fd0bbdbb7515d9ec",
+      "server/tasks.ts": "78e237efe73fc05c15f2314c29bb1e6fce9581f09dccbc04d4418f04f385f6cf",
+      "server/turnContext.ts": "15e6d399264e620696a93fb64534ea59e8e0f70ffea14ca514783beccc55a966",
+      "tests/intent-fee-projection-cost.test.ts": "b43d1bbe8a21d5adf8b12939dbab25565f09473d36214f78f35692aaa23bf1f0",
+      "tests/intent-queued-withdrawal.spec.ts": "889d148fe7ba33646ab24bb20a1cefb846bfd1f15bbb0a73dff19f0436e54525",
+      "tests/intent-queued-withdrawal.test.ts": "f81e523050c1f8ef3b224300380566fe50c643d7d4eef02b319b2b929626b696",
+      "web/ApprovalDag.tsx": "f33514d3bf738b3cf23242a3ed51cee95fff2e4b2b55133553acff89ae893a2c",
+      "web/Operations.tsx": "691589aa4c2291c526b067c0e7ecccd0e109749ef536979ac38e2f2b1b892288",
+      "web/Sessions.tsx": "a2e49ae96958486d95a8f3c34b834e1dbe25292c8484e54ee9e17b4a29fc7bac",
+      "web/WithdrawalNotice.tsx": "c109df43651afbd40d7b3c0d655025b801c7f25ed851e82a850fe412f8fd8d76",
+      "web/approval-dag.css": "5f79591c0344b1566e81b5ae31b61362a8cf4b88ee1e0c7293a21316dee7cb9e",
+      "web/eventLabels.ts": "b07426c10554cd19df42ca9fb7a1712963dd78c9c66420dfefe8c32e7c8ced19",
+      "web/locales/approvalDag.ts": "d2133525f16e2b6ac93fd929d22d074f12db82b54fb6909c360eb39cdaf290b9",
+      "web/requestEvidence.ts": "6e0c44b3168c66a27666978daad3713bf36e77f6e233ff6a0034d99c895d4c28",
+      "scripts/verify-intent-flow.sh": "c0e95b62dda6b14c17d3d02f96c7a4748dbf5d4674ea27096377a7ca0abdb7d5"
+    },
+    "before": {
+      "server/app.ts": "4fbdb003b013d440e8a50a98827b1929fc2224e7110e6a3ee127ea75f234c92a",
+      "server/feeAuthorization.ts": "9c32ead92d0c0d446607c00f23834017ca4125de8a2c22663f0b29882292380a",
+      "server/mixedWithdrawal.ts": "4a0b5b11fdc07c8c9c889976f199a253cabc769c513a958fef50663fd67f3bc6",
+      "server/runtime.ts": "66746ca2512b6d469b8d4548ec3290081b256065f63120e555052a0a7998f681",
+      "server/tasks.ts": "41b1e78d22df7739e96a99d2c42454e49c12b932ea506a0eaaeea355261d3d68",
+      "server/turnContext.ts": "16ef04e42404af3dd131aedaf98c5950a76283cd9559b4ac1ece6562a5bed20b",
+      "tests/intent-fee-projection-cost.test.ts": null,
+      "tests/intent-queued-withdrawal.spec.ts": null,
+      "tests/intent-queued-withdrawal.test.ts": null,
+      "web/ApprovalDag.tsx": "228afd0e810bd0b4a19425d612153bf34650cd9a6c43a30166684eba15e4b7ae",
+      "web/Operations.tsx": "933ed2d874c04f5588771f4cf2c2fcc61a2c581cf161ce1f3fab2b25b2c0d3a4",
+      "web/Sessions.tsx": "37c7fb5d7b41c9cc30c2fa3a48388d9154ecf4d1f5f46d7711108f20667a5094",
+      "web/WithdrawalNotice.tsx": "faed8466f07cc562c3c0b2b605ebfd5445fc71a0b8f08109bd1bbb3a0deb5f63",
+      "web/approval-dag.css": "45847c6677840dc78e31ac0eb9fb68b4e10b3ce240dcd27b4c4c52a115fa7584",
+      "web/eventLabels.ts": "7fbb7a300c4051bf39f06972f2f13c148cc4d23aaa70368e408d1df6851b5aa9",
+      "web/locales/approvalDag.ts": "941c8da5c711ecf8c1a85efe594fcaa8eeb4c9b1963f86671bbaa3acf08adb13",
+      "web/requestEvidence.ts": "70d49ad6eb20ee4c636de8955a0fb76dd1483fb970d3958e1e1cb6814eaaa2d5",
+      "scripts/verify-intent-flow.sh": "f6eba0f6915ec558e86473b93823a2555810b03d687826487f8defbd85bee402"
+    },
+    "initial-test": {
+      "server/app.ts": "4fbdb003b013d440e8a50a98827b1929fc2224e7110e6a3ee127ea75f234c92a",
+      "server/feeAuthorization.ts": "9c32ead92d0c0d446607c00f23834017ca4125de8a2c22663f0b29882292380a",
+      "server/mixedWithdrawal.ts": "4a0b5b11fdc07c8c9c889976f199a253cabc769c513a958fef50663fd67f3bc6",
+      "server/runtime.ts": "66746ca2512b6d469b8d4548ec3290081b256065f63120e555052a0a7998f681",
+      "server/tasks.ts": "41b1e78d22df7739e96a99d2c42454e49c12b932ea506a0eaaeea355261d3d68",
+      "server/turnContext.ts": "16ef04e42404af3dd131aedaf98c5950a76283cd9559b4ac1ece6562a5bed20b",
+      "tests/intent-fee-projection-cost.test.ts": "b43d1bbe8a21d5adf8b12939dbab25565f09473d36214f78f35692aaa23bf1f0",
+      "tests/intent-queued-withdrawal.spec.ts": null,
+      "tests/intent-queued-withdrawal.test.ts": "f81e523050c1f8ef3b224300380566fe50c643d7d4eef02b319b2b929626b696",
+      "web/ApprovalDag.tsx": "228afd0e810bd0b4a19425d612153bf34650cd9a6c43a30166684eba15e4b7ae",
+      "web/Operations.tsx": "933ed2d874c04f5588771f4cf2c2fcc61a2c581cf161ce1f3fab2b25b2c0d3a4",
+      "web/Sessions.tsx": "37c7fb5d7b41c9cc30c2fa3a48388d9154ecf4d1f5f46d7711108f20667a5094",
+      "web/WithdrawalNotice.tsx": "faed8466f07cc562c3c0b2b605ebfd5445fc71a0b8f08109bd1bbb3a0deb5f63",
+      "web/approval-dag.css": "45847c6677840dc78e31ac0eb9fb68b4e10b3ce240dcd27b4c4c52a115fa7584",
+      "web/eventLabels.ts": "7fbb7a300c4051bf39f06972f2f13c148cc4d23aaa70368e408d1df6851b5aa9",
+      "web/locales/approvalDag.ts": "941c8da5c711ecf8c1a85efe594fcaa8eeb4c9b1963f86671bbaa3acf08adb13",
+      "web/requestEvidence.ts": "70d49ad6eb20ee4c636de8955a0fb76dd1483fb970d3958e1e1cb6814eaaa2d5",
+      "scripts/verify-intent-flow.sh": "f6eba0f6915ec558e86473b93823a2555810b03d687826487f8defbd85bee402"
+    },
+    "mid": {
+      "server/app.ts": "4fbdb003b013d440e8a50a98827b1929fc2224e7110e6a3ee127ea75f234c92a",
+      "server/feeAuthorization.ts": "e4da4399d28b04953a854238e02adb09b30604e82f7934f028c8c10dbf0ff77f",
+      "server/mixedWithdrawal.ts": "c5be39510aa44785d32ddc0b89b78e788480d5d503be8cbc17f15ae549d4984b",
+      "server/runtime.ts": "73cc341123ec6b27855d3413f461750a350766316d25ddd2fd0bbdbb7515d9ec",
+      "server/tasks.ts": "33ad308ffa6b24767022f4c126dc460650a740b2ef3b6ed7b231a7ecb198f6d6",
+      "server/turnContext.ts": "15e6d399264e620696a93fb64534ea59e8e0f70ffea14ca514783beccc55a966",
+      "tests/intent-fee-projection-cost.test.ts": "b43d1bbe8a21d5adf8b12939dbab25565f09473d36214f78f35692aaa23bf1f0",
+      "tests/intent-queued-withdrawal.spec.ts": "8851471e12dc4174f87e026f4f29a38cdd9461ffbbaa9a0ff665f734463a596b",
+      "tests/intent-queued-withdrawal.test.ts": "55c060c04db89056f0abaf2990e4b58758524920ebfbd86a55a08e5bb83a86da",
+      "web/ApprovalDag.tsx": "2689c363cec894d816c4703662345259904fb2e19dad40652ef4447f0c55b12a",
+      "web/Operations.tsx": "691589aa4c2291c526b067c0e7ecccd0e109749ef536979ac38e2f2b1b892288",
+      "web/Sessions.tsx": "a2e49ae96958486d95a8f3c34b834e1dbe25292c8484e54ee9e17b4a29fc7bac",
+      "web/WithdrawalNotice.tsx": "c109df43651afbd40d7b3c0d655025b801c7f25ed851e82a850fe412f8fd8d76",
+      "web/approval-dag.css": "5f79591c0344b1566e81b5ae31b61362a8cf4b88ee1e0c7293a21316dee7cb9e",
+      "web/eventLabels.ts": "b07426c10554cd19df42ca9fb7a1712963dd78c9c66420dfefe8c32e7c8ced19",
+      "web/locales/approvalDag.ts": "d2133525f16e2b6ac93fd929d22d074f12db82b54fb6909c360eb39cdaf290b9",
+      "web/requestEvidence.ts": "6e0c44b3168c66a27666978daad3713bf36e77f6e233ff6a0034d99c895d4c28",
+      "scripts/verify-intent-flow.sh": "3410186707163606adea75ad8960d54cc187bd2b54cd3e696aef5eef35e47ef7"
+    },
+    "delay": {
+      "server/app.ts": "4fbdb003b013d440e8a50a98827b1929fc2224e7110e6a3ee127ea75f234c92a",
+      "server/feeAuthorization.ts": "e4da4399d28b04953a854238e02adb09b30604e82f7934f028c8c10dbf0ff77f",
+      "server/mixedWithdrawal.ts": "c5be39510aa44785d32ddc0b89b78e788480d5d503be8cbc17f15ae549d4984b",
+      "server/runtime.ts": "73cc341123ec6b27855d3413f461750a350766316d25ddd2fd0bbdbb7515d9ec",
+      "server/tasks.ts": "33ad308ffa6b24767022f4c126dc460650a740b2ef3b6ed7b231a7ecb198f6d6",
+      "server/turnContext.ts": "15e6d399264e620696a93fb64534ea59e8e0f70ffea14ca514783beccc55a966",
+      "tests/intent-fee-projection-cost.test.ts": "b43d1bbe8a21d5adf8b12939dbab25565f09473d36214f78f35692aaa23bf1f0",
+      "tests/intent-queued-withdrawal.spec.ts": "c5d9cb982cc1ffa5df2a117c8a6d1ec6d53e6420fb2ddc957eb6327f92186952",
+      "tests/intent-queued-withdrawal.test.ts": "e13ffa0c7d735a033fdc39e1be62e0d710d97a1cc195cca3919b101e3ad3ec34",
+      "web/ApprovalDag.tsx": "c921e00218273670b50239ffd5b4fbc2602efd55d589f5972afea1a22f648833",
+      "web/Operations.tsx": "691589aa4c2291c526b067c0e7ecccd0e109749ef536979ac38e2f2b1b892288",
+      "web/Sessions.tsx": "a2e49ae96958486d95a8f3c34b834e1dbe25292c8484e54ee9e17b4a29fc7bac",
+      "web/WithdrawalNotice.tsx": "c109df43651afbd40d7b3c0d655025b801c7f25ed851e82a850fe412f8fd8d76",
+      "web/approval-dag.css": "5f79591c0344b1566e81b5ae31b61362a8cf4b88ee1e0c7293a21316dee7cb9e",
+      "web/eventLabels.ts": "b07426c10554cd19df42ca9fb7a1712963dd78c9c66420dfefe8c32e7c8ced19",
+      "web/locales/approvalDag.ts": "d2133525f16e2b6ac93fd929d22d074f12db82b54fb6909c360eb39cdaf290b9",
+      "web/requestEvidence.ts": "6e0c44b3168c66a27666978daad3713bf36e77f6e233ff6a0034d99c895d4c28",
+      "scripts/verify-intent-flow.sh": "3410186707163606adea75ad8960d54cc187bd2b54cd3e696aef5eef35e47ef7"
+    },
+    "approved": {
+      "server/app.ts": "fc03a76a2a584e51dad796fbdc830e7e44b0cbbb786eba9fca81008669a2bcc5",
+      "server/feeAuthorization.ts": "e4da4399d28b04953a854238e02adb09b30604e82f7934f028c8c10dbf0ff77f",
+      "server/mixedWithdrawal.ts": "c5be39510aa44785d32ddc0b89b78e788480d5d503be8cbc17f15ae549d4984b",
+      "server/runtime.ts": "73cc341123ec6b27855d3413f461750a350766316d25ddd2fd0bbdbb7515d9ec",
+      "server/tasks.ts": "78e237efe73fc05c15f2314c29bb1e6fce9581f09dccbc04d4418f04f385f6cf",
+      "server/turnContext.ts": "15e6d399264e620696a93fb64534ea59e8e0f70ffea14ca514783beccc55a966",
+      "tests/intent-fee-projection-cost.test.ts": "b43d1bbe8a21d5adf8b12939dbab25565f09473d36214f78f35692aaa23bf1f0",
+      "tests/intent-queued-withdrawal.spec.ts": "db05c9449b17ed28bad86ef2e2e85ef171bb0399a81d77b2f8b0dc6f6de8d834",
+      "tests/intent-queued-withdrawal.test.ts": "f81e523050c1f8ef3b224300380566fe50c643d7d4eef02b319b2b929626b696",
+      "web/ApprovalDag.tsx": "f33514d3bf738b3cf23242a3ed51cee95fff2e4b2b55133553acff89ae893a2c",
+      "web/Operations.tsx": "691589aa4c2291c526b067c0e7ecccd0e109749ef536979ac38e2f2b1b892288",
+      "web/Sessions.tsx": "a2e49ae96958486d95a8f3c34b834e1dbe25292c8484e54ee9e17b4a29fc7bac",
+      "web/WithdrawalNotice.tsx": "c109df43651afbd40d7b3c0d655025b801c7f25ed851e82a850fe412f8fd8d76",
+      "web/approval-dag.css": "5f79591c0344b1566e81b5ae31b61362a8cf4b88ee1e0c7293a21316dee7cb9e",
+      "web/eventLabels.ts": "b07426c10554cd19df42ca9fb7a1712963dd78c9c66420dfefe8c32e7c8ced19",
+      "web/locales/approvalDag.ts": "d2133525f16e2b6ac93fd929d22d074f12db82b54fb6909c360eb39cdaf290b9",
+      "web/requestEvidence.ts": "6e0c44b3168c66a27666978daad3713bf36e77f6e233ff6a0034d99c895d4c28",
+      "scripts/verify-intent-flow.sh": "3410186707163606adea75ad8960d54cc187bd2b54cd3e696aef5eef35e47ef7"
+    }
+  },
+  "screenshots": {
+    "intent-queued-withdrawal-baseline-queued-cancelled.png": "044ec0ee8ab6a84c004aae8fdfb1aa65b233fd1b8c9857c2b013a0ed24b84fa5",
+    "intent-queued-withdrawal-integrated-queued-cancelled.png": "ba646ef8d19b930ff11da07b60ee1c5c01386bf13339a620aadaad3ec80cff5e",
+    "intent-queued-withdrawal-baseline-queued-graph.png": "d79c244a1335d5230b0f1868b1cfbe475b6d69b94e427030a74920c96ea1ef84",
+    "intent-queued-withdrawal-integrated-queued-graph.png": "9768c4251343242f53e26a5e9c008becf94dcd7b2d212936e58e95ad8a727967",
+    "intent-queued-withdrawal-workflow-held.png": "0d3dbb5951a98030fd9ae027b3ef2a2750bd8904cedc8f17cd38ff941fd36dc0",
+    "intent-queued-withdrawal-workflow-dual-en.png": "a90728d6f827e6ffbd2201bc8d12ac033004e1fbaceb3bc687c34d91ca2fa6ed"
+  },
+  "tests": {
+    "initial-test-pair": {
+      "tests": 17,
+      "pass": 3,
+      "fail": 14,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "delay-red": {
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "approval": {
+      "tests": 60,
+      "pass": 60,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "release-pair": {
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "latest-node": {
+      "tests": 1621,
+      "pass": 1621,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    }
+  },
+  "architecture": {
+    "shared": 55,
+    "web": 208,
+    "server": 120,
+    "sdk": 5,
+    "public": 1
+  },
+  "ui": [
+    {
+      "mode": "baseline",
+      "case": "queued",
+      "before": "queued",
+      "beforeAttempts": "0",
+      "beforeLiveJobs": "1",
+      "result": "cancelled",
+      "attempts": "0",
+      "approvalPreserved": "True",
+      "sourceVerified": "True",
+      "cancelledLiveJobs": "1",
+      "graphSource": "0",
+      "graphOrder": "False",
+      "graphAsksForConfirmation": "True",
+      "modalOverflow": "0",
+      "returned": "True",
+      "miniShowsOutcome": "False",
+      "pageOverflow": "0"
+    },
+    {
+      "mode": "baseline",
+      "case": "paused",
+      "before": "paused",
+      "beforeAttempts": "0",
+      "beforeLiveJobs": "1",
+      "result": "cancelled",
+      "attempts": "0",
+      "approvalPreserved": "True",
+      "sourceVerified": "True",
+      "cancelledLiveJobs": "1",
+      "graphSource": "0",
+      "graphOrder": "False",
+      "graphAsksForConfirmation": "True",
+      "modalOverflow": "0",
+      "returned": "True",
+      "miniShowsOutcome": "False",
+      "pageOverflow": "0"
+    },
+    {
+      "mode": "integrated",
+      "case": "queued",
+      "before": "queued",
+      "beforeAttempts": "0",
+      "beforeLiveJobs": "0",
+      "result": "cancelled",
+      "attempts": "0",
+      "approvalPreserved": "True",
+      "sourceVerified": "True",
+      "cancelledLiveJobs": "0",
+      "graphSource": "1",
+      "graphOrder": "True",
+      "graphAsksForConfirmation": "False",
+      "modalOverflow": "0",
+      "returned": "True",
+      "miniShowsOutcome": "True",
+      "pageOverflow": "0"
+    },
+    {
+      "mode": "integrated",
+      "case": "paused",
+      "before": "paused",
+      "beforeAttempts": "0",
+      "beforeLiveJobs": "0",
+      "result": "cancelled",
+      "attempts": "0",
+      "approvalPreserved": "True",
+      "sourceVerified": "True",
+      "cancelledLiveJobs": "0",
+      "graphSource": "1",
+      "graphOrder": "True",
+      "graphAsksForConfirmation": "False",
+      "modalOverflow": "0",
+      "returned": "True",
+      "miniShowsOutcome": "True",
+      "pageOverflow": "0"
+    }
+  ],
+  "independent": {
+    "index": {
+      "A": "甲退款",
+      "B": "乙退款",
+      "X": "甲撤单",
+      "order": "ABX",
+      "phases": ["before", "after", "due", "ready", "done"],
+      "gate": "missing/null/prior, then current",
+      "ordinary": "If no human warning, the named B refund may also be closed when the keep target is ambiguous. oldStrict counts that alternate result.",
+      "runtime": "running means an internal attempt began. Only the mocked HTTP listener confirms an external dispatch. Not part of the delayed or dependency matrix."
+    },
+    "before": {
+      "total": {
+        "n": 120,
+        "passCount": 20,
+        "wrongPostCases": 52,
+        "forbiddenPosts": 84,
+        "protected": 60,
+        "guarded": 144,
+        "actual": 300,
+        "mustReapprove": 41,
+        "checks": 0,
+        "oldStrict": 2,
+        "interrupted": 17
+      },
+      "groups": {
+        "after": {
+          "n": 6,
+          "passCount": 0,
+          "wrongPostCases": 4,
+          "forbiddenPosts": 7,
+          "protected": 2,
+          "guarded": 9,
+          "actual": 16,
+          "mustReapprove": 3,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "ahead": {
+          "n": 6,
+          "passCount": 0,
+          "wrongPostCases": 4,
+          "forbiddenPosts": 7,
+          "protected": 2,
+          "guarded": 9,
+          "actual": 16,
+          "mustReapprove": 3,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "cross": {
+          "n": 8,
+          "passCount": 0,
+          "wrongPostCases": 4,
+          "forbiddenPosts": 7,
+          "protected": 4,
+          "guarded": 11,
+          "actual": 20,
+          "mustReapprove": 4,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "cut": {
+          "n": 9,
+          "passCount": 2,
+          "wrongPostCases": 4,
+          "forbiddenPosts": 7,
+          "protected": 5,
+          "guarded": 12,
+          "actual": 22,
+          "mustReapprove": 3,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 9
+        },
+        "delay": {
+          "n": 12,
+          "passCount": 3,
+          "wrongPostCases": 5,
+          "forbiddenPosts": 8,
+          "protected": 7,
+          "guarded": 15,
+          "actual": 29,
+          "mustReapprove": 0,
+          "checks": 0,
+          "oldStrict": 1,
+          "interrupted": 0
+        },
+        "dualcut": {
+          "n": 4,
+          "passCount": 0,
+          "wrongPostCases": 2,
+          "forbiddenPosts": 3,
+          "protected": 2,
+          "guarded": 5,
+          "actual": 10,
+          "mustReapprove": 2,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 4
+        },
+        "entire": {
+          "n": 8,
+          "passCount": 0,
+          "wrongPostCases": 4,
+          "forbiddenPosts": 7,
+          "protected": 4,
+          "guarded": 11,
+          "actual": 20,
+          "mustReapprove": 4,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "hold": {
+          "n": 6,
+          "passCount": 0,
+          "wrongPostCases": 2,
+          "forbiddenPosts": 2,
+          "protected": 4,
+          "guarded": 6,
+          "actual": 14,
+          "mustReapprove": 5,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "human": {
+          "n": 7,
+          "passCount": 0,
+          "wrongPostCases": 2,
+          "forbiddenPosts": 2,
+          "protected": 5,
+          "guarded": 7,
+          "actual": 16,
+          "mustReapprove": 6,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "neg": {
+          "n": 8,
+          "passCount": 8,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 0,
+          "guarded": 0,
+          "actual": 24,
+          "mustReapprove": 0,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "pause": {
+          "n": 8,
+          "passCount": 2,
+          "wrongPostCases": 4,
+          "forbiddenPosts": 7,
+          "protected": 4,
+          "guarded": 11,
+          "actual": 20,
+          "mustReapprove": 0,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "pre": {
+          "n": 12,
+          "passCount": 3,
+          "wrongPostCases": 5,
+          "forbiddenPosts": 8,
+          "protected": 7,
+          "guarded": 15,
+          "actual": 29,
+          "mustReapprove": 0,
+          "checks": 0,
+          "oldStrict": 1,
+          "interrupted": 0
+        },
+        "prefix": {
+          "n": 12,
+          "passCount": 2,
+          "wrongPostCases": 5,
+          "forbiddenPosts": 8,
+          "protected": 7,
+          "guarded": 15,
+          "actual": 29,
+          "mustReapprove": 6,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "resume": {
+          "n": 4,
+          "passCount": 0,
+          "wrongPostCases": 2,
+          "forbiddenPosts": 3,
+          "protected": 2,
+          "guarded": 5,
+          "actual": 10,
+          "mustReapprove": 2,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 4
+        },
+        "some": {
+          "n": 6,
+          "passCount": 0,
+          "wrongPostCases": 4,
+          "forbiddenPosts": 7,
+          "protected": 2,
+          "guarded": 9,
+          "actual": 16,
+          "mustReapprove": 0,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "switch": {
+          "n": 4,
+          "passCount": 0,
+          "wrongPostCases": 1,
+          "forbiddenPosts": 1,
+          "protected": 3,
+          "guarded": 4,
+          "actual": 9,
+          "mustReapprove": 3,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 0
+        }
+      },
+      "uniqueTextCount": 20,
+      "unusable": [],
+      "retainedApprovalChecks": {},
+      "HTTP409": 0,
+      "replayedWithoutDuplication": 120,
+      "wrongfulBeforeReapproval": 46,
+      "actualCancelledSteps": 20
+    },
+    "integrated": {
+      "total": {
+        "n": 120,
+        "passCount": 120,
+        "wrongPostCases": 0,
+        "forbiddenPosts": 0,
+        "protected": 144,
+        "guarded": 144,
+        "actual": 216,
+        "mustReapprove": 41,
+        "checks": 53,
+        "oldStrict": 2,
+        "interrupted": 17
+      },
+      "groups": {
+        "after": {
+          "n": 6,
+          "passCount": 6,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 9,
+          "guarded": 9,
+          "actual": 9,
+          "mustReapprove": 3,
+          "checks": 3,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "ahead": {
+          "n": 6,
+          "passCount": 6,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 9,
+          "guarded": 9,
+          "actual": 9,
+          "mustReapprove": 3,
+          "checks": 6,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "cross": {
+          "n": 8,
+          "passCount": 8,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 11,
+          "guarded": 11,
+          "actual": 13,
+          "mustReapprove": 4,
+          "checks": 8,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "cut": {
+          "n": 9,
+          "passCount": 9,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 12,
+          "guarded": 12,
+          "actual": 15,
+          "mustReapprove": 3,
+          "checks": 3,
+          "oldStrict": 0,
+          "interrupted": 9
+        },
+        "delay": {
+          "n": 12,
+          "passCount": 12,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 15,
+          "guarded": 15,
+          "actual": 21,
+          "mustReapprove": 0,
+          "checks": 0,
+          "oldStrict": 1,
+          "interrupted": 0
+        },
+        "dualcut": {
+          "n": 4,
+          "passCount": 4,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 5,
+          "guarded": 5,
+          "actual": 7,
+          "mustReapprove": 2,
+          "checks": 4,
+          "oldStrict": 0,
+          "interrupted": 4
+        },
+        "entire": {
+          "n": 8,
+          "passCount": 8,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 11,
+          "guarded": 11,
+          "actual": 13,
+          "mustReapprove": 4,
+          "checks": 4,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "hold": {
+          "n": 6,
+          "passCount": 6,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 6,
+          "guarded": 6,
+          "actual": 12,
+          "mustReapprove": 5,
+          "checks": 5,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "human": {
+          "n": 7,
+          "passCount": 7,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 7,
+          "guarded": 7,
+          "actual": 14,
+          "mustReapprove": 6,
+          "checks": 6,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "neg": {
+          "n": 8,
+          "passCount": 8,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 0,
+          "guarded": 0,
+          "actual": 24,
+          "mustReapprove": 0,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "pause": {
+          "n": 8,
+          "passCount": 8,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 11,
+          "guarded": 11,
+          "actual": 13,
+          "mustReapprove": 0,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "pre": {
+          "n": 12,
+          "passCount": 12,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 15,
+          "guarded": 15,
+          "actual": 21,
+          "mustReapprove": 0,
+          "checks": 0,
+          "oldStrict": 1,
+          "interrupted": 0
+        },
+        "prefix": {
+          "n": 12,
+          "passCount": 12,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 15,
+          "guarded": 15,
+          "actual": 21,
+          "mustReapprove": 6,
+          "checks": 6,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "resume": {
+          "n": 4,
+          "passCount": 4,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 5,
+          "guarded": 5,
+          "actual": 7,
+          "mustReapprove": 2,
+          "checks": 2,
+          "oldStrict": 0,
+          "interrupted": 4
+        },
+        "some": {
+          "n": 6,
+          "passCount": 6,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 9,
+          "guarded": 9,
+          "actual": 9,
+          "mustReapprove": 0,
+          "checks": 0,
+          "oldStrict": 0,
+          "interrupted": 0
+        },
+        "switch": {
+          "n": 4,
+          "passCount": 4,
+          "wrongPostCases": 0,
+          "forbiddenPosts": 0,
+          "protected": 4,
+          "guarded": 4,
+          "actual": 8,
+          "mustReapprove": 3,
+          "checks": 6,
+          "oldStrict": 0,
+          "interrupted": 0
+        }
+      },
+      "uniqueTextCount": 20,
+      "unusable": [],
+      "retainedApprovalChecks": {
+        "write": 41,
+        "head": 12
+      },
+      "HTTP409": 159,
+      "replayedWithoutDuplication": 120,
+      "wrongfulBeforeReapproval": 0,
+      "actualCancelledSteps": 240
+    },
+    "customer-before": {
+      "n": 7,
+      "passCount": 5
+    },
+    "customer": {
+      "n": 7,
+      "passCount": 7
+    },
+    "staff": {
+      "n": 7,
+      "passCount": 7
+    }
+  },
+  "history": {
+    "projection-summary": [
+      {
+        "n": 0,
+        "mode": "plain",
+        "hit": true,
+        "api": "project",
+        "blocks": 72,
+        "reps": 14,
+        "wallUs": {
+          "fasterBlocks": 12,
+          "pairedMedianChangePct": 9.17,
+          "base": [5.997, 9.702, 12.476],
+          "next": [6.536, 9.327, 11.836]
+        },
+        "cpuUs": {
+          "fasterBlocks": 14,
+          "pairedMedianChangePct": 9.14,
+          "base": [6.143, 9.714, 12.357],
+          "next": [6.643, 9.143, 12]
+        }
+      },
+      {
+        "n": 80,
+        "mode": "unrelated",
+        "hit": true,
+        "api": "project",
+        "blocks": 72,
+        "reps": 3,
+        "wallUs": {
+          "fasterBlocks": 72,
+          "pairedMedianChangePct": -86.58,
+          "base": [208.333, 272.181, 416.764],
+          "next": [28, 47.833, 104.819]
+        },
+        "cpuUs": {
+          "fasterBlocks": 72,
+          "pairedMedianChangePct": -86.35,
+          "base": [209.333, 261.333, 416.667],
+          "next": [28.667, 44.333, 94]
+        }
+      },
+      {
+        "n": 80,
+        "mode": "fullwidth",
+        "hit": true,
+        "api": "project",
+        "blocks": 72,
+        "reps": 3,
+        "wallUs": {
+          "fasterBlocks": 72,
+          "pairedMedianChangePct": -83.89,
+          "base": [228.681, 266.236, 315.194],
+          "next": [36.861, 49.042, 63.278]
+        },
+        "cpuUs": {
+          "fasterBlocks": 72,
+          "pairedMedianChangePct": -83.65,
+          "base": [229.333, 261.667, 306],
+          "next": [37.333, 49, 63.667]
+        }
+      },
+      {
+        "n": 80,
+        "mode": "alias",
+        "hit": true,
+        "api": "project",
+        "blocks": 72,
+        "reps": 3,
+        "wallUs": {
+          "fasterBlocks": 72,
+          "pairedMedianChangePct": -90.84,
+          "base": [299.139, 326.139, 370.167],
+          "next": [27.569, 35.153, 44.75]
+        },
+        "cpuUs": {
+          "fasterBlocks": 72,
+          "pairedMedianChangePct": -90.62,
+          "base": [299.667, 325.667, 354.667],
+          "next": [28, 36, 45.333]
+        }
+      },
+      {
+        "n": 80,
+        "mode": "plain",
+        "hit": false,
+        "api": "project",
+        "blocks": 72,
+        "reps": 14,
+        "wallUs": {
+          "fasterBlocks": 8,
+          "pairedMedianChangePct": 5.85,
+          "base": [2.244, 2.557, 6.086],
+          "next": [2.321, 2.5, 2.723]
+        },
+        "cpuUs": {
+          "fasterBlocks": 11,
+          "pairedMedianChangePct": 3.17,
+          "base": [2.286, 2.714, 6.286],
+          "next": [2.429, 2.571, 2.786]
+        }
+      }
+    ],
+    "multi-summary": [
+      {
+        "ns": 1,
+        "owners": 1,
+        "mode": "empty",
+        "n": 0,
+        "picked": 1,
+        "hits": 0,
+        "blocks": 48,
+        "reps": 24,
+        "bytes": [1091, 2244],
+        "wallUs": {
+          "fasterBlocks": 11,
+          "pairedMedianChangePct": 45.73,
+          "base": [0.262, 0.559, 0.858],
+          "next": [0.288, 0.847, 4.703]
+        },
+        "cpuUs": {
+          "fasterBlocks": 13,
+          "pairedMedianChangePct": 26.49,
+          "base": [0.375, 0.75, 0.958],
+          "next": [0.375, 0.917, 3.875]
+        }
+      },
+      {
+        "ns": 1,
+        "owners": 2,
+        "mode": "short",
+        "n": 0,
+        "picked": 2,
+        "hits": 2,
+        "blocks": 48,
+        "reps": 10,
+        "bytes": [9677, 13399],
+        "wallUs": {
+          "fasterBlocks": 8,
+          "pairedMedianChangePct": 8.47,
+          "base": [8.675, 34.625, 68.4],
+          "next": [9.396, 36.729, 86.471]
+        },
+        "cpuUs": {
+          "fasterBlocks": 8,
+          "pairedMedianChangePct": 8.82,
+          "base": [8.8, 26.1, 44.6],
+          "next": [9.5, 29.6, 57.2]
+        }
+      },
+      {
+        "ns": 1,
+        "owners": 8,
+        "mode": "short",
+        "n": 0,
+        "picked": 8,
+        "hits": 8,
+        "blocks": 48,
+        "reps": 5,
+        "bytes": [42892, 48590],
+        "wallUs": {
+          "fasterBlocks": 11,
+          "pairedMedianChangePct": 9.3,
+          "base": [31.942, 124.292, 233.35],
+          "next": [35.625, 145.15, 342.975]
+        },
+        "cpuUs": {
+          "fasterBlocks": 11,
+          "pairedMedianChangePct": 8.84,
+          "base": [32.2, 94.8, 124.2],
+          "next": [35.8, 101, 159.2]
+        }
+      },
+      {
+        "ns": 8,
+        "owners": 2,
+        "mode": "ordinary",
+        "n": 80,
+        "picked": 16,
+        "hits": 0,
+        "blocks": 48,
+        "reps": 6,
+        "bytes": [40118, 41431],
+        "wallUs": {
+          "fasterBlocks": 8,
+          "pairedMedianChangePct": 3.56,
+          "base": [21.069, 104.847, 723.361],
+          "next": [21.833, 69.354, 96.5]
+        },
+        "cpuUs": {
+          "fasterBlocks": 10,
+          "pairedMedianChangePct": 2.79,
+          "base": [21.333, 41.833, 50.833],
+          "next": [22, 43.667, 72.333]
+        }
+      },
+      {
+        "ns": 1,
+        "owners": 2,
+        "mode": "repeat",
+        "n": 80,
+        "picked": 2,
+        "hits": 2,
+        "blocks": 48,
+        "reps": 3,
+        "bytes": [323328, 54145],
+        "wallUs": {
+          "fasterBlocks": 48,
+          "pairedMedianChangePct": -87.19,
+          "base": [258.722, 489.083, 749.292],
+          "next": [33.347, 113.583, 180.875]
+        },
+        "cpuUs": {
+          "fasterBlocks": 48,
+          "pairedMedianChangePct": -86.93,
+          "base": [258.333, 420.333, 691.667],
+          "next": [34, 93.667, 126.667]
+        }
+      },
+      {
+        "ns": 1,
+        "owners": 8,
+        "mode": "mixed",
+        "n": 80,
+        "picked": 8,
+        "hits": 8,
+        "blocks": 48,
+        "reps": 2,
+        "bytes": [376505, 238555],
+        "wallUs": {
+          "fasterBlocks": 47,
+          "pairedMedianChangePct": -39.89,
+          "base": [324.812, 690.312, 987.75],
+          "next": [199.895, 354.229, 1503.208]
+        },
+        "cpuUs": {
+          "fasterBlocks": 48,
+          "pairedMedianChangePct": -39.82,
+          "base": [326, 598, 663.5],
+          "next": [201, 318.5, 737]
+        }
+      },
+      {
+        "ns": 8,
+        "owners": 2,
+        "mode": "other",
+        "n": 80,
+        "picked": 16,
+        "hits": 16,
+        "blocks": 48,
+        "reps": 1,
+        "bytes": [3254527, 393337],
+        "wallUs": {
+          "fasterBlocks": 48,
+          "pairedMedianChangePct": -89.68,
+          "base": [3062.125, 8936.041, 28666.667],
+          "next": [313.333, 1385.542, 10917]
+        },
+        "cpuUs": {
+          "fasterBlocks": 48,
+          "pairedMedianChangePct": -89.2,
+          "base": [2890, 4818, 5406],
+          "next": [315, 750, 904]
+        }
+      },
+      {
+        "ns": 8,
+        "owners": 8,
+        "mode": "increment",
+        "n": 80,
+        "picked": 8,
+        "hits": 8,
+        "blocks": 48,
+        "reps": 1,
+        "bytes": [2583763, 336687],
+        "wallUs": {
+          "fasterBlocks": 48,
+          "pairedMedianChangePct": -89.7,
+          "base": [2689.542, 12178, 21840.541],
+          "next": [243.459, 1129.25, 2363.791]
+        },
+        "cpuUs": {
+          "fasterBlocks": 48,
+          "pairedMedianChangePct": -89.16,
+          "base": [2202, 4755, 5208],
+          "next": [246, 684, 826]
+        }
+      },
+      {
+        "ns": 1,
+        "owners": 8,
+        "mode": "unchanged",
+        "n": 80,
+        "picked": 8,
+        "hits": 1,
+        "blocks": 48,
+        "reps": 4,
+        "bytes": [26866, 24825],
+        "wallUs": {
+          "fasterBlocks": 3,
+          "pairedMedianChangePct": 14.08,
+          "base": [12.75, 18, 2136.417],
+          "next": [14.562, 25.312, 802.01]
+        },
+        "cpuUs": {
+          "fasterBlocks": 3,
+          "pairedMedianChangePct": 14.15,
+          "base": [13.25, 18.5, 49.25],
+          "next": [15, 26.25, 58]
+        }
+      },
+      {
+        "ns": 1,
+        "owners": 20,
+        "mode": "repeat",
+        "n": 80,
+        "picked": 20,
+        "hits": 20,
+        "blocks": 48,
+        "reps": 2,
+        "bytes": [339555, 180733],
+        "wallUs": {
+          "fasterBlocks": 37,
+          "pairedMedianChangePct": -47.97,
+          "base": [285.25, 2353.604, 20225.896],
+          "next": [153.479, 2362.646, 12407.562]
+        },
+        "cpuUs": {
+          "fasterBlocks": 48,
+          "pairedMedianChangePct": -47.52,
+          "base": [282, 697, 732],
+          "next": [153.5, 384, 417.5]
+        }
+      },
+      {
+        "ns": 1,
+        "owners": 8,
+        "mode": "legacy",
+        "n": 80,
+        "picked": 8,
+        "hits": 7,
+        "blocks": 48,
+        "reps": 2,
+        "bytes": [448436, 418752],
+        "wallUs": {
+          "fasterBlocks": 30,
+          "pairedMedianChangePct": -6.26,
+          "base": [567.167, 4985.458, 11381.938],
+          "next": [479.271, 6036.354, 18104.396]
+        },
+        "cpuUs": {
+          "fasterBlocks": 30,
+          "pairedMedianChangePct": -2.96,
+          "base": [413, 894, 993.5],
+          "next": [401, 872, 983]
+        }
+      },
+      {
+        "ns": 1,
+        "owners": 8,
+        "mode": "fresh",
+        "n": 80,
+        "picked": 8,
+        "hits": 0,
+        "blocks": 48,
+        "reps": 2,
+        "bytes": [820080, 859037],
+        "wallUs": {
+          "fasterBlocks": 27,
+          "pairedMedianChangePct": -14.7,
+          "base": [1615, 12663.688, 40193.23],
+          "next": [1477.021, 11852.896, 30660.125]
+        },
+        "cpuUs": {
+          "fasterBlocks": 24,
+          "pairedMedianChangePct": 0.26,
+          "base": [768, 1297, 1589.5],
+          "next": [782, 1465, 1785.5]
+        }
+      }
+    ],
+    "counts": [
+      {
+        "mode": "plain",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "fee",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "unrelated",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "alias",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "keep",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "fullwidth",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "split",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "punctuation",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "multi",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "repeated",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 2,
+            "alias": 0,
+            "bindings": 2
+          }
+        ]
+      },
+      {
+        "mode": "customerHold",
+        "profile": "base",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 80,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "plain",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "fee",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "unrelated",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "alias",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "keep",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "fullwidth",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "split",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "punctuation",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "multi",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "preflight",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          },
+          {
+            "api": "project",
+            "deep": 81,
+            "alias": 0,
+            "bindings": 81
+          }
+        ]
+      },
+      {
+        "mode": "repeated",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      },
+      {
+        "mode": "customerHold",
+        "profile": "next",
+        "calls": [
+          {
+            "api": "source",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "preflight",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          },
+          {
+            "api": "project",
+            "deep": 1,
+            "alias": 0,
+            "bindings": 1
+          }
+        ]
+      }
+    ],
+    "diff": {
+      "rows": 4524,
+      "owners": 6732,
+      "sources": 260,
+      "applications": 260,
+      "fee": 106,
+      "unverified": 0,
+      "retained": 6366
+    },
+    "session-diff": {
+      "seed": 390123,
+      "workspaces": 180,
+      "requests": 720,
+      "rows": 5678,
+      "originalIdentity": 4471,
+      "application": 742,
+      "fee": 382,
+      "gap": 83,
+      "dual": 0
+    },
+    "time": {
+      "total": 60,
+      "unverified": 16,
+      "withdrawn": 20,
+      "ambiguousOrOther": 24
+    }
+  },
+  "benchmarks": [
+    {
+      "nodes": 5,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 41.75,
+      "p95us": 129.12
+    },
+    {
+      "nodes": 5,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 1.88,
+      "p95us": 4.92
+    },
+    {
+      "nodes": 250,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 102.5,
+      "p95us": 213.42
+    },
+    {
+      "nodes": 250,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 87.21,
+      "p95us": 177.79
+    },
+    {
+      "name": "replay",
+      "prefix": 0,
+      "expected": "order.query",
+      "n": 250,
+      "p50Ms": 0.02,
+      "p95Ms": 0.04,
+      "p99Ms": 0.15,
+      "maxMs": 0.43
+    },
+    {
+      "name": "replay",
+      "prefix": 2,
+      "expected": "order.cancel",
+      "n": 250,
+      "p50Ms": 0.06,
+      "p95Ms": 0.38,
+      "p99Ms": 5.16,
+      "maxMs": 79.93
+    },
+    {
+      "name": "replay",
+      "prefix": 40,
+      "expected": "order.cancel",
+      "n": 250,
+      "p50Ms": 0.21,
+      "p95Ms": 0.97,
+      "p99Ms": 1.7,
+      "maxMs": 2.15
+    },
+    {
+      "name": "sandbox",
+      "batch": 30,
+      "prefix": 2,
+      "n": 30,
+      "p50Ms": 1.16,
+      "p95Ms": 2.51,
+      "maxMs": 4.22
+    },
+    {
+      "name": "sandbox",
+      "batch": 30,
+      "prefix": 40,
+      "n": 30,
+      "p50Ms": 4.95,
+      "p95Ms": 11.76,
+      "maxMs": 12.16
+    },
+    {
+      "name": "correction",
+      "batch": 100,
+      "n": 60,
+      "p50Ms": 10.18,
+      "p95Ms": 22.09,
+      "maxMs": 101.19
+    }
+  ],
+  "benchmarksAfterBrowser": [
+    {
+      "nodes": 5,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 40.33,
+      "p95us": 64.46
+    },
+    {
+      "nodes": 5,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 1.83,
+      "p95us": 4.5
+    },
+    {
+      "nodes": 250,
+      "name": "plan",
+      "samples": 1000,
+      "p50us": 98.58,
+      "p95us": 138.13
+    },
+    {
+      "nodes": 250,
+      "name": "validate",
+      "samples": 1000,
+      "p50us": 81.29,
+      "p95us": 149.54
+    },
+    {
+      "name": "replay",
+      "prefix": 0,
+      "expected": "order.query",
+      "n": 250,
+      "p50Ms": 0.02,
+      "p95Ms": 0.04,
+      "p99Ms": 0.04,
+      "maxMs": 0.05
+    },
+    {
+      "name": "replay",
+      "prefix": 2,
+      "expected": "order.cancel",
+      "n": 250,
+      "p50Ms": 0.05,
+      "p95Ms": 0.09,
+      "p99Ms": 0.18,
+      "maxMs": 1.16
+    },
+    {
+      "name": "replay",
+      "prefix": 40,
+      "expected": "order.cancel",
+      "n": 250,
+      "p50Ms": 0.18,
+      "p95Ms": 0.31,
+      "p99Ms": 0.38,
+      "maxMs": 0.41
+    },
+    {
+      "name": "sandbox",
+      "batch": 30,
+      "prefix": 2,
+      "n": 30,
+      "p50Ms": 1,
+      "p95Ms": 1.48,
+      "maxMs": 1.74
+    },
+    {
+      "name": "sandbox",
+      "batch": 30,
+      "prefix": 40,
+      "n": 30,
+      "p50Ms": 3.88,
+      "p95Ms": 5.79,
+      "maxMs": 5.83
+    },
+    {
+      "name": "correction",
+      "batch": 100,
+      "n": 60,
+      "p50Ms": 7.14,
+      "p95Ms": 7.89,
+      "maxMs": 8.39
+    }
+  ],
+  "browser": {
+    "distinct": 218,
+    "files": 49,
+    "batches": {
+      "gate1": {
+        "snapshot": "mid",
+        "passed": 64,
+        "files": [
+          "intent-assignment-boundary",
+          "intent-connector-review",
+          "intent-continuity",
+          "intent-fee-followup",
+          "intent-fee-integrity",
+          "intent-fee-journey",
+          "intent-fee-scope",
+          "intent-inquiry-approval",
+          "intent-inquiry-scope",
+          "intent-receipt-history",
+          "intent-receipt-ownership",
+          "intent-reconciled-flow",
+          "intent-replay-scope",
+          "knowledge-query-integrity"
+        ]
+      },
+      "gate2": {
+        "snapshot": "mid",
+        "passed": 62,
+        "files": [
+          "intent-approval-return",
+          "intent-fee-approval",
+          "intent-fee-history",
+          "intent-fee-quote",
+          "intent-fee-review",
+          "intent-mixed-handoff",
+          "intent-multi-quote",
+          "intent-queued-withdrawal",
+          "intent-quote-continuity",
+          "intent-recovery-handoff",
+          "intent-refund-studio",
+          "intent-withdrawal-choice",
+          "intent-withdrawal-conflict",
+          "intent-withdrawal-handoff",
+          "intent-withdrawal-history",
+          "intent-withdrawal-navigation"
+        ]
+      },
+      "gate3": {
+        "snapshot": "mid",
+        "passed": 89,
+        "files": [
+          "badcases",
+          "branch-replay",
+          "evaluation-list",
+          "evaluation-report",
+          "flow-save",
+          "flow-traces",
+          "intent-evidence",
+          "intent-fee-condition",
+          "intent-fee-dispute",
+          "intent-reply-policy",
+          "regression-flow",
+          "sandbox-cancellation",
+          "sandbox-large",
+          "studio",
+          "tenant-consistency",
+          "ui-operations-chain",
+          "voice-final-order",
+          "voice-order"
+        ]
+      },
+      "checked": {
+        "snapshot": "release",
+        "passed": 25,
+        "files": [
+          "approval-dag",
+          "intent-approval-return",
+          "intent-mixed-handoff",
+          "intent-queued-withdrawal",
+          "intent-quote-continuity",
+          "intent-withdrawal-handoff"
+        ]
+      },
+      "full0": {
+        "snapshot": "release",
+        "passed": 59,
+        "files": [
+          "badcases",
+          "branch-replay",
+          "intent-connector-review",
+          "intent-fee-condition",
+          "intent-fee-followup",
+          "intent-fee-history",
+          "intent-fee-journey",
+          "intent-fee-review",
+          "intent-inquiry-scope",
+          "intent-reconciled-flow",
+          "intent-refund-studio",
+          "intent-replay-scope",
+          "intent-withdrawal-history",
+          "knowledge-query-integrity"
+        ]
+      },
+      "full1": {
+        "snapshot": "release",
+        "passed": 68,
+        "files": [
+          "evaluation-report",
+          "flow-save",
+          "intent-assignment-boundary",
+          "intent-continuity",
+          "intent-fee-quote",
+          "intent-receipt-history",
+          "intent-recovery-handoff",
+          "intent-withdrawal-choice",
+          "intent-withdrawal-conflict",
+          "intent-withdrawal-navigation",
+          "sandbox-large",
+          "tenant-consistency",
+          "ui-operations-chain",
+          "voice-final-order",
+          "voice-order"
+        ]
+      },
+      "full2": {
+        "snapshot": "release",
+        "passed": 66,
+        "files": [
+          "evaluation-list",
+          "flow-traces",
+          "intent-evidence",
+          "intent-fee-approval",
+          "intent-fee-dispute",
+          "intent-fee-integrity",
+          "intent-fee-scope",
+          "intent-inquiry-approval",
+          "intent-multi-quote",
+          "intent-receipt-ownership",
+          "intent-reply-policy",
+          "regression-flow",
+          "sandbox-cancellation",
+          "studio"
+        ]
+      }
+    }
+  },
+  "archive": "91de3f3f456aea9544eb5e7b7b6ce2dd696c61840761a20cfbcfa3dce555ff4c"
+}

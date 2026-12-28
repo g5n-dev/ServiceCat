@@ -2,7 +2,7 @@ import type { Intent, Policy, Session, State } from '../shared.ts'
 import type { TurnCaseInfo } from '../conversation.ts'
 import type { Plan } from './intentPlan.ts'
 import type { createTasks } from './tasks.ts'
-import { directStep, draftCache, prefetch } from './turnPrefetch.ts'
+import { directStep, draftCache, prefetch, canPreviewWaitingOrder } from './turnPrefetch.ts'
 import { closeHistory, elapsed, firstDispatch, record } from './turnTrace.ts'
 
 type Executor = Pick<ReturnType<typeof createTasks>, 'create' | 'wait'>
@@ -27,9 +27,16 @@ export function turnHarness(state: State, executor: Executor) {
       drafts.peek(previous),
     )
     const value = reads.get(plans[0])?.value
+    const first = plans[0]
+    let order = value?.kind === 'order' ? { ...value.preview } : undefined
+    if (!order && canPreviewWaitingOrder(state, policy, plans, text)) {
+      const rows = session.simulation?.sandbox ? (session.sandboxOrders ?? state.orders) : state.orders
+      const current = rows?.find((item) => item.id === first.intent.entities.orderId)
+      if (current) order = { orderId: current.id, status: current.status }
+    }
     return {
       trace,
-      order: value?.kind === 'order' ? { ...value.preview } : undefined,
+      order,
       // A rejected session write must leave the previous revision usable.
       committed() {
         drafts.remove(previous)
@@ -91,7 +98,7 @@ export function turnHarness(state: State, executor: Executor) {
       initial: { ...empty, ...trace },
       candidates: plans.filter(directStep).length,
       create(plan: Plan): Group {
-        const jobs = executor.create(session, plan, text, reads)
+        const jobs = executor.create(session, plan, plan.inputText || text, reads)
         const read = reads.get(plan)
         if (read) {
           if (read.value.kind === 'binding') record(trace, read.call)

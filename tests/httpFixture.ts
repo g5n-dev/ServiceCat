@@ -37,19 +37,31 @@ export async function environment(t: TestContext) {
     const root =
       (tenant ? base.replace(/\/api$/, '/t/' + tenant + '/api') : base) + (customer ? '/client' : '')
     let cookie = ''
+    async function request(
+      path: string,
+      body?: unknown,
+      method = body === undefined ? 'GET' : 'POST',
+      signal?: AbortSignal,
+      headers: Record<string, string> = {},
+    ) {
+      const res = await fetch(root + path, {
+        method,
+        signal,
+        headers: { ...headers, cookie, 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+      const auth = res.headers.get('set-cookie')
+      if (auth) cookie = auth.split(';')[0]
+      return res
+    }
     async function call(
       path: string,
       body?: unknown,
       status = 200,
       method = body === undefined ? 'GET' : 'POST',
+      signal?: AbortSignal,
     ) {
-      const res = await fetch(root + path, {
-        method,
-        headers: { cookie, 'content-type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      })
-      const auth = res.headers.get('set-cookie')
-      if (auth) cookie = auth.split(';')[0]
+      const res = await request(path, body, method, signal)
       assert.equal(
         res.status,
         status,
@@ -81,7 +93,7 @@ export async function environment(t: TestContext) {
       assert.equal(url.origin, new URL(root).origin)
       return fetch(url, { headers: { cookie }, redirect: 'error' })
     }
-    return { call, events, download }
+    return { call, request, events, download }
   }
   const admin = browser()
   await admin.call('/auth/login', { name: 'admin', password })
@@ -95,6 +107,7 @@ export async function environment(t: TestContext) {
   const guest = browser(true)
   assert.equal((await guest.call('/auth/guest', {})).user.role, 'customer')
   return {
+    server,
     dir,
     admin,
     account,

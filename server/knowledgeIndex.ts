@@ -1,7 +1,8 @@
 import type { Article, KnowledgeScope, Match } from '../knowledge.ts'
 import { semanticIndex, type EmbeddingHit } from './knowledgeEmbedding.ts'
+import type { feeEvidence } from './feeEvidence.ts'
 import { pauseCopies } from './knowledgeCopies.ts'
-import { knowledgeTopic, normalize, terms, type PauseCheck } from './knowledgeQuery.ts'
+import { knowledgeTopic, normalize, serviceFeeText, terms, type PauseCheck } from './knowledgeQuery.ts'
 
 const stop = new Set([
   '可以',
@@ -62,6 +63,8 @@ type Segment = Publication & {
   header: string
   labels: string[]
   passage: string
+  feePartial: boolean
+  serviceFee: boolean
   location: NonNullable<Match['location']>
   body: string
 }
@@ -176,6 +179,14 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
     const labels = [header, ...doc.keywords.map(normalize)]
     const parts: Segment[] = []
     const { content } = doc
+    // Separate headings and exceptions can constrain a price in another
+    // paragraph. Do not quote a partial section as an unqualified fee.
+    const paragraphs = content.split(/\n\s*\n/).filter((p) => p.trim())
+    const feePartial =
+      paragraphs.some((p) => p.length > 680) ||
+      (paragraphs.length > 1 &&
+        paragraphs.some((p) => !/费|\bfees?\b/i.test(p) || /除外|不适用|例外|除非/.test(p)))
+    const feeTitle = serviceFeeText(doc.title)
     const path = content.includes('\n') ? outline(content) : undefined
     let section: Section | undefined
     let following = path?.next().value
@@ -225,6 +236,8 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
           header,
           labels,
           passage,
+          feePartial,
+          serviceFee: feeTitle || serviceFeeText(passage),
           location: { start, end, paragraph, partial, headings: section?.headings ?? noHeadings },
           body: normalize(passage),
         }
@@ -248,6 +261,7 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
     mode: boolean | 'hybrid' | 'lexical' | 'alias' | 'semantic' | { ids: readonly string[] } = 'hybrid',
     limit = 5,
     omitted?: (cosine: number, passage?: string) => void,
+    fee?: ReturnType<typeof feeEvidence>,
   ): Match[] {
     const best: Match[] = []
     let labels: Match[] | undefined
@@ -255,6 +269,7 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
     // All recall paths must pass through identical publication, expiry,
     // per-document deduplication, freshness and tenant checks.
     function admit(item: Segment, score: number, semanticHit?: EmbeddingHit, target = best) {
+      if (!fee && item.serviceFee) return
       if (item.pauseAt !== undefined && now >= item.pauseAt) {
         // Only count documents that would qualify on relevance. Neither their
         // text nor their score can enter the eligible set or consume a slot.
@@ -314,6 +329,7 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
         freshnessAt: item.freshnessAt,
         freshnessDays,
         freshnessPenalty,
+        ...(item.pauseAt !== undefined && { pauseAt: item.pauseAt }),
         rankScore,
       })
       if (target.length > limit) target.pop()
@@ -351,7 +367,7 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
         for (const part of parts) {
           let overlap = 0
           for (const key of keys) if (part.body.includes(key)) overlap++
-          if (overlap > bestOverlap) {
+          if (!part.serviceFee && overlap > bestOverlap) {
             bestOverlap = overlap
             match.passage = part.passage
             match.location = location(part)
@@ -387,8 +403,31 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
           } else item.overlap++
         }
     }
+    if (fee) {
+      // A competing service quote may not share the customer's keywords.
+      for (const label of fee.recall) {
+        const list = postings.get(label.slice(0, 2))
+        if (!list) continue
+        for (const item of list) {
+          if (item.epoch === scan) continue
+          item.epoch = scan
+          item.overlap = 0
+          hits.push(item)
+        }
+      }
+    }
     const first = text.slice(0, 2)
     for (const item of hits) {
+      if (fee) {
+        if (item.feePartial || item.location.partial) continue
+        const price = fee.assess(item)
+        const live = item.pauseAt === undefined || now < item.pauseAt
+        if (!price) {
+          if (live) fee.checkMixed(item)
+          continue
+        }
+        if (live) fee.record(price)
+      }
       const overlap = item.overlap
       if (exactLabel && !item.labels.includes(text)) continue
       let phrase = 0
@@ -400,10 +439,10 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
           (k === literal || full.includes(k) || (full !== text && text.includes(k)))
         )
           phrase = k.length
-      const coverage = overlap / keys.size
+      const coverage = keys.size ? overlap / keys.size : 0
       // A shared suffix such as 保修 in 手机保修 and 耳机保修 is insufficient.
       // A full overlap already proves coverage. Avoid rescanning the body.
-      if (phrase < 3 && text.length > 2) {
+      if (!fee && phrase < 3 && text.length > 2) {
         if (overlap < 2 || coverage < 0.42) continue
         if (
           text.length >= 4 &&
@@ -416,7 +455,7 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
       let title = 0
       if (item.header.includes(text)) title = Math.min(keys.size, 3)
       else for (const key of keys) if (item.header.includes(key) && ++title === 3) break
-      if (text.length === 2 && !phrase && !title) continue
+      if (!fee && text.length === 2 && !phrase && !title) continue
       const score = Math.min(
         100,
         Math.round(
@@ -451,6 +490,7 @@ export function makeIndex(scope: KnowledgeScope, embeddings?: unknown) {
     hasVectors: semantic.ready,
     filterCopies: copies.filter,
     unrestricted: copies.unrestricted,
+    nextPause: copies.nextPause,
     isCurrent,
   }
 }

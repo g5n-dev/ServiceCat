@@ -519,6 +519,18 @@
   margin: 4px auto 18px;
   overflow-wrap: anywhere;
 }
+.sc-system[data-outcome] {
+  color: var(--text);
+  max-width: 56ch;
+  line-height: 1.65;
+}
+.sc-system[data-outcome] strong {
+  display: block;
+  color: var(--accent);
+}
+.sc-system[data-outcome='uncertain'] strong {
+  color: var(--orange);
+}
 .sc-older {
   color: var(--accent);
 }

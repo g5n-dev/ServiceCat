@@ -6,6 +6,7 @@ import { StatementSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import type { Article, KnowledgeScope, Match, PausedMatch } from '../knowledge.ts'
 import { knowledgeService, library } from '../server/knowledge.ts'
+import { resolveAnswer } from '../server/knowledgeQuery.ts'
 import { openStore } from '../server/store.ts'
 
 type Library = ReturnType<typeof library>
@@ -330,4 +331,69 @@ test('版本读取后连续变更挤掉整个窗口，不能漏掉读取前已�
   assert.deepEqual(reader.search(old.title), [])
   one(reader, first)
   one(reader, last)
+})
+
+test('回放缓存保持知识命中、暂停标记和解释一致，调用方修改不污染重用结果', (t) => {
+  const { dir, open, track, now } = workspace(t)
+  const peer = open('platform')
+  const store = track(openStore(dir, false))
+  const service = track(knowledgeService(dir, open('platform'), false, store))
+  peer.save(
+    [
+      article('active', '星光积分'),
+      {
+        ...article('due', '星光积分'),
+        pauseWhenDue: true,
+        reviewAfterDays: 1,
+        sourceUpdatedAt: now - 2 * day,
+      },
+      article('alias', '工作时间'),
+    ],
+    true,
+  )
+  const read = service.replayRead()
+  for (const text of ['星光积分', '营业时间', '未命中', '很长'.repeat(300)]) {
+    for (const initial of [false, false, true]) {
+      const expected = { found: initial }
+      const actual = { found: initial }
+      const hits = read.search(text, now, actual)
+      assert.deepEqual(hits, service.search(text, now, expected))
+      assert.deepEqual(actual, expected)
+      if (hits.length) {
+        hits[0].passage = '篡改结果'
+        hits[0].location?.headings.push('篡改标题')
+        if (hits[0].retrieval) hits[0].retrieval.final = -1
+      }
+      hits.length = 0
+    }
+    const expected = new Map<string, PausedMatch>()
+    const actual = new Map<string, PausedMatch>()
+    assert.deepEqual(read.search(text, now, actual), service.search(text, now, expected))
+    assert.deepEqual(actual, expected)
+    if (text === '星光积分') assert.equal(actual.size, 1)
+  }
+  assert.ok(read.current())
+  peer.remove('active', true)
+  assert.equal(read.current(), false)
+  assert.deepEqual(service.replayRead().search('星光积分'), [])
+})
+
+test('回放和线上答复都不能把检索首条当作冲突条款的答案', (t) => {
+  const { dir, open, track } = workspace(t)
+  const store = track(openStore(dir, false))
+  const peer = open('tenant')
+  const service = track(knowledgeService(dir, open('platform'), false, store))
+  const query = '耳机保修'
+  peer.save([article('a', query, '耳机保修期一年。'), article('b', query, '耳机保修期两年。')], true)
+  const live = resolveAnswer(service.search, query)
+  assert.equal(live.needsReview, true)
+  const read = service.replayRead()
+  assert.equal(read.search(query).length, 2)
+  for (let i = 0; i < 2; i++) assert.deepEqual(resolveAnswer(read.search, query), live)
+  peer.remove('b', true)
+  assert.equal(read.current(), false)
+  const current = service.replayRead()
+  assert.equal(resolveAnswer(current.search, query).hit?.id, 'a')
+  resolveAnswer(current.search, query).hit?.location?.headings.push('篡改标题')
+  assert.deepEqual(resolveAnswer(current.search, query), resolveAnswer(service.search, query))
 })

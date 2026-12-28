@@ -10,7 +10,15 @@ import type { prepare } from './tools.ts'
 import { closeHistory, elapsed, record } from './turnTrace.ts'
 
 export function functionInput(plan: Plan, text: string) {
-  return { text: plan.inputText || text, intent: plan.intent.type, ...plan.intent.entities }
+  return {
+    text: plan.inputText || text,
+    intent: plan.intent.type,
+    ...plan.intent.entities,
+    ...(plan.intent.batchExpansion && {
+      batchGroupId: plan.intent.batchExpansion.groupId,
+      resolvedClause: plan.intent.batchExpansion.resolvedClause,
+    }),
+  }
 }
 
 export function directStep({ intent, calls: [first] }: Plan) {
@@ -21,12 +29,37 @@ export function allowsPrefetch(state: State, policy: Policy, plan: Plan) {
   return policy.allowPredict && state.rules.find((r) => r.id === plan.intent.ruleId)?.prefetch !== false
 }
 
-export function localRead(state: State, policy: Policy, plan: Plan) {
-  const first = directStep(plan)
-  if (!first || !allowsPrefetch(state, policy, plan)) return
+function permittedRead(state: State, policy: Policy, plan: Plan) {
+  const first = plan.calls[0]
+  if (
+    !first ||
+    first.approval ||
+    plan.intent.inquiryFor ||
+    plan.intent.parentIntentId ||
+    !allowsPrefetch(state, policy, plan)
+  )
+    return
   const cap = state.capabilities.find((item) => item.id === first.id)
   if (!cap?.enabled || cap.kind !== 'builtin' || needsApproval(cap)) return
   if (['order.query', 'logistics.query', 'knowledge.query'].includes(cap.id)) return cap.id
+}
+
+export function localRead(state: State, policy: Policy, plan: Plan) {
+  if (!plan.calls[0]?.waitMs) return permittedRead(state, policy, plan)
+}
+
+// A wait step delays dispatch, not the read-only status preview. Never
+// cache its result for execution or expose a receipt as shipping data.
+export function canPreviewWaitingOrder(state: State, policy: Policy, plans: Plan[], text: string) {
+  const first = plans[0]
+  return (
+    plans.length === 1 &&
+    !!first.calls[0]?.waitMs &&
+    first.intent.status === 'matched' &&
+    (first.intent.type === 'order.query' || first.intent.type === 'logistics.query') &&
+    first.intent.type === permittedRead(state, policy, first) &&
+    explicitOrderRead(first, text)
+  )
 }
 
 // The planner may infer an order from context. Speculative replies require

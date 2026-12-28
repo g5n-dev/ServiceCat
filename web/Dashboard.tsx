@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useMemo } from 'react'
 import {
   Activity,
   AudioLines,
@@ -24,15 +24,7 @@ import {
   RotateCcw,
   type LucideIcon,
 } from 'lucide-react'
-import {
-  dashboardDraft,
-  dashboardFields,
-  dashboardDefaults,
-  periods,
-  type MetricId,
-  type DashboardLayout,
-  type DashboardSettings,
-} from '../dashboard'
+import { dashboardFields, dashboardDefaults, periods, type MetricId } from '../dashboard'
 import { dashboardTurnMetrics, type DashboardTurnCard } from '../dashboardTurns'
 import { callSummary, recentCalls } from '../systemApm'
 import { estimate } from '../usage'
@@ -40,11 +32,13 @@ import type { Session } from '../shared'
 import { bucketFor, tokenLabel } from './adminData'
 import { ranges, durations, type Range } from './overviewData'
 import { useLiveSignal } from './useLiveMotion'
-import { api, ApiError, Modal, stamp, toast, type PageProps } from './ui'
-import { seedVisitState, useVisitState } from './navigation'
+import { Modal, stamp, type PageProps } from './ui'
+import { seedVisitState } from './navigation'
 import { useT } from './i18n'
 import './dashboard.css'
 
+import { useDashboardEditor } from './DashboardEditor'
+import { carryFilter, type ReportFilter } from './DashboardFilter'
 const info: Record<MetricId, [string, LucideIcon, string]> = {
   active: ['活跃会话', Inbox, '时段内有活动且尚未结束的会话'],
   coverage: ['意图承接率', Target, '已承接意图数 / 有效意图数'],
@@ -67,7 +61,8 @@ type Props = Pick<PageProps, 'state' | 'go' | 'user'> & {
   matching: Session[]
   now: number
   range: Range
-  change: (v: Range) => void
+  change: (v: Range, initial?: boolean) => void
+  filter: ReportFilter
   all: boolean
   openInsights: () => void
   onDefault: (v: Range) => void
@@ -159,7 +154,7 @@ function values(
     latency: row(duration.n ? duration.p95 + ' ms' : '—', sample(duration.n), apm),
     tvoice: turnRow(turns.tvoice),
     reuse: turnRow(turns.reuse),
-    tokens: row(successes.length ? tokenLabel(successes) : '—', sample(successes.length), billing),
+    tokens: row(successes.length ? tokenLabel(successes) : '—', sample(successes.length), apm),
     budget: row(
       percent(cost, budget),
       budget ? '工作区累计估算' : '未设置预算限制',
@@ -195,48 +190,12 @@ export function Dashboard(props: Props) {
   const tr = useT()
   const { range, change, user } = props
   const role = user?.role || ''
-  const [config, set] = useState<DashboardSettings>()
-  const [draft, edit] = useState<DashboardLayout>()
-  const [proposal, consume] = useVisitState<{ key: string; value: string }[] | undefined>(
-    'assistant.dashboard',
-    undefined,
-  )
-  const [issue, warn] = useState('')
-  const [busy, lock] = useState(false)
-  const [attempt, retry] = useState(0)
-  const [stale, rebase] = useState(false)
-  const ready = config !== undefined
+  const { config, draft, request, ready, busy, identityChanged, canSave, edit, save, close, reload } =
+    useDashboardEditor(user, (range, initial) => (initial ? props.onDefault(range) : change(range)))
   const allowed = dashboardFields(role)
-  const base = config ?? { version: 0, ...dashboardDefaults(role) }
-  useEffect(() => {
-    const abort = new AbortController()
-    warn('')
-    api<DashboardSettings>(
-      '/auth/dashboard',
-      undefined,
-      'GET',
-      AbortSignal.any([abort.signal, AbortSignal.timeout(12000)]),
-    )
-      .then((next) => {
-        if (abort.signal.aborted) return
-        set(next)
-        if (attempt) change(next.range)
-        else props.onDefault(next.range)
-        rebase(false)
-        if (proposal) {
-          const plan = dashboardDraft(next, proposal, role)
-          if (plan) edit(plan)
-          else warn(tr('建议包含当前角色不可用的指标'))
-          consume(undefined)
-        }
-      })
-      .catch((e) => {
-        if (!abort.signal.aborted) warn(e.message)
-      })
-    return () => abort.abort()
-  }, [attempt, role])
+  const base = config ?? dashboardDefaults(role)
   const shown = base.metrics.filter((k) => allowed.includes(k))
-  const metrics = draft?.metrics ?? shown
+  const metrics = draft ? [...shown, ...draft.metrics] : shown
   const voice = metrics.includes('tvoice')
   const reuse = metrics.includes('reuse')
   const model = metrics.some((k) => k === 'success' || k === 'tokens' || k === 'latency')
@@ -248,9 +207,26 @@ export function Dashboard(props: Props) {
     [budget, modelUsage, settings],
   )
   const data = useMemo(
-    () => values(props, draft?.range ?? range, voice, reuse, calls, cost),
+    () => values(props, range, voice, reuse, calls, cost),
     [props.state, props.matching, props.now, props.all, draft?.range, range, voice, reuse, calls, cost],
   )
+  const preview = useMemo(
+    () => (draft && draft.range !== range ? values(props, draft.range, voice, reuse, calls, cost) : data),
+    [data, draft?.range, range],
+  )
+  function drill(key: MetricId) {
+    data[key].open()
+    if (key === 'releases' || key === 'budget' || key === 'tvoice' || key === 'reuse') return
+    const filter = props.filter
+    if (key === 'coverage' || key === 'missed' || key === 'completion') {
+      seedVisitState(
+        'insights.filter.' + JSON.stringify([filter.source, filter.range, filter.agent]),
+        key === 'coverage' ? 'all' : key === 'completion' ? 'completed' : 'missed',
+      )
+    } else {
+      carryFilter({ ...filter, metric: key, label: info[key][0] })
+    }
+  }
   function move(index: number, offset: number) {
     if (!draft) return
     const metrics = [...draft.metrics]
@@ -265,39 +241,14 @@ export function Dashboard(props: Props) {
       : [...draft.metrics, key]
     edit({ ...draft, metrics })
   }
-  async function save() {
-    if (!draft || busy || stale || !config || draft.metrics.length < 1 || draft.metrics.length > 6) return
-    lock(true)
-    warn('')
-    try {
-      const next = await api<DashboardSettings>(
-        '/auth/dashboard',
-        { ...draft, version: config.version },
-        'PUT',
-        AbortSignal.timeout(12000),
-      )
-      set(next)
-      change(next.range)
-      edit(undefined)
-      toast(tr('个人大盘已保存'))
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) rebase(true)
-      warn((e as Error).message)
-    } finally {
-      lock(false)
-    }
-  }
-  function reload() {
-    edit(undefined)
-    set(undefined)
-    retry((n) => n + 1)
-  }
-  const error = issue && (
+  const error = 'issue' in request && (
     <div role="alert" className="ad-error">
-      {issue}{' '}
-      <button className="btn sm" disabled={busy} onClick={reload}>
-        {tr('重新加载')}
-      </button>
+      {tr(request.issue)}{' '}
+      {reload && (
+        <button className="btn sm" onClick={reload}>
+          {tr(identityChanged ? '刷新页面' : '重新加载')}
+        </button>
+      )}
     </div>
   )
   return (
@@ -322,10 +273,7 @@ export function Dashboard(props: Props) {
             <button
               className="btn sm"
               disabled={!ready}
-              onClick={() => {
-                warn('')
-                edit({ metrics: shown, range })
-              }}
+              onClick={() => edit({ metrics: shown, range: base.range })}
             >
               <SlidersHorizontal size={14} />
               {tr('自定义指标')}
@@ -336,9 +284,9 @@ export function Dashboard(props: Props) {
         <div className="ad-stats dm-stats" data-size={shown.length}>
           {shown.map((key) => {
             const [name, Icon, meaning] = info[key]
-            const { value, note, open, fraction } = data[key]
+            const { value, note, fraction } = data[key]
             return (
-              <button data-metric={key} key={key} onClick={open} title={tr(meaning)}>
+              <button data-metric={key} key={key} onClick={() => drill(key)} title={tr(meaning)}>
                 <span>
                   <Icon size={15} />
                   {tr(name)}
@@ -352,24 +300,15 @@ export function Dashboard(props: Props) {
         </div>
       </section>
       {draft && (
-        <Modal
-          title={tr('个人大盘预览')}
-          width={650}
-          onClose={() => {
-            if (!busy) {
-              edit(undefined)
-              if (!stale) warn('')
-            }
-          }}
-        >
-          <div className="dm-editor">
+        <Modal title={tr('个人大盘预览')} width={650} onClose={close}>
+          <div className="dm-editor" aria-busy={busy}>
             <div className="dm-head">
               <b>
                 {tr('按顺序展示 1 到 6 个指标')} · {draft.metrics.length}/6
               </b>
               <select
                 aria-label={tr('默认时间范围')}
-                disabled={busy}
+                disabled={!ready}
                 value={draft.range}
                 onChange={(e) => edit({ ...draft, range: e.target.value as Range })}
               >
@@ -386,7 +325,7 @@ export function Dashboard(props: Props) {
                   key={k}
                   className="btn sm"
                   aria-pressed={draft.metrics.includes(k)}
-                  disabled={busy || (!draft.metrics.includes(k) && draft.metrics.length >= 6)}
+                  disabled={!ready || (!draft.metrics.includes(k) && draft.metrics.length >= 6)}
                   onClick={() => toggle(k)}
                 >
                   {tr(info[k][0])}
@@ -400,7 +339,7 @@ export function Dashboard(props: Props) {
                     <b>{tr(info[k][0])}</b>
                     <small>{tr(info[k][2])}</small>
                   </div>
-                  <strong>{data[k].value}</strong>
+                  <strong>{preview[k].value}</strong>
                   <div>
                     {([-1, 1, 0] as const).map((d) => {
                       const Icon = d === -1 ? ArrowUp : d === 1 ? ArrowDown : X
@@ -411,7 +350,7 @@ export function Dashboard(props: Props) {
                           aria-label={
                             tr(d === -1 ? '上移' : d === 1 ? '下移' : '移除') + ' ' + tr(info[k][0])
                           }
-                          disabled={busy || (d !== 0 && (i + d < 0 || i + d >= draft.metrics.length))}
+                          disabled={!ready || (d !== 0 && (i + d < 0 || i + d >= draft.metrics.length))}
                           onClick={() => (d ? move(i, d) : toggle(k))}
                         >
                           <Icon size={15} />
@@ -422,13 +361,14 @@ export function Dashboard(props: Props) {
                 </div>
               ))}
             </div>
+            {!draft.metrics.length && <div role="status">{tr('请至少选择一个指标后保存。')}</div>}
             {draft.metrics.length > 6 && <div role="alert">{tr('已保留原有指标，请移除多余项后保存。')}</div>}
             <small>
               {tr('仅修改当前租户下本人的大盘。模型指标基于近期有记录的调用，预算与发布为工作区汇总。')}
             </small>
             {error}
             <div className="dm-head">
-              <button className="btn sm" disabled={busy} onClick={() => edit(dashboardDefaults(role))}>
+              <button className="btn sm" disabled={!ready} onClick={() => edit(dashboardDefaults(role))}>
                 <RotateCcw size={14} />
                 {tr('恢复角色默认')}
               </button>
@@ -447,22 +387,17 @@ export function Dashboard(props: Props) {
                 </button>
               )}
               <div>
-                <button
-                  className="btn sm"
-                  disabled={busy}
-                  onClick={() => {
-                    edit(undefined)
-                    if (!stale) warn('')
-                  }}
-                >
+                <button className="btn sm" disabled={busy} onClick={close}>
                   {tr('取消')}
                 </button>
-                <button
-                  className="btn primary sm"
-                  disabled={busy || stale || draft.metrics.length < 1 || draft.metrics.length > 6}
-                  onClick={save}
-                >
-                  {tr('保存个人大盘')}
+                <button className="btn primary sm" disabled={!canSave} onClick={save}>
+                  {tr(
+                    request.phase === 'saving'
+                      ? '保存中…'
+                      : request.phase === 'reading'
+                        ? '正在加载…'
+                        : '保存个人大盘',
+                  )}
                 </button>
               </div>
             </div>

@@ -212,6 +212,8 @@ export function discover(connection: Connection, signal: AbortSignal) {
   if (connection.config.provider === 'dashscope')
     throw new ModelError('百炼语音识别使用固定模型，不支持获取模型列表')
   if (connection.config.provider === 'minimax') throw new ModelError('请从预设中选择 MiniMax 语音模型')
+  if (connection.config.provider === 'vertex')
+    throw new ModelError('Vertex Gemini 使用固定模型 ID，不支持获取模型列表', 400)
   const local = connection.config.provider === 'ollama'
   return request(connection, local ? '/api/tags' : '/models', null, signal, async (response) => {
     const result = await readJson(response)
@@ -222,6 +224,15 @@ export function discover(connection: Connection, signal: AbortSignal) {
       .filter((id) => typeof id === 'string' && id.length && id.length <= 200)
     return [...new Set(ids)].slice(0, 2000).sort()
   })
+}
+
+/**
+ * Strip the `vertex_ai/` family prefix from a stored model ID. The official
+ * τ² matrix keeps the full `vertex_ai/gemini-3-...` identifier for audit; the
+ * native Vertex REST path only carries the bare model name.
+ */
+export function vertexModelId(model: string): string {
+  return model.startsWith('vertex_ai/') ? model.slice('vertex_ai/'.length) : model
 }
 
 function imageParts(images: string[]) {
@@ -238,7 +249,10 @@ function chatRequest(config: ModelConfig, { messages, images = [], ollamaSchema,
   const { provider, model, stream, temperature } = config
   const maxTokens = Math.min(config.maxTokens, outputLimit ?? config.maxTokens)
   const lastUser = messages.findLastIndex((m) => m.role === 'user')
-  const pictures = imageParts(images)
+  // Last line of defense: only a model the operator declared vision-capable
+  // may receive image data URLs. The runtime already gates attachments; a
+  // text-only request body must never be assembled here either.
+  const pictures = config.vision === true ? imageParts(images) : []
   const multimodal = (index: number) => index === lastUser && pictures.length
   if (provider === 'ollama')
     return {
@@ -285,6 +299,31 @@ function chatRequest(config: ModelConfig, { messages, images = [], ollamaSchema,
         ),
       },
     }
+  if (provider === 'vertex') {
+    const clean = vertexModelId(model)
+    const system = messages
+      .filter((m) => m.role === 'system')
+      .map((m) => m.content)
+      .join('\n')
+    const contents = messages.flatMap(({ role, content }, index) => {
+      if (role === 'system') return []
+      const parts: Array<Record<string, unknown>> = [{ text: content }]
+      if (multimodal(index))
+        for (const { media_type, data } of pictures)
+          parts.push({ inlineData: { mimeType: media_type, data } })
+      return [{ role: role === 'assistant' ? 'model' : 'user', parts }]
+    })
+    const generationConfig: Record<string, unknown> = { maxOutputTokens: maxTokens }
+    if (temperature !== undefined) generationConfig.temperature = temperature
+    return {
+      path: `/publishers/google/models/${clean}${stream ? ':streamGenerateContent?alt=sse' : ':generateContent'}`,
+      body: {
+        ...(system && { systemInstruction: { parts: [{ text: system }] } }),
+        contents,
+        generationConfig,
+      },
+    }
+  }
   const native = new URL(config.baseUrl).hostname === 'api.openai.com'
   return {
     path: '/chat/completions',
@@ -374,10 +413,11 @@ export async function chat(connection: Connection, input: Input) {
   const { config } = connection
   const { path, body } = chatRequest(config, input)
   if (input.tools?.length && input.ollamaSchema) throw new ModelError('工具决策不能同时指定结构化文本格式')
-  const exchange =
-    input.tools?.length || input.toolRounds?.length
-      ? modelTools(config.provider, body, input.tools ?? [], input.toolRounds ?? [])
-      : undefined
+  let exchange: ReturnType<typeof modelTools>
+  if (input.tools?.length || input.toolRounds?.length) {
+    if (!body.messages) throw new ModelError('工具协议不支持或超出调用上限')
+    exchange = modelTools(config.provider, body, input.tools ?? [], input.toolRounds ?? [])
+  }
   return request(connection, path, body, input.signal, async (response) => {
     const output: Generation = { text: '', inputTokens: 0, outputTokens: 0 }
     let prompt: number | null = null,
@@ -455,6 +495,28 @@ export async function chat(connection: Connection, input: Input) {
         // Anthropic reports cache reads and writes separately from input_tokens.
         cacheRead = tokenCount(usage?.cache_read_input_tokens) ?? cacheRead
         cacheWrite = tokenCount(usage?.cache_creation_input_tokens) ?? cacheWrite
+      } else if (config.provider === 'vertex') {
+        const candidate = frame?.candidates?.[0]
+        const reason: unknown = candidate?.finishReason
+        if (reason === 'FINISH_REASON_MAX_TOKENS' || reason === 'MAX_TOKENS')
+          throw new ModelError('回复超出长度限制', 502)
+        // Only a natural stop is a successful answer. Safety, recitation and
+        // other abnormal finishes may still contain partial non-empty text;
+        // publishing those as valid would contaminate evaluation scores.
+        if (reason && reason !== 'STOP' && reason !== 'FINISH_REASON_STOP')
+          throw new ModelError('模型未正常完成，请检查内容策略或重试', 502)
+        const parts: unknown = candidate?.content?.parts
+        if (Array.isArray(parts) && parts.some((part) => part?.functionCall))
+          throw new ModelError('模型返回了未请求的工具调用', 502)
+        const text = Array.isArray(parts)
+          ? parts.map((part) => (part?.thought ? '' : (part?.text ?? ''))).join('')
+          : ''
+        add(text, streamed)
+        const usage = frame?.usageMetadata
+        prompt = tokenCount(usage?.promptTokenCount) ?? prompt
+        completion = tokenCount(usage?.candidatesTokenCount) ?? completion
+        total = tokenCount(usage?.totalTokenCount) ?? total
+        if (reason) complete = true
       } else {
         const delta = choice?.delta?.content
         add(delta ?? choice?.message?.content, streamed && delta != null)
@@ -466,6 +528,8 @@ export async function chat(connection: Connection, input: Input) {
     const mime = response.headers.get('content-type')?.toLowerCase() ?? ''
     if (!config.stream || (mime.includes('application/json') && config.provider !== 'ollama')) {
       parse(await readJson(response), false)
+      // A buffered document is a complete response even when the vendor omits finishReason.
+      complete = true
     } else {
       for await (const frame of frames(response, config.provider === 'ollama' || mime.includes('ndjson'))) {
         input.signal.throwIfAborted()
@@ -474,7 +538,9 @@ export async function chat(connection: Connection, input: Input) {
           break
         }
         parse(frame, true)
-        if (complete && config.provider !== 'openai') break
+        // Vertex may send usageMetadata in a chunk after the finishReason one; keep
+        // reading the SSE stream until the body closes instead of cutting early.
+        if (complete && config.provider !== 'openai' && config.provider !== 'vertex') break
       }
     }
     if (!complete) throw new ModelError('模型响应意外中断，请重试', 502)

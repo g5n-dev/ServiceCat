@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { createServer } from 'node:http'
 import express from 'express'
 import { createApp } from './app.ts'
+import { openLayoutDatabase } from './dashboardSql.ts'
 
 const telemetry =
   process.env.SERVICECAT_OTEL === '1' && process.env.OTEL_SDK_DISABLED !== 'true'
@@ -13,7 +14,10 @@ const telemetry =
         Number(process.env.OTEL_TRACES_SAMPLER_ARG ?? '0.1'),
       )
     : undefined
+const url = process.env.SERVICECAT_DASHBOARD_URL
+const layouts = url ? await openLayoutDatabase(url) : undefined
 const service = await createApp({
+  layouts: layouts?.forTenant,
   telemetry,
   dataDir: resolve(process.env.SERVICECAT_DATA || '.data'),
   demos: process.env.SERVICECAT_DEMOS !== '0',
@@ -48,6 +52,6 @@ for (const signal of ['SIGTERM', 'SIGINT'])
     server.close()
     server.closeAllConnections()
     service.close()
-    await telemetry?.shutdown()
+    await Promise.all([telemetry?.shutdown(), layouts?.close()])
     process.exit(0)
   })

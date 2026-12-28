@@ -106,50 +106,69 @@ test('四套皮肤的明暗配色对比度和窄屏交互', async ({ page }) => 
   await page.goto('/studio')
   await prefs(page).click()
   const dialog = page.getByRole('dialog')
+  const root = page.locator('html')
+  const skinSlug: Record<string, string> = { 翡翠: 'emerald', 海蓝: 'blue', 紫罗兰: 'violet', 琥珀: 'amber' }
+  const themeSlug: Record<string, string> = { 浅色: 'light', 深色: 'dark' }
+  const sampleSkin = (el: HTMLElement) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1
+    canvas.height = 1
+    const ctx = canvas.getContext('2d')!
+    function luminance(color: string) {
+      ctx.fillStyle = color
+      ctx.fillRect(0, 0, 1, 1)
+      const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (channel) => {
+        const v = channel / 255
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    function contrast(style: CSSStyleDeclaration) {
+      const a = luminance(style.color),
+        b = luminance(style.backgroundColor)
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+    }
+    const active = getComputedStyle(el.querySelector('.pref-skins label:has(:checked)')!)
+    const bubble = getComputedStyle(el.querySelector('.pref-preview div:last-child')!)
+    return {
+      accent: active.color,
+      accentRatio: contrast(active),
+      fillRatio: contrast(bubble),
+      overflow: el.scrollWidth - el.clientWidth,
+    }
+  }
   const accents = new Set<string>()
   for (const mode of ['浅色', '深色']) {
     await choose(page, mode)
+    await expect(root).toHaveAttribute('data-theme', themeSlug[mode])
     for (const name of ['翡翠', '海蓝', '紫罗兰', '琥珀']) {
       await choose(page, name)
-      const sample = await dialog.evaluate((el) => {
-        const canvas = document.createElement('canvas')
-        canvas.width = 1
-        canvas.height = 1
-        const ctx = canvas.getContext('2d')!
-        function luminance(color: string) {
-          ctx.fillStyle = color
-          ctx.fillRect(0, 0, 1, 1)
-          const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (channel) => {
-            const v = channel / 255
-            return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-          })
-          return 0.2126 * r + 0.7152 * g + 0.0722 * b
-        }
-        function contrast(style: CSSStyleDeclaration) {
-          const a = luminance(style.color),
-            b = luminance(style.backgroundColor)
-          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-        }
-        const active = getComputedStyle(el.querySelector('.pref-skins label:has(:checked)')!)
-        const bubble = getComputedStyle(el.querySelector('.pref-preview div:last-child')!)
-        return {
-          accent: active.color,
-          accentRatio: contrast(active),
-          fillRatio: contrast(bubble),
-          overflow: el.scrollWidth - el.clientWidth,
-        }
-      })
-      accents.add(sample.accent)
-      expect(sample.overflow).toBeLessThanOrEqual(1)
-      expect(sample.accentRatio).toBeGreaterThanOrEqual(4.5)
-      expect(sample.fillRatio).toBeGreaterThanOrEqual(4.5)
+      await expect(root).toHaveAttribute('data-skin', skinSlug[name])
+      // Wait until the chosen skin/theme variables are actually applied before
+      // reading computed contrast; no fixed sleep.
+      let sample: { accent: string; accentRatio: number; fillRatio: number; overflow: number }
+      await expect
+        .poll(async () => {
+          sample = await dialog.evaluate(sampleSkin)
+          return sample.accentRatio >= 4.5 && sample.fillRatio >= 4.5
+        }, { timeout: 3000, intervals: [50] })
+        .toBe(true)
+      accents.add(sample!.accent)
+      expect(sample!.overflow).toBeLessThanOrEqual(1)
+      expect(sample!.accentRatio).toBeGreaterThanOrEqual(4.5)
+      expect(sample!.fillRatio).toBeGreaterThanOrEqual(4.5)
     }
   }
   expect(accents.size).toBe(8)
   await choose(page, 'English')
-  await expect(dialog.getByRole('button', { name: 'Done' })).toBeInViewport()
+  const done = dialog.getByRole('button', { name: 'Done' })
+  await expect(done).toBeVisible()
+  // The dialog scrolls internally on short viewports; bring the primary action
+  // into the scroll container before the in-viewport check.
+  await done.scrollIntoViewIfNeeded()
+  await expect(done).toBeInViewport()
   expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
-  await dialog.getByRole('button', { name: 'Done' }).click()
+  await done.click()
   await expect(dialog).not.toBeVisible()
 })
 

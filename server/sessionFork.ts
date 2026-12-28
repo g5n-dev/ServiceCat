@@ -120,6 +120,7 @@ function contextIntent(i: Intent, id: string, messageId: string): Intent {
     risk: i.risk,
     capabilityId: i.capabilityId,
     ruleId: i.ruleId,
+    ...(i.inquiryFor && { inquiryFor: i.inquiryFor }),
     priority: i.priority,
     rank: i.rank,
     ...(i.disambiguation && { disambiguation: structuredClone(i.disambiguation) }),

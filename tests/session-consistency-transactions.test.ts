@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { createServer } from 'node:http'
+import { createServer, type RequestListener } from 'node:http'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
@@ -241,19 +241,13 @@ test('检索完成但未答复时撤回知识，重启补发重新校验发布�
   assert.deepEqual(env.store.state.tasks[0].result, original)
 })
 
-test('已完成模型的终态回执写失败时计费一次，不残留流式草稿也不重复调用模型', async (t) => {
-  const { guest, admin, env, path, read, count, reject, flush } = await fixture(t)
-  let calls = 0
-  const server = createServer((req, res) => {
-    req.resume()
-    calls++
-    res.writeHead(200, { 'content-type': 'application/json' }).end(
-      JSON.stringify({
-        choices: [{ message: { content: '未提交的模型输出' } }],
-        usage: { prompt_tokens: 12, completion_tokens: 8 },
-      }),
-    )
-  }).listen(0, '127.0.0.1')
+async function localModel(
+  t: TestContext,
+  admin: Awaited<ReturnType<typeof environment>>['admin'],
+  stream: boolean,
+  handler: RequestListener,
+) {
+  const server = createServer(handler).listen(0, '127.0.0.1')
   t.after(async () => {
     await new Promise<void>((resolve) => {
       server.close(() => resolve())
@@ -270,11 +264,67 @@ test('已完成模型的终态回执写失败时计费一次，不残留流式�
       provider: 'openai',
       baseUrl: 'http://127.0.0.1:' + address.port + '/v1',
       model: 'fixture',
-      stream: false,
+      stream,
       active: true,
     },
     201,
   )
+}
+
+test('插话拒写后同一模型流继续输出，已生成前缀和后缀只保存一次', async (t) => {
+  const { guest, admin, env, path, live, read, count, reject } = await fixture(t)
+  let calls = 0
+  let finish: (() => void) | undefined
+  const delta = (content: string) => 'data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\n'
+  await localModel(t, admin, true, (req, res) => {
+    req.resume()
+    calls++
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    // “已” can begin an unverified claim. The greeting is visible while
+    // the reply guard holds the incomplete clause in this same delta.
+    res.write(delta('您好，已经说到'))
+    finish = () => res.end(delta('这里。') + 'data: [DONE]\n\n')
+  })
+  const pending = guest.call(path + '/messages', { text: '你好' })
+  try {
+    await until(() => live().messages.at(-1)?.text === '您好，')
+    const draft = live().messages.at(-1)!
+    await reject('message.received', async () => {
+      await guest.call(path + '/messages', { text: '查物流 SC20260519' }, 400)
+      assert.equal(live().messages.at(-1), draft)
+      assert.equal(draft.text, '您好，')
+      assert.equal(draft.streaming, true)
+      assert.equal(draft.interrupted, undefined)
+      assert.equal(live().pendingReply?.turnId, draft.turnId)
+    })
+  } finally {
+    finish?.()
+    await pending
+  }
+  await env.reopenWorkspace()
+  assert.equal(calls, 1)
+  assert.equal(count('runtime.interrupted'), 0)
+  assert.equal(count('model.completed'), 1)
+  assert.equal(count('execution.created'), 0)
+  assert.deepEqual(
+    read().messages.map((m) => m.text),
+    ['你好', '您好，已经说到这里。'],
+  )
+})
+
+test('已完成模型的终态回执写失败时计费一次，不残留流式草稿也不重复调用模型', async (t) => {
+  const { guest, admin, env, path, read, count, reject, flush } = await fixture(t)
+  let calls = 0
+  await localModel(t, admin, false, (req, res) => {
+    req.resume()
+    calls++
+    res.writeHead(200, { 'content-type': 'application/json' }).end(
+      JSON.stringify({
+        choices: [{ message: { content: '未提交的模型输出' } }],
+        usage: { prompt_tokens: 12, completion_tokens: 8 },
+      }),
+    )
+  })
   const data = { text: '你好', clientMessageId: randomUUID() }
   await reject('response.generated', async () => {
     await guest.call(path + '/messages', data, 400)
@@ -309,4 +359,131 @@ test('混合回复中已写入的工具前缀不会在重启后重复发送', as
   assert.equal(output.length, 1)
   assert.match(output[0].text, /SC20260519.*已发货/)
   assert.doesNotMatch(output[0].text, /生成尚未完成/)
+})
+
+test('打断仅封存回复，原轮、订单参数与待补意图在重启后仍可承接，迟到的请求不误伤下一轮', async (t) => {
+  const { env, guest, path, live, read, waitFlow, count, reject } = await fixture(t)
+  await waitFlow(false)
+  const firstKey = randomUUID()
+  const first = guest.call(path + '/messages', { text: '查订单 SC20260519', clientMessageId: firstKey })
+  await until(() => !!live().pendingReply && live().intents[0]?.status === 'matched')
+  const turnId = live().pendingReply!.turnId
+  const intentId = live().intents[0].id
+  await reject('runtime.interrupted', async () => {
+    await guest.call(path + '/interrupt', { turnId }, 400)
+    assert.equal(live().pendingReply?.turnId, turnId)
+    assert.equal(live().intents[0].status, 'matched')
+    assert.equal(live().messages[0].caseInfo?.interrupted, undefined)
+  })
+  await guest.call(path + '/interrupt', { turnId })
+  await first
+  assert.equal(read().intents[0].status, 'interrupted')
+  assert.equal(read().intents[0].id, intentId)
+  assert.equal(read().intents[0].messageId, turnId)
+  assert.equal(read().messages[0].caseInfo?.interrupted, true)
+  assert.equal(read().pendingReply, undefined)
+  assert.equal(count('execution.created'), 0)
+  await env.reopenWorkspace()
+  await guest.call(path + '/messages', { text: '查物流' })
+  assert.equal(live().intents.at(-1)?.entities.orderId, 'SC20260519')
+  const secondKey = randomUUID()
+  const second = guest.call(path + '/messages', { text: '查订单 SC20260518', clientMessageId: secondKey })
+  await until(() => !!live().pendingReply && live().intents.at(-1)?.status === 'matched')
+  const secondId = live().pendingReply!.turnId
+  try {
+    for (const target of [{ turnId }, { clientMessageId: firstKey }, { turnId: null }]) {
+      await guest.call(path + '/interrupt', target)
+      await guest.call(path + '/partial', { ...target, text: '更早的识别结果' })
+      assert.equal(read().pendingReply?.turnId, secondId)
+      assert.equal(live().intents.at(-1)?.messageId, secondId)
+    }
+    assert.equal(count('runtime.interrupted'), 1)
+  } finally {
+    await guest.call(path + '/interrupt', { clientMessageId: secondKey })
+    await second
+  }
+  assert.equal(read().intents.at(-1)?.status, 'interrupted')
+  assert.equal(count('runtime.interrupted'), 2)
+})
+
+test('暂停接待与恢复接待不撤销原意图，访客仅见暂停标记', async (t) => {
+  const { guest, admin, path, live, read, waitFlow } = await fixture(t)
+  await waitFlow(false)
+  const first = guest.call(path + '/messages', { text: '查订单 SC20260519' })
+  await until(() => !!live().pendingReply && live().intents[0]?.status === 'matched')
+  const intent = live().intents[0].id
+  await admin.call(path + '/pause', {})
+  await first
+  assert.equal(read().status, 'paused')
+  assert.equal(read().intents[0].status, 'interrupted')
+  await admin.call(path + '/resume', {})
+  await guest.call(path + '/messages', { text: '停一下' })
+  const customer: Session[] = (await guest.call('/state')).sessions
+  const stop = customer.find((s) => s.id === live().id)!.messages.at(-1)!
+  assert.equal(stop.playbackPause, true)
+  assert.equal(stop.caseInfo, undefined)
+  await guest.call(path + '/messages', { text: '查物流' })
+  assert.equal(read().intents[0].id, intent)
+  assert.equal(read().intents.at(-1)?.entities.orderId, 'SC20260519')
+})
+
+test('新插话或临时稿被拒写时，原轮仍能回答，重试只产生一个打断事件', async (t) => {
+  const { guest, path, live, read, count, reject, waitFlow } = await fixture(t)
+  await waitFlow(false)
+  const pending = guest.call(path + '/messages', { text: '查订单 SC20260518' })
+  await until(() => live().intents[0]?.status === 'matched')
+  const before = read()
+  const replacement = { text: '查物流 SC20260519', clientMessageId: randomUUID() }
+  try {
+    for (const [event, route] of [
+      ['intent.hypothesis.updated', 'partial'],
+      ['message.received', 'messages'],
+    ]) {
+      await reject(event, async () => {
+        await guest.call(
+          path + '/' + route,
+          { text: replacement.text, turnId: before.pendingReply!.turnId },
+          400,
+        )
+        assert.deepEqual(read(), before)
+        assert.deepEqual(JSON.parse(JSON.stringify(live())), before)
+        assert.equal(count('runtime.interrupted'), 0)
+      })
+    }
+    await guest.call(path + '/messages', replacement)
+    await pending
+    assert.equal(count('runtime.interrupted'), 1)
+    assert.equal(read().messages[0].caseInfo?.interrupted, true)
+    assert.equal(read().intents[0].status, 'interrupted')
+    assert.equal(read().messages[1].clientMessageId, replacement.clientMessageId)
+    assert.equal(count('message.received'), 2)
+    assert.equal(count('response.generated'), 1)
+    assert.equal(count('execution.created'), 0) // This wait-only flow has no capability node.
+  } finally {
+    if (live().pendingReply) await guest.call(path + '/interrupt', {})
+    await pending
+  }
+})
+
+test('跨轮澄清只需补单号，工作区重开后仍关联原审批，旧回执重试不重复建立任务', async (t) => {
+  const { guest, path, env, live, read, count } = await fixture(t)
+  const ask = (text: string) => guest.call(path + '/messages', { text })
+  await ask('取消订单 SC20260518')
+  const original = read().intents[0]
+  await ask('取消订单 SC20260519')
+  await ask('继续取消订单')
+  assert.match(read().messages.at(-1)!.text, /请指定/)
+  await env.reopenWorkspace()
+  const receipt = { text: 'SC20260518', clientMessageId: randomUUID() }
+  await guest.call(path + '/messages', receipt)
+  await env.reopenWorkspace()
+  assert.deepEqual(await guest.call(path + '/messages', receipt), { ok: true, duplicate: true })
+  await ask('继续')
+  const context = live().messages.at(-2)?.caseInfo
+  assert.equal(context?.continuedFrom, original.messageId)
+  assert.deepEqual(context?.continuedIntentIds, [original.id])
+  assert.equal(count('execution.created'), 2)
+  assert.ok(env.store.state.tasks.every((t) => t.status === 'waiting_approval' && !t.attempts))
+  const client = await guest.call('/state')
+  assert.doesNotMatch(JSON.stringify(client.sessions), /continuedFrom|continuedIntentIds|continuationChoice/)
 })

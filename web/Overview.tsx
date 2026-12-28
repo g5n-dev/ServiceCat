@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { ArrowRight, ChartPie, X } from 'lucide-react'
 import type { Channel, Session } from '../shared'
 import { DataRing, type Tone } from './DataRing'
+import type { ReportFilter } from './DashboardFilter'
 import { Dashboard } from './Dashboard'
 import { OverviewQueue } from './OverviewQueue'
 import { share } from './adminData'
@@ -24,10 +25,13 @@ const tones: Record<Channel, Tone> = {
   avatar: 'sky',
   webhook: 'slate',
 }
-type ChartProps = { sessions: Session[]; scope: string; range: Range; cutoff: number } & Pick<
-  PageProps,
-  'state' | 'go' | 'user'
->
+type ChartProps = {
+  filter: ReportFilter
+  sessions: Session[]
+  scope: string
+  range: Range
+  cutoff: number
+} & Pick<PageProps, 'state' | 'go' | 'user'>
 type Selection = Focus & { scope: string }
 type Plot = ReturnType<typeof activity>
 
@@ -105,7 +109,7 @@ function Breakdown({
   )
 }
 
-function OverviewBody({ sessions, range, scope, cutoff, state, go, user }: ChartProps) {
+function OverviewBody({ filter, sessions, range, scope, cutoff, state, go, user }: ChartProps) {
   const tr = useT()
   const [selection, select] = useVisitState<Selection>('report.chart', { scope })
   const { channel, slot, series }: Focus = selection.scope === scope ? selection : {}
@@ -113,6 +117,7 @@ function OverviewBody({ sessions, range, scope, cutoff, state, go, user }: Chart
     () => activity(sessions, cutoff, range, { channel, slot, series }),
     [sessions, cutoff, range, channel, slot, series],
   )
+  const bin = slot === undefined ? undefined : plot.bins[slot]
   const pick = (next: Omit<Selection, 'scope'>) => select({ scope, ...next })
   return (
     <div className="ad-stack">
@@ -162,7 +167,16 @@ function OverviewBody({ sessions, range, scope, cutoff, state, go, user }: Chart
         </div>
       )}
       <OverviewQueue
-        channel={channel}
+        filter={{
+          ...filter,
+          channel,
+          interval: bin && {
+            from: bin.start,
+            to: bin.end + (slot === plot.bins.length - 1 ? 1 : 0),
+            name: interval(bin, range),
+            series,
+          },
+        }}
         sessions={plot.visible}
         state={state}
         go={go}
@@ -178,6 +192,7 @@ export default function Overview(props: PageProps) {
   const { state, user, go } = props
   const { matching, cutoff, range, filters, openInsights, setRange, setDefault, now, all, scope } =
     useReport(props)
+  const filter = { range, source: filters.source, agent: filters.agent }
   const sessions = useMemo(
     () => matching.filter((s) => s.updatedAt >= cutoff).sort((a, b) => b.updatedAt - a.updatedAt),
     [matching, cutoff],
@@ -187,10 +202,11 @@ export default function Overview(props: PageProps) {
       <ReportFilters filters={filters} demoCount={sessions.filter((s) => s.demo).length} />
       <Dashboard
         {...{ state, user, go, matching, range, now, all, openInsights }}
+        filter={filter}
         change={setRange}
         onDefault={setDefault}
       />
-      <OverviewBody {...{ sessions, range, scope, cutoff, state, go, user }} />
+      <OverviewBody {...{ filter, sessions, range, scope, cutoff, state, go, user }} />
     </div>
   )
 }

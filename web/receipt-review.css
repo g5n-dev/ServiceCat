@@ -38,3 +38,184 @@
 .receipt-review [role='alert'] {
   color: var(--red);
 }
+
+.order-review {
+  display: grid;
+  gap: 6px;
+  color: var(--secondary);
+  line-height: 1.55;
+}
+.order-review strong {
+  color: var(--text);
+  font-size: 13px;
+}
+.order-review > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-top: 4px;
+}
+.op-facts.order-reviewed {
+  margin: 12px 0;
+  padding: 12px;
+  background: var(--soft);
+  border: 0;
+  border-radius: 8px;
+  grid-template-columns: fit-content(34%) minmax(0, 1fr);
+  gap: 7px 12px;
+  align-items: baseline;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.order-reviewed dd {
+  white-space: pre-wrap;
+}
+.order-review-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.order-review-choice legend {
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.order-review-choice label {
+  display: flex;
+  flex: 1 1 100px;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.order-review-choice input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.order-review-choice label:has(:checked) {
+  background: var(--tint);
+  border-color: var(--accent);
+}
+.order-review-choice label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .form.receipt-review {
+    gap: 10px;
+  }
+  .receipt-review dl {
+    gap: 5px 8px;
+    line-height: 1.35;
+    padding: 10px;
+  }
+  .receipt-review dl code {
+    font-size: 12px;
+  }
+  .receipt-review .order-review-choice label {
+    flex-basis: 0;
+    padding-inline: 7px;
+    gap: 6px;
+    min-height: 42px;
+  }
+  .receipt-review p {
+    font-size: 13px;
+    line-height: 1.4;
+    margin: 0;
+  }
+  .form.receipt-review .foot {
+    margin: 0;
+    gap: 6px;
+  }
+  .receipt-review .foot .btn {
+    padding-inline: 9px;
+    min-height: 40px;
+  }
+}
+
+.order-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  margin-block: 10px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--orange);
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.order-flow strong {
+  color: var(--text);
+}
+.order-flow .op-link {
+  justify-self: start;
+  text-align: start;
+  white-space: normal;
+  max-width: 100%;
+  min-height: 28px;
+}
+
+.order-flow[data-fee-clarification] .op-link {
+  color: var(--accent);
+}
+.order-flow.inquiry-return {
+  border-color: var(--accent);
+}
+
+/* Returning between a receipt and its question restores focus immediately.
+   Keep the brief fade, without staggering the list and the selected action. */
+.content > .page.op-page:has(.inquiry-return),
+.content > .page.op-page:has(.inquiry-return) > :nth-child(-n + 8),
+.dialog.td-shell[open]:has([data-inquiry='linked']),
+.dialog.td-shell[open]:has([data-inquiry='linked'])::backdrop {
+  animation-duration: var(--dur-1);
+  animation-delay: 0s;
+}
+.op-warning.withdrawal-note {
+  display: grid;
+  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  gap: 4px;
+  line-height: 1.5;
+  color: var(--text);
+  border-inline-start: 3px solid var(--orange);
+}
+.op-warning.withdrawal-note[data-reviewed],
+.op-warning.withdrawal-note[data-retained] {
+  border-color: var(--muted);
+  background: var(--soft);
+}
+.withdrawal-note time {
+  color: var(--secondary);
+  font-size: 11px;
+}
+.withdrawal-note .op-link {
+  min-height: 28px;
+}
+
+.withdrawal-answer {
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+.withdrawal-note > :is(.withdrawal-answer, span:has(.withdrawal-answer)) {
+  max-height: 7.5em;
+  overflow: auto;
+}
+.withdrawal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+}

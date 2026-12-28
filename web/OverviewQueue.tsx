@@ -17,13 +17,14 @@ import type { Session, Task } from '../shared'
 import { count, share, tokenLabel } from './adminData'
 import { useT } from './i18n'
 import { seedVisitState, useVisitState } from './navigation'
+import { carryFilter, type ChartFilter } from './DashboardFilter'
 import { workQueues } from './overviewData'
 import { Link, Pager } from './ReportControls'
 import { Avatar, ChannelIcon, channels, format, stamp, Status, type PageProps } from './ui'
 
 type QueueProps = Pick<PageProps, 'state' | 'go'> & {
   sessions: Session[]
-  channel?: Session['channel']
+  filter: ChartFilter
   cutoff: number
   scope: string
   admin: boolean
@@ -81,7 +82,7 @@ function WorkRow({
   )
 }
 
-export function OverviewQueue({ sessions, state, scope, cutoff, go, admin, channel }: QueueProps) {
+export function OverviewQueue({ sessions, state, scope, cutoff, go, admin, filter }: QueueProps) {
   const tr = useT()
   const [cursor, set] = useVisitState<Cursor>('report.queue', { scope, group: 'recent', page: 0 })
   const { group, page } = cursor.scope === scope ? cursor : { group: 'recent' as const, page: 0 }
@@ -112,10 +113,28 @@ export function OverviewQueue({ sessions, state, scope, cutoff, go, admin, chann
   const current = Math.min(page, Math.max(0, pages - 1))
   const start = current * size
   const empty = groups.find(([key]) => key === group)![2]
-  function openInbox(id?: string, waitingOnly = false) {
-    go('sessions', id, waitingOnly ? 'human' : '')
+  function openTasks(id?: string, group?: string) {
+    go('executions', id, group)
+    carryFilter({
+      ...filter,
+      metric: 'tasks',
+      label: group === 'approval' ? '待审批' : group === 'issues' ? '异常' : '任务成功率',
+    })
+  }
+  function openCalls(label: string) {
+    go('trace', undefined, 'system')
+    carryFilter({ ...filter, metric: 'sessionCalls', label })
+  }
+  function openInbox(id?: string, waitingOnly = false, human = false) {
+    go('sessions', id, waitingOnly || human ? 'human' : '')
+    carryFilter({
+      ...filter,
+      channel: undefined,
+      metric: human ? 'handoff' : 'recent',
+      label: human ? '人工接待占比' : waitingOnly ? '待回复' : '最近会话',
+    })
     seedVisitState('inbox.q', '')
-    seedVisitState('inbox.channel', channel ?? '')
+    seedVisitState('inbox.channel', filter.channel ?? '')
     seedVisitState('inbox.queue', waitingOnly ? 'waiting' : '')
   }
   const tasks = group === 'approval' || group === 'issues'
@@ -128,9 +147,7 @@ export function OverviewQueue({ sessions, state, scope, cutoff, go, admin, chann
             {tr('会话与待办')}
           </h2>
           <Link
-            onClick={() =>
-              tasks ? go('executions', undefined, group) : openInbox(undefined, group === 'waiting')
-            }
+            onClick={() => (tasks ? openTasks(undefined, group) : openInbox(undefined, group === 'waiting'))}
           >
             {tr(tasks ? '业务操作' : '实时会话')}
           </Link>
@@ -158,7 +175,7 @@ export function OverviewQueue({ sessions, state, scope, cutoff, go, admin, chann
                     session={byId.get(task.sessionId)!}
                     detail={(names.get(task.capabilityId) ?? task.capabilityId) + ' · ' + task.id}
                     time={group === 'approval' ? task.createdAt : task.updatedAt}
-                    open={() => go('executions', task.id, group)}
+                    open={() => openTasks(task.id, group)}
                   />
                 ))
             : group === 'waiting'
@@ -206,7 +223,7 @@ export function OverviewQueue({ sessions, state, scope, cutoff, go, admin, chann
           <Link onClick={() => go('trace')}>{tr('查看追踪')}</Link>
         </div>
         <div className="ad-quality">
-          <button className="ov-rate" data-chart-tone="jade" onClick={() => go('executions')}>
+          <button className="ov-rate" data-chart-tone="jade" onClick={() => openTasks()}>
             <ListChecks size={16} />
             {tr('任务成功率')}
             <small>
@@ -219,7 +236,7 @@ export function OverviewQueue({ sessions, state, scope, cutoff, go, admin, chann
           <button
             className="ov-rate"
             data-chart-tone="ocean"
-            onClick={() => go('sessions', sessions.find((s) => s.status === 'human')?.id, 'human')}
+            onClick={() => openInbox(sessions.find((s) => s.status === 'human')?.id, false, true)}
           >
             <UserRound size={16} />
             {tr('人工接待占比')}
@@ -230,10 +247,7 @@ export function OverviewQueue({ sessions, state, scope, cutoff, go, admin, chann
             <ArrowUpRight size={14} />
             <ShareBar className="ov-meter" value={handed} total={sessions.length} />
           </button>
-          <button
-            disabled={!admin && !calls.length}
-            onClick={() => (admin ? go('billing') : go('trace', calls.at(-1)?.sessionId))}
-          >
+          <button onClick={() => openCalls('会话内成功调用')}>
             <Cpu size={16} />
             {tr('会话内成功调用')}
             <strong>
@@ -242,7 +256,7 @@ export function OverviewQueue({ sessions, state, scope, cutoff, go, admin, chann
             <ArrowUpRight size={14} />
           </button>
           {admin ? (
-            <button onClick={() => go('billing')}>
+            <button onClick={() => openCalls('会话内 Token 用量')}>
               <Coins size={16} />
               {tr('会话内 Token 用量')}
               <strong>{calls.length ? tokenLabel(calls) : '—'}</strong>

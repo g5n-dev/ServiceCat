@@ -74,7 +74,7 @@ function fixture(t: TestContext, roots?: string[]) {
       nodes: [
         { ...base, id: 'start', type: 'trigger', value: '*' },
         { ...base, id: 'pause', type: 'wait', value: String(wait) },
-        { ...base, id: 'end', type, value: type === 'reply' ? '{{text}}' : '' },
+        { ...base, id: 'end', type, value: type === 'reply' ? '{{text}}' : 'test' },
       ],
       edges: [
         { id: '1', source: 'start', target: 'pause' },
@@ -501,4 +501,15 @@ test('撤回的 ASR 草稿不遮挡当前待补变更，英文 no 仍能撤回�
     state.tasks.some((j) => j.capabilityId === 'order.cancel'),
     false,
   )
+})
+
+test('纠正已被拦截的插问，不能越过当前主题另外发起审批', async (t) => {
+  const { state, send, last } = fixture(t, ['order.query', 'logistics.query', 'order.cancel'])
+  await send('查订单 SC20260518')
+  await send('你好吗')
+  assert.equal(last().status, 'blocked')
+  await send('不对，我的意思是取消订单 SC20260519')
+  assert.equal(last().topic?.rootId, 'order.query')
+  assert.equal(last().status, 'blocked')
+  assert.equal(state.tasks.length, 1)
 })

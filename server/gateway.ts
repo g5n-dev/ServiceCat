@@ -22,7 +22,7 @@ import {
 } from './model-transport.ts'
 
 const inputSchema = z.object({
-  provider: z.enum(['openai', 'ollama', 'anthropic', 'dashscope', 'minimax']),
+  provider: z.enum(['openai', 'ollama', 'anthropic', 'dashscope', 'minimax', 'vertex']),
   kind: z.enum(['chat', 'asr', 'tts']).default('chat'),
   name: z.string().trim().min(1).max(80),
   model: z.string().trim().min(1).max(200),
@@ -37,6 +37,7 @@ const inputSchema = z.object({
     .transform((value) => value ?? undefined),
   voice: z.string().trim().min(1).max(128).default('alloy'),
   stream: z.boolean().default(true),
+  vision: z.boolean().optional(),
   active: z.boolean().optional(),
   apiKey: z
     .string()
@@ -171,6 +172,7 @@ export function createGateway({
     const parsed = inputSchema.safeParse(values)
     if (!parsed.success) throw new ModelError('请检查模型参数 · ' + parsed.error.issues[0].path.join('.'))
     const { apiKey, clearKey, active, ...data } = parsed.data
+    if (saved && data.vision === undefined) data.vision = saved.vision
     data.baseUrl = checkUrl(data.baseUrl)
     if (data.provider === 'dashscope') {
       if (discovery) throw new ModelError('百炼语音识别使用固定模型，不支持获取模型列表')
@@ -333,11 +335,13 @@ export function createGateway({
     res: Response,
     { sessionId, modelId }: { sessionId?: string; modelId?: string },
   ) {
+    const session = sessionId ? state.sessions?.find((s) => s.id === sessionId) : undefined
+    if (session?.phone?.phase === 'ringing') throw new ModelError('请先模拟客户接听')
     const connection = resolve(kind)
     if (modelId && connection.config.id !== modelId)
       throw new ModelError('默认语音服务已更改，请重新开始', 409)
     res.locals.model = connection.config
-    res.locals.session = state.sessions?.find((s) => s.id === sessionId)?.id
+    res.locals.session = session?.id
     return connection
   }
   router.post('/transcribe', async (req, res) => {

@@ -318,7 +318,7 @@ function AgentEditor({
   const [base] = useState(previous)
   const [tab, setTab] = useState(focusCapability ? 'access' : 'base')
   const { run, busy, alert, isCurrent } = useMutation()
-  const exists = state.agents.some((a) => a.id === agent.id)
+  const removed = !!base && !state.agents.some((a) => a.id === agent.id)
   const update = (data: Partial<Agent>) => set({ ...draft, ...data })
   const chats = state.models.filter((m) => m.kind === 'chat')
   const invalidRoute = modelRouteIssue(draft, new Set(chats.map((m) => m.id)))
@@ -331,13 +331,14 @@ function AgentEditor({
     (n) => n.type === 'capability' && n.value && !draft.capabilityIds.includes(n.value),
   )
   return (
-    <Modal title={exists ? tr('智能体配置') : tr('新建智能体')} width={610} onClose={onClose}>
+    <Modal title={base ? tr('智能体配置') : tr('新建智能体')} width={610} onClose={onClose}>
       <form
         className="st st-form"
         aria-busy={busy}
         inert={busy}
         onSubmit={(e) => {
           e.preventDefault()
+          if (removed) return
           if (!draft.name.trim() || invalidRoute) {
             setTab('base')
             return
@@ -574,8 +575,14 @@ function AgentEditor({
         )}
         {alert}
         <footer className="st-submit">
-          {exists && !locked && (admin || !base?.clarification) && (
-            <Remove path={'/agents/' + encodeURIComponent(agent.id)} name={agent.name} onClose={onClose} />
+          {removed && <span role="status">{tr('智能体已移除')}</span>}
+          {base && !locked && (admin || !base?.clarification) && (
+            <Remove
+              disabled={removed}
+              path={'/agents/' + encodeURIComponent(agent.id)}
+              name={agent.name}
+              onClose={onClose}
+            />
           )}
           <button type="button" className="btn" onClick={onClose}>
             {tr('取消')}
@@ -583,7 +590,12 @@ function AgentEditor({
           <button
             className="btn primary"
             disabled={
-              busy || !draft.name.trim() || !!invalidTopic || !!invalidRoute || !!invalidClarification
+              busy ||
+              removed ||
+              !draft.name.trim() ||
+              !!invalidTopic ||
+              !!invalidRoute ||
+              !!invalidClarification
             }
           >
             <Save size={15} />

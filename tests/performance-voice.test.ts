@@ -109,7 +109,7 @@ test('浏览器语音只追加诊断事件，拒写终止本次连接而不残�
   const closed = once(client, 'close')
   const [peer] = mock.clients
   peer.send('start')
-  assert.equal(await read(), 'start')
+  // The browser must never acknowledge a speech segment whose trace rolled back.
   assert.equal(await read(), 'error')
   await closed
   assert.equal(snapshots, 0)

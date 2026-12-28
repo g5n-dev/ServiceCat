@@ -1,3 +1,4 @@
+import { receiptTitles } from './OrderFlowOutcome'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -37,9 +38,10 @@ import { discardedModel } from '../modelEvents'
 import { percentile, turnStatus } from '../turns'
 import { tokenCounts, type TokenCounts } from '../usage'
 import { eventLabels } from './eventLabels'
+import { phoneSummary } from './phoneView'
 import { GraphZoom } from './GraphZoom'
 import { useT } from './i18n'
-import { navigateHash } from './navigation'
+import { navigateHash, openMessage } from './navigation'
 import { estimateNote, formatCount } from './tokenText'
 import { Empty, format, stamp, statuses, type PageProps } from './ui'
 import './session-apm.css'
@@ -102,6 +104,14 @@ function subtitle(n: ApmNode, state: State, tr: (s: string) => string) {
 function nodeLabel(n: ApmNode) {
   if (n.kind === 'tool') {
     const type = n.events.findLast((e) => e.type.startsWith('execution.'))?.type
+    const resolution = n.events.findLast((e) => e.type === 'execution.reconciled')?.data.outcome
+    if (
+      (resolution === 'executed' && type === 'execution.completed') ||
+      (resolution === 'not_executed' && type === 'execution.failed')
+    )
+      return receiptTitles[resolution]
+    if (type === 'execution.uncertain') return '待核实'
+    if (type === 'execution.reconciled') return '已人工核实'
     if (type === 'execution.waiting_approval') return '待审批'
     if (type === 'execution.cancelled') return '已取消'
     if (type === 'execution.queued') return '排队中'
@@ -396,9 +406,12 @@ export function SessionApm({
     [groups],
   )
   const [showAll, expand] = useState(false)
+  const direction = voice && params.get('direction')
+  const filtered = direction === 'inbound' || direction === 'outbound'
   function move(group?: ApmTurn, node?: ApmNode, sessionId = session.id) {
     const query = new URLSearchParams({ view: 'apm' })
     if (voice) query.set('tab', 'voice')
+    if (filtered) query.set('direction', direction)
     if (group) query.set('turn', group.id)
     if (node) query.set('node', node.id)
     navigateHash('trace/' + encodeURIComponent(sessionId) + '?' + query, true)
@@ -406,6 +419,25 @@ export function SessionApm({
   function focus(group: ApmTurn, node: ApmNode) {
     move(group, node)
     requestAnimationFrame(() => document.querySelector('.apm-work')?.scrollIntoView({ block: 'nearest' }))
+  }
+  // An explicit selection stays pinned across views. An unpinned live view
+  // and an expired link keep their existing session-level destinations.
+  const originalEvent = current?.events.find((e) => e.id === active)
+  const pinned = id ? current?.id === id : !!originalEvent
+  function openSession() {
+    if (!pinned || !current?.turn) return go('sessions', session.id)
+    openMessage(session.id, current.turn.input.id)
+  }
+  function openEvents() {
+    // A node can contain several events. Keep the exact incoming event,
+    // even when it is not the first event that supplied the node's ID.
+    const event = pinned ? (originalEvent?.id ?? selected?.id ?? current?.events.at(-1)?.id) : undefined
+    if (!event && !filtered) return go('trace', session.id, voice ? 'voice' : '')
+    const query = new URLSearchParams()
+    if (event) query.set('event', event)
+    if (voice) query.set('tab', 'voice')
+    if (filtered) query.set('direction', direction)
+    navigateHash('trace/' + encodeURIComponent(session.id) + '?' + query)
   }
   const metric = (name: string, value: string, info: string) => (
     <div>
@@ -437,15 +469,16 @@ export function SessionApm({
           >
             {sessions.map((s) => (
               <option key={s.id} value={s.id}>
+                {s.phone && phoneSummary(s, tr) + ' · '}
                 {s.name} · {s.id}
               </option>
             ))}
           </select>
-          <button className="btn" onClick={() => go('sessions', session.id)}>
+          <button className="btn" onClick={openSession}>
             <MessageCircle size={15} />
             {tr('查看会话')}
           </button>
-          <button className="btn" onClick={() => go('trace', session.id, voice ? 'voice' : '')}>
+          <button className="btn" onClick={openEvents}>
             <List size={15} />
             {tr('事件列表')}
           </button>

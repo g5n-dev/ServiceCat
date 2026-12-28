@@ -36,7 +36,7 @@ export default function Deployment({ state, go, id }: StudioProps) {
   async function writeVersion<T>(path: string, data: object) {
     setIssue('')
     try {
-      return await api<T>(path, data)
+      return await api<T>(path, { ...data, evaluationVersion: state.evaluationVersion })
     } catch (err) {
       if (isCurrent() && err instanceof ApiError && err.badCaseId) setIssue(err.badCaseId)
       throw err

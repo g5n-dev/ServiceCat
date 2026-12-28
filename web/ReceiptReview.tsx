@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import type { Task } from '../shared'
+import { ApprovalRequest } from './ApprovalRequest'
+import type { RequestSource } from './requestEvidence'
 import { useT } from './i18n'
 import { Modal, api, toast } from './ui'
 import './receipt-review.css'
@@ -36,10 +38,12 @@ function display(time: number) {
 
 export function ReceiptReview({
   task,
+  source,
   mode,
   close,
 }: {
   task: Task
+  source?: RequestSource
   mode: 'receipt' | 'accept' | 'reject'
   close: () => void
 }) {
@@ -108,14 +112,7 @@ export function ReceiptReview({
           <dd>
             <code>{task.id}</code> · {task.capabilityId}
           </dd>
-          {typeof task.input.orderId === 'string' && (
-            <>
-              <dt>{tr('订单号')}</dt>
-              <dd>{task.input.orderId}</dd>
-            </>
-          )}
-          <dt>{tr('用户原话')}</dt>
-          <dd className="receipt-message">{typeof task.input.text === 'string' ? task.input.text : '—'}</dd>
+          <ApprovalRequest task={task} source={source} />
           {receipt && (
             <>
               <dt>{tr('回执编号')}</dt>

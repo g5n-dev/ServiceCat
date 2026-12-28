@@ -1,4 +1,7 @@
 import { streamTask, streamEvent } from './lazyResult.ts'
+import { staffChoiceTasks } from './withdrawalChoice.ts'
+import { staffFeeTasks } from './feeAuthorization.ts'
+import { evaluationVersion } from './evaluationVersion.ts'
 import type { Request } from 'express'
 import type { CardSnapshot } from '../cards.ts'
 import type { User } from './auth.ts'
@@ -39,6 +42,7 @@ export function permit(user: User, req: Request, get: (id: string) => Session | 
   if (role !== 'operator') return false
   if (method === 'GET' && path === '/performance') return true
   if (method === 'GET' && /^\/tasks\/[a-zA-Z0-9_-]+\/result$/.test(path)) return true
+  if (method === 'GET' && /^\/tasks\/[\w-]+\/fee-quote$/.test(path)) return true
   if (method === 'GET' && /^\/training(?:\/[\da-f-]{36})?\/?$/.test(path)) return true
   if (method === 'POST' && /^\/training(?:\/(?:sample|suggestions|remove))?\/?$/.test(path)) return true
   if (method === 'POST' && /^\/copilot\/(?:pair|status|cancel|suggest)$/.test(path)) return true
@@ -61,7 +65,7 @@ export function permit(user: User, req: Request, get: (id: string) => Session | 
   if (method === 'DELETE' && /^\/cards\/[\w.:-]+$/.test(path)) return true
   return (
     (method === 'POST' &&
-      (/^\/(agents|rules|flows|policy|interruption|versions|preview|evaluations|evaluations\/run|versions\/[\w-]+\/rollback)$/.test(
+      (/^\/(agents|rules|flows|policy|interruption|versions|preview|evaluations|evaluations\/(?:run|rehearse|collect|branch)|versions\/[\w-]+\/rollback)$/.test(
         path,
       ) ||
         /^\/models\/[\w-]+\/(activate|deactivate)$/.test(path))) ||
@@ -92,19 +96,39 @@ export function projectSession(user: User, s: Session) {
     channel,
     createdAt,
     updatedAt,
+    ...(user.role === 'agent' &&
+      s.phone && {
+        phone: { direction: s.phone.direction, phase: s.phone.phase, outcome: s.phone.outcome },
+      }),
     avatar,
     unread,
     ...(user.role === 'agent' && s.simulation?.sandbox && { sandbox: true }),
     pendingReply: s.pendingReply,
     messages: s.messages.map(
-      ({ id, clientMessageId, text, role, attachments, createdAt, streaming, source, card }) => ({
+      ({
         id,
         clientMessageId,
+        outcome,
+        text,
+        role,
+        attachments,
+        createdAt,
+        streaming,
+        interrupted,
+        caseInfo,
+        source,
+        card,
+      }) => ({
+        id,
+        clientMessageId,
+        ...(outcome && { outcome }),
         role,
         text: role === 'system' && text.startsWith('模型调用失败') ? '当前服务繁忙，已使用备用回复。' : text,
         attachments,
         createdAt,
         streaming,
+        ...(caseInfo?.playbackPause === true && { playbackPause: true as const }),
+        ...((interrupted === true || caseInfo?.interrupted === true) && { interrupted: true }),
         source,
         card: card && visibleCard(card),
       }),
@@ -128,12 +152,17 @@ function forStream(session: ReturnType<typeof projectSession>, root: string) {
     }),
   }
 }
+export function projectStaffTasks(state: State, changes?: Changes) {
+  return staffFeeTasks(state, staffChoiceTasks(state, (changes ?? state).tasks, changes?.sessions))
+}
+
 export function project(
   state: State,
   user: User,
   changes?: Changes,
   streamRoot?: string,
   compact = !!streamRoot,
+  staffTasks = projectStaffTasks,
 ) {
   const rows = changes || state
   const sessions = rows.sessions
@@ -167,7 +196,8 @@ export function project(
       })),
     }
   }
-  const tasks = compact ? rows.tasks.map(streamTask) : rows.tasks
+  const visible = staffTasks(state, changes)
+  const tasks = compact ? visible.map(streamTask) : visible
   const events = compact ? rows.events.map(streamEvent) : rows.events
   if (changes) {
     const delta = {
@@ -178,7 +208,8 @@ export function project(
       sessions,
       tasks,
       events,
-      orders: events.some((e) => e.type === 'execution.completed') ? state.orders : undefined,
+      orders:
+        changes.orders || events.some((e) => e.type === 'execution.completed') ? state.orders : undefined,
     }
     if (!changes.config) return delta
     // A voice edit or a discovery scan may share a batch with ordinary turns.
@@ -187,6 +218,7 @@ export function project(
     const discovery = [...edits].some((type) => type.startsWith('config.discovery.'))
     if (
       !changes.fullConfig &&
+      edits.size > 0 &&
       [...edits].every(
         (type) =>
           type === 'config.interruption.saved' ||
@@ -215,6 +247,8 @@ export function project(
   const models = state.models.map((m) => (admin ? m : { ...m, baseUrl: '', hasKey: false }))
   return {
     ...state,
+    matrixBindings: admin ? state.matrixBindings : undefined,
+    evaluationVersion: evaluationVersion(state.evaluations),
     exploration: undefined,
     promptProfiles: undefined,
     modelUsage: admin && state.modelUsage?.length ? state.modelUsage : undefined,

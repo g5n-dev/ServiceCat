@@ -5,6 +5,8 @@ const CardDesigner = lazy(() => import('./CardDesigner').then((x) => ({ default:
 const Tenants = lazy(() => import('./Tenants').then((x) => ({ default: x.Tenants })))
 const Knowledge = lazy(() => import('./Knowledge').then((x) => ({ default: x.Knowledge })))
 const Models = lazy(() => import('./Models').then((x) => ({ default: x.Models })))
+const RaceHub = lazy(() => import('./RaceHub').then((x) => ({ default: x.RaceHub })))
+const Tau2Leaderboard = lazy(() => import('./Tau2Leaderboard').then((x) => ({ default: x.Tau2Leaderboard })))
 const Evidence = lazy(() => import('./Evidence'))
 const SessionCompare = lazy(() => import('./SessionCompare').then((x) => ({ default: x.SessionCompare })))
 const Sessions = lazy(() => import('./Sessions').then((x) => ({ default: x.Sessions })))
@@ -86,6 +88,8 @@ export function resolveBody(page: Page, sub?: string): ComponentType<PageProps> 
     return Voice
   }
   if (page === 'trace' && sub === 'system') return SystemObservability
+  if (page === 'evaluations' && sub === 'race') return RaceHub
+  if (page === 'evaluations' && sub === 'leaderboard') return Tau2Leaderboard
   if (page === 'evaluations' && sub === 'evidence') return Evidence
   if (page === 'sessions' && sub === 'compare') return SessionCompare
   if (page === 'policies' && sub === 'avatar') return AvatarPolicy

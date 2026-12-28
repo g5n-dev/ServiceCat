@@ -1,0 +1,24 @@
+name: race-gate
+
+# Deterministic offline gate for the head-to-head race chain.
+# No cloud credentials, no network model calls: the script and the test file
+# only exercise local fixture providers and the sealed replay path.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  race-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Offline race gate (fixture providers)
+        run: npx tsx scripts/race-gate.ts --scenario good --artifact-dir artifacts/race-gate
+      - name: Race engine, isolation, replay and audit lineage tests
+        run: npx tsx --test tests/race.test.ts

@@ -2,7 +2,7 @@ import { RangeInput } from './RangeInput'
 import { useState, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from 'lucide-react'
 import { changeTrajectorySteps, relativeRewards, type DialogueStep, type TrainingLabel } from '../training'
-import { TrajectoryReview } from './TrajectoryReview'
+import { TrajectoryReview, type TrajectoryCursor } from './TrajectoryReview'
 import { useT } from './i18n'
 import './training-fields.css'
 
@@ -600,8 +600,9 @@ type Props = {
   onChange: (value: TrainingLabel) => void
   lockedSteps: boolean
   lockedRollout?: boolean
+  cursor: TrajectoryCursor
 }
-export function TrainingFields({ label, onChange, lockedSteps, lockedRollout = false }: Props) {
+export function TrainingFields({ label, onChange, lockedSteps, lockedRollout = false, cursor }: Props) {
   const tr = useT()
   return (
     <div className="tf-fields">
@@ -640,7 +641,7 @@ export function TrainingFields({ label, onChange, lockedSteps, lockedRollout = f
               <Steps value={label.steps} change={(steps) => onChange(changeTrajectorySteps(label, steps))} />
             </>
           )}
-          <TrajectoryReview label={label} onChange={onChange} />
+          <TrajectoryReview label={label} onChange={onChange} cursor={cursor} />
           <Score
             name={tr('最终得分')}
             value={label.score}

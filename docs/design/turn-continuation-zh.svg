@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 342" xml:lang="zh" role="img" aria-labelledby="title desc">
+  <title id="title">跨轮续办同一笔撤单审批</title>
+  <desc id="desc">第一轮申请取消 518，第二轮查询 519 的物流。第三轮继续撤单，通过原消息与意图编号查找 518 的原审批并回复当前状态。</desc>
+  <rect width="960" height="342" rx="16" fill="#f6f9fb"/>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#527080"/></marker>
+  </defs>
+  <g stroke="#527080" fill="none" stroke-width="1.7" marker-end="url(#arrow)">
+    <path d="M282 55H424"/><path d="M597 55H737"/>
+    <path d="M282 161H424"/><path d="M597 161H737"/>
+    <path d="M282 276H737"/>
+    <path stroke-dasharray="5 4" d="M65 276H22V55H65"/>
+    <path stroke-dasharray="5 4" d="M282 260H380V89H491V82"/>
+  </g>
+  <g stroke="#8cbfb6" fill="#e6f6f2">
+    <rect x="65" y="29" width="217" height="52" rx="9"/><rect x="424" y="29" width="173" height="52" rx="9"/>
+    <rect x="737" y="29" width="199" height="52" rx="9"/>
+    <rect x="65" y="250" width="217" height="52" rx="9"/><rect x="737" y="250" width="199" height="52" rx="9"/>
+  </g>
+  <g stroke="#c0cdd8" fill="#fff">
+    <rect x="65" y="135" width="217" height="52" rx="9"/><rect x="424" y="135" width="173" height="52" rx="9"/>
+    <rect x="737" y="135" width="199" height="52" rx="9"/>
+  </g>
+  <g font-family="system-ui, sans-serif" text-anchor="middle" fill="#17384b" font-size="17">
+    <text x="173" y="61">第 1 轮 · 取消 518</text><text x="510" y="61">撤单意图</text><text x="836" y="61">原审批 · 待处理</text>
+    <text x="173" y="167">第 2 轮 · 查 519 物流</text><text x="510" y="167">物流意图</text><text x="836" y="167">物流查询结果</text>
+    <text x="173" y="282">第 3 轮 · 继续取消订单</text><text x="836" y="282">回复 518 的审批状态</text>
+    <g font-size="14" fill="#456578">
+      <text x="353" y="45">messageId</text><text x="667" y="45">intentId</text>
+      <text x="337" y="151">messageId</text><text x="667" y="151">intentId</text>
+      <text x="173" y="104">turnId 关联已生成的回复片段</text>
+      <text x="173" y="230">continuedFrom → 第 1 轮</text>
+      <text x="495" y="224">continuedIntentIds → 撤单意图</text><text x="510" y="267">turnId</text>
+    </g>
+  </g>
+</svg>

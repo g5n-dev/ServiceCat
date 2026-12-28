@@ -1,0 +1,66 @@
+.fee-quote {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 10px 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--accent);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.fee-quote > div:first-of-type {
+  max-height: 18dvh;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.fee-quote small {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.fee-quote-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.fee-quote .op-link {
+  color: var(--accent);
+  min-height: 28px;
+  white-space: normal;
+  text-align: start;
+}
+.fee-quote > header {
+  display: flex;
+  align-items: center;
+  gap: 5px 9px;
+  flex-wrap: wrap;
+}
+.fee-quote > header .tag {
+  font-size: 11px;
+}
+.fee-quote[aria-label] {
+  margin-block: 6px;
+  gap: 3px;
+}
+.fee-quote[aria-current='true'] {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-inline-start-width: 4px;
+  padding-inline-start: 8px;
+}
+.fee-quote-note {
+  display: block;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.tag.fee-issue {
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  height: auto;
+  max-width: 100%;
+  padding-block: 3px;
+}

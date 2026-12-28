@@ -3,8 +3,9 @@ import { eventLabels } from './eventLabels'
 import { useT } from './i18n'
 import { type ReactNode } from 'react'
 import { ArrowUpRight, Copy, Link2, Search } from 'lucide-react'
-import type { EventRecord, Session } from '../shared'
-import { Avatar, failed, stamp, toast, type PageProps } from './ui'
+import { type EventRecord, type Session } from '../shared'
+import { Avatar, stamp } from './ui'
+import { CopyButton } from './CopyButton'
 import './operations.css'
 
 export function SearchBox({
@@ -53,21 +54,10 @@ export function Tabs({
 export function CopyKey({ value }: { value: string }) {
   const tr = useT()
   return (
-    <button
-      type="button"
-      title={tr('复制 ') + value}
-      aria-label={tr('复制 ') + value}
-      className="op-copy"
-      onClick={() =>
-        navigator.clipboard
-          .writeText(value)
-          .then(() => toast(tr('已复制')))
-          .catch(failed)
-      }
-    >
+    <CopyButton text={value} title={tr('复制 ') + value} aria-label={tr('复制 ') + value} className="op-copy">
       <code className="ellipsis">{value}</code>
       <Copy size={13} />
-    </button>
+    </CopyButton>
   )
 }
 export function clock(ms: number) {
@@ -92,9 +82,17 @@ export function DetailHeading({ children, link }: { children: ReactNode; link?: 
     </div>
   )
 }
-export function OpenSession({ go, session }: { go: PageProps['go']; session: Session }) {
+export function OpenSession({
+  open,
+  session,
+  messageId,
+}: {
+  open: () => void
+  session: Session
+  messageId?: string
+}) {
   return (
-    <button className="op-link" onClick={() => go('sessions', session.id)}>
+    <button className="op-link" data-session-message={messageId} onClick={open}>
       <Avatar s={session} size={22} />
       <span className="ellipsis">{session.name}</span>
       <ArrowUpRight size={13} />
@@ -105,21 +103,15 @@ export function OpenSession({ go, session }: { go: PageProps['go']; session: Ses
 export function CopyDetail({ path }: { path: string }) {
   const tr = useT()
   return (
-    <button
+    <CopyButton
       className="icon-btn op-permalink"
       aria-label={tr('复制详情链接')}
       title={tr('复制详情链接')}
-      onClick={() => {
-        const url = new URL(location.href)
-        url.hash = path
-        navigator.clipboard
-          .writeText(url.href)
-          .then(() => toast(tr('详情链接已复制')))
-          .catch(failed)
-      }}
+      text={location.origin + location.pathname + '#' + path}
+      success={tr('详情链接已复制')}
     >
       <Link2 size={15} />
-    </button>
+    </CopyButton>
   )
 }
 
@@ -135,9 +127,10 @@ export function label(e: EventRecord, tr: ReturnType<typeof useT>) {
   return eventLabels[e.type] ? tr(eventLabels[e.type]) : e.type
 }
 export function tone(e: EventRecord) {
+  if (e.type === 'execution.uncertain') return 'op-warn'
   if (/failed|uncertain|error|unavailable/.test(e.type) || e.data.status === 'blocked' || e.data.error)
     return 'op-bad'
-  if (/waiting|pause|cancel|interrupt/.test(e.type)) return 'op-warn'
+  if (/waiting|pause|cancel|interrupt|approval_invalidated/.test(e.type)) return 'op-warn'
   if (/intent|model/.test(e.type)) return 'op-info'
   return ''
 }

@@ -1,5 +1,47 @@
 export default {
+  分支回放: 'Branch replay',
+  '从本轮之前开始，按当前规则重演客户文字。使用示例订单和模拟回复，不写入会话或执行真实操作。':
+    'Replay earlier customer text with current rules, sample orders and mock replies. No conversation is saved and no live action runs.',
+  带入前文: 'Earlier messages',
+  本轮改写: 'Rewrite this turn',
+  追加追问: 'Add follow-up',
+  移除追问: 'Remove follow-up',
+  还原本轮: 'Restore original',
+  '比较意图、订单、条件和执行状态。转人工后停止。':
+    'Compare intent, order, conditions and execution status. Replay ends at handoff.',
+  回放中: 'Replaying',
+  沙盒回放: 'Replay in sandbox',
+  '配置已更新，请重新回放。': 'Configuration changed. Replay again.',
+  沿用原话: 'Replaying the original',
+  本轮意图及执行状态一致: 'Same intent and execution status',
+  本轮意图或执行状态有变化: 'Intent or execution status changed',
+  原话重演: 'Original replay',
+  改写后: 'Rewritten turn',
+  '已结束或转人工，后续追问未执行。': 'The session ended or transferred. Further messages were skipped.',
+  续接本轮: 'Resumed this turn',
+  续接追问: 'Resumed follow-up',
+  续接原轮: 'Resumed turn',
+  无新增操作: 'No new action',
+  需澄清订单: 'Clarify the order',
+  '订单当前状态不满足发货条件，未执行条件操作。':
+    'The order did not meet the shipping condition. No change was made.',
+  会话任务记录: 'Conversation task records',
+  '沙盒按客户发言重新推演，不继承人工审批和执行结果。':
+    'Sandbox replay uses customer messages only. It excludes operator approvals and execution results.',
+  本轮任务: 'New task',
+  续接任务: 'Resumed task',
+  '待审批，未模拟执行': 'Awaiting approval, simulation not run',
+  沙盒任务: 'Sandbox task',
+  模拟步骤: 'Simulated step',
+  '前文过长，无法完整回放。请选择更早的轮次。': 'The full context is too long. Select an earlier turn.',
+  '前文已结束或转人工，无法继续回放。': 'Earlier turns ended or transferred the session. Replay stopped.',
+
+  '本轮检索依据无法核对，请核实原始提问和查询记录。':
+    'The lookup could not be verified. Check the original question and lookup history.',
   知识查询结果: 'Knowledge lookup result',
+  实际检索问题: 'Question used for retrieval',
+  查看实际检索问题: 'Show retrieval question',
+  带入检索测试: 'Open in retrieval test',
   仅看实际引用: 'Show actual citations',
   全部引用: 'All citations',
   当前线上版本: 'Current live version',
@@ -139,6 +181,9 @@ export default {
   多意图: 'Multiple intents',
   嵌套意图: 'Nested intents',
   跨轮衔接: 'Linked turns',
+  续接: 'Continues',
+  续接意图: 'Continued intent',
+  查看续接: 'View continuation',
   意图计划顺序: 'Planned intent order',
   '序号为计划顺序，实际启动时间见时间线中的「分派任务」。':
     'Numbers show the planned order. Check task dispatch events for actual start times.',
@@ -154,6 +199,14 @@ export default {
   关联轮次未保留: 'Linked turn unavailable',
   无关联执行任务: 'No linked tasks',
   查看意图规则: 'View intent rule',
+  '本轮为对话控制或简短回应，未发起业务操作。':
+    'Conversation control or acknowledgement. No business action planned.',
+  '未能确认完整订单号，请注明“订单号”并提供完整号码。':
+    'Please provide the full order number, preceded by “order number”.',
+  '订单号与原请求不一致，请核实后重新发起请求。':
+    'The order number conflicts with the request. Verify it and submit a new request.',
+  '原请求是查询，请核实后重新发起变更。':
+    'The original request was a lookup. Verify it before requesting a change.',
   '请提供订单号，例如 SC20260518。': 'Provide an order number, such as SC20260518.',
   '请提供新的收货地址。': 'Provide the new delivery address.',
   '请先补充前置业务所需信息。': 'Provide the missing details for the parent request first.',

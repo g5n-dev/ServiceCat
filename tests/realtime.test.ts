@@ -5,6 +5,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { WebSocket } from 'ws'
@@ -239,6 +240,7 @@ const live = { skip: process.env.SERVICECAT_TEST_VOICE !== '1', timeout: 15000 }
 async function voiceCases(
   t: import('node:test').TestContext,
   decode: (peak: number, response: import('node:http').ServerResponse) => void,
+  model = 'whisper-fixture',
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'sc-voice-queue-'))
   const password = credential()
@@ -275,7 +277,7 @@ async function voiceCases(
   await admin.call('/auth/login', { name: 'admin', password })
   await admin.call('/models', {
     kind: 'asr',
-    model: 'whisper-fixture',
+    model,
     name: '受控转写',
     baseUrl: asr + '/v1',
     provider: 'openai',
@@ -291,10 +293,17 @@ async function voiceCases(
       await user.call('/auth/login', details)
     } else await user.call('/auth/guest', {})
     const session = await user.call('/sessions', { channel: 'voice' })
-    const socket = new WebSocket(
-      origin.replace('http:', 'ws:') + '/api/client/voice/' + session.id + '?rate=16000',
-      { origin, headers: { cookie: user.cookie } },
-    )
+    return { ...(await open(session.id, user)), account }
+  }
+  async function open(id: string, guest?: ReturnType<typeof client>) {
+    const user = guest ?? admin
+    const endpoint = guest
+      ? '/api/client/voice/' + id + '?rate=16000'
+      : '/api/voice/' + id + '?rate=16000&turns=1'
+    const socket = new WebSocket(origin.replace('http:', 'ws:') + endpoint, {
+      origin,
+      headers: { cookie: user.cookie },
+    })
     sockets.push(socket)
     const stream = on(socket, 'message', { signal: AbortSignal.timeout(7000), close: ['close'] })
     async function next(allowError = false) {
@@ -304,15 +313,114 @@ async function voiceCases(
       if (!allowError) assert.notEqual(packet.type, 'error', packet.text)
       return packet
     }
-    assert.equal((await next()).type, 'ready')
+    const ready = await next()
+    assert.equal(ready.type, 'ready')
     function say(amp: number) {
       frames(socket, 16, amp)
       frames(socket, 10, 0)
     }
-    return { socket, next, say, id: session.id, account }
+    return { socket, next, say, id, ready }
   }
-  return { connect, admin, listeners: () => service.store.speechListeners.size }
+  return { connect, open, admin, dir, listeners: () => service.store.speechListeners.size }
 }
+
+test('外呼确认后同一语音连接切换 Rust 噪声门限和语义词表，按阶段保留生效回执', live, async (t) => {
+  const peaks: number[] = []
+  const { admin, open, listeners } = await voiceCases(t, (peak, res) => {
+    peaks.push(peak)
+    res.end(JSON.stringify({ text: '可以' }))
+  })
+  const opening = {
+    ...defaultInterruption,
+    threshold: 0.003,
+    attackMs: 40,
+    endMs: 200,
+    noiseMultiplier: 8,
+    noiseCeiling: 0.07,
+    mode: 'immediate' as const,
+  }
+  const outbound = {
+    ...opening,
+    threshold: 0.006,
+    noiseCeiling: 0.01,
+    mode: 'semantic' as const,
+    backchannels: ['可以'],
+  }
+  await admin.call('/interruption', { ...defaultInterruption, phone: { opening, outbound } })
+  const { id } = await admin.call('/sessions', {
+    agentId: 'mia',
+    channel: 'phone',
+    phone: { direction: 'outbound', purpose: '订单回访', contactId: 'DEMO-001' },
+  })
+  const path = '/sessions/' + id
+  await admin.call(path + '/call', { action: 'answer' })
+  const { socket, ready, next, say } = await open(id)
+  assert.equal(ready.mode, 'immediate')
+  // RMS 0.013 would start a segment under the legacy multiplier, but the
+  // opening gate starts at 0.024. Only the louder utterance may reach ASR.
+  say(600)
+  say(6000)
+  const first = await next()
+  assert.equal(first.type, 'start')
+  assert.equal(first.mode, 'immediate')
+  const { speechId, ...consent } = await next()
+  assert.ok(speechId)
+  assert.deepEqual(consent, {
+    type: 'final',
+    mode: 'immediate',
+    kind: 'normal',
+    text: '可以',
+  })
+  assert.deepEqual(peaks, [6000])
+  await admin.call(path + '/messages', { text: consent.text, clientMessageId: speechId })
+  // Use the Rust acknowledgement as the barrier, not a fixed delay or
+  // another settings write. Only the persisted call phase has changed.
+  const until = performance.now() + 3000
+  for (;;) {
+    const state: State = await admin.call('/state')
+    const applied = state.events.filter((e) => e.sessionId === id && e.type === 'audio.configured')
+    if (applied.length >= 2) {
+      assert.equal(applied.length, 2)
+      assert.equal(state.sessions.find((s) => s.id === id)?.phone?.phase, 'connected')
+      for (const [stage, profile] of Object.entries({ opening, outbound })) {
+        const data = applied.find((e) => e.data.phoneStage === stage)?.data
+        assert.ok(data)
+        assert.equal(data.engine, 'rust')
+        assert.equal(data.mode, profile.mode)
+        assert.equal(data.threshold, profile.threshold)
+        assert.equal(data.noiseMultiplier, profile.noiseMultiplier)
+        assert.equal(data.noiseCeiling, profile.noiseCeiling)
+      }
+      break
+    }
+    assert.ok(performance.now() < until, '未收到呼出通话阶段的 Rust 配置回执')
+    await delay(20)
+  }
+  // The same weaker signal now clears the 0.01 ceiling on this connection.
+  say(600)
+  const second = await next()
+  assert.equal(second.type, 'start')
+  assert.equal(second.mode, 'semantic')
+  const { speechId: followup, ...ack } = await next()
+  assert.ok(followup && followup !== speechId)
+  assert.deepEqual(ack, {
+    type: 'final',
+    mode: 'semantic',
+    kind: 'backchannel',
+    text: '可以',
+  })
+  assert.deepEqual(peaks, [6000, 600])
+  const state: State = await admin.call('/state')
+  for (const type of ['audio.speech.started', 'asr.completed']) {
+    const ids = state.events.filter((e) => e.sessionId === id && e.type === type).map((e) => e.data.speechId)
+    assert.deepEqual(ids, [speechId, followup])
+  }
+  assert.equal(listeners(), 1)
+  const closed = once(socket, 'close', { signal: AbortSignal.timeout(2000) })
+  await admin.call(path + '/end', {})
+  await closed
+  assert.equal(listeners(), 0)
+})
 
 test(
   'a slow speculative transcript is abandoned at the endpoint and never delays or replaces the final',
@@ -455,4 +563,112 @@ test('an unresponsive recognizer cannot grow the final queue without bound', liv
   const overload = state.events.find((e) => e.type === 'asr.overloaded')
   assert.equal(overload?.data.queued, 24)
   assert.ok(Number(overload.data.queuedBytes) <= 2 * 1024 * 1024)
+})
+
+test('语音事件拒写不发送成功回执、不污染下一次提交，重连后可以继续识别', live, async (t) => {
+  const { admin, open, dir, listeners } = await voiceCases(t, (peak, res) => {
+    if (peak === 2500) res.writeHead(500).end()
+    else res.end(JSON.stringify({ text: '重连成功' }))
+  })
+  const db = new DatabaseSync(join(dir, 'studio.sqlite'))
+  t.after(() => db.close())
+  const applied = db.prepare(
+    "SELECT COUNT(*) n FROM events WHERE json_extract(body,'$.type')=? AND json_extract(body,'$.sessionId')=?",
+  )
+  for (const type of [
+    'audio.configured',
+    'audio.speech.started',
+    'asr.preview',
+    'asr.completed',
+    'asr.failed',
+  ]) {
+    const { id } = await admin.call('/sessions', { channel: 'voice', agentId: 'mia' })
+    const { socket, say, next } = await open(id)
+    const count = applied.get(type, id)?.n
+    db.exec(
+      `CREATE TRIGGER reject_voice BEFORE INSERT ON events WHEN json_extract(NEW.body,'$.type')='${type}' BEGIN SELECT RAISE(IGNORE); END`,
+    )
+    try {
+      const closed = once(socket, 'close', { signal: AbortSignal.timeout(3000) })
+      if (type === 'audio.configured') {
+        const { interruption } = await admin.call('/state')
+        await admin.call('/interruption', { ...interruption, threshold: 0.02 })
+      } else {
+        if (type === 'asr.preview') frames(socket, 62, 2200)
+        else say(type === 'asr.failed' ? 2500 : 2200)
+        if (type !== 'audio.speech.started') assert.equal((await next()).type, 'start')
+      }
+      const error = await next(true)
+      assert.equal(error.type, 'error')
+      assert.match(error.text, /语音记录保存失败/)
+      await closed
+      assert.equal(listeners(), 0)
+    } finally {
+      db.exec('DROP TRIGGER reject_voice')
+    }
+    await admin.call('/sessions/' + id + '/read', {})
+    const state: State = await admin.call('/state')
+    assert.equal(applied.get(type, id)?.n, count)
+    assert.equal(state.events.filter((e) => e.sessionId === id && e.type === type).length, count)
+    assert.ok(!state.events.some((e) => e.sessionId === id && e.type === 'asr.failed'))
+  }
+  const { id } = await admin.call('/sessions', { channel: 'voice', agentId: 'mia' })
+  const retry = await open(id)
+  retry.say(2200)
+  assert.equal((await retry.next()).type, 'start')
+  assert.equal((await retry.next()).text, '重连成功')
+  assert.equal(applied.get('asr.completed', id)?.n, 1)
+})
+
+test('超过旧 20 秒切片只在真实停顿后交付一次，超限和断线不提交片段', live, async (t) => {
+  const peaks: number[] = []
+  const { admin, open, listeners } = await voiceCases(
+    t,
+    (peak, res) => {
+      peaks.push(peak)
+      res.end(JSON.stringify({ text: peak === 3500 ? '查询订单 SC20260519' : '取消订单 SC20260518' }))
+    },
+    'fixture-final-only',
+  )
+  async function input(socket: WebSocket, count: number) {
+    for (let i = 0; i < count; i += 50) {
+      frames(socket, Math.min(count - i, 50), 2100)
+      await delay(4)
+    }
+  }
+  const { id } = await admin.call('/sessions', { channel: 'voice', agentId: 'mia' })
+  const first = await open(id)
+  await input(first.socket, 1000)
+  assert.equal((await first.next()).type, 'start')
+  first.say(3500)
+  const final = await first.next()
+  assert.equal(final.type, 'final')
+  assert.ok(final.speechId)
+  assert.deepEqual(peaks, [3500])
+  await admin.call('/sessions/' + id + '/messages', { text: final.text, clientMessageId: final.speechId })
+  const state: State = await admin.call('/state')
+  assert.deepEqual(
+    state.tasks.map((j) => j.capabilityId),
+    ['order.query'],
+  )
+  assert.equal(state.events.filter((e) => e.type === 'asr.completed').length, 1)
+  const overflow = once(first.socket, 'close')
+  await input(first.socket, 3000)
+  assert.equal((await first.next()).type, 'start')
+  const error = await first.next(true)
+  assert.equal(error.type, 'error')
+  assert.match(error.text, /连续讲话过长/)
+  await overflow
+  assert.equal(listeners(), 0)
+  const second = await open(id)
+  await input(second.socket, 1100)
+  assert.equal((await second.next()).type, 'start')
+  second.socket.terminate()
+  const deadline = performance.now() + 1500
+  while (listeners() && performance.now() < deadline) await delay(10)
+  assert.equal(listeners(), 0)
+  assert.deepEqual(peaks, [3500])
+  const last: State = await admin.call('/state')
+  assert.equal(last.events.filter((e) => e.type === 'asr.completed').length, 1)
+  assert.equal(last.tasks.length, 1)
 })

@@ -11,6 +11,28 @@ use axum::{
 };
 use std::io::Cursor;
 
+// Exercise the two-worker transitions even if a deployment opts for a single decoder.
+const TEST_WORKERS: usize = 2;
+
+#[test]
+fn configured_asr_workers_accepts_only_one_or_two() {
+    use std::ffi::OsStr;
+    assert_eq!(asr_workers(None), Ok(DEFAULT_ASR_WORKERS));
+    assert_eq!(asr_workers(Some(OsStr::new("1"))), Ok(1));
+    assert_eq!(asr_workers(Some(OsStr::new("2"))), Ok(2));
+    for value in ["", "0", "-1", "3", "01", "+2", " 1", "2 ", "2.0", "auto"] {
+        assert_eq!(
+            asr_workers(Some(OsStr::new(value))),
+            Err("SERVICECAT_ASR_WORKERS 仅允许 1 或 2")
+        );
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        assert!(asr_workers(Some(OsStr::from_bytes(&[0xff]))).is_err());
+    }
+}
+
 fn recording(rate: u32, channels: u16, values: impl IntoIterator<Item = i16>) -> Vec<u8> {
     let mut data = Vec::new();
     let spec = hound::WavSpec {
@@ -613,10 +635,10 @@ async fn quiet_or_short_recordings_bypass_busy_decoder_and_cancelled_waiters_nev
 #[test]
 fn extra_decoder_initialization_failure_keeps_the_first_working_state() {
     let mut init = [Ok(1), Err("no more memory")].into_iter();
-    let states = warm_states(ASR_WORKERS, || init.next().unwrap()).unwrap();
+    let states = warm_states(TEST_WORKERS, || init.next().unwrap()).unwrap();
     assert_eq!(states, [1]);
     assert!(init.next().is_none());
-    let first_fails = warm_states(ASR_WORKERS, || Err::<(), _>("unavailable"));
+    let first_fails = warm_states(TEST_WORKERS, || Err::<(), _>("unavailable"));
     assert_eq!(first_fails, Err("unavailable"));
 }
 
@@ -624,7 +646,7 @@ fn extra_decoder_initialization_failure_keeps_the_first_working_state() {
 async fn pooled_decoders_execute_concurrent_inferences_in_parallel() {
     let slots = Arc::new(Semaphore::new(ASR_SLOTS));
     let (start, mut entered) = tokio::sync::mpsc::unbounded_channel();
-    let (release, waits): (Vec<_>, Vec<_>) = (0..ASR_WORKERS)
+    let (release, waits): (Vec<_>, Vec<_>) = (0..TEST_WORKERS)
         .map(|_| std::sync::mpsc::channel::<()>())
         .unzip();
     let decoders = Pool::new(
@@ -650,7 +672,7 @@ async fn pooled_decoders_execute_concurrent_inferences_in_parallel() {
     };
     let requests: Vec<_> = (0..ASR_SLOTS).map(|_| tokio::spawn(run())).collect();
     let mut labels = Vec::new();
-    for _ in 0..ASR_WORKERS {
+    for _ in 0..TEST_WORKERS {
         labels.push(
             timeout(Duration::from_secs(3), entered.recv())
                 .await
@@ -677,7 +699,7 @@ async fn pooled_decoders_execute_concurrent_inferences_in_parallel() {
             .unwrap();
     }
     assert_eq!(slots.available_permits(), ASR_SLOTS);
-    assert_eq!(decoders.ready.available_permits(), ASR_WORKERS);
+    assert_eq!(decoders.ready.available_permits(), TEST_WORKERS);
 }
 
 #[tokio::test]

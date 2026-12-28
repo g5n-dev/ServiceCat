@@ -37,7 +37,7 @@ use whisper_rs::{
 const ASR: &str = "whisper-base";
 const TTS: &str = "macos-say";
 const ASR_SLOTS: usize = 4;
-const ASR_WORKERS: usize = 2;
+const DEFAULT_ASR_WORKERS: usize = 2;
 const MAX_SAMPLES: usize = 16_000 * 60;
 const MAX_RECORDING_BYTES: usize = 10 * 1024 * 1024;
 const MAX_FORM_BYTES: usize = MAX_RECORDING_BYTES + 1024 * 1024;
@@ -181,9 +181,22 @@ struct Providers {
     tts_slots: Arc<Semaphore>,
 }
 
+// Parse once at startup. An invalid value (including non-UTF-8) must not
+// expand capacity or silently select a different memory budget.
+fn asr_workers(value: Option<&std::ffi::OsStr>) -> std::result::Result<usize, &'static str> {
+    match value {
+        None => Ok(DEFAULT_ASR_WORKERS),
+        Some(value) if value == "1" => Ok(1),
+        Some(value) if value == "2" => Ok(2),
+        _ => Err("SERVICECAT_ASR_WORKERS 仅允许 1 或 2"),
+    }
+}
+
 pub fn routes(model: &str) -> Router {
+    let workers = asr_workers(std::env::var_os("SERVICECAT_ASR_WORKERS").as_deref())
+        .unwrap_or_else(|message| panic!("{message}"));
     let state = Providers {
-        decoders: Decoder::load_pool(model, ASR_WORKERS),
+        decoders: Decoder::load_pool(model, workers),
         asr_slots: Arc::new(Semaphore::new(ASR_SLOTS)),
         tts_slots: Arc::new(Semaphore::new(2)),
     };

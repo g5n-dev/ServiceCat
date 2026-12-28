@@ -10,6 +10,58 @@
 .meteor-switch[aria-checked='true'] {
   color: var(--accent);
 }
+.meteor-switch .switch-track {
+  margin-left: auto;
+}
+.meteor-switch {
+  position: relative;
+}
+.meteor-tip {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  right: 0;
+  bottom: calc(100% + 5px);
+  width: max-content;
+  max-width: calc(100vw - 44px);
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--panel);
+  box-shadow: 0 3px 10px #0d1b3924;
+  text-align: left;
+  white-space: normal;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 500;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 220ms ease-out,
+    visibility 0s linear 220ms;
+}
+.meteor-tip::after {
+  content: '';
+  position: absolute;
+  right: 17px;
+  bottom: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: inherit;
+}
+.meteor-switch:focus-visible + .meteor-tip[data-dismissed='false'],
+.meteor-switch:hover + .meteor-tip[data-dismissed='false'] {
+  visibility: visible;
+  opacity: 1;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .meteor-tip {
+    transition: none;
+  }
+}
 .meteor-pref {
   display: grid;
   gap: 6px;
@@ -63,6 +115,17 @@
 .meteor-path {
   position: relative;
   animation: meteor-flight var(--duration) cubic-bezier(0.23, 0.72, 0.22, 1) both;
+}
+/* The particle engine drives the path transform; the CSS flight is paused. */
+.meteor[data-stage] .meteor-path {
+  animation: none;
+}
+.meteor[data-stage] canvas {
+  position: absolute;
+  pointer-events: none;
+}
+[data-sound-style='particles'] .meteor-path i {
+  display: none;
 }
 .meteor-chip {
   position: relative;

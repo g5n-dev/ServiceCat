@@ -384,7 +384,7 @@ test(
       nodes: [
         { ...base, id: 'start', type: 'trigger', value: 'order.query' },
         { ...base, id: 'wait', type: 'wait', value: '2500' },
-        { ...base, id: 'reply', type: 'reply', value: '自动回复' },
+        { ...base, id: 'reply', type: 'reply', value: '请稍候' },
       ],
       edges: [
         { id: '1', source: 'start', target: 'wait' },

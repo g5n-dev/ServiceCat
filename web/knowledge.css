@@ -165,8 +165,23 @@
 .kb-secret code {
   min-width: 0;
 }
-.kb-test form input {
+.kb-test form textarea {
   flex: 1;
+  field-sizing: content;
+  min-height: 38px;
+  max-height: 10em;
+  line-height: 1.5;
+}
+.kb-fee-issue {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  overflow-wrap: anywhere;
+}
+.kb-fee-issue p {
+  margin: 6px 0 12px;
+  color: var(--secondary);
+  line-height: 1.65;
 }
 .kb-search-summary,
 .kb-paused-count,
@@ -240,6 +255,7 @@
   line-height: 1.6;
 }
 .kb-test .kb-pause-note {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -485,6 +501,15 @@
     padding-block: 8px;
     white-space: normal;
     text-align: left;
+  }
+}
+@media (max-width: 360px) {
+  .kb-tabs {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .kb-tabs button {
+    font-size: 12px;
   }
 }
 .kb-review p,

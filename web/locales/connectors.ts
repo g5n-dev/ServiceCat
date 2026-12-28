@@ -134,8 +134,16 @@ export default {
   发送测试请求: 'Send test request',
   调用成功: 'Request succeeded',
   返回配置: 'Back to setup',
-  '先在智能体中勾选并保存授权，再将意图映射到此能力。':
-    'Grant access in agent settings and save. Then map an intent to this tool.',
+  能力已停用: 'Tool disabled',
+  '智能体已停用，请启用或切换智能体。': 'Enable this agent or choose another agent.',
+  '请先为所选智能体授权。': 'Grant the selected agent access to this tool.',
+  '已授权，请绑定意图并填写关键词。': 'Access granted. Map an intent and add keywords.',
+  '请启用已绑定的意图或绑定新意图。': 'Enable a mapped intent or map a new one.',
+  '原意图已失效，请重新选择试聊意图。': 'This intent is unavailable. Select a different intent to test.',
+  '已授权并绑定意图。沙盒将预填关键词和模拟结果，确认后再发送。':
+    'Ready to test. Review the keyword and mock response in the sandbox before sending.',
+  试聊意图: 'Intent to test',
+  沙盒试聊: 'Try in sandbox',
   已授权: 'Authorized',
   绑定意图: 'Map intent',
   收起接入指引: 'Dismiss setup guide',

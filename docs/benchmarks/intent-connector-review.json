@@ -1,0 +1,2386 @@
+{
+  "round": 11,
+  "time": "2026-12-26T21:00:47.963679+00:00",
+  "baseline": {
+    "head": "4203879bdf37ac407279d4ebe93ea39f06ae7a5c",
+    "workingFiles": 260,
+    "comparison": "Snapshot of working tree at start of round, not HEAD."
+  },
+  "machine": {
+    "node": "v25.8.0",
+    "platform": "arm64",
+    "cpu": "Apple M2 Pro"
+  },
+  "scope": "Isolated SQLite and simulated warehouse responses over loopback HTTP. Real Chrome and local app services. Full Node suite also used local Ollama and Rust Whisper. No outside order traffic.",
+  "tests": {
+    "node": {
+      "tests": 1223,
+      "pass": 1223,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "focused": {
+      "tests": 38,
+      "pass": 38,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "intentGateSubset": {
+      "tests": 443,
+      "pass": 443,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "notes": [
+      "Node and Chrome subsets overlap and are not added to their respective totals.",
+      "The initial workspace writer test incorrectly used an acknowledgement for a completed order. Both positive fixtures now provide order, operation and final status. Legacy short acknowledgements are negative tests.",
+      "A structured inventory response was initially rejected; read-only structured data is preserved. Its full 22-test Chrome group was rerun.",
+      "The compact modal, including a full viewport assertion for its English submit button, was rechecked in a separate production build. The late address change and stored alias cases were rechecked in the Node suite and the affected HTTP probes.",
+      "Vite reports a warning about module directives in the React compiler runtime."
+    ],
+    "chrome": 242,
+    "chromeGroups": {
+      "gate-final": 89,
+      "rerun-a": 22,
+      "final-b": 46,
+      "final-c": 59,
+      "compact2": 18,
+      "customer-final": 26
+    },
+    "bySpec": {
+      "approval-dag": 3,
+      "badcases": 4,
+      "branch-replay": 2,
+      "connector-onboarding": 2,
+      "connector-setup": 2,
+      "customer-handoff": 4,
+      "desk-continuity": 8,
+      "desk-monitor": 2,
+      "evaluation-list": 4,
+      "evaluation-report": 4,
+      "evidence-sandbox": 1,
+      "flow-save": 3,
+      "flow-traces": 5,
+      "intent-connector-review": 4,
+      "intent-continuity": 6,
+      "intent-discovery": 5,
+      "intent-evidence": 6,
+      "intent-priority": 3,
+      "intent-reply-policy": 7,
+      "intent-sequence": 1,
+      "interaction-sandbox-isolation": 4,
+      "interruption-policy": 3,
+      "operations": 3,
+      "operations-links": 5,
+      "phone-flow": 3,
+      "regression-flow": 6,
+      "release": 7,
+      "release-continuity": 5,
+      "role-entry": 1,
+      "roles": 1,
+      "rule-cases": 2,
+      "sandbox-cancellation": 9,
+      "sandbox-desk": 1,
+      "sandbox-evaluation": 1,
+      "sandbox-large": 1,
+      "sandbox-simulation": 1,
+      "sandbox-trial": 1,
+      "session-apm": 2,
+      "session-apm-return": 1,
+      "session-continuity": 4,
+      "session-return": 2,
+      "studio": 3,
+      "tenant-consistency": 2,
+      "tenants": 2,
+      "turn-continuation": 1,
+      "turn-drilldown": 1,
+      "turn-review": 5,
+      "turn-tree": 3,
+      "turns": 1,
+      "ui-conversation-chain": 4,
+      "ui-local-voice": 1,
+      "ui-operations-chain": 11,
+      "ux-connectors": 2,
+      "ux-operations": 8,
+      "ux-sandbox": 5,
+      "version-scope": 4,
+      "voice-backchannel": 9,
+      "voice-context": 2,
+      "voice-final-order": 11,
+      "voice-logout": 5,
+      "voice-order": 1,
+      "voice-overlap": 4,
+      "voice-partial-identity": 4,
+      "voice-recovery": 4,
+      "voice-replay": 2,
+      "voice-ui": 3,
+      "voice-whisper-interruption": 3,
+      "workspace-history": 2
+    },
+    "build": true,
+    "architecture": true,
+    "typecheck": true,
+    "formatChangedFiles": true
+  },
+  "probes": {
+    "method": "Loopback HTTP, isolated local mock and synthetic data, one result per scenario. Paired live/sandbox cases count once. No overall percentage.",
+    "groups": {
+      "receipts": {
+        "target": "10 confirmed accepted. Neither legacy acknowledgment is a completed mutation. Another 49 invalid, conflicting or incomplete results cannot complete the mutation. Mock sessions make zero requests.",
+        "samples": [
+          {
+            "file": "edges-before.txt",
+            "passed": 12,
+            "count": 61,
+            "failed": [
+              "legacy-1",
+              "legacy-2",
+              "bad-id-1",
+              "bad-id-2",
+              "bad-id-3",
+              "bad-id-4",
+              "bad-id-5",
+              "bad-id-6",
+              "bad-id-7",
+              "bad-id-8",
+              "bad-id-9",
+              "bad-op-1",
+              "bad-op-2",
+              "bad-op-3",
+              "bad-op-4",
+              "bad-op-5",
+              "bad-op-6",
+              "bad-op-7",
+              "bad-op-8",
+              "bad-op-9",
+              "bad-state-1",
+              "bad-state-2",
+              "bad-state-3",
+              "bad-state-4",
+              "bad-state-5",
+              "bad-state-6",
+              "bad-state-7",
+              "bad-state-8",
+              "bad-state-9",
+              "bad-state-10",
+              "bad-state-11",
+              "bad-state-12",
+              "bad-message-1",
+              "bad-message-2",
+              "bad-message-3",
+              "bad-message-4",
+              "bad-message-5",
+              "bad-message-6",
+              "bad-message-7",
+              "bad-message-8",
+              "bad-empty-1",
+              "bad-empty-2",
+              "bad-empty-3",
+              "bad-empty-4",
+              "bad-empty-5",
+              "bad-empty-6",
+              "bad-empty-7",
+              "bad-empty-8",
+              "bad-empty-9"
+            ]
+          },
+          {
+            "file": "edges-verified.txt",
+            "passed": 61,
+            "count": 61,
+            "failed": []
+          }
+        ]
+      },
+      "idempotentReceipts": {
+        "target": "Same policy when the connector declares idempotency.",
+        "samples": [
+          {
+            "file": "edges-idi-verified.txt",
+            "passed": 61,
+            "count": 61,
+            "failed": []
+          }
+        ]
+      },
+      "requestBinding": {
+        "target": "Five legal template shapes reach the mock. Eight missing or conflicting order and action bindings do not dispatch.",
+        "samples": [
+          {
+            "file": "binding-before.txt",
+            "passed": 5,
+            "count": 13,
+            "failed": [
+              "wrong-body",
+              "wrong-action",
+              "wrong-intent",
+              "wrong-path",
+              "wrong-query",
+              "nested",
+              "unbound",
+              "partly-bound"
+            ]
+          },
+          {
+            "file": "binding-after.txt",
+            "passed": 13,
+            "count": 13,
+            "failed": []
+          }
+        ]
+      },
+      "dsl": {
+        "target": "Reject nine duplicated or mismatched paths, keep five valid paths, and prevent success and repeat writes on three nonconfirming outcomes.",
+        "samples": [
+          {
+            "file": "dsl-before.txt",
+            "passed": 4,
+            "count": 17,
+            "failed": [
+              "duplicate",
+              "duplicate-gate",
+              "double-local",
+              "double-cloud",
+              "query-refund",
+              "query-refund-after",
+              "cancel-refund",
+              "cancel-after",
+              "uncertain-read",
+              "same-gate",
+              "same-read",
+              "uncertain-gate",
+              "uncertain-tail"
+            ]
+          },
+          {
+            "file": "dsl-after.txt",
+            "passed": 17,
+            "count": 17,
+            "failed": []
+          }
+        ]
+      },
+      "repetition": {
+        "target": "Count dispatched requests and unique identifiers. Different order or an explicit fresh submission after definitive failure can issue a second request.",
+        "samples": [
+          {
+            "file": "duplicate-before.txt",
+            "passed": 14,
+            "count": 30,
+            "failed": [
+              "good-waiting",
+              "good-repeat",
+              "good-same",
+              "other-waiting",
+              "other-repeat",
+              "other-same",
+              "202-waiting",
+              "202-repeat",
+              "202-same",
+              "fail-waiting",
+              "absent-waiting",
+              "absent-repeat",
+              "absent-same",
+              "lost-waiting",
+              "lost-repeat",
+              "lost-same"
+            ]
+          },
+          {
+            "file": "duplicate-after.txt",
+            "passed": 30,
+            "count": 30,
+            "failed": []
+          }
+        ]
+      },
+      "aliases": {
+        "target": "Named and generically named capabilities bound to the same two rules must observe the same order and receipt policy. No second POST for repeated eligible requests.",
+        "samples": [
+          {
+            "file": "alias-before.txt",
+            "passed": 2,
+            "count": 20,
+            "failed": [
+              "named-wrong-id",
+              "named-wrong-action",
+              "named-missing",
+              "named-pending",
+              "named-text",
+              "named-same",
+              "named-same-other",
+              "named-same-other-pending",
+              "named-other-uncertain",
+              "generic-wrong-id",
+              "generic-wrong-action",
+              "generic-missing",
+              "generic-pending",
+              "generic-text",
+              "generic-same",
+              "generic-same-other",
+              "generic-same-other-pending",
+              "generic-other-uncertain"
+            ]
+          },
+          {
+            "file": "alias-mid.txt",
+            "passed": 9,
+            "count": 20,
+            "failed": [
+              "named-same-other",
+              "named-same-other-pending",
+              "named-other-uncertain",
+              "generic-wrong-id",
+              "generic-wrong-action",
+              "generic-missing",
+              "generic-pending",
+              "generic-text",
+              "generic-same-other",
+              "generic-same-other-pending",
+              "generic-other-uncertain"
+            ]
+          },
+          {
+            "file": "alias-final.txt",
+            "passed": 20,
+            "count": 20,
+            "failed": []
+          }
+        ]
+      },
+      "cancelAndAddress": {
+        "target": "Check operation, address, outcome and repeat dispatch. A new address is a new request and an acknowledgment containing the prior address must not be accepted.",
+        "samples": [
+          {
+            "file": "mutations-before.txt",
+            "passed": 7,
+            "count": 25,
+            "failed": [
+              "cancel-wrong-order",
+              "cancel-wrong-op",
+              "cancel-other",
+              "cancel-empty",
+              "cancel-pending",
+              "cancel-same",
+              "cancel-uncertain",
+              "cancel-denied",
+              "address-wrong-order",
+              "address-wrong-op",
+              "address-other",
+              "address-empty",
+              "address-pending",
+              "address-same",
+              "address-uncertain",
+              "address-other-address",
+              "address-new-address",
+              "address-uncertain-newaddress"
+            ]
+          },
+          {
+            "file": "mutations-mid.txt",
+            "passed": 22,
+            "count": 25,
+            "failed": [
+              "cancel-denied",
+              "address-same",
+              "address-uncertain-newaddress"
+            ]
+          },
+          {
+            "file": "mutations-final.txt",
+            "passed": 25,
+            "count": 25,
+            "failed": []
+          }
+        ]
+      },
+      "lookup": {
+        "target": "Accept matching status and reject a mismatched ID, operation, or unexpected write, as well as empty or failed results.",
+        "samples": [
+          {
+            "file": "mutations-before.txt",
+            "passed": 2,
+            "count": 7,
+            "failed": [
+              "read-wrong-order",
+              "read-wrong-op",
+              "read-other",
+              "read-empty",
+              "read-untrusted"
+            ]
+          },
+          {
+            "file": "mutations-mid.txt",
+            "passed": 5,
+            "count": 7,
+            "failed": [
+              "read-wrong-op",
+              "read-untrusted"
+            ]
+          },
+          {
+            "file": "mutations-final.txt",
+            "passed": 7,
+            "count": 7,
+            "failed": []
+          }
+        ]
+      },
+      "lookupPendingMismatch": {
+        "target": "A read reply marked pending must not give a conclusive contradictory claim of shipment.",
+        "samples": [
+          {
+            "file": "mutations-before.txt",
+            "passed": 0,
+            "count": 1,
+            "failed": [
+              "read-pending"
+            ]
+          },
+          {
+            "file": "mutations-final.txt",
+            "passed": 1,
+            "count": 1,
+            "failed": []
+          }
+        ]
+      },
+      "transport": {
+        "target": "Idempotent 429 retries under the initial key. Ambiguous responses, disconnect and 5xx remain unresolved with no automatic or manual reissue. Explicit rejection and success are controls.",
+        "samples": [
+          {
+            "file": "transport-before.txt",
+            "passed": 3,
+            "count": 24,
+            "failed": [
+              "plain-500",
+              "plain-500good",
+              "plain-dropped",
+              "plain-droppedgood",
+              "plain-malformed",
+              "plain-mismatch",
+              "plain-no-content",
+              "plain-pending",
+              "plain-valid",
+              "idem-500",
+              "idem-500good",
+              "idem-429good",
+              "idem-dropped",
+              "idem-droppedgood",
+              "idem-malformed",
+              "idem-400",
+              "idem-business",
+              "idem-mismatch",
+              "idem-no-content",
+              "idem-pending",
+              "idem-valid"
+            ]
+          },
+          {
+            "file": "transport-after.txt",
+            "passed": 24,
+            "count": 24,
+            "failed": []
+          }
+        ]
+      },
+      "reconciliation": {
+        "target": "A valid review survives restart and is recorded once. Reject stale, concurrent, wrong-order, invalid and nonreviewable requests. Never dispatch on review.",
+        "samples": [
+          {
+            "file": "reconcile-final.txt",
+            "passed": 12,
+            "count": 12,
+            "failed": []
+          }
+        ]
+      },
+      "reconciliationSteps": {
+        "target": "Review before or after lookup and restart must not resume the canceled suffix or reissue the change.",
+        "samples": [
+          {
+            "file": "reconcile-dsl-after.txt",
+            "passed": 9,
+            "count": 9,
+            "failed": []
+          }
+        ]
+      },
+      "inFlightRestart": {
+        "target": "Close the runtime after POST arrives but before a response, reopen, review and reopen again. Both idempotent and ordinary requests travel once.",
+        "samples": [
+          {
+            "file": "during-final.txt",
+            "passed": 6,
+            "count": 6,
+            "failed": []
+          }
+        ]
+      },
+      "approvalPhrases": {
+        "target": "Approval notices should preserve the waiting reason without supplying a false outcome or wrong order.",
+        "samples": [
+          {
+            "file": "phrases-before.txt",
+            "passed": 3,
+            "count": 8,
+            "failed": [
+              "0",
+              "1",
+              "2",
+              "3",
+              "4"
+            ]
+          },
+          {
+            "file": "phrases-after.txt",
+            "passed": 8,
+            "count": 8,
+            "failed": []
+          }
+        ]
+      },
+      "inFlightDispatchOnly": {
+        "target": "Count only dispatched attempts after cold reopening before any review, not whether a version supports reconciliation.",
+        "samples": [
+          {
+            "file": "during-before.txt",
+            "passed": 3,
+            "count": 6,
+            "failed": [
+              "idem-executed",
+              "idem-not_executed",
+              "idem-restarted"
+            ]
+          },
+          {
+            "file": "during-final.txt",
+            "passed": 6,
+            "count": 6,
+            "failed": []
+          }
+        ]
+      },
+      "sandboxReceipts": {
+        "target": "Use the same 61 receipt scenarios in the synchronous and asynchronous batch evaluator. No order, session or task changes. This group overlaps receipts.",
+        "samples": [
+          {
+            "file": "batch-before.txt",
+            "passed": 12,
+            "count": 61,
+            "failed": [
+              "legacy-1",
+              "legacy-2",
+              "bad-id-1",
+              "bad-id-2",
+              "bad-id-3",
+              "bad-id-4",
+              "bad-id-5",
+              "bad-id-6",
+              "bad-id-7",
+              "bad-id-8",
+              "bad-id-9",
+              "bad-op-1",
+              "bad-op-2",
+              "bad-op-3",
+              "bad-op-4",
+              "bad-op-5",
+              "bad-op-6",
+              "bad-op-7",
+              "bad-op-8",
+              "bad-op-9",
+              "bad-state-1",
+              "bad-state-2",
+              "bad-state-3",
+              "bad-state-4",
+              "bad-state-5",
+              "bad-state-6",
+              "bad-state-7",
+              "bad-state-8",
+              "bad-state-9",
+              "bad-state-10",
+              "bad-state-11",
+              "bad-state-12",
+              "bad-message-1",
+              "bad-message-2",
+              "bad-message-3",
+              "bad-message-4",
+              "bad-message-5",
+              "bad-message-6",
+              "bad-message-7",
+              "bad-message-8",
+              "bad-empty-1",
+              "bad-empty-2",
+              "bad-empty-3",
+              "bad-empty-4",
+              "bad-empty-5",
+              "bad-empty-6",
+              "bad-empty-7",
+              "bad-empty-8",
+              "bad-empty-9"
+            ]
+          },
+          {
+            "file": "batch-verified.txt",
+            "passed": 61,
+            "count": 61,
+            "failed": []
+          }
+        ]
+      }
+    }
+  },
+  "benchmarks": {
+    "round10Check": [
+      {
+        "case": "10",
+        "timings": [
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 2,
+            "n": 30,
+            "p50Ms": 1.21,
+            "p95Ms": 1.65,
+            "maxMs": 2.03
+          },
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 40,
+            "n": 30,
+            "p50Ms": 9.28,
+            "p95Ms": 11.22,
+            "maxMs": 11.27
+          }
+        ]
+      },
+      {
+        "case": "11",
+        "timings": [
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 2,
+            "n": 30,
+            "p50Ms": 1.21,
+            "p95Ms": 1.91,
+            "maxMs": 2.26
+          },
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 40,
+            "n": 30,
+            "p50Ms": 9.34,
+            "p95Ms": 11.27,
+            "maxMs": 11.39
+          }
+        ]
+      },
+      {
+        "case": "11",
+        "timings": [
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 2,
+            "n": 30,
+            "p50Ms": 1.21,
+            "p95Ms": 1.71,
+            "maxMs": 2.47
+          },
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 40,
+            "n": 30,
+            "p50Ms": 9.54,
+            "p95Ms": 10.58,
+            "maxMs": 11
+          }
+        ]
+      },
+      {
+        "case": "10",
+        "timings": [
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 2,
+            "n": 30,
+            "p50Ms": 1.21,
+            "p95Ms": 1.78,
+            "maxMs": 2.08
+          },
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 40,
+            "n": 30,
+            "p50Ms": 9.19,
+            "p95Ms": 10.23,
+            "maxMs": 10.57
+          }
+        ]
+      }
+    ],
+    "singleMechanism": [
+      {
+        "case": "before",
+        "timings": [
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 2,
+            "n": 30,
+            "p50Ms": 1.26,
+            "p95Ms": 1.66,
+            "maxMs": 2.28
+          },
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 40,
+            "n": 30,
+            "p50Ms": 9.35,
+            "p95Ms": 10.54,
+            "maxMs": 10.91
+          }
+        ]
+      },
+      {
+        "case": "context/R",
+        "timings": [
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 2,
+            "n": 30,
+            "p50Ms": 1.19,
+            "p95Ms": 1.56,
+            "maxMs": 1.57
+          },
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 40,
+            "n": 30,
+            "p50Ms": 8.82,
+            "p95Ms": 10.13,
+            "maxMs": 10.15
+          }
+        ]
+      },
+      {
+        "case": "context/RO",
+        "timings": [
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 2,
+            "n": 30,
+            "p50Ms": 1.21,
+            "p95Ms": 1.68,
+            "maxMs": 2.39
+          },
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 40,
+            "n": 30,
+            "p50Ms": 8.12,
+            "p95Ms": 9.5,
+            "maxMs": 9.66
+          }
+        ]
+      },
+      {
+        "case": "context/C",
+        "timings": [
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 2,
+            "n": 30,
+            "p50Ms": 1.23,
+            "p95Ms": 1.51,
+            "maxMs": 2.27
+          },
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 40,
+            "n": 30,
+            "p50Ms": 8.54,
+            "p95Ms": 9.3,
+            "maxMs": 9.54
+          }
+        ]
+      },
+      {
+        "case": "context/ROC",
+        "timings": [
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 2,
+            "n": 30,
+            "p50Ms": 1.23,
+            "p95Ms": 1.6,
+            "maxMs": 2.19
+          },
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 40,
+            "n": 30,
+            "p50Ms": 7.39,
+            "p95Ms": 8.44,
+            "maxMs": 8.56
+          }
+        ]
+      },
+      {
+        "case": "context/ROC",
+        "timings": [
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 2,
+            "n": 30,
+            "p50Ms": 1.16,
+            "p95Ms": 1.44,
+            "maxMs": 2.23
+          },
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 40,
+            "n": 30,
+            "p50Ms": 7.46,
+            "p95Ms": 8.34,
+            "maxMs": 8.71
+          }
+        ]
+      },
+      {
+        "case": "context/C",
+        "timings": [
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 2,
+            "n": 30,
+            "p50Ms": 1.2,
+            "p95Ms": 1.51,
+            "maxMs": 2.27
+          },
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 40,
+            "n": 30,
+            "p50Ms": 8.77,
+            "p95Ms": 9.89,
+            "maxMs": 10.15
+          }
+        ]
+      },
+      {
+        "case": "context/RO",
+        "timings": [
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 2,
+            "n": 30,
+            "p50Ms": 1.21,
+            "p95Ms": 1.6,
+            "maxMs": 2.3
+          },
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 40,
+            "n": 30,
+            "p50Ms": 8.59,
+            "p95Ms": 9.43,
+            "maxMs": 9.55
+          }
+        ]
+      },
+      {
+        "case": "context/R",
+        "timings": [
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 2,
+            "n": 30,
+            "p50Ms": 1.21,
+            "p95Ms": 1.95,
+            "maxMs": 2.29
+          },
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 40,
+            "n": 30,
+            "p50Ms": 9.1,
+            "p95Ms": 10.39,
+            "maxMs": 10.44
+          }
+        ]
+      },
+      {
+        "case": "before",
+        "timings": [
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 2,
+            "n": 30,
+            "p50Ms": 1.2,
+            "p95Ms": 1.45,
+            "maxMs": 2.3
+          },
+          {
+            "name": "sandbox",
+            "batch": 30,
+            "prefix": 40,
+            "n": 30,
+            "p50Ms": 9.29,
+            "p95Ms": 10.85,
+            "maxMs": 10.9
+          }
+        ]
+      }
+    ],
+    "mechanisms": {
+      "R": "Fast path before normalizing continuation language",
+      "O": "Order label and number prefilter",
+      "C": "Adjacent plain classification reused within one replay only"
+    },
+    "equivalence": {
+      "cases": 232271,
+      "mismatches": 0,
+      "checks": "order IDs, unclear or slot references, continuation class"
+    },
+    "method": "ABBA current baseline vs final build. Per-variant 45 timed passes, 8 warmups, 30 synthetic samples. Thread CPU time and elapsed milliseconds reported separately. Network/storage and assertions outside timed region.",
+    "parallelLoad": {
+      "a1": [
+        {
+          "name": "sandbox",
+          "variant": "short",
+          "batch": 30,
+          "prefix": 2,
+          "uniqueInterjections": 0,
+          "n": 30,
+          "p50Ms": 1.38,
+          "p95Ms": 25.28,
+          "maxMs": 112.26,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 1.38,
+            "p95Ms": 3.01,
+            "maxMs": 3.26
+          }
+        },
+        {
+          "name": "sandbox",
+          "variant": "repeated",
+          "batch": 30,
+          "prefix": 40,
+          "uniqueInterjections": 1,
+          "n": 30,
+          "p50Ms": 15.38,
+          "p95Ms": 59.07,
+          "maxMs": 73.32,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 11.51,
+            "p95Ms": 17.17,
+            "maxMs": 21.02
+          }
+        },
+        {
+          "name": "sandbox",
+          "variant": "varied",
+          "batch": 30,
+          "prefix": 40,
+          "uniqueInterjections": 38,
+          "n": 30,
+          "p50Ms": 22.41,
+          "p95Ms": 52.53,
+          "maxMs": 89.21,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 12.56,
+            "p95Ms": 17.93,
+            "maxMs": 20.74
+          }
+        },
+        {
+          "name": "sandbox",
+          "variant": "orders",
+          "batch": 30,
+          "prefix": 40,
+          "uniqueInterjections": 38,
+          "n": 30,
+          "p50Ms": 34.69,
+          "p95Ms": 142.45,
+          "maxMs": 146.31,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 19.11,
+            "p95Ms": 24.94,
+            "maxMs": 25.01
+          }
+        }
+      ],
+      "b1": [
+        {
+          "name": "sandbox",
+          "variant": "short",
+          "batch": 30,
+          "prefix": 2,
+          "uniqueInterjections": 0,
+          "n": 30,
+          "p50Ms": 1.2,
+          "p95Ms": 2.15,
+          "maxMs": 6.63,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 1.2,
+            "p95Ms": 1.73,
+            "maxMs": 3.63
+          }
+        },
+        {
+          "name": "sandbox",
+          "variant": "repeated",
+          "batch": 30,
+          "prefix": 40,
+          "uniqueInterjections": 1,
+          "n": 30,
+          "p50Ms": 10.52,
+          "p95Ms": 45.41,
+          "maxMs": 65.16,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 9.5,
+            "p95Ms": 16.11,
+            "maxMs": 16.34
+          }
+        },
+        {
+          "name": "sandbox",
+          "variant": "varied",
+          "batch": 30,
+          "prefix": 40,
+          "uniqueInterjections": 38,
+          "n": 30,
+          "p50Ms": 15.95,
+          "p95Ms": 47.19,
+          "maxMs": 50.5,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 12.06,
+            "p95Ms": 16.08,
+            "maxMs": 19.24
+          }
+        },
+        {
+          "name": "sandbox",
+          "variant": "orders",
+          "batch": 30,
+          "prefix": 40,
+          "uniqueInterjections": 38,
+          "n": 30,
+          "p50Ms": 29.35,
+          "p95Ms": 48.88,
+          "maxMs": 55.85,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 18.96,
+            "p95Ms": 23.7,
+            "maxMs": 24.42
+          }
+        }
+      ],
+      "b2": [
+        {
+          "name": "sandbox",
+          "variant": "short",
+          "batch": 30,
+          "prefix": 2,
+          "uniqueInterjections": 0,
+          "n": 30,
+          "p50Ms": 1.46,
+          "p95Ms": 11.26,
+          "maxMs": 11.88,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 1.45,
+            "p95Ms": 3.85,
+            "maxMs": 3.87
+          }
+        },
+        {
+          "name": "sandbox",
+          "variant": "repeated",
+          "batch": 30,
+          "prefix": 40,
+          "uniqueInterjections": 1,
+          "n": 30,
+          "p50Ms": 12.01,
+          "p95Ms": 30.6,
+          "maxMs": 81.81,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 9.1,
+            "p95Ms": 14.09,
+            "maxMs": 17.75
+          }
+        },
+        {
+          "name": "sandbox",
+          "variant": "varied",
+          "batch": 30,
+          "prefix": 40,
+          "uniqueInterjections": 38,
+          "n": 30,
+          "p50Ms": 18.52,
+          "p95Ms": 36.92,
+          "maxMs": 41.72,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 12.56,
+            "p95Ms": 15.44,
+            "maxMs": 16.39
+          }
+        },
+        {
+          "name": "sandbox",
+          "variant": "orders",
+          "batch": 30,
+          "prefix": 40,
+          "uniqueInterjections": 38,
+          "n": 30,
+          "p50Ms": 23.4,
+          "p95Ms": 84.2,
+          "maxMs": 135.29,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 18.45,
+            "p95Ms": 23.3,
+            "maxMs": 26.72
+          }
+        }
+      ],
+      "a2": [
+        {
+          "name": "sandbox",
+          "variant": "short",
+          "batch": 30,
+          "prefix": 2,
+          "uniqueInterjections": 0,
+          "n": 30,
+          "p50Ms": 1.31,
+          "p95Ms": 5.96,
+          "maxMs": 6.3,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 1.31,
+            "p95Ms": 3.33,
+            "maxMs": 3.54
+          }
+        },
+        {
+          "name": "sandbox",
+          "variant": "repeated",
+          "batch": 30,
+          "prefix": 40,
+          "uniqueInterjections": 1,
+          "n": 30,
+          "p50Ms": 13.87,
+          "p95Ms": 26.21,
+          "maxMs": 32.5,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 11.95,
+            "p95Ms": 14.09,
+            "maxMs": 14.49
+          }
+        },
+        {
+          "name": "sandbox",
+          "variant": "varied",
+          "batch": 30,
+          "prefix": 40,
+          "uniqueInterjections": 38,
+          "n": 30,
+          "p50Ms": 10.15,
+          "p95Ms": 13.45,
+          "maxMs": 22.02,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 10.1,
+            "p95Ms": 12.12,
+            "maxMs": 13.8
+          }
+        },
+        {
+          "name": "sandbox",
+          "variant": "orders",
+          "batch": 30,
+          "prefix": 40,
+          "uniqueInterjections": 38,
+          "n": 30,
+          "p50Ms": 16.19,
+          "p95Ms": 22.07,
+          "maxMs": 24.2,
+          "threadCpu": {
+            "n": 30,
+            "p50Ms": 15.91,
+            "p95Ms": 20.3,
+            "maxMs": 23.53
+          }
+        }
+      ]
+    },
+    "final": {
+      "old1": {
+        "replay": [
+          {
+            "name": "sandbox",
+            "variant": "short",
+            "batch": 30,
+            "prefix": 2,
+            "uniqueInterjections": 0,
+            "n": 45,
+            "p50Ms": 1.22,
+            "p95Ms": 1.54,
+            "maxMs": 1.64,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 1.23,
+              "p95Ms": 1.54,
+              "maxMs": 1.63
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "repeated",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 1,
+            "n": 45,
+            "p50Ms": 9.23,
+            "p95Ms": 10.61,
+            "maxMs": 10.63,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 9.21,
+              "p95Ms": 10.16,
+              "maxMs": 10.62
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "varied",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 45,
+            "p50Ms": 9.26,
+            "p95Ms": 10.21,
+            "maxMs": 11.2,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 9.24,
+              "p95Ms": 10.21,
+              "maxMs": 11.2
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "orders",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 45,
+            "p50Ms": 14.27,
+            "p95Ms": 18.13,
+            "maxMs": 19.05,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 14.23,
+              "p95Ms": 16.25,
+              "maxMs": 17.3
+            }
+          }
+        ],
+        "flow": [
+          {
+            "nodes": 5,
+            "name": "plan",
+            "samples": 1000,
+            "p50us": 27.71,
+            "p95us": 42.5
+          },
+          {
+            "nodes": 5,
+            "name": "validate",
+            "samples": 1000,
+            "p50us": 1.88,
+            "p95us": 4.75
+          },
+          {
+            "nodes": 250,
+            "name": "plan",
+            "samples": 1000,
+            "p50us": 116.54,
+            "p95us": 160
+          },
+          {
+            "nodes": 250,
+            "name": "validate",
+            "samples": 1000,
+            "p50us": 82.67,
+            "p95us": 146.96
+          }
+        ],
+        "approval": [
+          {
+            "name": "direct",
+            "size": 0,
+            "n": 500,
+            "p50us": 15.375,
+            "p95us": 25
+          },
+          {
+            "name": "slot",
+            "size": 0,
+            "n": 500,
+            "p50us": 13.75,
+            "p95us": 18.834
+          },
+          {
+            "name": "direct",
+            "size": 40,
+            "n": 500,
+            "p50us": 14.75,
+            "p95us": 19.125
+          },
+          {
+            "name": "slot",
+            "size": 40,
+            "n": 500,
+            "p50us": 15.209,
+            "p95us": 18.375
+          },
+          {
+            "name": "direct",
+            "size": 200,
+            "n": 500,
+            "p50us": 20.125,
+            "p95us": 21.084
+          },
+          {
+            "name": "slot",
+            "size": 200,
+            "n": 500,
+            "p50us": 24.292,
+            "p95us": 24.917
+          },
+          {
+            "name": "neutral",
+            "size": 0,
+            "n": 500,
+            "p50us": 1,
+            "p95us": 1.209
+          },
+          {
+            "name": "internal-separators",
+            "size": 1000,
+            "n": 10,
+            "p50us": 1.666,
+            "p95us": 2
+          },
+          {
+            "name": "internal-separators",
+            "size": 2000,
+            "n": 10,
+            "p50us": 2.583,
+            "p95us": 2.667
+          },
+          {
+            "name": "internal-separators",
+            "size": 4000,
+            "n": 10,
+            "p50us": 4.584,
+            "p95us": 4.667
+          },
+          {
+            "name": "internal-separators",
+            "size": 8000,
+            "n": 10,
+            "p50us": 8.5,
+            "p95us": 21.625
+          }
+        ]
+      },
+      "new1": {
+        "replay": [
+          {
+            "name": "sandbox",
+            "variant": "short",
+            "batch": 30,
+            "prefix": 2,
+            "uniqueInterjections": 0,
+            "n": 45,
+            "p50Ms": 1.14,
+            "p95Ms": 1.51,
+            "maxMs": 1.77,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 1.14,
+              "p95Ms": 1.51,
+              "maxMs": 1.66
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "repeated",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 1,
+            "n": 45,
+            "p50Ms": 7.5,
+            "p95Ms": 8.12,
+            "maxMs": 8.32,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 7.51,
+              "p95Ms": 8.1,
+              "maxMs": 8.33
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "varied",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 45,
+            "p50Ms": 8.54,
+            "p95Ms": 10.14,
+            "maxMs": 10.61,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 8.5,
+              "p95Ms": 9.95,
+              "maxMs": 10.57
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "orders",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 45,
+            "p50Ms": 13.88,
+            "p95Ms": 14.75,
+            "maxMs": 15.42,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 13.88,
+              "p95Ms": 14.76,
+              "maxMs": 15.42
+            }
+          }
+        ],
+        "flow": [
+          {
+            "nodes": 5,
+            "name": "plan",
+            "samples": 1000,
+            "p50us": 27.29,
+            "p95us": 41.21
+          },
+          {
+            "nodes": 5,
+            "name": "validate",
+            "samples": 1000,
+            "p50us": 1.96,
+            "p95us": 4.46
+          },
+          {
+            "nodes": 250,
+            "name": "plan",
+            "samples": 1000,
+            "p50us": 118.25,
+            "p95us": 163.87
+          },
+          {
+            "nodes": 250,
+            "name": "validate",
+            "samples": 1000,
+            "p50us": 83.42,
+            "p95us": 140.08
+          }
+        ],
+        "approval": [
+          {
+            "name": "direct",
+            "size": 0,
+            "n": 500,
+            "p50us": 16.125,
+            "p95us": 25.333
+          },
+          {
+            "name": "slot",
+            "size": 0,
+            "n": 500,
+            "p50us": 13.209,
+            "p95us": 19.583
+          },
+          {
+            "name": "direct",
+            "size": 40,
+            "n": 500,
+            "p50us": 14.875,
+            "p95us": 19.166
+          },
+          {
+            "name": "slot",
+            "size": 40,
+            "n": 500,
+            "p50us": 15.25,
+            "p95us": 17.959
+          },
+          {
+            "name": "direct",
+            "size": 200,
+            "n": 500,
+            "p50us": 18,
+            "p95us": 21.292
+          },
+          {
+            "name": "slot",
+            "size": 200,
+            "n": 500,
+            "p50us": 26.25,
+            "p95us": 36.167
+          },
+          {
+            "name": "neutral",
+            "size": 0,
+            "n": 500,
+            "p50us": 1.041,
+            "p95us": 1.25
+          },
+          {
+            "name": "internal-separators",
+            "size": 1000,
+            "n": 10,
+            "p50us": 1.792,
+            "p95us": 2.083
+          },
+          {
+            "name": "internal-separators",
+            "size": 2000,
+            "n": 10,
+            "p50us": 2.709,
+            "p95us": 2.834
+          },
+          {
+            "name": "internal-separators",
+            "size": 4000,
+            "n": 10,
+            "p50us": 4.875,
+            "p95us": 6.208
+          },
+          {
+            "name": "internal-separators",
+            "size": 8000,
+            "n": 10,
+            "p50us": 8.833,
+            "p95us": 13.167
+          }
+        ]
+      },
+      "new2": {
+        "replay": [
+          {
+            "name": "sandbox",
+            "variant": "short",
+            "batch": 30,
+            "prefix": 2,
+            "uniqueInterjections": 0,
+            "n": 45,
+            "p50Ms": 1.39,
+            "p95Ms": 5.64,
+            "maxMs": 9.07,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 1.32,
+              "p95Ms": 1.91,
+              "maxMs": 3.15
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "repeated",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 1,
+            "n": 45,
+            "p50Ms": 7.36,
+            "p95Ms": 9.14,
+            "maxMs": 20.88,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 7.37,
+              "p95Ms": 8.81,
+              "maxMs": 14.63
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "varied",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 45,
+            "p50Ms": 8.42,
+            "p95Ms": 14.75,
+            "maxMs": 18.66,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 8.42,
+              "p95Ms": 12.7,
+              "maxMs": 15.6
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "orders",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 45,
+            "p50Ms": 13.79,
+            "p95Ms": 15.44,
+            "maxMs": 15.82,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 13.8,
+              "p95Ms": 15.31,
+              "maxMs": 15.79
+            }
+          }
+        ],
+        "flow": [
+          {
+            "nodes": 5,
+            "name": "plan",
+            "samples": 1000,
+            "p50us": 29.83,
+            "p95us": 46
+          },
+          {
+            "nodes": 5,
+            "name": "validate",
+            "samples": 1000,
+            "p50us": 1.88,
+            "p95us": 4.63
+          },
+          {
+            "nodes": 250,
+            "name": "plan",
+            "samples": 1000,
+            "p50us": 115.75,
+            "p95us": 153.17
+          },
+          {
+            "nodes": 250,
+            "name": "validate",
+            "samples": 1000,
+            "p50us": 85.58,
+            "p95us": 130.71
+          }
+        ],
+        "approval": [
+          {
+            "name": "direct",
+            "size": 0,
+            "n": 500,
+            "p50us": 15.541,
+            "p95us": 23.541
+          },
+          {
+            "name": "slot",
+            "size": 0,
+            "n": 500,
+            "p50us": 13.875,
+            "p95us": 19.667
+          },
+          {
+            "name": "direct",
+            "size": 40,
+            "n": 500,
+            "p50us": 14.583,
+            "p95us": 17.959
+          },
+          {
+            "name": "slot",
+            "size": 40,
+            "n": 500,
+            "p50us": 15.417,
+            "p95us": 18.833
+          },
+          {
+            "name": "direct",
+            "size": 200,
+            "n": 500,
+            "p50us": 20.416,
+            "p95us": 21.708
+          },
+          {
+            "name": "slot",
+            "size": 200,
+            "n": 500,
+            "p50us": 24.083,
+            "p95us": 26.167
+          },
+          {
+            "name": "neutral",
+            "size": 0,
+            "n": 500,
+            "p50us": 1,
+            "p95us": 1.291
+          },
+          {
+            "name": "internal-separators",
+            "size": 1000,
+            "n": 10,
+            "p50us": 1.708,
+            "p95us": 2
+          },
+          {
+            "name": "internal-separators",
+            "size": 2000,
+            "n": 10,
+            "p50us": 2.666,
+            "p95us": 2.792
+          },
+          {
+            "name": "internal-separators",
+            "size": 4000,
+            "n": 10,
+            "p50us": 4.625,
+            "p95us": 4.708
+          },
+          {
+            "name": "internal-separators",
+            "size": 8000,
+            "n": 10,
+            "p50us": 8.583,
+            "p95us": 8.666
+          }
+        ]
+      },
+      "old2": {
+        "replay": [
+          {
+            "name": "sandbox",
+            "variant": "short",
+            "batch": 30,
+            "prefix": 2,
+            "uniqueInterjections": 0,
+            "n": 45,
+            "p50Ms": 1.23,
+            "p95Ms": 1.55,
+            "maxMs": 1.65,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 1.23,
+              "p95Ms": 1.48,
+              "maxMs": 1.61
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "repeated",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 1,
+            "n": 45,
+            "p50Ms": 9.23,
+            "p95Ms": 10.28,
+            "maxMs": 10.56,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 9.22,
+              "p95Ms": 10.29,
+              "maxMs": 10.38
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "varied",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 45,
+            "p50Ms": 9.48,
+            "p95Ms": 10.84,
+            "maxMs": 11.16,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 9.48,
+              "p95Ms": 10.79,
+              "maxMs": 11.16
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "orders",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 45,
+            "p50Ms": 13.86,
+            "p95Ms": 14.88,
+            "maxMs": 15.07,
+            "threadCpu": {
+              "n": 45,
+              "p50Ms": 13.86,
+              "p95Ms": 14.88,
+              "maxMs": 15.05
+            }
+          }
+        ],
+        "flow": [
+          {
+            "nodes": 5,
+            "name": "plan",
+            "samples": 1000,
+            "p50us": 30.38,
+            "p95us": 45.67
+          },
+          {
+            "nodes": 5,
+            "name": "validate",
+            "samples": 1000,
+            "p50us": 1.96,
+            "p95us": 4.38
+          },
+          {
+            "nodes": 250,
+            "name": "plan",
+            "samples": 1000,
+            "p50us": 118.58,
+            "p95us": 175.25
+          },
+          {
+            "nodes": 250,
+            "name": "validate",
+            "samples": 1000,
+            "p50us": 82.67,
+            "p95us": 154.17
+          }
+        ],
+        "approval": [
+          {
+            "name": "direct",
+            "size": 0,
+            "n": 500,
+            "p50us": 15.667,
+            "p95us": 27.666
+          },
+          {
+            "name": "slot",
+            "size": 0,
+            "n": 500,
+            "p50us": 13.917,
+            "p95us": 22.042
+          },
+          {
+            "name": "direct",
+            "size": 40,
+            "n": 500,
+            "p50us": 14.458,
+            "p95us": 18.208
+          },
+          {
+            "name": "slot",
+            "size": 40,
+            "n": 500,
+            "p50us": 15.208,
+            "p95us": 17.833
+          },
+          {
+            "name": "direct",
+            "size": 200,
+            "n": 500,
+            "p50us": 18.5,
+            "p95us": 22.042
+          },
+          {
+            "name": "slot",
+            "size": 200,
+            "n": 500,
+            "p50us": 24.625,
+            "p95us": 26.666
+          },
+          {
+            "name": "neutral",
+            "size": 0,
+            "n": 500,
+            "p50us": 0.958,
+            "p95us": 1.083
+          },
+          {
+            "name": "internal-separators",
+            "size": 1000,
+            "n": 10,
+            "p50us": 1.666,
+            "p95us": 2
+          },
+          {
+            "name": "internal-separators",
+            "size": 2000,
+            "n": 10,
+            "p50us": 2.584,
+            "p95us": 2.625
+          },
+          {
+            "name": "internal-separators",
+            "size": 4000,
+            "n": 10,
+            "p50us": 4.458,
+            "p95us": 4.583
+          },
+          {
+            "name": "internal-separators",
+            "size": 8000,
+            "n": 10,
+            "p50us": 8.208,
+            "p95us": 8.459
+          }
+        ]
+      }
+    },
+    "tailRecheck": {
+      "method": "BAAB each timed for 125 passes, after 8 warmups, 30 samples per pass. Same state, validation and environment as the 45 pass replay. Values below are per process.",
+      "runs": {
+        "new3": [
+          {
+            "name": "sandbox",
+            "variant": "short",
+            "batch": 30,
+            "prefix": 2,
+            "uniqueInterjections": 0,
+            "n": 125,
+            "p50Ms": 1.17,
+            "p95Ms": 1.85,
+            "p99Ms": 3.45,
+            "maxMs": 3.55,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 1.16,
+              "p95Ms": 1.64,
+              "p99Ms": 2.97,
+              "maxMs": 3.08
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "repeated",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 1,
+            "n": 125,
+            "p50Ms": 7.25,
+            "p95Ms": 8.09,
+            "p99Ms": 9.24,
+            "maxMs": 9.36,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 7.18,
+              "p95Ms": 7.88,
+              "p99Ms": 8.74,
+              "maxMs": 9.12
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "varied",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 125,
+            "p50Ms": 8.13,
+            "p95Ms": 8.7,
+            "p99Ms": 10.2,
+            "maxMs": 10.66,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 8.12,
+              "p95Ms": 8.71,
+              "p99Ms": 9.72,
+              "maxMs": 10.01
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "orders",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 125,
+            "p50Ms": 14.08,
+            "p95Ms": 15.76,
+            "p99Ms": 19.63,
+            "maxMs": 20.92,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 14.05,
+              "p95Ms": 15.68,
+              "p99Ms": 16.4,
+              "maxMs": 17.82
+            }
+          }
+        ],
+        "old3": [
+          {
+            "name": "sandbox",
+            "variant": "short",
+            "batch": 30,
+            "prefix": 2,
+            "uniqueInterjections": 0,
+            "n": 125,
+            "p50Ms": 1.24,
+            "p95Ms": 1.56,
+            "p99Ms": 1.69,
+            "maxMs": 1.73,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 1.22,
+              "p95Ms": 1.51,
+              "p99Ms": 1.65,
+              "maxMs": 1.68
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "repeated",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 1,
+            "n": 125,
+            "p50Ms": 9.03,
+            "p95Ms": 10.04,
+            "p99Ms": 10.83,
+            "maxMs": 10.83,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 9,
+              "p95Ms": 9.96,
+              "p99Ms": 10.62,
+              "maxMs": 10.78
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "varied",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 125,
+            "p50Ms": 10.23,
+            "p95Ms": 11.99,
+            "p99Ms": 12.92,
+            "maxMs": 17.57,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 9.9,
+              "p95Ms": 10.49,
+              "p99Ms": 10.79,
+              "maxMs": 10.86
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "orders",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 125,
+            "p50Ms": 14.83,
+            "p95Ms": 17,
+            "p99Ms": 18.6,
+            "maxMs": 21.42,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 14.55,
+              "p95Ms": 15.57,
+              "p99Ms": 16.38,
+              "maxMs": 18.53
+            }
+          }
+        ],
+        "old4": [
+          {
+            "name": "sandbox",
+            "variant": "short",
+            "batch": 30,
+            "prefix": 2,
+            "uniqueInterjections": 0,
+            "n": 125,
+            "p50Ms": 1.18,
+            "p95Ms": 1.61,
+            "p99Ms": 1.79,
+            "maxMs": 2.91,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 1.18,
+              "p95Ms": 1.5,
+              "p99Ms": 1.72,
+              "maxMs": 2.08
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "repeated",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 1,
+            "n": 125,
+            "p50Ms": 9.29,
+            "p95Ms": 10.55,
+            "p99Ms": 13.46,
+            "maxMs": 16.93,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 9.23,
+              "p95Ms": 10.41,
+              "p99Ms": 11.98,
+              "maxMs": 15.55
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "varied",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 125,
+            "p50Ms": 9.68,
+            "p95Ms": 10.79,
+            "p99Ms": 11.67,
+            "maxMs": 11.79,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 9.67,
+              "p95Ms": 10.69,
+              "p99Ms": 11.67,
+              "maxMs": 11.79
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "orders",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 125,
+            "p50Ms": 14.51,
+            "p95Ms": 16.1,
+            "p99Ms": 16.55,
+            "maxMs": 18.96,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 14.48,
+              "p95Ms": 15.83,
+              "p99Ms": 16.28,
+              "maxMs": 17.73
+            }
+          }
+        ],
+        "new4": [
+          {
+            "name": "sandbox",
+            "variant": "short",
+            "batch": 30,
+            "prefix": 2,
+            "uniqueInterjections": 0,
+            "n": 125,
+            "p50Ms": 1.2,
+            "p95Ms": 1.92,
+            "p99Ms": 4.24,
+            "maxMs": 4.62,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 1.2,
+              "p95Ms": 1.78,
+              "p99Ms": 3.6,
+              "maxMs": 4
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "repeated",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 1,
+            "n": 125,
+            "p50Ms": 7.21,
+            "p95Ms": 7.98,
+            "p99Ms": 8.64,
+            "maxMs": 9.42,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 7.19,
+              "p95Ms": 7.97,
+              "p99Ms": 8.62,
+              "maxMs": 9.4
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "varied",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 125,
+            "p50Ms": 8.58,
+            "p95Ms": 9.07,
+            "p99Ms": 9.41,
+            "maxMs": 9.48,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 8.57,
+              "p95Ms": 9.05,
+              "p99Ms": 9.32,
+              "maxMs": 9.41
+            }
+          },
+          {
+            "name": "sandbox",
+            "variant": "orders",
+            "batch": 30,
+            "prefix": 40,
+            "uniqueInterjections": 38,
+            "n": 125,
+            "p50Ms": 14.16,
+            "p95Ms": 14.94,
+            "p99Ms": 16.58,
+            "maxMs": 16.93,
+            "threadCpu": {
+              "n": 125,
+              "p50Ms": 14.14,
+              "p95Ms": 14.92,
+              "p99Ms": 16.53,
+              "maxMs": 16.86
+            }
+          }
+        ]
+      }
+    }
+  },
+  "limitations": [
+    "No live merchant or payment settlement verification.",
+    "Provider-specific response fields and unrecognized language need dedicated examples.",
+    "Order repetition is checked within the current conversation.",
+    "An interrupted multi-step flow can remain canceled after the individual change is verified."
+  ],
+  "sha256": {
+    "server/access.ts": "e9cc4565c247fdf144f4798c83235e4e449e31bfeb184dadd6eed854df4c67e9",
+    "server/app.ts": "9b7d24ddce2612810cc43ede66c14197eded6a178552e5df3e5ac550938f4ff6",
+    "server/config.ts": "12350ad1baea4ff17a94618e2ad75baa3e9aba81b022f50495a792ea37439aa5",
+    "server/evaluationContext.ts": "0f0c7c6af1d384b7dd12613e787e8b4bf1ff782c768f268e99516f8e61cf7a00",
+    "server/explorationChecks.ts": "7970ebd236034c844c38000fc9d9077aa80bffdd2bd8fae8db16cf8faafcb61a",
+    "server/intent.ts": "4669b094904d13f0b175f4af522541f62603e583ed668a9423523f3e74cda90d",
+    "server/intentPlan.ts": "ebb9c949b6fd81532f2a1636f1e6b016c9d7a28bfe00818b90295578f77cb545",
+    "server/orderConnector.ts": "69be652779bb32019df17c0e5ae02df256d9e53ea5dbeef899cdad76c92ee89e",
+    "server/orderReference.ts": "f8886fcfb2e90d4aa524828b433e9a75f4a007a28a0abf1b1e79fd1e2158fb60",
+    "server/orderReply.ts": "ee46fe05c36ebd35e9bb6fd8fbe906856adeb1d0ca0a9685dd34c56d5f785c3c",
+    "server/phrases.ts": "8ff7a650f9541fff3ff3ddfa75cfef50826ea9ec2ebedabbe6caa9957d3dca25",
+    "server/runtime.ts": "3a383535b23ae6448c5503b319e97bb53d1bbcebf201d1ad5080c2990fd7c0d1",
+    "server/sandbox.ts": "735ea99e71634dc8574b49ad1bcd3e821456c193b4a49146beda99cf87fe8591",
+    "server/taskPlan.ts": "587f5a692ce1fb9a268dd4c4531caa33ec5d9ebf4c644aa3eea5f73cb37dcbe0",
+    "server/tasks.ts": "5ce59c888d5f0f16237e49dc4b61743775e57413a570b3a207cc5167ed4c8e93",
+    "server/tools.ts": "dc3aed2a49c874884e18bc95216649b261dcbc716ad096622b29a25ce785be19",
+    "server/turnResume.ts": "1ccb7f89cd28a7039c73dd464dddd447758b78e76737ef980808678b79d0ee7e",
+    "tests/intent-conditions.test.ts": "ef9bd81ff82a1bc8409450727cda0a73e15f25914453d2a726fb6aa148d934ec",
+    "tests/intent-connector-contract.test.ts": "48a323e96dae7f82bb590207645b37aca51f6e2dfba89c038b4bb8fbb62cb700",
+    "tests/intent-connector-review.spec.ts": "26dbaff64779a177c5e10a752f74dd64e2e86addfb39865ba9badecb2896f525",
+    "tests/intent-connector-review.test.ts": "6dcc7de827c3eb7a124f48fc964c0c14078621c59a188a09d646dc77a09da85d",
+    "tests/replay-classification.test.ts": "40822c48b387df918d4d3d304f57d83cb79b6faec3bc047ba973f39ec5736b6f",
+    "tests/workspace-writer.test.ts": "e2fdfd33cb7effe672ebef6a34dbc1f99171155100b65df938c33782844d01d5",
+    "scripts/verify-intent-flow.sh": "934f8fff9f339862daa5c3a2cc0e22d50c43dcb4dfb1120a1bd999eb0e8645b9",
+    "web/ApprovalDag.tsx": "8a0211222ee230ef9c90e48868dae928e86345a2c075cfa290b8effaceb6d005",
+    "web/Customer.tsx": "1fffe41b16b4cfdcc787d7abc8d4e4bc02bad487b609add95472c8ff5138355f",
+    "web/IntentMeteors.tsx": "935f561e79fdc2b2acaf126e438b6b1097086601bc6cd2663935ecf224fc48c8",
+    "web/Operations.tsx": "f82753151cd6ddaa0cec9f02deb9fd5fe887cef7ce65fafbdb794de83e377e47",
+    "web/OrderReconciliation.tsx": "5c043339aeaf48fe24b818da50570d8f832460ea872258f81da649d9b11e1354",
+    "web/SessionApm.tsx": "3bcb373fdd5f83aafc9958e775a1ad7c97cb2031e68f66841a593c6fe93f0b21",
+    "web/Sessions.tsx": "e049064c4f63daa3a469adbbb430b4da75e2994dbac023e05d841c0a1a30a043",
+    "web/TurnEvidence.tsx": "4d4325a6513ce7c0689680c4e5d80b309ddfb3455ff0e321660ae3029c3db519",
+    "web/customer.css": "74aedf165a21b2102fd606f6680da84699ebfb9fc0ffb4788f7e0ba47cef3801",
+    "web/eventLabels.ts": "4e39cf92785023d88883470d6a4804bd778af13d0193da9ae389b8d61d394a2c",
+    "web/locales/receiptReview.ts": "d8ecca7cf41af7bac14b421b42c2bab14933b133cd4e1e1da548053b49e2f207",
+    "web/receipt-review.css": "49de5b8b7911907e370cce2fd6d65fa3a9bdfb248e5fe157c18df807dd81747e",
+    "web/sessions.css": "47f1e182d1aaa30fc29ec6d9c87ea1790200ebe6763ab9ba06ec3cbccc2d48ad",
+    "conversation.ts": "3b83ed37327c1fadfaaf06283098ed0af86305f1ff9d82518b69b0d206e28af4",
+    "execution.ts": "b4000ed95d8c7d57909003a26d48957c57e50b4ef5fbaadba4656c6be7636d93",
+    "scripts/bench-replay-context.ts": "26f9e7e78f260cf5f62939c0e2f8e323a87e525286a409667ca973226fcb09b9"
+  },
+  "beforeSha256": {
+    "server/access.ts": "9fea828a081c96d19c957c93081a382a377c76525197de1516e4bd4495655d1b",
+    "server/app.ts": "3c72d7e9b43f36920f1cee74a081e6cd5a5c1bcc524d1bf8fd5c3d49ea4c61ea",
+    "server/config.ts": "a035c37c1216dd5806618c33913353e1a55071786bd51d0421cfa8fdc9d1e6be",
+    "server/evaluationContext.ts": "c98893cbb16b2685eccdc63a767f9ac5fe9fa227bbf32c1859d31729b7ce4204",
+    "server/explorationChecks.ts": "3adcbb30dc0ab9e2581e87438dd726ef0c4eaf9e2cce88c9e937e91bbb53b4ca",
+    "server/intent.ts": "379c38a6b750b21af732d1d0c2bbae7c4427be99e32c3ecc1691b5f07d587f1d",
+    "server/intentPlan.ts": "7c269cd1abb8dccef82d3a3f15fd61e80a5e0042ef9631bd728efece18c1eaa2",
+    "server/orderReference.ts": "10bf68c4531f225eef381bcfb7f0e5de368eee8a54901711a2630570312f9bf8",
+    "server/orderReply.ts": "5c2c5f6f846e54b96b2fbfee5e9d77c4fc44db666fe6064a5d053359f63001fe",
+    "server/phrases.ts": "9378e6f0ddb05cc176e5738486c09b0b0507de5f5445eafd9c275df03788e827",
+    "server/runtime.ts": "288885f6ba9a2a6238fa6eb56d4dcaeca672016699b1e158e7fb4357cb12e558",
+    "server/sandbox.ts": "bc7098758d1d689a7c17aedea595a6c9dc31fa8feda9629220a4f5cc4052bd0b",
+    "server/taskPlan.ts": "5738718368fe9eb2c31caaf632d3f63a876b07aea25f5430d0bd3dbbcbcf19e3",
+    "server/tasks.ts": "e9c2b17cf5449da9d37c51cc48f1ec560459135a70a5a1b3fe83197c4dfbb396",
+    "server/tools.ts": "17f2c3bf90863f0e404a71613babe299986ff25005e5e7cabc8bf31f37389c64",
+    "server/turnResume.ts": "f9184ca09d6a949e15c75c1f789b7c1507a12933aaf792fbd8a91944b7de876d",
+    "tests/intent-conditions.test.ts": "d1cb85ba6807a225e5a4e4d8a510f18d61200b427cb02d1bbf234bb51cdda717",
+    "tests/workspace-writer.test.ts": "3c615bdc8a4054126ba2525f512a12fb2be60dad04ea7822978dfd67ddd2649d",
+    "scripts/verify-intent-flow.sh": "d7e16fa03413f08c11dc5b3bfcd7d981784aeca66e77f5b25ad6cdeed8ba9341",
+    "web/ApprovalDag.tsx": "d4aea3e5c9787ebd15b81291c4d4e1129cf4af7a734770f3bed52e48b8622591",
+    "web/Customer.tsx": "191db636be0c90fb518ff12328c3b3cc4c5c280b451b640db3be27a37cda2616",
+    "web/IntentMeteors.tsx": "8822790380ccf4b905bada9ae199d78d3b260e5032ca6b4d2ea6978239b4b343",
+    "web/Operations.tsx": "14ae31e1e2a47f480c7920a2da9515ecda5500cddc771124c0c790b079f852c4",
+    "web/SessionApm.tsx": "428e9ebfb4a11b5d1f1188003252eff6962a48e3162a772f9b25192f362b40e5",
+    "web/Sessions.tsx": "06239ec98d2cd7a9f81e2e9ea12582cba3f55c60ada830db32f08867ba3376fe",
+    "web/TurnEvidence.tsx": "d604ee30d4d2d00e24c03ee2b78158fc46d7382e292d92fc1e3330f38ec90a1d",
+    "web/customer.css": "f9fbd0804a6d1ffa657797fc4add39eac60e36fcad087e6a6f1394501676495e",
+    "web/eventLabels.ts": "ff7b219d8b28be48f838f29f681b756aedc104a637c709a952fb1dbc08e19b5d",
+    "web/locales/receiptReview.ts": "8c61b7ce6c6da5d4bcefbf22ada136b0aa9b8f374f00cf38c9111da0b3ab4454",
+    "web/receipt-review.css": "af5ab56cae957dce3736fbc52301c0cf72e55c2c059edf209d36c36168b3150e",
+    "web/sessions.css": "db1f9a574a6f0b9c7126043db9aa2028e5e77d666f671e513a44d5a0fd6fbb0f",
+    "conversation.ts": "8348bef6cb6fbbad88a58632e1e3c3cb00627878e7e796dc727e912a9a733a8e",
+    "execution.ts": "3fdfec9a4c2afda76389378dfdb801a8b3ead2bb71a25521d255d5d1f17c720a"
+  }
+}

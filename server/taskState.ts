@@ -8,6 +8,9 @@ export type Job = Task & {
   waitMs?: number
   due?: number
   fingerprint?: string
+  inquiryScope?: string
+  reviewedWithdrawal?: string
+  handoff?: string
   approvedAt?: number
   approval?: boolean
   feedback?: boolean

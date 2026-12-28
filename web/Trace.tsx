@@ -1,5 +1,7 @@
 import { ToolResult } from './ToolResult'
-import { latestSession, useVisibleSession } from './navigation'
+import { sessionTraces } from '../sessionApm'
+import { phoneSummary } from './phoneView'
+import { openMessage, latestSession, useVisibleSession } from './navigation'
 import { useT } from './i18n'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, ArrowUpRight, Download, History, ListFilter, X } from 'lucide-react'
@@ -39,12 +41,16 @@ function useTraceScope(props: PageProps) {
   const round = params.get('round') || (direct?.traceId === id ? id : '') || ''
   const voice = sub === 'voice'
   const section = voice ? 'voice' : undefined
+  const requested = params.get('direction')
+  const direction = voice && (requested === 'inbound' || requested === 'outbound') ? requested : undefined
   const sessions = useMemo(
     () =>
-      voice
-        ? state.sessions.filter((s) => ['voice', 'phone', 'avatar', 'sim'].includes(s.channel))
-        : state.sessions,
-    [state.sessions, voice],
+      direction
+        ? state.sessions.filter((s) => s.phone?.direction === direction)
+        : voice
+          ? state.sessions.filter((s) => ['voice', 'phone', 'avatar', 'sim'].includes(s.channel))
+          : state.sessions,
+    [state.sessions, voice, direction],
   )
   const target = task?.sessionId || (direct ? direct.sessionId || 'workspace' : id)
   const session = target ? sessions.find((s) => s.id === target) : latestSession(sessions, state.events)
@@ -57,6 +63,7 @@ function useTraceScope(props: PageProps) {
     go,
     voice,
     section,
+    direction,
     chosen,
     invalid,
     session: chosen === 'workspace' ? undefined : session,
@@ -94,6 +101,7 @@ function EventTimeline({
   go,
   voice,
   section,
+  direction,
   chosen,
   invalid,
   session,
@@ -105,7 +113,7 @@ function EventTimeline({
 }: ReturnType<typeof useTraceScope>) {
   const { id, params, q, change } = route
   const tr = useT()
-  const [replay, open] = useState<{ session: Session; events: EventRecord[] }>()
+  const [replay, open] = useState<{ session: Session; events: EventRecord[]; focus?: string }>()
   const [limit, more] = useState(150)
   const { timeline, rounds } = useMemo(() => {
     const first = new Map<string, number>()
@@ -117,6 +125,13 @@ function EventTimeline({
       })
     return { timeline, rounds: [...first.keys()].reverse() }
   }, [state.events, chosen])
+  // Keep playback pinned until the viewer chooses to jump to a new receipt.
+  const latestReceipt =
+    replay && session?.id === replay.session.id ? session.messages.findLast((m) => m.outcome) : undefined
+  const refreshPlayback =
+    latestReceipt && session && !replay?.session.messages.some((m) => m.id === latestReceipt.id)
+      ? () => open({ session, events: timeline.map((t) => t.event), focus: latestReceipt.id })
+      : undefined
   const tabs = [
     { key: 'all', name: tr('全部事件') },
     { key: 'intent', name: tr('意图') },
@@ -125,7 +140,17 @@ function EventTimeline({
     { key: 'errors', name: tr('异常') },
   ]
   const tab = tabs.find((t) => t.key === params.get('stage'))?.key || (taskId ? 'execution' : 'all')
-  const filters = { tab: section, stage: tab, round }
+  const filters = { tab: section, direction, stage: tab, round }
+  function filterCalls(value: string) {
+    // Keep a selected call pinned when widening the filter. Otherwise pick a
+    // matching call once, so subsequent traffic cannot move the reader.
+    const matching = value ? state.sessions.filter((s) => s.phone?.direction === value) : []
+    const chosenCall =
+      session && (!value || session.phone?.direction === value)
+        ? session
+        : latestSession(matching, state.events)
+    change(chosenCall?.id, { tab: section, direction: value }, '')
+  }
   function update(add: Partial<typeof filters> & { event?: string }, text = q, replace = false) {
     change(taskId || chosen, { ...filters, ...add }, text, replace)
   }
@@ -164,6 +189,16 @@ function EventTimeline({
   counts.set('all', base.length)
   const selected = active ? rows.find((r) => r.event.id === active) : rows.at(-1)
   const e = selected?.event
+  const detail = new URLSearchParams()
+  if (voice) detail.set('tab', 'voice')
+  if (direction) detail.set('direction', direction)
+  if (e) detail.set('event', e.id)
+  // Ringing and an agent's opening are independent of customer turns.
+  const phoneTraces = useMemo(
+    () => (session?.phone ? sessionTraces(state, session) : undefined),
+    [session, state.events, state.tasks],
+  )
+  const phoneTurn = e && phoneTraces?.find((group) => group.events.some((item) => item.id === e.id))?.turn
   const visibleCount = Math.max(limit, active && selected ? rows.length - rows.indexOf(selected) : 0)
   const visible = rows.slice(-visibleCount)
   const viewport = useRef<HTMLDivElement>(null)
@@ -177,8 +212,14 @@ function EventTimeline({
     if (active) revealRow(viewport.current)
     else if (viewport.current && follow.current) viewport.current.scrollTop = viewport.current.scrollHeight
   }, [chosen, active, visible.at(-1)?.event.id])
-  function linked(page: 'executions' | 'sessions', key?: string) {
+  function linked(page: 'executions' | 'sessions' | 'voice', key?: string) {
     if (e && !active) update({ event: e.id }, q, true)
+    if (page === 'sessions' && session && e) {
+      const turn = phoneTraces
+        ? phoneTurn
+        : sessionTraces(state, session).find((g) => g.events.some((ev) => ev.id === e.id))?.turn
+      if (turn) return openMessage(session.id, turn.input.id)
+    }
     go(page, key)
   }
   return (
@@ -196,7 +237,9 @@ function EventTimeline({
           {session && (
             <button
               className="btn"
-              onClick={() => change(chosen, { view: 'apm', tab: section, node: active || undefined }, '')}
+              onClick={() =>
+                change(chosen, { view: 'apm', tab: section, direction, node: active || undefined }, '')
+              }
             >
               <Activity size={15} />
               {tr('会话 APM')}
@@ -230,11 +273,11 @@ function EventTimeline({
       </div>
       <div className="op-split">
         <section className="panel op-main">
-          <div className="op-tools">
+          <div className={'op-tools' + (voice ? ' op-call-tools' : '')}>
             <select
               aria-label={tr('选择会话')}
               value={chosen}
-              onChange={(e) => change(e.target.value, { tab: section }, '')}
+              onChange={(e) => change(e.target.value, { tab: section, direction }, '')}
             >
               {invalid && (
                 <option value="" disabled>
@@ -243,13 +286,25 @@ function EventTimeline({
               )}
               {sessions.map((s) => (
                 <option key={s.id} value={s.id}>
+                  {s.phone && phoneSummary(s, tr) + ' · '}
                   {s.name} · {s.id}
                   {s.demo ? tr('（示例）') : ''}
                 </option>
               ))}
               {!voice && <option value="workspace">{tr('工作空间操作记录')}</option>}
-              {voice && !sessions.length && <option value="">{tr('暂无语音会话')}</option>}
+              {voice && !sessions.length && !invalid && <option value="">{tr('暂无语音会话')}</option>}
             </select>
+            {voice && (
+              <select
+                aria-label={tr('筛选通话方向')}
+                value={direction ?? ''}
+                onChange={(e) => filterCalls(e.target.value)}
+              >
+                <option value="">{tr('全部通话')}</option>
+                <option value="inbound">{tr('电话呼入')}</option>
+                <option value="outbound">{tr('电话呼出')}</option>
+              </select>
+            )}
             <SearchBox value={q} set={(text) => update({}, text, true)} placeholder={tr('事件、参数或 ID')} />
           </div>
           <div className="op-filters">
@@ -334,7 +389,7 @@ function EventTimeline({
                       ? tr('没有匹配的事件')
                       : tr('暂无事件记录')}
                 </p>
-                {(id || q || round || tab !== 'all') && (
+                {(id || q || round || direction || tab !== 'all') && (
                   <button className="btn sm" onClick={reset}>
                     {invalid ? tr('返回链路列表') : tr('清除筛选')}
                   </button>
@@ -352,7 +407,7 @@ function EventTimeline({
               </div>
               <div className="op-id">
                 <CopyKey value={e.type} />
-                <CopyDetail path={'trace/' + chosen + '?event=' + encodeURIComponent(e.id)} />
+                <CopyDetail path={'trace/' + chosen + '?' + detail} />
               </div>
               <dl className="op-facts">
                 <dt>{tr('时间')}</dt>
@@ -371,8 +426,26 @@ function EventTimeline({
                   <>
                     <dt>{tr('会话')}</dt>
                     <dd>
-                      <OpenSession session={session} go={(_, key) => linked('sessions', key)} />
+                      <OpenSession session={session} open={() => linked('sessions', session.id)} />
                     </dd>
+                  </>
+                )}
+                {session && session.phone && (
+                  <>
+                    <dt>{tr('通话状态')}</dt>
+                    <dd>{phoneSummary(session, tr)}</dd>
+                    {session.phone.purpose && (
+                      <>
+                        <dt>{tr('呼出目的')}</dt>
+                        <dd>{session.phone.purpose}</dd>
+                      </>
+                    )}
+                    {session.phone.connectedAt !== undefined && session.phone.endedAt !== undefined && (
+                      <>
+                        <dt>{tr('通话时长')}</dt>
+                        <dd>{duration(Math.max(0, session.phone.endedAt - session.phone.connectedAt))}</dd>
+                      </>
+                    )}
                   </>
                 )}
                 {e.agentId && (
@@ -421,21 +494,33 @@ function EventTimeline({
               <Json value={e.data} />
               {e.data.resultDeferred === true && e.taskId && <ToolResult id={e.taskId} />}
               <div className="op-actions">
+                {session && session.phone && session.status === 'active' && (
+                  <button className="btn sm" onClick={() => linked('voice', session.id)}>
+                    {tr('继续电话仿真')} <ArrowUpRight size={13} />
+                  </button>
+                )}
+                {e.sessionId && (!session?.phone || phoneTurn) && (
+                  <button
+                    className="btn sm"
+                    onClick={() => go('quality', phoneTurn?.input.id || e.traceId, 'metrics')}
+                  >
+                    {tr('查看轮次')}
+                  </button>
+                )}
                 {e.sessionId && (
-                  <>
-                    <button className="btn sm" onClick={() => go('quality', e.traceId, 'metrics')}>
-                      {tr('查看轮次')}
-                    </button>
-                    <button className="btn sm" onClick={() => go('quality', 'e:' + e.id, 'cases')}>
-                      {tr('收录 Badcase')}
-                    </button>
-                  </>
+                  <button className="btn sm" onClick={() => go('quality', 'e:' + e.id, 'cases')}>
+                    {tr('收录 Badcase')}
+                  </button>
                 )}
                 {e.taskId && (
                   <button
                     className="btn sm"
                     onClick={() =>
-                      change(taskId ? chosen : e.taskId, { tab: section, stage: 'all', event: e.id }, '')
+                      change(
+                        taskId ? chosen : e.taskId,
+                        { tab: section, direction, stage: 'all', event: e.id },
+                        '',
+                      )
                     }
                   >
                     <ListFilter size={14} />
@@ -447,7 +532,7 @@ function EventTimeline({
                   onClick={() =>
                     change(
                       chosen,
-                      { tab: section, stage: 'all', round: round ? '' : e.traceId, event: e.id },
+                      { tab: section, direction, stage: 'all', round: round ? '' : e.traceId, event: e.id },
                       '',
                     )
                   }
@@ -471,7 +556,7 @@ function EventTimeline({
       </div>
       {replay && (
         <Suspense fallback={null}>
-          <Replay {...replay} close={() => open(undefined)} />
+          <Replay key={replay.focus} refresh={refreshPlayback} {...replay} close={() => open(undefined)} />
         </Suspense>
       )}
     </div>

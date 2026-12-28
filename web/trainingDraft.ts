@@ -6,7 +6,7 @@ import type {
   TrainingScope,
   TrainingSource,
 } from '../training'
-import { trainingSteps, trainingInputSchema } from '../training'
+import { trainingSteps, trainingInputSchema } from '../training.ts'
 import type { Turn } from '../turns'
 
 export const kinds: Record<TrainingKind, [string, string, string, TrainingFormat]> = {
@@ -63,7 +63,7 @@ export function sourceScope(t: Turn): TrainingScope {
 }
 export const answerOf = (t?: Turn) =>
   t?.responses
-    .filter((m) => !m.streaming && ['assistant', 'operator'].includes(m.role))
+    .filter((m) => !m.streaming && !m.interrupted && ['assistant', 'operator'].includes(m.role))
     .map((m) => m.text.trim())
     .filter(Boolean)
     .join('\n') || ''

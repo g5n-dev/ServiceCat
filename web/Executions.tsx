@@ -2,8 +2,8 @@ import { ToolResult } from './ToolResult'
 import { isReadTransport } from '../capabilityRules.ts'
 import { ApprovalDag } from './ApprovalDag'
 import { ExplorationCard, ExplorationSettings, explorationKey } from './Exploration'
-import { useT } from './i18n'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useT, Language } from './i18n'
+import { useEffect, useMemo, useRef, useState, useContext, useLayoutEffect } from 'react'
 import {
   ArrowUpRight,
   Check,
@@ -17,8 +17,8 @@ import {
   ShieldCheck,
   Square,
 } from 'lucide-react'
-import type { Task } from '../shared'
-import { api, Empty, format, Json, Modal, stamp, Status, toast, type PageProps } from './ui'
+import { type Task } from '../shared'
+import { api, Empty, format, Json, Modal, stamp, toast, type PageProps, ApiError } from './ui'
 import {
   SearchBox,
   Tabs,
@@ -33,8 +33,32 @@ import {
   tone,
 } from './OperationControls'
 import { useOpRoute } from './operationRoute'
-
 import { executionList } from './executionList'
+import { WithdrawalNotice, useReviewOrigin } from './WithdrawalNotice'
+import { useQuoteReview, QuoteEvidence, FeeStatus } from './FeeQuote'
+import {
+  inquiryTaskLabel,
+  inquiryName,
+  OrderInquiry,
+  InquiryReturn,
+  inquiryVisit,
+  type InquiryVisit,
+} from './OrderInquiry'
+import { orderFlowOutcome } from '../execution'
+import { OrderFlowOutcome } from './OrderFlowOutcome'
+import { ApprovalRequest } from './ApprovalRequest'
+import { DecisionTimeline } from './DecisionTimeline'
+import {
+  approvalSource,
+  approvalIssue,
+  inquiryExport,
+  requestSource,
+  withdrawalEvidence,
+  withdrawalSummary,
+} from './requestEvidence'
+import { OrderReconciliation, canReviewOrder } from './OrderReconciliation'
+import { dashboardFilter, matchesSession, ranges, DashboardFilter } from './DashboardFilter'
+import { openMessage, openApprovalMessage, seedVisitState } from './navigation'
 
 export default function Executions(props: PageProps) {
   const tr = useT()
@@ -47,17 +71,61 @@ export default function Executions(props: PageProps) {
   const section = params.get('tab')
   const sessions = useMemo(() => new Map(state.sessions.map((s) => [s.id, s])), [state.sessions])
   const names = useMemo(() => new Map(state.capabilities.map((c) => [c.id, c.name])), [state.capabilities])
+  const scope = dashboardFilter()
+  const cutoff = scope ? Date.now() - ranges[scope.range] : 0
   const { tab, rows, tabs, capabilities } = useMemo(
-    () => executionList(state.tasks, sessions, names, admin, { cap, query: q, section }),
-    [state.tasks, sessions, names, admin, cap, q, section],
+    () =>
+      executionList(scope ? state.tasks.filter(inScope) : state.tasks, sessions, names, admin, {
+        cap,
+        query: q,
+        section,
+        label: (t) => inquiryTaskLabel(t, sessions.get(t.sessionId), tr),
+      }),
+    [state.tasks, sessions, names, admin, cap, q, section, scope, cutoff, tr],
   )
   const filters = { tab: params.has('tab') ? tab : undefined, cap }
   const viewport = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (id) revealRow(viewport.current)
   }, [id])
-  const reset = () => change(undefined, {}, '', true)
-  const selected = id ? state.tasks.find((t) => t.id === id) : rows[0]
+  function reset(target?: string) {
+    seedVisitState('dashboard.filter', undefined)
+    change(target, {}, '', true)
+  }
+  function inScope(t: Task) {
+    if (!scope) return true
+    const s = sessions.get(t.sessionId)
+    return (
+      s &&
+      s.updatedAt >= cutoff &&
+      t.updatedAt >= cutoff &&
+      matchesSession(s, scope) &&
+      (scope.metric !== 'failures' || t.status === 'failed')
+    )
+  }
+  function exportTasks() {
+    const records = rows.map((task) => {
+      const session = sessions.get(task.sessionId)
+      const origin = requestSource(task, session)
+      const inquirySource = inquiryExport(task, session, state)
+      const record = inquirySource ? { ...task, inquirySource } : task
+      if (!origin?.prior.length) return record
+      // Carry references only. A prior multi-order message may contain
+      // customer information unrelated to this task.
+      const [originalMessageId, ...supplementMessageIds] = origin.prior.map((item) => item.messageId)
+      return {
+        ...record,
+        requestSource: {
+          messageId: origin.current.messageId,
+          originalMessageId,
+          ...(supplementMessageIds.length && { supplementMessageIds }),
+        },
+      }
+    })
+    download(records, 'servicecat-tasks')
+  }
+  const inquiry = inquiryVisit(state, id)
+  const selected = inquiry ? inquiry.task : id ? state.tasks.find((t) => t.id === id) : rows[0]
   const pin = () => {
     if (!id && selected) change(selected.id, filters, q, true)
   }
@@ -86,12 +154,7 @@ export default function Executions(props: PageProps) {
               {tr('沙箱探索')}
             </button>
           )}
-          <button
-            className="btn"
-            type="button"
-            disabled={!rows.length}
-            onClick={() => download(rows, 'servicecat-tasks')}
-          >
+          <button className="btn" type="button" disabled={!rows.length} onClick={exportTasks}>
             <Download size={16} />
             {tr('导出记录')}
           </button>
@@ -106,6 +169,13 @@ export default function Executions(props: PageProps) {
       )}
       <div className="op-split">
         <section className="panel op-main">
+          {scope && (
+            <DashboardFilter
+              scope={scope}
+              agent={state.agents.find((a) => a.id === scope.agent)?.name}
+              clear={() => reset()}
+            />
+          )}
           <div className="op-tools">
             <SearchBox
               value={q}
@@ -138,7 +208,7 @@ export default function Executions(props: PageProps) {
               <span>
                 {tr('匹配')} {rows.length} {tr('条记录')}
               </span>
-              <button onClick={reset}>{tr('清除筛选')}</button>
+              <button onClick={() => reset()}>{tr('清除筛选')}</button>
             </div>
           )}
           <div className="op-rows" ref={viewport}>
@@ -150,6 +220,7 @@ export default function Executions(props: PageProps) {
             </div>
             {rows.map((t) => {
               const s = sessions.get(t.sessionId)
+              const withdrawal = withdrawalSummary(t, s)
               return (
                 <button
                   className="op-grid op-jobs op-selectable"
@@ -158,25 +229,36 @@ export default function Executions(props: PageProps) {
                   onClick={() => select(t)}
                 >
                   <span className="op-stack">
-                    <strong className="ellipsis">{names.get(t.capabilityId) || t.capabilityId}</strong>
+                    <strong className="ellipsis">
+                      {inquiryTaskLabel(t, s, tr) || names.get(t.capabilityId) || t.capabilityId}
+                    </strong>
+                    {(t.withdrawalChoice ||
+                      t.withdrawalRequest ||
+                      t.status === 'uncertain' ||
+                      t.status === 'waiting_approval' ||
+                      t.reconciliation) &&
+                      typeof t.input.orderId === 'string' && (
+                        <small className="ellipsis">{t.input.orderId}</small>
+                      )}
+                    {withdrawal && <small>{tr(withdrawal)}</small>}
                     <code className="ellipsis" title={t.id}>
                       {t.id}
                     </code>
                   </span>
                   <span className="op-stack">
                     <span className="ellipsis">{s?.name || tr('会话已移除')}</span>
-                    <small>
+                    <small className="op-session-id">
                       {t.sandbox ? tr('沙盒') + ' · ' : s?.demo ? tr('示例 · ') : ''}
                       {t.sessionId}
                     </small>
                   </span>
                   {admin && t.receipt ? (
                     <span className="op-stack">
-                      <Status value={t.status} />
+                      <FeeStatus task={t} />
                       <small>{tr(t.receipt.review ? '端侧已执行' : '审核回执')}</small>
                     </span>
                   ) : (
-                    <Status value={t.status} />
+                    <FeeStatus task={t} />
                   )}
                   <span className="op-stack">
                     <span>{stamp(t.updatedAt, true)}</span>
@@ -201,6 +283,7 @@ export default function Executions(props: PageProps) {
             key={selected.id}
             {...props}
             task={selected}
+            inquiry={inquiry}
             explorationVersion={explorationVersion}
             configure={() => showSettings(true)}
             pin={pin}
@@ -209,15 +292,26 @@ export default function Executions(props: PageProps) {
               go(page, key)
             }}
             outside={!rows.includes(selected)}
-            showTask={() => change(selected.id, {}, '', true)}
+            showTask={() => reset(selected.id)}
             next={rows.length ? () => select(rows[0]) : undefined}
           />
         ) : (
           <aside className="panel op-detail">
             {id ? (
               <div className="op-recover" role="status">
-                <p>{tr('任务不存在或无法访问')}</p>
-                <button className="btn sm" onClick={reset}>
+                <p>
+                  {tr(
+                    inquiry
+                      ? 'quote' in inquiry
+                        ? '报价关联已变化，请核对申请轮次。'
+                        : 'fee' in inquiry
+                          ? '原申请关联已变化，请核对费用澄清轮次。'
+                          : '原操作关联已变化，请核对查询轮次。'
+                      : '任务不存在或无法访问',
+                  )}
+                </p>
+                {inquiry && <InquiryReturn visitInfo={inquiry} />}
+                <button className="btn sm" onClick={() => reset()}>
                   {tr('返回全部操作')}
                 </button>
               </div>
@@ -244,6 +338,7 @@ function TaskDetail({
   go,
   user,
   task: t,
+  inquiry,
   explorationVersion,
   configure,
   pin,
@@ -252,6 +347,7 @@ function TaskDetail({
   next,
 }: PageProps & {
   task: Task
+  inquiry: InquiryVisit
   explorationVersion: number
   configure: () => void
   pin: () => void
@@ -260,20 +356,83 @@ function TaskDetail({
   next?: () => void
 }) {
   const tr = useT()
-  const [confirm, ask] = useState<Control>()
+  // Pin the version shown to the reviewer. A question that comes and goes
+  // while a dialog is open must not silently reactivate the same decision.
+  const session = state.sessions.find((s) => s.id === t.sessionId)
+  const evidence = withdrawalEvidence(t, session)
+  const human = !!t.withdrawalChoice?.human
+  const version = t.withdrawalChoiceVersion ?? null
+  const [review, setReview] = useState<{
+    action: Control
+    version: string | null
+    question?: string
+    answer?: string
+    human: boolean
+    previous?: string
+    acknowledged: boolean
+    conflict?: boolean
+    resync?: boolean
+  }>()
+  const confirm = review?.action
+  const ask = (action?: Control) =>
+    setReview(
+      action
+        ? {
+            action,
+            version,
+            question: evidence.current?.id,
+            answer: evidence.answer?.id,
+            human,
+            previous: evidence.previous?.id,
+            acknowledged: false,
+          }
+        : undefined,
+    )
+  const guarded = (action: Control) => action === 'approve' || action === 'retry' || action === 'resume'
+  const choiceChanged = !!(
+    review &&
+    (guarded(review.action) || (review.action === 'cancel' && (human || review.human))) &&
+    (review.conflict ||
+      review.human !== human ||
+      review.answer !== evidence.answer?.id ||
+      review.previous !== evidence.previous?.id ||
+      review.version !== version ||
+      review.question !== evidence.current?.id)
+  )
+  const needsCheck = !!(confirm && guarded(confirm) && t.withdrawalChoice)
+  const stale = choiceChanged || (needsCheck && (!review?.acknowledged || !!evidence.issue))
+  const language = useContext(Language)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const session = state.sessions.find((s) => s.id === t.sessionId)
   const intent = session?.intents.find((i) => i.id === t.intentId)
+  const quote = useQuoteReview(
+    t,
+    session,
+    user?.role === 'admin' ? intent : undefined,
+    state,
+    confirm === 'approve',
+  )
+  const { source, unverified } = useMemo(
+    () => approvalSource(t, session, state.tasks),
+    [t, session, state.tasks],
+  )
+  const flow = orderFlowOutcome(state.tasks, t.intentId, t.sessionId)
+  const stopped = flow?.cancelled.some((job) => job.id === t.id)
   const cap = state.capabilities.find((c) => c.id === t.capabilityId)
   const connection = cap?.connectionId && state.connections?.find((c) => c.id === cap.connectionId)
   const events = state.events.filter((e) => e.taskId === t.id)
-  const name = cap?.name || t.capabilityId
+  const subject = intent && t.capabilityId === 'order.query' && inquiryName(intent)
+  const name = subject ? tr(subject) : cap?.name || t.capabilityId
   const permitted: Control[] = []
-  if (t.status === 'waiting_approval') permitted.push('approve')
+  const issue =
+    approvalIssue(state, session, t) ||
+    quote.issue ||
+    (unverified && t.status === 'waiting_approval' ? '追问依据已变化，请核对前文或取消任务。' : undefined)
+  const blocked = issue && tr(issue)
+  if (t.status === 'waiting_approval' && !blocked) permitted.push('approve')
   if (t.status === 'queued') permitted.push('pause')
   if (t.status === 'paused') permitted.push('resume')
-  if (t.status === 'failed' && t.safe) permitted.push('retry')
+  if (t.status === 'failed' && t.safe && !t.reconciliation && !t.withdrawalRequest) permitted.push('retry')
   if (
     ['queued', 'waiting_approval', 'paused'].includes(t.status) ||
     (t.status === 'running' && (cap?.kind === 'builtin' || (cap && isReadTransport(cap))))
@@ -284,33 +443,127 @@ function TaskDetail({
     user?.role === 'admin' &&
     !t.sandbox &&
     (t.status === 'waiting_approval' || t.approval === true || !!t.receipt)
+  const detail = useRef<HTMLElement>(null)
+  const locateReview = useReviewOrigin(t, pin, detail)
+  const dismiss = useRef<HTMLButtonElement>(null)
+  const restoring = useRef(false)
+  // A live verdict can disable the focused confirmation or remove Retry.
+  // Keep keyboard focus inside the modal, away from any newly enabled write.
+  useLayoutEffect(() => {
+    if (!confirm || busy || (!decision && !choiceChanged)) return
+    restoring.current = true
+    const frame = requestAnimationFrame(() => {
+      const back = dismiss.current
+      const dialog = back?.closest('dialog')
+      if (!dialog?.open || !back) return
+      const active = document.activeElement
+      if (
+        active === document.body ||
+        active === dialog ||
+        (dialog.contains(active) && active?.matches(':disabled'))
+      )
+        back.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [confirm, decision, busy, blocked, t.status, choiceChanged])
+  // When the opener is disabled during revalidation or no longer available,
+  // announce this task's approval panel.
+  useLayoutEffect(() => {
+    if (confirm || !restoring.current) return
+    const frame = requestAnimationFrame(() => {
+      restoring.current = false
+      const panel = detail.current?.querySelector<HTMLElement>('.ad-preview')
+      if (!panel) return
+      const active = document.activeElement
+      if (
+        active !== document.body &&
+        !(
+          panel.contains(active) &&
+          active?.matches('.ad-branch') &&
+          (active.matches(':disabled') || t.status !== 'waiting_approval')
+        )
+      )
+        return
+      panel.focus({ preventScroll: true })
+      panel.scrollIntoView({ block: 'nearest' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [confirm, t.status])
+  // Complete a server-guided 409 resync only after the live task state has
+  // reached the returned version and there is a live decision/issue to check.
+  // If the question was withdrawn, keep the old approval locked until reopen.
+  // Update the complete evidence snapshot, not just the token.
+  useEffect(() => {
+    if (!review?.resync || review.version !== version || !needsCheck) return
+    setReview((current) =>
+      current?.resync && current.version === version
+        ? {
+            ...current,
+            question: evidence.current?.id,
+            answer: evidence.answer?.id,
+            previous: evidence.previous?.id,
+            human,
+            conflict: false,
+            resync: undefined,
+          }
+        : current,
+    )
+  }, [
+    review?.resync,
+    review?.version,
+    version,
+    needsCheck,
+    human,
+    evidence.current?.id,
+    evidence.answer?.id,
+    evidence.previous?.id,
+  ])
   async function act(action: Control) {
+    if (busy || !permitted.includes(action) || (confirm === action && stale)) return
     pin()
     setError('')
     setBusy(true)
     try {
-      await api('/tasks/' + t.id + '/' + action, {})
+      const track = guarded(action) || (action === 'cancel' && review?.human && review.version)
+      const payload = track ? { withdrawalChoiceId: review ? review.version : version } : {}
+      await api('/tasks/' + t.id + '/' + action, payload)
       ask(undefined)
-      toast(action === 'approve' ? tr('已批准，任务将按队列执行') : tr('操作已提交'))
+      toast(action === 'approve' ? tr('已记录批准决定') : tr('操作已提交'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : tr('操作失败'))
+      if (
+        err instanceof ApiError &&
+        err.status === 409 &&
+        (guarded(action) || (action === 'cancel' && review?.human))
+      )
+        setReview((r) => {
+          if (!r) return r
+          const resynced = err.errorCode?.startsWith('withdrawal_') && typeof err.currentVersion === 'string'
+          return {
+            ...r,
+            ...(resynced && { version: err.currentVersion, acknowledged: false, resync: true }),
+            // Every 409 remains locked while a guided resync is pending.
+            conflict: true,
+          }
+        })
+      setError(err instanceof Error ? tr(err.message) : tr('操作失败'))
     } finally {
       setBusy(false)
     }
   }
   return (
-    <aside className="panel op-detail">
+    <aside className="panel op-detail" ref={detail}>
       <div className="between">
         <h2 className="ellipsis">
           {t.sandbox && tr('沙盒') + ' · '}
           {name}
         </h2>
-        <Status value={t.status} />
+        <FeeStatus task={t} issue={quote.authorization} />
       </div>
       <div className="op-id">
         <CopyKey value={t.id} />
         <CopyDetail path={'executions/' + t.id} />
       </div>
+      {inquiry && <InquiryReturn visitInfo={inquiry} />}
       {outside && (
         <div className="op-outside" role="status">
           {tr('当前任务不在筛选结果中')}
@@ -320,8 +573,31 @@ function TaskDetail({
           </div>
         </div>
       )}
+      {subject && intent && session && (
+        <OrderInquiry
+          read={t}
+          intent={intent}
+          session={session}
+          state={state}
+          open={(id) => go('executions', id)}
+        />
+      )}
+      <OrderFlowOutcome flow={flow} current={t} open={(id) => go('executions', id)} />
+      <WithdrawalNotice task={t} session={session} open={locateReview} />
+      <OrderReconciliation
+        task={t}
+        session={session}
+        source={source}
+        admin={user?.role === 'admin'}
+        pin={pin}
+        locate={locateReview}
+      />
       {decision && (
         <ApprovalDag
+          locateWithdrawal={locateReview}
+          quote={quote}
+          source={source}
+          approvalBlocked={blocked}
           state={state}
           task={t}
           go={go}
@@ -344,7 +620,7 @@ function TaskDetail({
                 disabled={busy}
                 onClick={() => {
                   setError('')
-                  if (k === 'pause' || k === 'resume') void act(k)
+                  if (k === 'pause' || (k === 'resume' && !t.withdrawalChoice)) void act(k)
                   else {
                     // The default selection follows the live queue until the user acts.
                     pin()
@@ -359,10 +635,12 @@ function TaskDetail({
           })}
         </div>
       )}
-      {t.status === 'uncertain' && (
+      {t.status === 'uncertain' && !canReviewOrder(t) && (
         <p className="op-warning">{tr('结果未确认，请在业务系统中核实。为避免重复执行，已禁止直接重试。')}</p>
       )}
-      {t.error && <p className="op-error">{t.error}</p>}
+      {t.error && !stopped && !canReviewOrder(t) && !t.reconciliation && (
+        <p className="op-error">{tr(t.error)}</p>
+      )}
       {!confirm && error && (
         <p role="alert" className="op-error">
           {error}
@@ -383,7 +661,16 @@ function TaskDetail({
           <>
             <dt>{tr('来源会话')}</dt>
             <dd>
-              <OpenSession go={go} session={session} />
+              <OpenSession
+                messageId={source?.current.messageId}
+                session={session}
+                open={() => {
+                  if (!source) return go('sessions', session.id)
+                  pin()
+                  if (decision) openApprovalMessage(t, source.current.messageId)
+                  else openMessage(session.id, source.current.messageId)
+                }}
+              />
             </dd>
           </>
         )}
@@ -427,6 +714,7 @@ function TaskDetail({
           </>
         )}
       </dl>
+      <DecisionTimeline task={t} enabled={user?.role === 'admin' || user?.role === 'operator'} />
       <DetailHeading
         link={
           <button className="op-link" onClick={() => go('trace', t.id)}>
@@ -459,43 +747,64 @@ function TaskDetail({
       {confirm && (
         <Modal title={tr(controls[confirm].label) + ' · ' + name} onClose={() => !busy && ask(undefined)}>
           <div className="form">
-            {!busy && !permitted.includes(confirm) ? (
+            {!t.withdrawalRequest && <WithdrawalNotice task={t} session={session} />}
+            {review?.conflict ? null : choiceChanged && !t.withdrawalRequest && !busy ? (
+              <div className="op-warning" role="alert">
+                {tr(
+                  human || review?.human
+                    ? '客户消息已变化，本次确认已失效。请返回任务重新核对。'
+                    : '撤回澄清已变化，本次确认已失效。请返回任务重新核对。',
+                )}
+              </div>
+            ) : !busy && !permitted.includes(confirm) && t.withdrawalRequest && !t.sandbox && !t.receipt ? (
+              <WithdrawalNotice task={t} inactive />
+            ) : !busy && !permitted.includes(confirm) ? (
               <div className="op-warning" role="status">
-                {tr('任务状态已变化，当前操作已失效。')} <Status value={t.status} />
+                {confirm === 'approve' && blocked
+                  ? blocked
+                  : intent?.feeQuote && t.status === 'cancelled' && !t.receipt && t.attempts === 0
+                    ? tr('此任务已取消，未执行。')
+                    : tr('任务状态已变化，当前操作已失效。')}{' '}
+                <FeeStatus task={t} issue={quote.authorization} />
               </div>
             ) : (
               <p>
                 {t.sandbox
                   ? tr('此操作仅影响沙盒，不会调用外部服务或修改正式订单。')
                   : confirm === 'cancel'
-                    ? tr('确认取消该任务？已提交给外部系统的操作需另行核实。')
-                    : confirm === 'retry'
-                      ? tr('将用原任务 ID 和参数重新提交，受审批策略约束。')
-                      : cap?.kind === 'builtin'
-                        ? tr('审批后将修改或读取本地服务数据，请先核对会话和输入。')
-                        : tr('审批后将调用已配置的外部服务，请核对目标地址和输入。')}
+                    ? tr(
+                        quote.authorization === 'blockedRefund'
+                          ? '确认取消这条退款待办？本次不会执行退款。'
+                          : '确认取消该任务？已提交给外部系统的操作需另行核实。',
+                      )
+                    : confirm === 'resume'
+                      ? tr('恢复后将按原计划继续处理任务。请先核对会话和输入。')
+                      : confirm === 'retry'
+                        ? tr('将用原任务 ID 和参数重新提交，受审批策略约束。')
+                        : source?.lookupQuery && cap?.kind === 'builtin'
+                          ? tr('本步骤检索知识库。请对照客户原话，核实检索问题及适用范围。')
+                          : subject
+                            ? tr('仅查询本次会话中的操作记录，不会修改订单。')
+                            : cap?.kind === 'builtin'
+                              ? tr('审批后将修改或读取本地服务数据，请先核对会话和输入。')
+                              : tr('审批后将调用已配置的外部服务，请核对目标地址和输入。')}
               </p>
             )}
+            {confirm === 'cancel' &&
+              quote.authorization &&
+              quote.authorization !== 'blockedRefund' &&
+              quote.issue && (
+                <div className="op-warning" role="status">
+                  {tr(quote.issue)}
+                </div>
+              )}
             <dl className="op-facts op-confirm">
               <dt>{tr('来源会话')}</dt>
               <dd>
                 {session?.name && <strong>{session.name} · </strong>}
                 <code>{t.sessionId}</code>
               </dd>
-              {typeof t.input.orderId === 'string' && (
-                <>
-                  <dt>{tr('订单号')}</dt>
-                  <dd>
-                    <strong>{t.input.orderId}</strong>
-                  </dd>
-                </>
-              )}
-              {typeof t.input.text === 'string' && (
-                <>
-                  <dt>{tr('用户原话')}</dt>
-                  <dd>{t.input.text}</dd>
-                </>
-              )}
+              {!unverified && <ApprovalRequest task={t} source={source} />}
               {connection && (
                 <>
                   <dt>{tr('连接器')}</dt>
@@ -538,13 +847,15 @@ function TaskDetail({
                 </>
               )}
             </dl>
+            {confirm !== 'cancel' && <QuoteEvidence proof={quote.proof} retry={quote.retry} />}
             <details
               className="op-confirm-input"
               open={
-                cap?.kind !== 'builtin' ||
-                Object.keys(t.input).some(
-                  (key) => !['text', 'orderId', 'intent'].includes(key) || typeof t.input[key] !== 'string',
-                )
+                permitted.includes(confirm) &&
+                (cap?.kind !== 'builtin' ||
+                  Object.keys(t.input).some(
+                    (key) => !['text', 'orderId', 'intent'].includes(key) || typeof t.input[key] !== 'string',
+                  ))
               }
             >
               <summary>{tr('输入参数')}</summary>
@@ -552,23 +863,36 @@ function TaskDetail({
                 value={{ task: t.id, session: t.sessionId, capability: t.capabilityId, input: t.input }}
               />
             </details>
+            {needsCheck && !evidence.issue && !choiceChanged && permitted.includes(confirm) && (
+              <label className="op-choice-check">
+                <input
+                  type="checkbox"
+                  checked={!!review?.acknowledged}
+                  disabled={busy}
+                  onChange={(e) => {
+                    const acknowledged = e.currentTarget.checked
+                    setReview((r) => r && { ...r, acknowledged })
+                  }}
+                />
+                {tr('我已核对客户意图和订单号，仍要继续办理。')}
+              </label>
+            )}
             {error && (
               <p role="alert" className="op-error">
                 {error}
               </p>
             )}
             <div className="foot">
-              <button className="btn" disabled={busy} onClick={() => ask(undefined)}>
-                {tr('返回')}
+              <button ref={dismiss} className="btn" disabled={busy} onClick={() => ask(undefined)}>
+                {tr(language === 'en' ? '返回上一页' : '返回')}
               </button>
               <button
                 className={'btn ' + (confirm === 'cancel' ? 'danger' : 'primary')}
-                disabled={busy || !permitted.includes(confirm)}
+                disabled={busy || !permitted.includes(confirm) || stale}
                 onClick={() => act(confirm)}
               >
                 {busy ? <LoaderCircle size={15} className="spin" /> : <Check size={15} />}
-                {tr('确认')}
-                {tr(controls[confirm].label)}
+                {tr('确认' + controls[confirm].label)}
               </button>
             </div>
           </div>

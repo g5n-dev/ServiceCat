@@ -1,8 +1,12 @@
 import { timingSafeEqual } from 'node:crypto'
+import { isSqliteBusy } from './sqliteError.ts'
 import { Router, type RequestHandler } from 'express'
 import { z } from 'zod'
 import type { KnowledgeScope, Match, PausedMatch, SearchExplanation } from '../knowledge.ts'
 import type { openStore } from './store.ts'
+import { staleReplay } from './replayRequest.ts'
+import { feeEvidence } from './feeEvidence.ts'
+import { rank } from './knowledgeIndex.ts'
 import { check } from './check.ts'
 import { customerContext, compoundPolicy } from './customerContext.ts'
 import {
@@ -11,6 +15,7 @@ import {
   requiresSemanticReview,
   type ResolvedKnowledge,
   type PauseCheck,
+  type LookupStatus,
 } from './knowledgeQuery.ts'
 import { knowledgeGraph } from './knowledgeGraph.ts'
 import { externalKnowledge } from './knowledgeExternal.ts'
@@ -115,8 +120,29 @@ export function knowledgeService(
   function snapshot(now: number) {
     const tenant = local.snapshot(),
       platform = shared.snapshot()
-    return (text: string, flags: PauseCheck = { found: false }, explain = false) =>
-      recallKnowledge(text, now, flags, tenant, platform, relations, explain)
+    return (text: string, flags: PauseCheck = { found: false }, explain = false) => {
+      const fee = feeEvidence(text, store.state.rules)
+      if (!fee)
+        return {
+          ...recallKnowledge(text, now, flags, tenant, platform, relations, explain),
+          feeQuery: undefined,
+          feeIssue: undefined,
+        }
+      // Validate the full service and audience across both catalogs before
+      // truncating the results. Vector neighbours cannot establish a price.
+      const matches = [tenant, platform].flatMap((index) =>
+        index.search(text, now, flags, false, 5, undefined, fee),
+      )
+      if (fee.conflict && 'found' in flags) flags.feeConflict = true
+      const hits = fee.conflict ? [] : matches.sort((a, b) => rank(b) - rank(a)).slice(0, 8)
+      return {
+        hits,
+        matchedAlias: undefined,
+        recall: undefined,
+        feeQuery: true as const,
+        feeIssue: hits.length ? undefined : fee.conflict ? ('conflict' as const) : ('scope' as const),
+      }
+    }
   }
   function search(text: string, now = Date.now(), paused?: PauseCheck) {
     const { query } = relations.identify(text)
@@ -132,6 +158,8 @@ export function knowledgeService(
     const initial = lookup(query, paused, !!report)
     const restricted = paused instanceof Map ? paused.size > 0 : paused.found
     const inspect = (part: string) => {
+      // Splitting the service from its audience would lose the price scope.
+      if (initial.feeQuery) return { hits: initial.hits, paused: restricted }
       const check = report ? new Map<string, PausedMatch>() : { found: false }
       const { hits } = lookup(part, check)
       if (check instanceof Map) {
@@ -161,9 +189,22 @@ export function knowledgeService(
       }
     return { initial, result, meaning, restricted }
   }
-  function resolve(text: string, observe?: (hits: Match[], paused: boolean) => void): ResolvedKnowledge {
-    const { initial, result, meaning, restricted } = evaluate(text)
+  function resolve(
+    text: string,
+    observe?: (hits: Match[], paused: boolean) => void,
+    now = Date.now(),
+  ): ResolvedKnowledge {
+    const { initial, result, meaning, restricted } = evaluate(text, undefined, undefined, now)
     observe?.(initial.hits, restricted)
+    if (initial.feeQuery) {
+      const hit = meaning.ambiguous ? undefined : initial.hits[0]
+      return {
+        hit,
+        semanticReview: false,
+        needsReview: !hit && (meaning.ambiguous || restricted || initial.feeIssue === 'conflict'),
+        localOnly: true,
+      }
+    }
     const { selected, proposal, evidence, multiple } = result
     const semanticReview = requiresSemanticReview(initial.hits)
     if (!multiple && !meaning.ambiguous && (!initial.hits.length || semanticReview))
@@ -195,6 +236,17 @@ export function knowledgeService(
       semanticReview: false,
       needsReview: false,
       sources: selected,
+    }
+  }
+  function promptFilter(now = Date.now()) {
+    const tenant = local.promptFilter()
+    const platform = shared.promptFilter()
+    return {
+      canStream: tenant.canStream && platform.canStream,
+      filterCopies: (text: string) => platform.filterCopies(tenant.filterCopies(text, now), now),
+      isCurrent(scope: KnowledgeScope, entityId: string, revision: string) {
+        return (scope === 'tenant' ? tenant : platform).isCurrent(entityId, revision, now)
+      },
     }
   }
   function audit(action: string, scope: KnowledgeScope, operator: string, count = 1, ids?: string[]) {
@@ -239,6 +291,34 @@ export function knowledgeService(
     if (!doc) return res.status(409).json({ error: '文档已更新或撤回，请重新读取标签后核对。' })
     res.json(doc)
   })
+  function replayStamp(now: number) {
+    const tenant = local.replaySnapshot(now)
+    const platform = shared.replaySnapshot(now)
+    const graphVersion = relations.version()
+    const version = indexVersion(local.indexVersion, shared.indexVersion)
+    // Crossing a suspension boundary invalidates a displayed report even
+    // when no publication was edited. Never send document details here.
+    const until = Math.min(tenant.until, platform.until)
+    return {
+      indexVersion: version,
+      replayVersion: digest(JSON.stringify([version, until])).toString('hex'),
+      current() {
+        const at = Date.now()
+        return !closed && tenant.current(at) && platform.current(at) && relations.version() === graphVersion
+      },
+    }
+  }
+  router.get('/index-version', (_req, res) => {
+    res.set('Cache-Control', 'private, no-store')
+    try {
+      const stamp = replayStamp(Date.now())
+      if (!stamp.current()) return res.status(409).json(staleReplay)
+      res.json({ indexVersion: stamp.indexVersion, replayVersion: stamp.replayVersion })
+    } catch (error) {
+      if (isSqliteBusy(error)) return res.status(409).json(staleReplay)
+      throw error
+    }
+  })
   router.get('/', (_req, res) => {
     const canManagePlatform = platform && res.locals.user.role === 'admin'
     const tenant = local.view(true)
@@ -263,7 +343,12 @@ export function knowledgeService(
     let external
     const externalAllowed = () => {
       const id = relations.identify(query)
-      return !id.privateOrder && !id.ambiguous && !compoundPolicy(query, relations.subject)
+      return (
+        !id.privateOrder &&
+        !id.ambiguous &&
+        !feeEvidence(id.query, store.state.rules) &&
+        !compoundPolicy(query, relations.subject)
+      )
     }
     if (z.boolean().optional().parse(req.body.external) && externalAllowed()) {
       // Never let an old result bypass a concurrent suspension. The local
@@ -297,7 +382,7 @@ export function knowledgeService(
     const evaluatedAt = Date.now()
     const paused = new Map<string, PausedMatch>()
     const {
-      initial: { hits: primary, matchedAlias, recall },
+      initial: { hits: primary, matchedAlias, recall, feeQuery, feeIssue },
       result: { hits, context, evidence },
     } = evaluate(query, answer, paused, evaluatedAt)
     const dueAt = (item: PausedMatch) => item.freshnessAt + item.reviewAfterDays * 86400000
@@ -310,6 +395,8 @@ export function knowledgeService(
       ...(!paused.size && external && { external }),
       ...(requiresSemanticReview(primary) && { semanticReview: true }),
       semanticStatus: { tenant: local.semanticStatus(), platform: shared.semanticStatus() },
+      feeQuery,
+      feeIssue,
       indexVersion: indexVersion(local.indexVersion, shared.indexVersion),
       evaluatedAt,
       pausedCount: paused.size,
@@ -432,16 +519,45 @@ export function knowledgeService(
     externalAnswer: remote.answer,
     sync,
     search: Object.assign(search, { resolve }),
-    promptFilter() {
-      const tenant = local.promptFilter()
-      const platform = shared.promptFilter()
+    promptFilter,
+    // Every row, including both sides of a branch, evaluates freshness
+    // at the same instant. A publication or withdrawal invalidates the run.
+    replayRead() {
       const now = Date.now()
+      const { replayVersion: version, current } = replayStamp(now)
+      // Prefixes recur across samples. Cache only for this read, with the
+      // pause bit as well as hits, never an operator's mutable explanation.
+      const memo = new Map<string, { hits: Match[]; status: LookupStatus }>()
+      const decisions = new Map<string, ResolvedKnowledge>()
+      function replaySearch(text: string, _time?: number, paused?: PauseCheck) {
+        if (text.length > 512 || (paused && (!('found' in paused) || paused.found || paused.feeConflict)))
+          return search(text, now, paused)
+        let entry = memo.get(text)
+        if (!entry) {
+          const check = { found: false }
+          const hits = search(text, now, check)
+          entry = { hits, status: check }
+          if (memo.size < 64) memo.set(text, entry)
+        }
+        if (paused) Object.assign(paused, entry.status)
+        return structuredClone(entry.hits)
+      }
+      // The diagnostic top hit may be ambiguous, private, or only one part
+      // of a compound answer. Replay must use the same evidence gate as live.
+      function replayResolve(text: string, observe?: Parameters<typeof resolve>[1]) {
+        if (observe || text.length > 512) return resolve(text, observe, now)
+        let decision = decisions.get(text)
+        if (!decision) {
+          decision = resolve(text, undefined, now)
+          if (decisions.size < 64) decisions.set(text, decision)
+        }
+        return structuredClone(decision)
+      }
       return {
-        canStream: tenant.canStream && platform.canStream,
-        filterCopies: (text: string) => platform.filterCopies(tenant.filterCopies(text, now), now),
-        isCurrent(scope: KnowledgeScope, entityId: string, revision: string) {
-          return (scope === 'tenant' ? tenant : platform).isCurrent(entityId, revision, now)
-        },
+        version,
+        search: Object.assign(replaySearch, { resolve: replayResolve }),
+        promptFilter: () => promptFilter(now),
+        current,
       }
     },
     close() {

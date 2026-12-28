@@ -282,7 +282,7 @@ test('沙盒模型节点无需真实配置，漏配时明确失败，普通模�
     enabled: true,
     nodes: [
       { ...base, id: 'start', type: 'trigger', value: '*' },
-      { ...base, id: 'reply', type: 'model', value: '' },
+      { ...base, id: 'reply', type: 'model', value: 'chat' },
     ],
     edges: [{ id: '1', source: 'start', target: 'reply' }],
   })

@@ -243,6 +243,7 @@ export function skipDiscoveryInput(input: Message, sessionId: string, skipped: S
   return (
     input.caseInfo?.interrupted === true ||
     input.caseInfo?.backchannel === true ||
+    input.caseInfo?.playbackPause === true ||
     (skipped.size > 0 && skipped.has(sessionId + '\0' + input.id))
   )
 }

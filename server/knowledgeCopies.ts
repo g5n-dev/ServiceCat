@@ -44,9 +44,21 @@ export function pauseCopies() {
   const documents = new Map<string, Source>()
   const sources = new Map<string, Set<Source>>()
   let earliest = Infinity
+  // A replay cannot deliver an answer that expired while it was yielding.
+  // Cache the next boundary, scanning only opted-in documents and only
+  // after a change or when the clock leaves the cached interval.
+  let window: { start: number; end: number } | undefined
+  function nextPause(now: number) {
+    if (window && window.start <= now && now < window.end) return window.end
+    let end = Infinity
+    for (const { due } of documents.values()) if (due > now) end = Math.min(end, due)
+    window = { start: now, end }
+    return end
+  }
   function remove(id: string) {
     const prior = documents.get(id)
     if (!prior) return
+    window = undefined
     documents.delete(id)
     for (const key of prior.keys) {
       const group = sources.get(key)!
@@ -65,6 +77,7 @@ export function pauseCopies() {
       if (!group) sources.set(key, (group = new Set()))
       group.add(source)
     }
+    window = undefined
     documents.set(id, source)
     earliest = Math.min(earliest, due)
   }
@@ -85,5 +98,5 @@ export function pauseCopies() {
     }
     return cursor ? kept + text.slice(cursor) : text
   }
-  return { add, remove, filter, unrestricted: () => documents.size === 0 }
+  return { add, remove, filter, nextPause, unrestricted: () => documents.size === 0 }
 }
