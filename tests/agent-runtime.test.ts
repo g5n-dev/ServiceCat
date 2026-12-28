@@ -80,6 +80,24 @@ async function fixture(t: TestContext) {
   return { env, outputs, requests, send, start, session, assistance }
 }
 
+test('多单查询由命中的规则先澄清，只有未命中规则的开放式问题进入模型选读', async (t) => {
+  const { env, requests, outputs, send, start } = await fixture(t)
+  const explicit = await send('Check #SC20260519 and #SC20260518')
+  assert.match(explicit.reply, /多个订单号/)
+  assert.equal(explicit.trace?.planner, undefined)
+  assert.equal(requests.length, 0)
+  assert.equal(env.store.state.tasks.length, 0)
+
+  outputs.push([order('SC20260519')], [order('SC20260518')], '结束')
+  const assisted = await send('#SC20260519、#SC20260518 这几笔现在怎样了', await start())
+  assert.equal(assisted.trace?.planner?.reads, 2)
+  assert.equal(assisted.trace?.planner?.stop, 'answered')
+  assert.deepEqual(env.store.state.tasks.map((task) => task.input.orderId).reverse(), [
+    'SC20260519',
+    'SC20260518',
+  ])
+})
+
 test('模型分步选读，下一步只收到已核实的公开字段，最终用真实任务结果回答', async (t) => {
   const { env, requests, outputs, send } = await fixture(t)
   outputs.push([order('SC20260519')], [where('SC20260519')], '已经退款。')

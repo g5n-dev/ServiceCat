@@ -124,10 +124,16 @@ async function replay(task: Sample, readLimit: number) {
   })
   try {
     const start = performance.now()
-    await runtime.send(session.id, 'Check ' + task.orders.join(' and '))
+    // 'Check' now selects the rule-based order route. Exercise the assisted
+    // planner with the same open question as the agent runtime tests.
+    const query = task.orders.join('、') + (orders.length === 1 ? ' 这一笔现在怎样了' : ' 这几笔现在怎样了')
+    await runtime.send(session.id, query)
     const ms = performance.now() - start
     const actual = [...state.tasks].reverse().map((j) => j.input.orderId)
     const n = Math.min(readLimit, orders.length)
+    const planner = session.messages.find((m) => m.role === 'user')?.caseInfo?.safety?.planner
+    assert.ok(planner, 'expected assisted reads for retail task ' + task.id)
+    assert.equal(planner.reads, n)
     assert.deepEqual(actual, orders.slice(0, n))
     assert.ok(state.tasks.every((j) => j.capabilityId === 'order.query' && j.status === 'completed'))
     assert.equal(calls, Math.min(orders.length + 1, readLimit))

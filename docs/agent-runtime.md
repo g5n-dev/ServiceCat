@@ -38,6 +38,8 @@
 
 取自 Sierra Research [τ²-bench 零售任务](https://github.com/sierra-research/tau2-bench/blob/9daa383b5fe51615248e320759c86a9e100ba5fa/data/tau2/domains/retail/tasks.json)。[衍生样本](../tests/fixtures/tau2-retail/reads.json)附[上游许可](../tests/fixtures/tau2-retail/LICENSE)，只投影任务编号及按首次出现顺序去重的 `get_order_details` 订单号。114 条中有 64 条包含这类读取。使用本地合成订单、脚本化模型提议和实际内存调度器，逐步验证参数、每步观察、执行状态、最终答复和订单状态未被改变。没有评估模型能否自行推断这些步骤，也没有运行官方身份核验、退换货、用户模拟或完整评分。
 
+基准把本轮订单号放在“这一笔现在怎样了”或“这几笔现在怎样了”之前，逐条核对模型选读的实际读取次数。直接用 `Check` 指定多个订单号会命中内置查单规则，客服先要求明确一个订单号。这两条路径分别有[回归测试](../tests/agent-runtime.test.ts)。
+
 共享任何订单号的任务放在同一组，按组摘要切分。只在 53 条选型任务上比较 1 到 6 次读取，先最大化完整覆盖，再最小化模型请求数，最后选较小的上限。每步提议一个读取，未触顶时还计入结束提议的请求。
 
 | 单轮读取上限 | 完整覆盖任务 | 模型请求 |
