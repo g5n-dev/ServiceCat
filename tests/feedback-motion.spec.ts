@@ -12,6 +12,8 @@ test('主按钮只扫光一次，等待期间保持忙碌，登录失败仅提�
     })
   await page.getByLabel('账户名', { exact: true }).fill('测试用户')
   await page.getByLabel('密码', { exact: true }).fill('test-only')
+  // 延迟入场期间按钮可能暂时静止。等它落位后再测悬停和忙碌状态的点击区域。
+  await submit.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
   await submit.hover()
   await expect.poll(sheen).toEqual(['""', 'm-sheen', '1', 'none'])
   const bounds = await submit.boundingBox()

@@ -20,6 +20,8 @@
 
 未发送的会话草稿按会话和发言身份分开。切换会话后可继续输入。草稿保存在当前页面，刷新或退出前请确认是否已发送。
 
+收件箱分别显示「发送中」「送达未确认」和「发送失败」。看到「送达未确认」时，服务端可能已经收到消息。请在原会话保留原文和附件，点「重试发送」。原样重试沿用同一个消息编号，服务端会去重。重新输入相同内容并发送会被视为新消息。
+
 ## 调整滑杆
 
 <img src="showcase/slider-tooltip.png" width="343" alt="最低置信度滑杆，手柄上方显示 65%">
@@ -53,6 +55,7 @@
 npm run verify:architecture
 npm run verify:layout
 npm run e2e -- tests/range-input.spec.ts tests/workspace-efficiency.spec.ts tests/workspace-lazy.spec.ts tests/session-tree.spec.ts tests/tts-player.spec.ts
+npm run e2e -- tests/feedback-motion.spec.ts tests/desk-continuity.spec.ts
 npm run bench:workspace
 ```
 
