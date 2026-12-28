@@ -126,7 +126,7 @@ export function NewSession({ state, go, onClose, user }: PageProps & { onClose: 
           <button type="button" className="btn" disabled={pending} onClick={close}>
             {tr('取消')}
           </button>
-          <button className="btn primary" disabled={pending || !enabled || !!issue}>
+          <button className="btn primary" aria-busy={pending} disabled={pending || !enabled || !!issue}>
             {pending ? tr('正在创建…') : tr('开始会话')}
           </button>
         </div>

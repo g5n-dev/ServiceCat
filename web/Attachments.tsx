@@ -56,12 +56,12 @@ export function AttachmentPicker({ files, change, disabled }: DraftProps) {
   function choose(list: FileList | null) {
     const additions = Array.from(list || [])
     if (!additions.length) return
-    if (files.length + additions.length > 3) return toast(tr('每条消息最多添加 3 个附件'), true)
+    if (files.length + additions.length > 3) return toast(tr('每条消息最多添加 3 个附件'), 'warning')
     for (const file of additions) {
-      if (!fileType(file)) return toast(tr('不支持此文件类型。') + ' ' + tr(help), true)
-      if (!file.size) return toast(tr('无法发送空文件'), true)
-      if (file.size > 2 * 1024 * 1024) return toast(tr('单个附件不能超过 2 MB'), true)
-      if (file.name.length > 255) return toast(tr('文件名过长，请将名称缩短至 255 个字符以内'), true)
+      if (!fileType(file)) return toast(tr('不支持此文件类型。') + ' ' + tr(help), 'warning')
+      if (!file.size) return toast(tr('无法发送空文件'), 'warning')
+      if (file.size > 2 * 1024 * 1024) return toast(tr('单个附件不能超过 2 MB'), 'warning')
+      if (file.name.length > 255) return toast(tr('文件名过长，请将名称缩短至 255 个字符以内'), 'warning')
     }
     change([...files, ...additions])
   }

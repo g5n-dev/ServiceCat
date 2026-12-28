@@ -683,14 +683,25 @@
   }
 }
 .session-draft {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  vertical-align: middle;
   font-weight: 600;
   font-size: 11px;
-  background: color-mix(in srgb, var(--orange) 11%, var(--panel));
-  color: var(--orange);
-  margin-inline: 6px auto;
+  line-height: 16px;
+  background: color-mix(in srgb, currentColor 9%, var(--panel));
+  color: color-mix(in srgb, var(--orange) 85%, var(--text));
+  margin-inline-end: 6px;
   border-radius: 4px;
   padding: 0 5px;
   white-space: nowrap;
+}
+.session-draft.pending {
+  color: var(--accent);
+}
+.session-draft.failed {
+  color: var(--red);
 }
 .session-related {
   display: flex;
@@ -766,6 +777,10 @@
   border: 0;
   margin-bottom: 6px;
   padding: 7px 10px;
+}
+.composer .send-error.unconfirmed {
+  color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 8%, transparent);
 }
 .send-error > span {
   max-height: 55px;

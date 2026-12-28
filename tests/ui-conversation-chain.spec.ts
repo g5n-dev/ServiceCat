@@ -84,8 +84,10 @@ test('访客在工作台消息送达前转人工，服务端拒绝过期身份�
   await expect(client.locator('.portal-turn.assistant')).toBeVisible()
   await page.goto('/studio#sessions/' + id)
   const draft = page.locator('.composer textarea')
+  const badge = page.locator('.session-item.selected .session-draft')
   const text = '查订单 SC20260519'
   await draft.fill(text)
+  await expect(badge).toHaveText('草稿')
   const path = '**/api/sessions/' + id + '/messages'
   // Delay only the outgoing request. Both HTTP responses and SSE patches come from the real server.
   let release!: () => void
@@ -109,10 +111,12 @@ test('访客在工作台消息送达前转人工，服务端拒绝过期身份�
   try {
     await button(page, '发送').click()
     await entered
+    await expect(badge).toHaveText('发送中')
     await button(client, '转人工').click()
     await expect(button(client, '已转人工')).toBeVisible()
     await expect(draft).toHaveAttribute('placeholder', /人工回复/)
     await expect(draft).toBeEmpty()
+    await expect(badge).toHaveCount(0)
   } finally {
     release()
   }
@@ -120,8 +124,11 @@ test('访客在工作台消息送达前转人工，服务端拒绝过期身份�
   await button(page, '恢复 AI').click()
   await expect(page.getByRole('alert')).toContainText('会话状态已变化')
   await expect(draft).toHaveValue(text)
+  await expect(badge).toHaveText('发送失败')
+  await expect(badge.locator('svg[aria-hidden="true"]')).toBeVisible()
   await button(page, '重试发送').click()
   await expect(client.locator('.portal-turn.assistant').last()).toContainText('已发货')
+  await expect(badge).toHaveCount(0)
   await expect(client.locator('.portal-turn.operator')).toHaveCount(0)
   await expect(client.locator('.portal-turn.user p')).toHaveText(['耳机保修多久？', text])
   await button(page, '会话操作').click()

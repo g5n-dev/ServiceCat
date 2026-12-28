@@ -102,8 +102,8 @@ function TenantEditor({
           )
         : await api<Tenant>('/tenants', { name: name.trim(), slug, password })
       onSave(row)
-      if (row.closeFailed) return toast('租户已停用，关闭工作区时保存失败。请核对最后一次操作。')
-      if (row.nameSyncPending) return toast('平台已保存，工作空间名称待同步。可重新保存名称以重试')
+      if (row.closeFailed) return toast('租户已停用，关闭工作区时保存失败。请核对最后一次操作。', 'warning')
+      if (row.nameSyncPending) return toast('平台已保存，工作空间名称待同步。可重新保存名称以重试', 'warning')
       toast(
         action.kind === 'create'
           ? '租户已创建'

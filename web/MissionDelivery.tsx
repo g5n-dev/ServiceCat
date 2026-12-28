@@ -247,6 +247,7 @@ export function DeliveryDialog({
       filter(false)
       toast(
         tr(action === 'save' ? '通知规则已保存' : action === 'delete' ? '通知规则已删除' : '已加入发送队列'),
+        action === 'retry' || action === 'test' ? 'info' : 'success',
       )
     } catch (e) {
       fail((e as Error).message)

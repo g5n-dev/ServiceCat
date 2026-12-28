@@ -528,7 +528,8 @@ function TaskDetail({
       const payload = track ? { withdrawalChoiceId: review ? review.version : version } : {}
       await api('/tasks/' + t.id + '/' + action, payload)
       ask(undefined)
-      toast(action === 'approve' ? tr('已记录批准决定') : tr('操作已提交'))
+      if (action === 'approve') toast(tr('已记录批准决定'))
+      else toast(tr('操作已提交'), 'info')
     } catch (err) {
       if (
         err instanceof ApiError &&

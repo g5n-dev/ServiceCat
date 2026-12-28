@@ -9,7 +9,7 @@ import { useChallengeHub } from './challengeHub'
 import { navigateHash } from './navigation'
 import { postWithDeadline } from './delivery'
 import { streamingText } from './streamingDrafts'
-import { StreamingText } from './streamingTokens'
+import { ReplyWait, StreamingText } from './streamingTokens'
 import { useT } from './i18n'
 import { PreferenceButton, usePreferences } from './Preferences'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -43,6 +43,7 @@ import { tenantPrefix, api, Avatar, ChannelIcon, channels, Empty, format, Modal,
 import { ResultCard } from './ResultCard'
 import { AttachmentDraft, AttachmentPicker, MessageAttachments, encodeFiles } from './Attachments'
 import './access.css'
+import './live-tail.css'
 import { DeskMonitor, deskQueues } from './DeskMonitor'
 import { phoneStatus, phoneSummary, waitingForCall } from './phoneView'
 
@@ -237,20 +238,20 @@ export function Login({ customer, onLogin }: { customer: boolean; onLogin: (user
               {error}
             </div>
           )}
-          <button className="btn primary" disabled={!!pending} type="submit">
-            {pending === 'login' ? (
-              <LoaderCircle className="spin" size={17} />
-            ) : (
-              <>
-                {tr('登录')}
-                <ArrowRight size={17} />
-              </>
-            )}
+          <button className="btn primary" aria-busy={pending === 'login'} disabled={!!pending} type="submit">
+            {tr('登录')}
+            {pending === 'login' ? <LoaderCircle className="spin" size={17} /> : <ArrowRight size={17} />}
           </button>
           {customer ? (
             <>
               <div className="sc-choice">{tr('或')}</div>
-              <button type="button" className="btn" disabled={!!pending} onClick={() => signIn(true)}>
+              <button
+                type="button"
+                className="btn"
+                aria-busy={pending === 'guest'}
+                disabled={!!pending}
+                onClick={() => signIn(true)}
+              >
                 {pending === 'guest' ? (
                   <LoaderCircle className="spin" size={17} />
                 ) : (
@@ -429,13 +430,23 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
           {!ended && (
             <div className="sc-ticket-controls">
               {!waiting && !paused && (
-                <button className="btn sm" disabled={!!busy} onClick={() => act('pause')}>
+                <button
+                  className="btn sm"
+                  aria-busy={busy === 'pause'}
+                  disabled={!!busy}
+                  onClick={() => act('pause')}
+                >
                   <Pause size={14} />
                   {tr('暂停接待')}
                 </button>
               )}
               {human && (
-                <button className="btn sm" disabled={!!busy} onClick={() => act('resume')}>
+                <button
+                  className="btn sm"
+                  aria-busy={busy === 'resume'}
+                  disabled={!!busy}
+                  onClick={() => act('resume')}
+                >
                   <Play size={14} />
                   {tr('恢复 AI')}
                 </button>
@@ -519,7 +530,11 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
                   {(m.text || m.streaming) && (
                     <div className="sc-bubble">
                       {m.streaming ? (
-                        <StreamingText message={m} follow={follow} fallback={tr('正在回复…')} />
+                        <StreamingText
+                          message={m}
+                          follow={follow}
+                          fallback={<ReplyWait>{tr('正在回复…')}</ReplyWait>}
+                        />
                       ) : (
                         m.text
                       )}
@@ -572,6 +587,7 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
                 <button
                   className="btn primary"
                   type="submit"
+                  aria-busy={busy === 'messages'}
                   disabled={(!draft.trim() && !files.length) || !!busy}
                 >
                   {busy === 'messages' ? <LoaderCircle className="spin" size={15} /> : <Send size={15} />}
@@ -592,13 +608,23 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
                     : tr('当前由智能客服接待')}
             </span>
             {paused && (
-              <button className="btn" disabled={!!busy} onClick={() => act('resume')}>
+              <button
+                className="btn"
+                aria-busy={busy === 'resume'}
+                disabled={!!busy}
+                onClick={() => act('resume')}
+              >
                 <Play size={15} />
                 {tr('恢复 AI')}
               </button>
             )}
             {!waiting && !ended && (
-              <button className="btn primary" disabled={!!busy} onClick={() => act('takeover')}>
+              <button
+                className="btn primary"
+                aria-busy={busy === 'takeover'}
+                disabled={!!busy}
+                onClick={() => act('takeover')}
+              >
                 <UserRoundCheck size={16} />
                 {tr('人工接管')}
               </button>
@@ -650,7 +676,12 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
               <button className="btn" disabled={!!busy} onClick={() => ask(false)}>
                 {tr('取消')}
               </button>
-              <button className="btn danger" disabled={!!busy} onClick={() => act('end')}>
+              <button
+                className="btn danger"
+                aria-busy={busy === 'end'}
+                disabled={!!busy}
+                onClick={() => act('end')}
+              >
                 {tr('确认结束')}
               </button>
             </div>

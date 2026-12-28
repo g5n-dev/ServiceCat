@@ -8,6 +8,7 @@ export type Draft = {
   pending: boolean
   clientMessageId?: string
   error?: string
+  unconfirmed?: boolean
 }
 
 // Kept only for this tab's signed-in identity. Late callbacks hold the retired
@@ -40,7 +41,12 @@ export class SessionMemory {
     else this.drafts.delete(key)
     // Only the composer consumes draft contents. The inbox needs badge transitions.
     const saved = this.drafts.get(key)
-    if (!!previous !== !!saved || previous?.pending !== saved?.pending || previous?.error !== saved?.error)
+    if (
+      !!previous !== !!saved ||
+      previous?.pending !== saved?.pending ||
+      previous?.error !== saved?.error ||
+      previous?.unconfirmed !== saved?.unconfirmed
+    )
       this.version++
     for (const listener of this.watchers) listener()
   }

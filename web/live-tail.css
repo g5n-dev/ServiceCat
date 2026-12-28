@@ -7,6 +7,45 @@
   display: inline-block;
   vertical-align: -0.12em;
 }
+.reply-wait {
+  color: var(--secondary);
+}
+.reply-wait + .cursor {
+  display: none;
+}
+@media (forced-colors: none) {
+  .reply-wait::before {
+    content: '';
+    display: inline-block;
+    width: 1.9em;
+    height: 0.4em;
+    margin-inline-end: 0.5em;
+    vertical-align: 0.12em;
+    border-radius: 1em;
+    --track: color-mix(in srgb, var(--accent) 30%, transparent);
+    background: linear-gradient(
+        105deg,
+        var(--track) 30%,
+        var(--accent) 48%,
+        var(--glow) 54%,
+        var(--track) 70%
+      )
+      center / 340% 100%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .reply-wait::before {
+      animation: sc-reply-wait 1.45s ease-in-out infinite;
+    }
+  }
+}
+@keyframes sc-reply-wait {
+  from {
+    background-position-x: 100%;
+  }
+  to {
+    background-position-x: 0%;
+  }
+}
 .session-bottom {
   height: 0;
   flex-shrink: 0;

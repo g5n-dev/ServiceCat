@@ -402,7 +402,7 @@ function BudgetForm({ state, onClose }: { state: State; onClose: () => void }) {
           <button type="button" className="btn" onClick={onClose}>
             {tr('取消')}
           </button>
-          <button className="btn primary" disabled={busy || !complete}>
+          <button className="btn primary" aria-busy={busy} disabled={busy || !complete}>
             <Save size={15} />
             {tr('保存设置')}
           </button>
@@ -489,6 +489,7 @@ function WorkspaceForm({ state }: Pick<PageProps, 'state'>) {
         </button>
         <button
           className="btn primary"
+          aria-busy={busy}
           disabled={
             !edited ||
             busy ||

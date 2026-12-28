@@ -9,7 +9,7 @@ import { PreferenceButton } from './Preferences'
 import { ResultCard } from './ResultCard'
 import { AttachmentDraft, AttachmentPicker, MessageAttachments, encodeFiles } from './Attachments'
 import { streamingText } from './streamingDrafts'
-import { StreamingText } from './streamingTokens'
+import { ReplyWait, StreamingText } from './streamingTokens'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
@@ -37,6 +37,7 @@ import { useVoice } from './useVoice'
 import { InterruptedReply } from './InterruptedReply'
 import { SoundField } from './SoundField'
 import './customer.css'
+import './live-tail.css'
 
 type CustomerProps = Identity<{ sessions: Session[]; voice: PublicVoice }>
 type Draft = {
@@ -311,10 +312,9 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   }, [s?.id, joining])
   // The stream can confirm the outgoing message well before the HTTP
   // response. Follow that receipt once, not every subsequent reply token.
-  const echoed =
-    working &&
-    !!draft &&
-    s?.messages.findLast((m) => m.role === 'user')?.clientMessageId === draft.clientMessageId
+  const receipt = working ? s?.messages.findLast((m) => m.role === 'user')?.clientMessageId : undefined
+  const echoed = !!draft && receipt === draft.clientMessageId
+  const submitting = working && !recent?.streaming && receipt !== sending.clientMessageId
   useLayoutEffect(() => {
     if (echoed) {
       positions.current.delete(key)
@@ -547,7 +547,10 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
                       <p role={m.outcome && m === recent ? 'status' : undefined}>
                         {m.outcome && <strong>{tr(receiptTitles[m.outcome])}</strong>}
                         {m.streaming ? (
-                          <StreamingText message={m} fallback={waitingText || tr('正在输入…')} />
+                          <StreamingText
+                            message={m}
+                            fallback={<ReplyWait>{waitingText || tr('正在输入…')}</ReplyWait>}
+                          />
                         ) : (
                           m.text
                         )}
@@ -588,8 +591,10 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
                   </div>
                 </div>
               ))}
-              {(working || waitingText) && recent?.role !== 'assistant' && (
-                <p className="muted">{waitingText || tr('正在查询…')}</p>
+              {(submitting || ((working || waitingText) && recent?.role !== 'assistant')) && (
+                <p className="muted">
+                  <ReplyWait>{submitting ? tr('正在发送…') : waitingText || tr('正在查询…')}</ReplyWait>
+                </p>
               )}
               {mic.error && <p className="danger">{mic.error}</p>}
             </div>
@@ -633,6 +638,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
           )}
           <AttachmentDraft files={files} change={attach} disabled={locked} />
           <form
+            aria-busy={submitting}
             onSubmit={(e) => {
               e.preventDefault()
               send(text, 'text')
@@ -652,6 +658,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
               }
             />
             <button
+              className="btn primary"
               aria-label={tr('发送')}
               disabled={(!text.trim() && !files.length) || locked || s?.status === 'paused'}
             >

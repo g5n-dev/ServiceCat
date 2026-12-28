@@ -1,4 +1,4 @@
-import { useLayoutEffect, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react'
 import type { Message } from '../shared'
 import { streamingText, subscribeToMessage } from './streamingDrafts'
 
@@ -8,13 +8,21 @@ export function useHasStreamingText(message?: Message) {
   return useSyncExternalStore(subscribeToMessage(message), () => !!streamingText(message))
 }
 
+export function ReplyWait({ children }: { children: string }) {
+  return (
+    <span className="reply-wait" aria-live="polite">
+      {children}
+    </span>
+  )
+}
+
 export function StreamingText({
   message,
   fallback = '',
   follow,
 }: {
   message: Message
-  fallback?: string
+  fallback?: ReactNode
   follow?: () => void
 }) {
   const text = useSyncExternalStore(subscribeToMessage(message), () => streamingText(message))

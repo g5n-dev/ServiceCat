@@ -7,7 +7,9 @@ import {
   AlertCircle,
   Inbox,
   type LucideIcon,
-  CheckCircle2,
+  Check,
+  Info,
+  TriangleAlert,
   X,
   Globe,
   Headphones,
@@ -89,8 +91,19 @@ export async function api<T = any>(
   onHeaders?.(r.headers)
   return data
 }
-export function toast(text: string, error = false) {
-  window.dispatchEvent(new CustomEvent('notice', { detail: { text, error } }))
+const noticeTypes = {
+  success: { icon: Check, duration: 3400 },
+  info: { icon: Info, duration: 3400 },
+  warning: { icon: TriangleAlert, duration: 4800 },
+  error: { icon: AlertCircle, duration: 5600 },
+}
+type NoticeTone = keyof typeof noticeTypes
+type Notice = { text: string; tone: NoticeTone; id: number; leaving?: boolean }
+const exitMs = 200
+
+export function toast(text: string, tone: NoticeTone | boolean = 'success') {
+  const kind = typeof tone === 'boolean' ? (tone ? 'error' : 'success') : tone
+  window.dispatchEvent(new CustomEvent('notice', { detail: { text, tone: kind } }))
 }
 export function failed(error: unknown) {
   toast(error instanceof Error ? error.message : '操作失败', true)
@@ -106,47 +119,63 @@ export function action(path: string, body: unknown = {}, success?: string) {
 export function Notices() {
   const tr = useT()
 
-  const [notice, set] = useState<{ text: string; error: boolean; id: number; leaving?: boolean }>()
+  const [notice, set] = useState<Notice>()
   useEffect(() => {
     let t: number
     let id = 0
-    const retire = (immediate = false) => {
+    const retire = () => {
       clearTimeout(t)
-      if (immediate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
         set(undefined)
         return
       }
       set((current) => current && { ...current, leaving: true })
-      t = window.setTimeout(() => set(undefined), 200)
+      t = window.setTimeout(() => set(undefined), exitMs)
     }
     function listen(e: Event) {
-      set({ ...(e as CustomEvent).detail, id: ++id })
+      const { text, tone, error } = (e as CustomEvent<{ text: string; tone?: NoticeTone; error?: boolean }>)
+        .detail
+      const kind = tone ?? (error ? 'error' : 'success')
+      set({ text, tone: kind, id: ++id })
       clearTimeout(t)
-      // Leave with a short exit animation before unmounting.
-      t = window.setTimeout(() => retire(), 3400)
+      t = window.setTimeout(retire, noticeTypes[kind].duration)
     }
     // A notice describes the task/context that produced it. When the route
     // changes (e.g. switching between approval tasks), retire the previous
     // context's notice at once instead of letting it linger on the new view.
-    const onHash = () => retire()
     window.addEventListener('notice', listen)
-    window.addEventListener('hashchange', onHash)
+    window.addEventListener('hashchange', retire)
     return () => {
       window.removeEventListener('notice', listen)
-      window.removeEventListener('hashchange', onHash)
+      window.removeEventListener('hashchange', retire)
       clearTimeout(t)
     }
   }, [])
-  return notice ? (
+  // A manual popover can sit above a modal without taking its keyboard focus.
+  const surface = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    surface.current?.showPopover?.()
+  }, [notice?.id])
+  if (!notice) return null
+  const { icon: Icon, duration } = noticeTypes[notice.tone]
+  return (
     <div
-      className={'notice' + (notice.error ? ' bad' : '') + (notice.leaving ? ' leaving' : '')}
+      key={notice.id}
+      ref={surface}
+      popover="manual"
+      className={'notice' + (notice.tone === 'error' ? ' bad' : '') + (notice.leaving ? ' leaving' : '')}
+      data-tone={notice.tone}
       role="status"
+      aria-live={notice.tone === 'error' ? 'assertive' : 'polite'}
+      style={{ animationDuration: notice.leaving ? exitMs + 'ms' : undefined }}
     >
-      {notice.error ? <AlertCircle /> : <CheckCircle2 />}
-      {tr(notice.text)}
-      <i className="notice-timer" key={notice.id} aria-hidden="true" />
+      <span className="notice-icon" aria-hidden="true">
+        <Icon size={18} />
+      </span>
+      <span>{tr(notice.text)}</span>
+      <i className="notice-timer" style={{ animationDuration: duration + 'ms' }} aria-hidden="true" />
     </div>
-  ) : null
+  )
 }
 export function Modal({
   title,

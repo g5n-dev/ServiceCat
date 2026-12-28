@@ -6,24 +6,25 @@ import { useT } from './i18n'
 import { draftKey, type SessionMemory } from './sessionMemory'
 import { QuickReplies } from './QuickReplies'
 import { sendOnEnter } from './messageKeys'
+import { ReplyWait } from './streamingTokens'
 import { action, type PageProps } from './ui'
 
 type Props = Pick<PageProps, 'go'> & {
   s: Session
   memory: SessionMemory
   generating: boolean
+  sending: boolean
   send: () => Promise<void>
   interrupt: () => void
 }
 
-export function SessionComposer({ s, memory, generating, go, send, interrupt }: Props) {
+export function SessionComposer({ s, memory, generating, sending, go, send, interrupt }: Props) {
   const tr = useT()
   const input = useRef<HTMLTextAreaElement>(null)
   const key = draftKey(s)
   const entry = useSyncExternalStore(memory.subscribe, () => memory.drafts.get(key))
   const { text: draft = '', files = [], pending = false } = entry ?? {}
   const human = s.status === 'human'
-  const last = s.messages.at(-1)
   const edited = useRef(false)
   function write(text: string) {
     edited.current = true
@@ -48,7 +49,10 @@ export function SessionComposer({ s, memory, generating, go, send, interrupt }: 
   return (
     <div className="composer">
       {entry?.error && (
-        <div role="alert" className="session-context send-error">
+        <div
+          role="alert"
+          className={'session-context send-error' + (entry.unconfirmed ? ' unconfirmed' : '')}
+        >
           <span>{tr(entry.error)}</span>
           <button onClick={() => void send()} disabled={generating}>
             {tr('重试发送')}
@@ -92,10 +96,8 @@ export function SessionComposer({ s, memory, generating, go, send, interrupt }: 
           </button>
         )}
         <div className="space" />
-        {pending &&
-        !last?.streaming &&
-        !s.messages.some((m) => m.clientMessageId === entry?.clientMessageId) ? (
-          <span className="muted">{tr('正在发送…')}</span>
+        {sending ? (
+          <ReplyWait>{tr('正在发送…')}</ReplyWait>
         ) : generating ? (
           <button className="btn sm" onClick={interrupt}>
             <Square size={13} />

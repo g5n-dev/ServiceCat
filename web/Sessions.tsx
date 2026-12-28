@@ -1,4 +1,4 @@
-import { StreamingText } from './streamingTokens'
+import { ReplyWait, StreamingText } from './streamingTokens'
 import { BranchButton } from './BranchButton'
 import { branchIndex } from './branchIndex'
 import { useLiveTail, useLiveSignal } from './useLiveMotion'
@@ -200,6 +200,8 @@ function Conversation({
     (t) => t.status === 'waiting_approval' || t.status === 'uncertain' || !!t.withdrawalChoice,
   )
   const last = list.at(-1)
+  const sending =
+    !!entry?.pending && !last?.streaming && !list.some((m) => m.clientMessageId === entry.clientMessageId)
   const call = async (route: string) => {
     if (changing) return
     show('')
@@ -257,13 +259,12 @@ function Conversation({
       if (memory.drafts.get(key) === outgoing) memory.set(key, { text: '', pending: false, files: [] })
     } catch (error) {
       if (memory.drafts.get(key) === outgoing) {
+        const message = error instanceof Error && !(error instanceof TypeError) ? error.message : ''
         memory.set(key, {
           ...outgoing,
           pending: false,
-          error:
-            error instanceof TypeError
-              ? '发送未确认，请重试'
-              : (error as Error).message || '发送未确认，请重试',
+          unconfirmed: !message,
+          error: message || '发送未确认，请重试',
         })
       }
     }
@@ -303,6 +304,7 @@ function Conversation({
         {!waiting && s.status !== 'ended' && (
           <button
             className="btn sm takeover"
+            aria-busy={changing === 'takeover' || changing === 'resume'}
             disabled={!!changing}
             onClick={() => call(s.status === 'active' ? 'takeover' : 'resume')}
           >
@@ -536,7 +538,10 @@ function Conversation({
                       title={m.model}
                     >
                       {m.streaming ? (
-                        <StreamingText message={m} fallback={waitingText || tr('正在生成…')} />
+                        <StreamingText
+                          message={m}
+                          fallback={<ReplyWait>{waitingText || tr('正在生成…')}</ReplyWait>}
+                        />
                       ) : (
                         m.text
                       )}
@@ -604,8 +609,10 @@ function Conversation({
               </div>
             )
           })}
-          {(generating || waitingText) && !last?.streaming && last?.role === 'user' && (
-            <div className="system-line">{waitingText || tr('正在处理请求…')}</div>
+          {!sending && (generating || waitingText) && !last?.streaming && last?.role === 'user' && (
+            <div className="system-line">
+              <ReplyWait>{waitingText || tr('正在处理请求…')}</ReplyWait>
+            </div>
           )}
         </div>
       </div>
@@ -679,6 +686,7 @@ function Conversation({
           memory={memory}
           go={go}
           generating={generating}
+          sending={sending}
           send={send}
           interrupt={() => void call('interrupt')}
         />

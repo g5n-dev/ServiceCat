@@ -415,43 +415,62 @@ kbd {
   overflow: auto;
 }
 .notice {
+  /* The toast uses the inverse surface in both themes. */
+  --notice-accent: light-dark(#67e7b9, #087155);
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   position: fixed;
   z-index: 1001;
-  animation: notice-in var(--motion-enter) var(--ease-spring);
-  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  inset: auto auto max(18px, env(safe-area-inset-bottom, 0px)) 50%;
+  margin: 0;
+  width: max-content;
   max-width: min(560px, 92vw);
   overflow-wrap: anywhere;
+  overflow: hidden;
   pointer-events: none;
-  left: 50%;
   transform: translateX(-50%);
-  padding: 11px 18px;
-  background: var(--text);
+  padding: 10px 17px 10px 11px;
+  border: 1px solid color-mix(in srgb, var(--notice-accent) 22%, var(--text));
+  background:
+    linear-gradient(110deg, color-mix(in srgb, var(--notice-accent) 12%, transparent), transparent 72%),
+    var(--text);
   color: var(--panel);
   font-weight: 550;
-  border-radius: 11px;
+  border-radius: 13px;
   box-shadow:
     0 14px 36px rgb(10 22 34 / 22%),
     0 2px 6px rgb(10 22 34 / 12%);
 }
-.notice svg {
-  width: 18px;
-  height: 18px;
-  color: var(--glow);
+/* Keep multi-line notices clear of the composer, including on small screens. */
+:is(.portal, .sc-desk, .app:has(> [data-page='sessions'], > [data-page='voice'])) ~ .notice {
+  inset-block: max(10px, env(safe-area-inset-top, 0px)) auto;
+  --notice-exit: -8px;
 }
-.notice.bad svg {
-  color: light-dark(#ff9797, #b42331);
+.notice[data-tone='warning'] {
+  --notice-accent: light-dark(#ffca75, #995408);
 }
-:root[data-theme='dark'] .notice:not(.bad) svg {
-  color: var(--primary);
+.notice[data-tone='info'] {
+  --notice-accent: light-dark(#91caff, #245ec1);
 }
-@keyframes notice-in {
-  from {
-    opacity: 0;
-    translate: 0 7px;
-  }
+.notice.bad {
+  --notice-accent: light-dark(#ff9797, #b42331);
+}
+.notice-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--notice-accent);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.notice-icon svg {
+  stroke-width: 2.25;
+}
+.notice[data-tone='success'] svg {
+  stroke-width: 2.7;
 }
 @keyframes veil-in {
   from {
@@ -503,9 +522,6 @@ kbd {
   }
   .dialog > div {
     padding: 15px;
-  }
-  .notice {
-    width: max-content;
   }
 }
 @media (max-height: 480px) {

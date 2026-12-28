@@ -253,7 +253,9 @@ test('访客发送等待中可切换咨询，旧响应不能清空新输入，�
   try {
     await button(guest, '发送').click()
     await gate.entered
+    await expect(guest.locator('.reply-wait')).toHaveText('正在发送…')
     await button(guest, '新咨询').click()
+    await expect(guest.locator('.reply-wait')).toHaveCount(0)
     await expect(input(guest)).toHaveValue('')
     await input(guest).fill('未开始的草稿')
     await attach(guest)

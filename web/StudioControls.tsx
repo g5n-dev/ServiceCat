@@ -282,6 +282,7 @@ export function Preview({
         <button
           type="button"
           className="btn primary"
+          aria-busy={busy && !playing}
           disabled={busy || disabled}
           onClick={() => simulate(false)}
         >

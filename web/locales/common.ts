@@ -133,6 +133,7 @@ export default {
   未启用任何智能体: 'No enabled agents',
   配置智能体: 'Set up agents',
   '创建失败，请重试': 'Could not start the conversation. Try again.',
+  送达未确认: 'Unconfirmed',
   '发送未确认，请重试': 'Delivery unconfirmed. Try again.',
   实时对话: 'Live voice',
   电话仿真: 'Phone',

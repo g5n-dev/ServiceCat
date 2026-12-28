@@ -159,7 +159,7 @@
 @keyframes m-toast-out {
   to {
     opacity: 0;
-    translate: 0 10px;
+    translate: 0 var(--notice-exit, 10px);
     scale: 0.97;
   }
 }
@@ -195,6 +195,47 @@
 }
 
 /* ---------- Controls ---------- */
+/* Keep the button and its hit area still. A single sweep acknowledges
+   hover or keyboard focus. Only a pending action keeps the light moving. */
+@keyframes m-sheen {
+  from {
+    background-position-x: 100%;
+  }
+  to {
+    background-position-x: 0%;
+  }
+}
+.btn:disabled:is([aria-busy='true'], :has(> .spin, > .mg-spin)) {
+  opacity: 0.88;
+  cursor: progress;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :where(button.btn.primary, button.btn[aria-busy='true'], button.btn:has(> .spin, > .mg-spin)) {
+    position: relative;
+  }
+  .btn.primary:enabled:focus-visible::after,
+  .btn:disabled:is([aria-busy='true'], :has(> .spin, > .mg-spin))::after {
+    content: '';
+  }
+  @media (hover: hover) {
+    .btn.primary:enabled:hover::after {
+      content: '';
+    }
+  }
+  button.btn:is(.primary, [aria-busy='true'], :has(> .spin, > .mg-spin))::after {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: linear-gradient(112deg, transparent 36%, currentColor 50%, transparent 64%) 0 50% / 300% 100%;
+    opacity: 0.18;
+    animation: m-sheen 650ms var(--ease-out);
+  }
+  button.btn:disabled:is([aria-busy='true'], :has(> .spin, > .mg-spin))::after {
+    animation: m-sheen 1.6s ease-in-out infinite;
+    opacity: 0.14;
+  }
+}
 /* Directional icons lean toward where they lead. */
 :is(button, a)
   svg:is(.lucide-arrow-right, .lucide-arrow-up-right, .lucide-chevron-right, .lucide-external-link) {
@@ -451,25 +492,72 @@
   background: color-mix(in srgb, var(--panel) 95%, transparent);
   backdrop-filter: blur(14px);
 }
-.notice {
-  animation: m-pop var(--dur-3) var(--ease-spring);
-  overflow: hidden;
+@keyframes m-shake {
+  18% {
+    translate: -4px 0;
+  }
+  36% {
+    translate: 3px 0;
+  }
+  55% {
+    translate: -2px 0;
+  }
+  75% {
+    translate: 1px 0;
+  }
+}
+@keyframes m-check {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.notice[popover] {
+  animation: m-rise-sm var(--dur-2) var(--ease-out);
+}
+.notice[data-tone='success'] .notice-icon {
+  animation: m-badge var(--dur-3) var(--ease-spring);
+}
+.notice[data-tone='success'] svg path {
+  stroke-dasharray: 24;
+  animation: m-check 280ms 90ms var(--ease-out) backwards;
+}
+.notice[data-tone='warning'] .notice-icon {
+  --tone: var(--notice-accent);
+  --tone-pale: transparent;
+  animation: m-halo 620ms var(--ease-out);
+}
+.notice.bad .notice-icon,
+.sc-entry form > .sc-alert,
+.sc-ticket > .sc-alert,
+.composer .send-error:not(.unconfirmed) > span,
+:is(.st-error, .tn-error, .mg-error)[role='alert'] > svg {
+  animation: m-shake 320ms ease-out;
 }
 .notice .notice-timer {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: auto 0 0;
   height: 2px;
-  background: color-mix(in srgb, currentColor 32%, transparent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--notice-accent) 35%, transparent),
+    var(--notice-accent)
+  );
   transform-origin: left;
-  animation: m-countdown 3.4s linear forwards;
+  animation: m-countdown linear forwards;
 }
 .notice.leaving {
-  animation: m-toast-out var(--dur-2) var(--ease-in-out) forwards;
+  animation: m-toast-out var(--ease-in-out) forwards;
 }
 .notice.leaving .notice-timer {
   animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .notice-timer {
+    display: none;
+  }
 }
 @supports (appearance: base-select) {
   @media (pointer: fine) and (forced-colors: none) {
@@ -502,7 +590,7 @@
     }
   }
 }
-[popover]:popover-open {
+[popover]:popover-open:not(.notice) {
   animation: m-pop var(--dur-2) var(--ease-out);
 }
 

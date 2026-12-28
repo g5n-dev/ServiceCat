@@ -1,6 +1,6 @@
 import { ButtonGroup } from './ButtonGroup'
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type KeyboardEvent } from 'react'
-import { Clock3, Columns2, FilePenLine, Plus, Search } from 'lucide-react'
+import { CircleAlert, Clock3, Columns2, FilePenLine, Plus, Search } from 'lucide-react'
 import type { Session } from '../shared'
 import { useT } from './i18n'
 import { DashboardFilter, matchesSession, carryFilter, ranges, type Drilldown } from './DashboardFilter'
@@ -157,6 +157,26 @@ export function SessionInbox({
     window.addEventListener('keydown', focus)
     return () => window.removeEventListener('keydown', focus)
   }, [])
+  function draftBadge(item: Session) {
+    const draft = memory.drafts.get(draftKey(item))
+    if (!draft) return null
+    if (draft.pending) return <span className="session-draft pending">{tr('发送中')}</span>
+    if (draft.unconfirmed)
+      return (
+        <span className="session-draft">
+          <Clock3 size={12} aria-hidden="true" />
+          {tr('送达未确认')}
+        </span>
+      )
+    if (draft.error)
+      return (
+        <span className="session-draft failed">
+          <CircleAlert size={12} aria-hidden="true" />
+          {tr('发送失败')}
+        </span>
+      )
+    return <span className="session-draft">{tr('草稿')}</span>
+  }
   function activate(item: Session) {
     const hit = snippets.get(item.id)
     if (!hit) open(item)
@@ -366,14 +386,10 @@ export function SessionInbox({
                 <b className="ellipsis">
                   <MatchText text={item.name} term={term} />
                 </b>
-                {memory.drafts.has(draftKey(item)) && (
-                  <span className="session-draft">
-                    {memory.drafts.get(draftKey(item))?.pending ? tr('发送中') : tr('草稿')}
-                  </span>
-                )}
                 <time>{stamp(item.updatedAt)}</time>
               </span>
               <span className="preview ellipsis">
+                {draftBadge(item)}
                 {snippets.has(item.id) ? (
                   <MatchText text={snippets.get(item.id)!.text} term={term} />
                 ) : item.messages.at(-1)?.streaming ? (
