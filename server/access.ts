@@ -8,6 +8,7 @@ import type { User } from './auth.ts'
 import type { Session, State } from '../shared.ts'
 import type { Changes } from './store.ts'
 import type { PublicVoice } from '../workspaceContracts.ts'
+import { guestVoiceOptions } from './guestVoiceConfig.ts'
 
 export function mayUse(user: User, s?: Session) {
   return !!s && (user.role !== 'customer' || s.ownerId === user.id)
@@ -115,6 +116,7 @@ export function projectSession(user: User, s: Session) {
         createdAt,
         streaming,
         interrupted,
+        nativeVoice,
         caseInfo,
         source,
         card,
@@ -127,6 +129,7 @@ export function projectSession(user: User, s: Session) {
         attachments,
         createdAt,
         streaming,
+        ...(nativeVoice && { nativeVoice: true as const }),
         ...(caseInfo?.playbackPause === true && { playbackPause: true as const }),
         ...((interrupted === true || caseInfo?.interrupted === true) && { interrupted: true }),
         source,
@@ -173,11 +176,13 @@ export function project(
     })
   if (user.role === 'customer') {
     const asr = state.models.find((m) => m.kind === 'asr' && m.active)
+    const guest = guestVoiceOptions()
     return {
       sessions,
       voice: {
         mode: state.policy.allowInterrupt ? state.interruption.mode : 'off',
         asr: !!asr,
+        ...(guest && { realtime: true, earlyVoice: guest.early }),
         tts: state.models.some((m) => m.kind === 'tts' && m.active),
       } satisfies PublicVoice,
     }

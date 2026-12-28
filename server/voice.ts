@@ -7,9 +7,13 @@ import type { Duplex } from 'node:stream'
 import type { Request } from 'express'
 import { mayUse } from './access.ts'
 import { voiceQueue } from './voiceQueue.ts'
-import type { RecognitionEvidence } from '../recognition.ts'
 import { transcribeWithEvidence } from './model-transport.ts'
 import type { createApp } from './app.ts'
+import { guestVoiceOptions } from './guestVoiceConfig.ts'
+import { guestRealtime } from './guestRealtime.ts'
+import { activeVoiceModel } from './voicePolicy.ts'
+import { estimateIntent } from './intentPreview.ts'
+import { uncertainRecognition } from '../recognition.ts'
 
 // The Rust gate returns mono PCM16 at 16 kHz with a canonical WAV header.
 const wavBytes = (seconds: number) => 44 + 2 * 16000 * seconds
@@ -20,6 +24,7 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageDeflate: false })
   const mediaWss = new WebSocketServer({ noServer: true, maxPayload: 65536, perMessageDeflate: false })
   const active = new Set<() => void>()
+  const microphones = new Set<object>()
   const totalSeats = () => wss.clients.size + mediaWss.clients.size
   function upgrade(request: IncomingMessage, socket: Duplex, head: Buffer) {
     const url = new URL(request.url || '/', 'http://localhost')
@@ -72,6 +77,11 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
     const s = store.getSession(match[2])
     const rate = Number(url.searchParams.get('rate'))
     const model = store.state.models.find((m) => m.kind === 'asr' && m.active)
+    const method = url.searchParams.get('method') ?? 'cascade'
+    const early = url.searchParams.get('early') === '1'
+    const live = method === 'hybrid' || method === 'native'
+    const guest = live ? guestVoiceOptions() : undefined
+    const customer = user?.role === 'customer'
     if (
       !user ||
       user.role === 'agent' ||
@@ -79,7 +89,20 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
       s.channel === 'sim' ||
       !mayUse(user, s) ||
       s.phone?.phase === 'ringing' ||
-      !model ||
+      (method !== 'cascade' && !live) ||
+      url.searchParams.getAll('method').length > 1 ||
+      (url.searchParams.has('early') && (!live || !early || url.searchParams.getAll('early').length !== 1)) ||
+      (customer && microphones.has(s)) ||
+      (live
+        ? !guest ||
+          !customer ||
+          !url.pathname.includes('/api/client/voice/') ||
+          url.searchParams.get('turns') !== '1' ||
+          s.status !== 'active' ||
+          !['voice', 'chat'].includes(s.channel) ||
+          (early && !guest.early) ||
+          (method === 'hybrid' && !activeVoiceModel(store.state, 'tts'))
+        : !model) ||
       !['active', 'human'].includes(s.status) ||
       ![8000, 16000, 24000, 32000, 44100, 48000, 96000].includes(rate) ||
       !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '') ||
@@ -91,10 +114,15 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
       return
     }
     wss.handleUpgrade(req, socket, head, (browser) => {
-      const endpoint = new URL(model.baseUrl)
-      const preview =
-        ['127.0.0.1', 'localhost', '[::1]'].includes(endpoint.hostname) && model.model.startsWith('whisper-')
-      const destination = preview ? endpoint.protocol + '//' + endpoint.port : ''
+      if (customer) microphones.add(s)
+      if (live) workspace.guestVoice.microphones.set(s.id, finish)
+      const endpoint = !live && model ? new URL(model.baseUrl) : undefined
+      const local =
+        endpoint &&
+        ['127.0.0.1', 'localhost', '[::1]'].includes(endpoint.hostname) &&
+        model!.model.startsWith('whisper-')
+      const preview = live ? early : !!local
+      const destination = local ? endpoint.protocol + '//' + endpoint.port : ''
       const upstream = new WebSocket(
         'ws://127.0.0.1:' +
           Number(process.env.SERVICECAT_VOICE_PORT || 4321) +
@@ -145,13 +173,13 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
           return false
         }
       }
-      function send(type: string, text = '', speechId?: string, recognition?: RecognitionEvidence) {
+      function send(type: string, text = '', speechId?: string, extra?: object) {
         if (browser.readyState !== WebSocket.OPEN) return
         // Cap the return path as well as the upstream PCM buffer.
         if (browser.bufferedAmount > 256000) return finish()
         const { mode, kind } = speechDecision(store.state, s!.agentId, text, type === 'partial', config)
         browser.send(
-          JSON.stringify({ type, text, mode, kind, speechId: linkTurns ? speechId : undefined, recognition }),
+          JSON.stringify({ type, text, mode, kind, speechId: linkTurns ? speechId : undefined, ...extra }),
         )
       }
       function fail(message = '实时语音服务暂不可用') {
@@ -161,14 +189,49 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
         }
       }
       function check() {
+        if (
+          controller.signal.aborted ||
+          browser.readyState !== WebSocket.OPEN ||
+          auth.identify(req)?.id !== user!.id ||
+          !mayUse(user!, s)
+        )
+          return false
+        if (guest) {
+          const enabled = guestVoiceOptions()
+          return (
+            s!.status === 'active' &&
+            guest.provider === enabled?.provider &&
+            (!early || enabled.early) &&
+            (method !== 'hybrid' || activeVoiceModel(store.state, 'tts')) &&
+            store.state.agents.some((a) => a.id === s!.agentId && a.enabled)
+          )
+        }
         return (
-          auth.identify(req)?.id === user!.id &&
           ['active', 'human'].includes(s!.status) &&
           store.state.models.some(
             (m) => m.active && m.id === model!.id && m.baseUrl === model!.baseUrl && m.model === model!.model,
           )
         )
       }
+      const realtime =
+        live && guest
+          ? guestRealtime({
+              session: s,
+              store,
+              guestVoice: workspace.guestVoice,
+              customerId: user.id,
+              provider: guest.provider,
+              method,
+              early,
+              check,
+              send,
+              fail,
+            })
+          : undefined
+      function revalidate() {
+        if (!check()) finish()
+      }
+      if (realtime) store.listeners.add(revalidate)
       // Allow one outstanding configuration packet. A rapid sequence of
       // edits coalesces to the last committed setting, with no stale ACKs.
       let pending: typeof config | undefined
@@ -222,6 +285,10 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
         if (controller.signal.aborted) return
         active.delete(finish)
         controller.abort()
+        if (customer) microphones.delete(s!)
+        if (live) workspace!.guestVoice.microphones.delete(s!.id)
+        store.listeners.delete(revalidate)
+        realtime?.close()
         unsubscribe()
         clearInterval(timer)
         store.speechListeners.delete(refresh)
@@ -274,7 +341,7 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
               lastAudio = performance.now()
               nextPing = lastAudio + 5000
               ready = true
-              send('ready')
+              send('ready', '', undefined, realtime ? { method, early } : undefined)
             }
             refresh()
           }
@@ -282,7 +349,10 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
           if (type === 'start') {
             speculative?.abort()
             segmentId = randomUUID()
-            if (log('audio.speech.started', { engine: 'rust', speechId: segmentId })) send('start')
+            if (log('audio.speech.started', { engine: 'rust', speechId: segmentId })) {
+              if (realtime) realtime.begin(segmentId)
+              send('start', '', realtime ? segmentId : undefined)
+            }
           }
           return
         }
@@ -296,6 +366,7 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
         const speechId = segmentId ?? randomUUID()
         segmentId = partial ? speechId : undefined
         const wav = raw as Buffer
+        if (realtime) return realtime.accept(speechId, wav, !partial)
         const received = performance.now()
         async function recognize(signal: AbortSignal) {
           try {
@@ -319,7 +390,17 @@ export function mountVoice(server: Server, service: Awaited<ReturnType<typeof cr
                 queueMs: Math.round(start - received),
                 latencyMs: Math.round(performance.now() - start),
               })
-              if (saved) send(partial ? 'partial' : 'final', text, speechId, recognition)
+              if (saved)
+                send(partial ? 'partial' : 'final', text, speechId, {
+                  recognition,
+                  ...(customer &&
+                    partial &&
+                    (!recognition ||
+                      !uncertainRecognition(
+                        recognition,
+                        store.state.agents.find((a) => a.id === s!.agentId)?.clarification?.minConfidence,
+                      )) && { estimate: estimateIntent(store.state, s!, text) }),
+                })
             })
           } catch {
             if (!signal.aborted && !partial) {

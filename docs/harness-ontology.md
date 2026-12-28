@@ -82,6 +82,8 @@
 
 已落地的分片包括模型分组/预设/图片能力开关、会话动效偏好容错与可访问性、训练选择状态、审批 409 恢复和裁决时间线。其他 Voice/Customer/Terminal/FlowStudio 增量以第 10 轮记录和最终测试结果为准。
 
+后续语音同步已接入[访客三档语音与意图预判](guest-voice.md)，并为 SIM 终端补上[原声等待预算](realtime.md#限制原声候选等待时间)。访客原声复用 ServiceCat 的接待短句校验，模型预判复用智能体绑定的工作区模型和预算。中间结果只供提示与本地只读预取，正式任务仍归原有会话规划与审批流程处理。
+
 `SessionSignals / CallSignals / TtsListening / ModelVoices` 等依赖 ServiceCat 尚未具备的数据契约或端点，不能仅复制视图制造空数据或死按钮。`meteorParticles / voiceParticles` 已按真实意图与语音状态完成最小适配，并覆盖生命周期和性能归档。其余缺失依赖必须列入迭代记录，后续先补根模块再接 UI。
 
 ## 7. Harness 验证入口

@@ -236,6 +236,7 @@ function startWorkspace(
   )
   auth.flushAudit()
   const { state, emit, commitConfig } = store
+  const guestMicrophones = new Map<string, () => void>()
   const gateway = createGateway({ ...store, dataDir })
   const knowledge = keep(knowledgeService(dataDir, shared, !!platform, store))
   const generate: Generate = async (request) => {
@@ -723,6 +724,9 @@ function startWorkspace(
     }
     // Stop only after commit. A failed or repeated takeover must not silence the current speaker.
     if (stopMedia) sim.interrupt(s.id)
+    // State listeners are batched. A rapid takeover and resume must revoke
+    // the old real-time input even if both appear in the same UI patch.
+    if (act !== 'interrupt') guestMicrophones.get(s.id)?.()
     res.json({ ok: true })
   })
   api.get('/tasks/:id/fee-quote', (req, res) => {
@@ -880,6 +884,15 @@ function startWorkspace(
     auth,
     store,
     gateway,
+    guestVoice: {
+      microphones: guestMicrophones,
+      send: runtime.send,
+      guideVoice: runtime.guideVoice,
+      generate,
+      receipt(sessionId: string, customerId: string, clientMessageId: string) {
+        return { id: deliveryId(tenantId, sessionId, customerId, clientMessageId), clientMessageId }
+      },
+    },
     sim,
     close,
   }

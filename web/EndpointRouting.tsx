@@ -20,6 +20,11 @@ type Configure = (payload: {
 
 function routeHint(d: SimDevice, engine: SimEngine) {
   if (engine === 'cascade') return '使用工作区语音识别、对话和语音合成。'
+  if (d.hybridBudgetMs === 0) {
+    if (engine === 'parallel') return '混合预算为 0，跳过问候候选，使用工作区语音识别与合成。'
+    if (d.realtimeRouting === 'guided' || d.realtimeRouting === 'intent')
+      return '混合预算为 0，实时模型只负责转写，工作区按策略处理并使用 TTS 回复。'
+  }
   if (engine === 'parallel')
     return d.greetings?.length === 0
       ? '问候清单为空。不会请求问候候选，回复由工作区处理。'
@@ -58,7 +63,16 @@ export function EndpointRouting({
           {tr('主引擎')} · {tr(engines[primary])}
         </strong>
         {primary === 'cascade' ? <span>ASR → {tr('工作区对话')} → TTS</span> : <span>{remote(d)}</span>}
-        {routed && <span>{tr(d.realtimeRouting === 'guided' ? '只读结果注入' : '实时转写分流')}</span>}
+        {routed && (
+          <span>
+            {tr(d.realtimeRouting === 'guided' && d.hybridBudgetMs !== 0 ? '只读结果注入' : '实时转写分流')}
+          </span>
+        )}
+        {(greetingCandidate || routed) && d.hybridBudgetMs !== undefined && (
+          <span>
+            {tr('混合预算')} {d.hybridBudgetMs} ms
+          </span>
+        )}
         {workspace && modelCount && (
           <span>
             {tr('工作区文本模型上限')} × {modelCount}
@@ -78,7 +92,7 @@ export function EndpointRouting({
       {d.engine !== 'cascade' && (
         <div className="sd-route-note">
           <div className="sd-pipeline">
-            {greetingCandidate && (
+            {greetingCandidate && d.hybridBudgetMs !== 0 && (
               <>
                 <b>{tr('实时问候候选')}</b>
                 <span>{remote(d)}</span>
@@ -87,9 +101,11 @@ export function EndpointRouting({
                 </span>
               </>
             )}
-            <span>
-              {tr('实时模型历史消息上限')} {voiceHistoryLimit(d)}
-            </span>
+            {(!greetingCandidate || d.hybridBudgetMs !== 0) && (
+              <span>
+                {tr('实时模型历史消息上限')} {voiceHistoryLimit(d)}
+              </span>
+            )}
           </div>
           <p>{tr(routeHint(d, d.engine))}</p>
         </div>
@@ -101,7 +117,7 @@ export function EndpointRouting({
         </div>
       )}
       {['idle', 'offline'].includes(d.status) &&
-        (greetingCandidate || (d.allowedEngines?.length ?? 0) > 1) && (
+        ((greetingCandidate && d.hybridBudgetMs !== 0) || (d.allowedEngines?.length ?? 0) > 1) && (
           <Engine
             key={[d.id, d.engine, d.arbitrationMs, d.allowedEngines].join(':')}
             d={d}
@@ -127,9 +143,10 @@ function Engine({ d, disabled, apply }: { d: SimDevice; disabled: boolean; apply
   const canDisable = allowed.includes('cascade')
   const candidate = primary === 'cascade' && canEnable && (optedIn || !canDisable)
   const engine = enginePreset(primary, candidate)
-  const arbitrationMs = candidate ? +ms : (d.arbitrationMs ?? 350)
+  const adjustable = candidate && d.hybridBudgetMs !== 0
+  const arbitrationMs = adjustable ? +ms : (d.arbitrationMs ?? 350)
   const invalid =
-    candidate && (!ms || !Number.isInteger(arbitrationMs) || arbitrationMs < 0 || arbitrationMs > 2000)
+    adjustable && (!ms || !Number.isInteger(arbitrationMs) || arbitrationMs < 0 || arbitrationMs > 2000)
   const changed = engine !== d.engine || arbitrationMs !== (d.arbitrationMs ?? 350)
   return (
     <details className="sd-engine">
@@ -162,7 +179,7 @@ function Engine({ d, disabled, apply }: { d: SimDevice; disabled: boolean; apply
             {tr('实时问候候选')}
           </label>
         )}
-        {candidate && (
+        {adjustable && (
           <label>
             {tr('仲裁等待')} · ms
             <input
@@ -187,14 +204,14 @@ function Engine({ d, disabled, apply }: { d: SimDevice; disabled: boolean; apply
       </div>
       <small id={hint}>
         {primary === 'cascade' && !canEnable && tr('此终端未授权问候候选。')}
-        {candidate && !canDisable && tr('部署仅允许开启问候候选的级联。')}
-        {engine !== d.engine && engine !== 'cascade' && (
+        {adjustable && !canDisable && tr('部署仅允许开启问候候选的级联。')}
+        {engine !== d.engine && (engine === 'realtime' || adjustable) && (
           <>
             {remote(d)} · {tr('实时模型历史消息上限')} {voiceHistoryLimit(d, engine)} ·{' '}
           </>
         )}
         {(engine !== d.engine || engine === 'cascade') && tr(routeHint(d, engine))}{' '}
-        {candidate && tr('工作区识别出合规问候后才开始计时。设置通话背景需先关闭候选。')}{' '}
+        {adjustable && tr('工作区识别出合规问候后才开始计时。设置通话背景需先关闭候选。')}{' '}
         {tr('重启后恢复部署配置。')}
       </small>
       {invalid && <small role="alert">{tr('仲裁等待须为 0 至 2000 毫秒的整数。')}</small>}

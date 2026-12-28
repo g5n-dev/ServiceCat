@@ -4,12 +4,14 @@ import { WebSocket } from 'ws'
 import { highWater, realtimeStream, type RealtimeReader } from './realtimeStream.ts'
 import { realtimeGate, type RealtimeGate } from './realtimeGate.ts'
 import type { RealtimeInput } from './realtimeInput.ts'
+import { interimTranscript } from './realtimePreview.ts'
 import { appendPcm, pcm24Mime, pcmWave, pcmAppender } from './pcm.ts'
 
 export type RealtimeProvider = 'openai' | 'dashscope'
 export type { RealtimeGate, RealtimeGuidance } from './realtimeGate.ts'
 export type RealtimeRedirect = { redirect: true; transcript: string }
 type Submitted = (model: string, messages: number, voice?: string) => void
+type Preview = { early: boolean; partial: (text: string) => void }
 type Exchange = { role: 'user' | 'assistant'; text: string }
 type Answer = { audio: Buffer; mime: string; text: string; transcript: string }
 export type LiveReply = {
@@ -111,6 +113,7 @@ export function realtimeTurn(
   incremental: boolean | 'early' | undefined,
   gate: RealtimeGate | undefined,
   receipt?: VoiceReceipt,
+  preview?: Preview,
 ): Promise<RealtimeReply | RealtimeRedirect>
 export async function realtimeTurn(
   wav: Buffer | RealtimeInput,
@@ -122,6 +125,7 @@ export async function realtimeTurn(
   incremental: boolean | 'early' = false,
   gate?: RealtimeGate,
   receipt?: VoiceReceipt,
+  preview?: Preview,
 ): Promise<RealtimeReply | RealtimeRedirect> {
   signal.throwIfAborted()
   const cfg = settings(provider)
@@ -139,7 +143,9 @@ export async function realtimeTurn(
       perMessageDeflate: false,
       maxPayload: 1024 * 1024,
     })
-    let submitted = false,
+    const drafts = preview && interimTranscript(preview.partial, preview.early)
+    let uploaded = false,
+      submitted = false,
       requested = false
     let inputId: string | undefined
     let configured = false,
@@ -171,7 +177,7 @@ export async function realtimeTurn(
           }
         },
       })
-    const timeout = setTimeout(unavailable, 30000).unref()
+    let timeout = setTimeout(unavailable, 30000).unref()
     let late: ((text: string) => void) | undefined
     let draining = false
     let release: (() => void) | undefined
@@ -246,8 +252,8 @@ export async function realtimeTurn(
       if (!closed && transcript && !signal.aborted && route?.decline()) return
       fail()
     }
-    function send(type: string, data: object = {}) {
-      ws.send(JSON.stringify({ type, event_id: 'event_' + randomUUID(), ...data }))
+    function send(type: string, data: object = {}, written?: (error?: Error) => void) {
+      ws.send(JSON.stringify({ type, event_id: 'event_' + randomUUID(), ...data }), written)
     }
     function respond() {
       if (closed || requested || !submitted) return
@@ -295,6 +301,12 @@ export async function realtimeTurn(
         if (configured && e.type === 'session.updated') return route?.updated(e.session?.instructions)
         if (e.type === 'session.updated' && !configured) {
           configured = true
+          // A guest handshake may precede a full 60 s Rust utterance. Bound
+          // the response separately once the audio has actually been sent.
+          if (preview) {
+            clearTimeout(timeout)
+            timeout = setTimeout(unavailable, 65000).unref()
+          }
           if (provider === 'openai')
             for (const { role, text } of context.slice(-6)) {
               send('conversation.item.create', {
@@ -314,13 +326,25 @@ export async function realtimeTurn(
           )
           const rate = provider === 'openai' ? 24000 : 16000
           function append(audio: string) {
+            if (closed) return
             if (ws.bufferedAmount > 1024 * 1024) return fail()
-            if (!closed) send('input_audio_buffer.append', { audio })
+            uploaded = true
+            // A guest can submit all 60 seconds at the endpoint. Stop feeding
+            // the encoder until this write drains, keeping the hard cap above.
+            if (preview && !Buffer.isBuffer(wav) && ws.bufferedAmount >= 256 * 1024) {
+              const resume = wav.pause()
+              send('input_audio_buffer.append', { audio }, (error) => {
+                if (closed) return
+                if (error) return fail()
+                resume()
+              })
+            } else send('input_audio_buffer.append', { audio })
           }
           function commit() {
             if (closed || submitted) return
             submitted = true
-            timeout.refresh()
+            clearTimeout(timeout)
+            timeout = setTimeout(unavailable, 30000).unref()
             send('input_audio_buffer.commit')
             if (route) route.commit()
             else respond()
@@ -341,6 +365,14 @@ export async function realtimeTurn(
           return
         }
         if (
+          drafts &&
+          (e.type === 'conversation.item.input_audio_transcription.delta' ||
+            e.type === 'conversation.item.input_audio_transcription.text')
+        ) {
+          if (uploaded && !transcript) drafts.update(e, inputId)
+          return
+        }
+        if (
           configured &&
           !transcript &&
           gate?.preview &&
@@ -353,6 +385,7 @@ export async function realtimeTurn(
         switch (e.type) {
           case 'input_audio_buffer.committed':
             if ((gate || receipt) && !sameInput(e.item_id)) return fail()
+            if (!transcript) drafts?.committed(inputId)
             break
           case 'conversation.item.input_audio_transcription.completed': {
             if (

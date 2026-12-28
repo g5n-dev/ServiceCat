@@ -50,6 +50,7 @@ const bindings = z
         handoff: z.boolean().default(false),
         preferDeviceTts: z.boolean().default(false),
         arbitrationMs: arbitrationMs.default(350),
+        hybridBudgetMs: z.int().min(0).max(1500).optional(),
         initialBytes: z.int().min(2048).max(8192).optional(),
         computeWindows: z
           .array(z.int().min(4).max(48))

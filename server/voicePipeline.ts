@@ -16,7 +16,7 @@ function start(device: SimDevice, state: State, session: Session) {
   if (session.status === 'human') return Frame.Human
   const plan = voicePlan(device)
   if (plan.primary === 'cascade')
-    return plan.greetingCandidate && eligible(device, state, session)
+    return plan.greetingCandidate && device.hybridBudgetMs !== 0 && eligible(device, state, session)
       ? Frame.CascadeWithGreeting
       : Frame.Cascade
   if (device.realtimeRouting === 'guided') return Frame.Guided
@@ -90,7 +90,7 @@ export function voicePipeline(
         push(Frame.Context)
         return instruction
       }
-      if (stable()) {
+      if (device.hybridBudgetMs !== 0 && stable()) {
         if (guided) {
           const result = prepare(text, false)
           if (result) return result
@@ -102,7 +102,7 @@ export function voicePipeline(
       push(Frame.Workspace)
       return false
     }
-    if (guided)
+    if (guided && device.hybridBudgetMs !== 0)
       evaluate.preview = (partial) => {
         // Bound local lookups even if a provider splits a long numeric
         // input into one delta per digit. The final always has its own check.
@@ -116,6 +116,15 @@ export function voicePipeline(
     initial,
     push,
     gate: gate?.evaluate,
+    // Streaming input can synchronously release a prepared guide on commit.
+    // Bind before that commit. Later arbitration cannot renew the same budget.
+    endpoint(at: number) {
+      if (device.hybridBudgetMs === undefined) return Infinity
+      const deadline = at + device.hybridBudgetMs
+      if (!gate) return deadline
+      gate.evaluate.budget ??= { deadline, expired: false }
+      return gate.evaluate.budget.deadline
+    },
     redirect(text: string) {
       if (!gate || !text.trim() || text.length > 12000 || (final && final !== text))
         throw Error('Unexpected realtime redirect')

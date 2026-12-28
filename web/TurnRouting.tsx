@@ -212,6 +212,7 @@ const outputs = {
   tts: '工作区 TTS',
   audio: '原生语音',
   operator: '坐席回复',
+  none: '仅显示文字',
 } satisfies Record<TriggerPath['playback'], string>
 
 const steps = {

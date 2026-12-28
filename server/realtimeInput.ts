@@ -1,23 +1,43 @@
-// Frames can arrive before session.updated. On a ready socket every
-// frame passes directly to the encoder, without a copy or handshake queue.
+// Reuse the bounded handshake queue when a long capture meets a slow socket.
+// On a writable connection frames still pass directly to the encoder.
 type Sink = { push: (frame: Buffer) => void; finish: () => void }
-export function realtimeInput() {
+export function realtimeInput(maxFrames = 1100) {
   const queued: Buffer[] = []
   let sink: Sink | undefined
+  let resume: (() => void) | undefined
   let ended = false,
+    submitted = false,
     closed = false
+  function flush() {
+    const target = sink
+    if (!target || submitted) return
+    let sent = 0
+    while (sent < queued.length && !resume && !closed) target.push(queued[sent++])
+    if (sent) queued.splice(0, sent)
+    if (ended && !resume && !closed) {
+      submitted = true
+      target.finish()
+    }
+  }
   return {
     attach(target: Sink) {
       if (closed || sink) throw Error('Input already attached')
       sink = target
-      for (const frame of queued) target.push(frame)
-      queued.length = 0
-      if (ended && !closed) target.finish()
+      flush()
+    },
+    pause() {
+      const wake = () => {
+        if (resume !== wake) return
+        resume = undefined
+        flush()
+      }
+      resume = wake
+      return wake
     },
     push(frame: Buffer) {
       if (closed) return
-      if (ended || frame.length !== 640 || queued.length >= 1100) throw Error('Invalid capture input')
-      if (sink) sink.push(frame)
+      if (ended || frame.length !== 640 || queued.length >= maxFrames) throw Error('Invalid capture input')
+      if (sink && !resume) sink.push(frame)
       else if (frame.buffer.byteLength <= 2 * frame.length) queued.push(frame)
       else {
         // During handshake a tiny view can pin an entire network slab.
@@ -30,11 +50,12 @@ export function realtimeInput() {
     finish() {
       if (closed || ended) return
       ended = true
-      sink?.finish()
+      flush()
     },
     close() {
       closed = true
       queued.length = 0
+      resume = undefined
       sink = undefined
     },
   }

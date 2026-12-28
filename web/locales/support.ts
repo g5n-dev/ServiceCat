@@ -31,6 +31,8 @@ export default {
   '需要开通账户或重置密码？请联系工作空间管理员。':
     'Need an account or a password reset? Contact your workspace admin.',
   订单查询: 'Order lookup',
+  查询进度: 'Check request status',
+  仅显示文字: 'Text only',
   修改地址: 'Change address',
   取消订单: 'Cancel order',
   申请退款: 'Request refund',
@@ -161,6 +163,35 @@ export default {
   重新转人工: 'Ask a person',
   转人工: 'Talk to a person',
   语音咨询: 'Voice chat',
+  语音模式: 'Voice mode',
+  三段式级联: 'Cascade',
+  混合语音: 'Hybrid',
+  端到端实时语音: 'Realtime',
+  人工接待时仅支持三段式级联: 'Only cascade mode is available with a human agent.',
+  混合语音需要启用工作区语音合成: 'Hybrid mode requires workspace speech synthesis.',
+  '先识别语音，再由工作区处理并朗读。':
+    'Speech is transcribed, then the workspace handles and reads the reply.',
+  '实时模型转写，工作区处理并用统一音色朗读。':
+    'Live transcripts go to the workspace for replies in one consistent voice.',
+  '日常交流用模型原声，业务答复由工作区朗读。':
+    'The model speaks directly in casual chat. The workspace reads service replies.',
+  '日常交流用模型原声，业务答复仅显示文字。':
+    'The model speaks directly in casual chat. Service replies appear as text only.',
+  提前识别意图: 'Preview intent',
+  '说话时分段发送音频给实时模型。若已配置意图模型，还会发送脱敏文本。':
+    'Audio is sent to the realtime model as you speak. A configured intent model also receives redacted text.',
+  意图预判: 'Intent preview',
+  待补充: 'Still needed',
+  规则匹配: 'Rules',
+  模型识别: 'Model',
+  规则和模型: 'Rules and model',
+  语音服务返回格式异常: 'The voice service returned an invalid response.',
+  '语音模式未获确认，请重新连接': 'Voice mode was not confirmed. Reconnect to try again.',
+  当前会话无法使用此语音模式: 'This voice mode is unavailable for this conversation.',
+  '实时语音处理未完成，请检查会话记录后重新连接。':
+    'Realtime voice did not finish. Check chat history before reconnecting.',
+  '语音话段不一致，请重新连接。': 'The voice turn changed. Please reconnect.',
+  '语音片段无效，请重新连接。': 'The speech segment was invalid. Please reconnect.',
   结束咨询: 'End chat',
   输入消息: 'Type a message',
   '本次咨询已结束，发送消息开始新咨询': 'This chat has ended. Send a message to start a new one.',

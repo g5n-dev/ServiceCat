@@ -52,6 +52,8 @@ Vertex 原生只用于对话模型，不支持 ASR/TTS，也不提供模型列�
 
 ## Rust 本机语音
 
+访客页默认使用级联。部署[访客混合语音和端到端语音](guest-voice.md)时，Rust 仍负责分段。实时模式的终稿由实时模型提供，勾选提前识别后可在停说前发送音频。
+
 **本机音频服务**独立运行。浏览器接入工作区 ASR 时，[语音活动检测](../voice/src/audio.rs)借鉴 Pipecat 的四状态设计，在 Rust 中实现静音、起话确认、稳定讲话和结束确认。若使用浏览器自带的 Web Speech API，则由[浏览器端代码](../web/useVoice.ts)检测起话。
 
 **终端话轮控制**运行在 Node.js 进程内。[voiceControl.ts](../server/voiceControl.ts) 加载由 [Rust 控制模块](../voice/src/pipeline.rs)编译的 `voice/pipeline.wasm`。`step` 处理状态迁移，`admit` 判定新请求启动、排队或容量已满，`resolve_speech` 根据策略和语音信号决定播放动作。外接终端的原始 PCM 由 [TypeScript](../server/simCapture.ts) 分段，WASM 接口只收发整数。

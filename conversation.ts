@@ -163,6 +163,8 @@ export type IntentChange = {
   retired?: string[]
 }
 export type Message = {
+  // An authenticated live socket owns playback. Do not auto-synthesize the SSE copy.
+  nativeVoice?: true
   // Visible in the transcript, never reusable as model context. A guided
   // answer is only authorized for the original call and evidence snapshot.
   guided?: true

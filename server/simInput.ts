@@ -138,7 +138,10 @@ export function simInput({
     const input = step === 'streamed' ? uplink : step
     uplink = undefined
     if (!input) return failure('capture', id)
-    if (!Buffer.isBuffer(input)) input.finish()
+    if (!Buffer.isBuffer(input)) {
+      input.pipeline.endpoint(now)
+      input.finish()
+    }
     started = undefined
     const receipt = Buffer.isBuffer(input) ? recognize.receipt() : input.receipt
     if (observer) {

@@ -166,6 +166,11 @@ export default {
   '打断时的生成片段（实际播出内容未知）': 'Generated fragment at interruption (playback unconfirmed)',
   对话引擎: 'Conversation engine',
   仲裁等待: 'Decision timeout',
+  混合预算: 'Hybrid time budget',
+  '混合预算为 0，跳过问候候选，使用工作区语音识别与合成。':
+    'With a zero hybrid budget, the workspace skips the greeting candidate and uses its own ASR and TTS.',
+  '混合预算为 0，实时模型只负责转写，工作区按策略处理并使用 TTS 回复。':
+    'With a zero hybrid budget, the real-time model only transcribes. The workspace applies its policies and replies via TTS.',
   工作区文本模型上限: 'Max workspace text models',
   合成目标字数: 'TTS target characters',
   流控起始窗口: 'Initial flow window',

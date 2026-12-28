@@ -428,6 +428,7 @@ export function createRuntime(
     voicePhrase?: VoicePhrase,
     recognition?: RecognitionEvidence,
     customerId?: string,
+    voiceRead?: import('./turnPrefetch.ts').VoiceRead,
   ) {
     const session = active(id)
     if (phoneReply(session, raw.trim(), attachments, receipt)) return
@@ -941,7 +942,16 @@ export function createRuntime(
         first.id = provisional.id
         first.revision = provisional.revision + 1
       }
-      const step = harness.begin(session, policy, plans, text, provisional, planningStarted, planTime)
+      const step = harness.begin(
+        session,
+        policy,
+        plans,
+        text,
+        provisional,
+        planningStarted,
+        planTime,
+        voiceRead,
+      )
       caseInfo.dispatch = step.initial
       emit('planning.ready', id, {
         turnId: messageId,

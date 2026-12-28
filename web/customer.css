@@ -592,3 +592,201 @@
   color: var(--text);
   font-weight: 600;
 }
+
+.guest-voice-summary {
+  display: none;
+}
+/* Size the welcome panel against the space left by the voice controls. */
+.portal:has(footer .guest-voice-summary) .portal-stream:has(.portal-start) {
+  container: guest-start / size;
+}
+@container guest-start (height < 380px) {
+  .portal-start .portal-greeting {
+    zoom: 0.72;
+    margin: 0;
+  }
+  .portal-start .questions {
+    margin-top: 4px;
+    gap: 6px;
+  }
+  .portal-start .questions button {
+    padding-block: 8px;
+  }
+}
+@container guest-start (height < 310px) {
+  .portal-start .portal-greeting {
+    display: none;
+  }
+}
+@container guest-start (height < 200px) {
+  .portal-start {
+    display: flex;
+  }
+  .portal-start p,
+  .portal-start .questions button > :is(svg, .question-icon) {
+    display: none;
+  }
+  .portal-start .questions {
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .portal-start .questions button {
+    display: block;
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 12px;
+    text-align: center;
+  }
+}
+.guest-voice-choice {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: min(100%, 520px);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+.portal footer .guest-voice-choice {
+  margin: 0 auto 12px;
+}
+.guest-voice-choice [role='group'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.2fr);
+  gap: 4px;
+  width: 100%;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.guest-voice-choice button,
+.guest-voice-choice label,
+.guest-voice-choice label span,
+.guest-voice-estimate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.guest-voice-choice button {
+  padding: 8px 5px;
+  border-radius: 10px;
+  font-weight: 600;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+.guest-voice-choice button svg {
+  flex-shrink: 0;
+}
+.guest-voice-choice button[aria-pressed='true'] {
+  background: var(--panel);
+  box-shadow: var(--panel-shadow);
+  color: var(--accent);
+  opacity: 1;
+}
+.guest-voice-choice button:enabled:hover {
+  color: var(--accent);
+}
+.guest-voice-choice label {
+  text-align: left;
+}
+.guest-voice-choice label span {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.guest-voice-choice small,
+.guest-voice-estimate {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.guest-voice-estimate {
+  flex-wrap: wrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border-radius: 12px;
+  padding: 6px 10px;
+  background: var(--soft);
+}
+.guest-voice-estimate strong {
+  color: var(--accent);
+}
+.voice-call:has(.guest-voice-choice) {
+  min-height: min-content;
+}
+.voice-call:has(.guest-voice-choice) .sound-field {
+  min-width: 0;
+  width: min(33dvh, 68%);
+}
+.voice-call:has(.guest-voice-choice) p {
+  max-width: min(100%, 500px);
+  max-height: 22dvh;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 550px) {
+  .guest-voice-choice button {
+    flex-direction: column;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .guest-voice-choice label {
+    flex-direction: column;
+    text-align: center;
+    gap: 2px;
+  }
+}
+@media (max-height: 640px) {
+  .voice-call:has(.guest-voice-choice) {
+    gap: 8px;
+  }
+  .voice-call:has(.guest-voice-choice) > .row {
+    position: sticky;
+    bottom: 0;
+    padding: 4px;
+    background: var(--panel);
+    border-radius: 12px;
+  }
+  .voice-call:has(.guest-voice-choice) .sound-field {
+    width: min(20dvh, 60%);
+    margin: 0;
+  }
+  .voice-call .guest-voice-choice[data-listening] small {
+    display: none;
+  }
+  /* Keep the composer usable when a keyboard or rotation leaves little height. */
+  .portal footer > .guest-voice-choice {
+    display: none;
+  }
+  .portal footer .guest-voice-summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    width: 100%;
+    border-radius: 10px;
+    padding: 4px 10px;
+    color: var(--accent);
+    background: var(--tint);
+    font-size: 13px;
+  }
+  .guest-voice-summary svg:last-child {
+    margin-left: auto;
+  }
+}
+@media (max-height: 490px) and (max-width: 499px) {
+  .voice-call:has(.guest-voice-choice) .sound-field {
+    display: none;
+  }
+}
+@media (max-height: 490px) and (min-width: 500px) {
+  .portal .voice-call:has(.guest-voice-choice) {
+    grid-template-columns: 25% minmax(0, 1fr);
+    gap: 5px 12px;
+  }
+  .portal .voice-call:has(.guest-voice-choice) .sound-field {
+    grid-row: 1 / span 5;
+    width: min(100%, 46dvh);
+  }
+  .portal .voice-call:has(.guest-voice-choice) > :not(.sound-field) {
+    grid-column: 2;
+  }
+}

@@ -2,7 +2,7 @@ import type { Intent, Policy, Session, State } from '../shared.ts'
 import type { TurnCaseInfo } from '../conversation.ts'
 import type { Plan } from './intentPlan.ts'
 import type { createTasks } from './tasks.ts'
-import { directStep, draftCache, prefetch, canPreviewWaitingOrder } from './turnPrefetch.ts'
+import { directStep, draftCache, prefetch, canPreviewWaitingOrder, type VoiceRead } from './turnPrefetch.ts'
 import { closeHistory, elapsed, firstDispatch, record } from './turnTrace.ts'
 
 type Executor = Pick<ReturnType<typeof createTasks>, 'create' | 'wait'>
@@ -53,6 +53,7 @@ export function turnHarness(state: State, executor: Executor) {
     previous: Intent | undefined,
     started: number,
     planTime: number,
+    voiceRead?: VoiceRead,
   ) {
     const { reads, trace } = prefetch(
       state,
@@ -61,8 +62,8 @@ export function turnHarness(state: State, executor: Executor) {
       plans,
       text,
       'final',
-      previous?.preloads,
-      drafts.remove(previous),
+      previous ? previous.preloads : voiceRead?.trace,
+      previous ? drafts.remove(previous) : voiceRead && [voiceRead.read],
     )
     const empty = {
       direct: 0,

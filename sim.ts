@@ -21,6 +21,8 @@ export type SimDevice = {
   autoAnswer?: boolean
   allowedEngines?: SimDevice['engine'][]
   arbitrationMs?: number
+  // Deployment cap from the speech endpoint to native admission, including queue time.
+  hybridBudgetMs?: number
   initialBytes?: number
   computeWindows?: readonly number[]
   greetings?: string[]
@@ -113,7 +115,7 @@ export type VoiceCandidate = {
 export type VoicePath =
   | { trigger: 'greeting'; input: 'asr'; playback: 'audio' }
   | { trigger: 'workspace'; input: 'asr'; playback: 'tts' }
-  | { trigger: 'transcript'; input: 'realtime'; playback: 'tts' }
+  | { trigger: 'transcript'; input: 'realtime'; playback: 'tts' | 'none' }
   | { trigger: 'realtime'; input: 'realtime'; playback: 'audio' }
   | { trigger: 'operator'; input: 'asr' | 'realtime'; playback: 'operator' }
 

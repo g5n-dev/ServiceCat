@@ -82,6 +82,7 @@ export function createSim(
         realtimeRouting: config.realtimeRouting,
         allowedEngines: config.allowedEngines ?? [config.engine],
         arbitrationMs: config.arbitrationMs,
+        hybridBudgetMs: config.hybridBudgetMs,
         initialBytes: progressive ? (config.initialBytes ?? 2048) : 8192,
         computeWindows:
           progressive && process.env.SERVICECAT_SIM_PHRASES === '1'
@@ -110,7 +111,10 @@ export function createSim(
       return (
         activeVoiceModel(store.state, 'asr') &&
         hasTts &&
-        (!greetingCandidate || d.greetings?.length === 0 || realtimeConfigured(d.provider))
+        (!greetingCandidate ||
+          d.hybridBudgetMs === 0 ||
+          d.greetings?.length === 0 ||
+          realtimeConfigured(d.provider))
       )
     return realtimeConfigured(d.provider) && ((d.realtimeRouting ?? 'direct') === 'direct' || hasTts)
   }

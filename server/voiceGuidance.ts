@@ -1,12 +1,12 @@
 import { compoundPolicy } from './customerContext.ts'
 import type { Agent, Session, State } from '../shared.ts'
 import { simGreetings, type VoiceGuidance } from '../sim.ts'
-import { speechKey } from '../speech.ts'
+import { speechKey, transcriptKey } from '../speech.ts'
 import { dialogueAct, effectivePolicy, orderNumbers, planTurn } from './intent.ts'
 import { requiresSemanticReview, type KnowledgeSearch } from './knowledgeQuery.ts'
 import { readableRule } from './readFeedback.ts'
 import type { KnowledgeContext } from './taskReply.ts'
-import { explicitOrderRead, localRead, prefetch } from './turnPrefetch.ts'
+import { explicitOrderRead, localRead, prefetch, type VoiceRead } from './turnPrefetch.ts'
 import { createReplyGuard, detectInjection, redactPII } from './turnSafety.ts'
 import { nativeAgent } from './voicePolicy.ts'
 import { elapsed } from './turnTrace.ts'
@@ -14,6 +14,7 @@ import { elapsed } from './turnTrace.ts'
 export type Guidance = {
   instructions: string
   current: (final?: string) => boolean
+  takeRead?: (final: string) => VoiceRead | undefined
   steps: VoiceGuidance['steps']
   dispatch?: NonNullable<import('../conversation.ts').TurnCaseInfo['dispatch']>
 }
@@ -265,8 +266,23 @@ export function voiceGuidance(
   if (!statuses.has(status)) return
   read.call.outcome = 'reused'
   const { current, expires } = read
+  let available = early && !!read.call.replyCandidate
   return {
     steps,
+    takeRead(final) {
+      if (!available) return
+      available = false
+      if (
+        transcriptKey(final) !== transcriptKey(text) ||
+        Date.now() >= expires ||
+        !current() ||
+        !valid(final)
+      )
+        return
+      // The formal planner still verifies the full set of tool arguments.
+      const call = { ...read.call, outcome: 'prepared' as const }
+      return { trace: { calls: [call], dropped: 0 }, read: { ...read, call } }
+    },
     instructions:
       '本轮只读核实的' +
       (selected.step === 'order' ? '订单' : '物流') +

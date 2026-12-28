@@ -10,7 +10,7 @@
     "dev": "tsx server/index.ts --dev",
     "build": "tsc --noEmit && vite build",
     "start": "tsx server/index.ts",
-    "test:coverage:server": "node --experimental-transform-types --test --test-concurrency=4 --experimental-test-coverage --test-coverage-include='**/server/*.ts' tests/*.test.ts",
+    "test:coverage:server": "node --import tsx --test --test-concurrency=4 --experimental-test-coverage --test-coverage-include='**/server/*.ts' tests/*.test.ts",
     "test:coverage:assistant": "node --experimental-transform-types --test --experimental-test-coverage --test-coverage-include='**/*copilot.ts' --test-coverage-include='**/sdk/servicecat-assistant/*.mjs' tests/copilot.test.ts tests/assistant-plugin.test.ts",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",

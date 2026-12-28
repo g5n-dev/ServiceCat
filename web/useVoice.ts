@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import type { RecognitionEvidence } from '../recognition'
 import { browserUpdates } from './browserTranscript'
 import type { Session, State } from '../shared'
-import type { PublicVoice, SpeechDecision } from '../workspaceContracts'
+import type { PublicVoice, SpeechDecision, VoiceEstimate, VoiceMethod } from '../workspaceContracts'
 import {
   speechEvidence,
   interruptionAllowed,
@@ -20,6 +20,8 @@ import { rustCapture, type Capture } from './pcm'
 import { action, api, apiRoot } from './ui'
 
 type VoiceOptions = {
+  method?: VoiceMethod
+  early?: boolean
   state: Pick<State, 'models' | 'policy' | 'interruption'> | PublicVoice
   session?: Session
   delivering: boolean
@@ -165,6 +167,8 @@ type Playback = {
   paused?: boolean
   resume?: () => void
 }
+type PlaybackSource = 'auto' | 'manual' | 'native'
+type QueuedAudio = { value: string; messageId?: string; source: PlaybackSource }
 
 function pausePlaying(playing: Playback, active: boolean) {
   if (!!playing.paused === active || playing.controller.signal.aborted) return
@@ -199,6 +203,31 @@ async function readyToPlay(playing: Playback) {
   signal.throwIfAborted()
 }
 
+async function playAudio(playing: Playback, url: string) {
+  const { signal } = playing.controller
+  signal.throwIfAborted()
+  const audio = (playing.audio = new Audio(url))
+  let cancel: () => void
+  try {
+    await new Promise<void>((resolve, reject) => {
+      cancel = () => {
+        audio.pause()
+        resolve()
+      }
+      signal.addEventListener('abort', cancel, { once: true })
+      audio.onended = () => resolve()
+      audio.onerror = () => reject(new Error('浏览器无法播放返回的音频'))
+      audio.play().catch(() => {
+        if (!playing.paused) reject(new Error('自动播放被阻止，请点击朗读按钮重试'))
+      })
+    })
+  } finally {
+    signal.removeEventListener('abort', cancel!)
+    audio.onended = audio.onerror = null
+    playing.audio = undefined
+  }
+}
+
 async function playSegment(
   playing: Playback,
   text: string,
@@ -212,30 +241,15 @@ async function playSegment(
     const data = await response.blob()
     await readyToPlay(playing)
     const url = URL.createObjectURL(data)
-    const audio = (playing.audio = new Audio(url))
     try {
-      await new Promise<void>((resolve, reject) => {
-        audio.onended = () => resolve()
-        audio.onerror = () => reject(new Error('浏览器无法播放返回的音频'))
-        signal.addEventListener(
-          'abort',
-          () => {
-            audio.pause()
-            resolve()
-          },
-          { once: true },
-        )
-        audio.play().catch(() => {
-          if (!playing.paused) reject(new Error('自动播放被阻止，请点击朗读按钮重试'))
-        })
-      })
+      await playAudio(playing, url)
     } finally {
-      playing.audio = undefined
       URL.revokeObjectURL(url)
     }
   } else {
     if (!window.speechSynthesis) throw new Error('浏览器不支持朗读，请在模型接入中配置语音合成服务')
     await readyToPlay(playing)
+    signal.throwIfAborted()
     const message = (playing.utterance = new SpeechSynthesisUtterance(text))
     message.lang = 'zh-CN'
     await new Promise<void>((resolve, reject) => {
@@ -288,6 +302,8 @@ export function useVoice(options: VoiceOptions) {
   current.current = options
   const capture = useRef<AbortController | null>(null)
   const playback = useRef<Playback | null>(null)
+  const queuedAudio = useRef<QueuedAudio[]>([])
+  const realtimeMode = useRef<Interruption['mode'] | undefined>(undefined)
   const holdPlayback = useRef(false)
   const interruptedMessage = useRef<string | undefined>(undefined)
   const level = useRef(0)
@@ -304,6 +320,21 @@ export function useVoice(options: VoiceOptions) {
   const [recognizing, setRecognizing] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const [interim, setInterim] = useState('')
+  const [estimate, setEstimate] = useState<VoiceEstimate>()
+  useEffect(() => {
+    if (!estimate) return
+    const timer = window.setTimeout(() => setEstimate(undefined), 6000)
+    return () => clearTimeout(timer)
+  }, [estimate])
+  const method = options.method ?? 'cascade'
+  const live = method !== 'cascade'
+  const early = live && !!options.early
+  const available =
+    !live ||
+    (!('models' in options.state) &&
+      options.state.realtime === true &&
+      (!early || options.state.earlyVoice === true) &&
+      (method !== 'hybrid' || options.state.tts))
   const [error, setError] = useState('')
   const [playbackError, setPlaybackError] = useState('')
   const clearError = useCallback(() => {
@@ -354,6 +385,7 @@ export function useVoice(options: VoiceOptions) {
     const stream = current.current.session?.messages.findLast((m) => m.streaming)
     if (stream) interruptedMessage.current = stream.id
     holdPlayback.current = false
+    queuedAudio.current = []
     playback.current?.controller.abort()
     playback.current = null
     setSpeaking(false)
@@ -397,6 +429,7 @@ export function useVoice(options: VoiceOptions) {
   const mute = useCallback(() => {
     capture.current?.abort()
     capture.current = null
+    realtimeMode.current = undefined
     deferred.current = []
     following.current = []
     awaitingEcho.current = undefined
@@ -407,6 +440,7 @@ export function useVoice(options: VoiceOptions) {
     setRecognizing(false)
     setListening(false)
     setInterim('')
+    setEstimate(undefined)
   }, [])
 
   const stop = useCallback(() => {
@@ -490,7 +524,20 @@ export function useVoice(options: VoiceOptions) {
   // session or provider, even if both changes arrive in the same SSE patch.
   useLayoutEffect(() => {
     return stop
-  }, [sessionId, status, asr?.id, asr?.baseUrl, asr?.model, tts?.id, tts?.baseUrl, tts?.model, stop])
+  }, [
+    sessionId,
+    status,
+    method,
+    early,
+    available,
+    asr?.id,
+    asr?.baseUrl,
+    asr?.model,
+    tts?.id,
+    tts?.baseUrl,
+    tts?.model,
+    stop,
+  ])
   useLayoutEffect(() => {
     const receipt = inTransit.current
     if (
@@ -539,7 +586,7 @@ export function useVoice(options: VoiceOptions) {
   }, [busyGenerating, speaking, sessionId, status, queueRevision, echoed, submit])
 
   const speak = useCallback(
-    async (value: string, messageId?: string, source: 'auto' | 'manual' = 'auto') => {
+    async function speak(value: string, messageId?: string, source: PlaybackSource = 'auto'): Promise<void> {
       // The server closes the interrupted stream even if only a fragment was
       // generated. Never auto-read that fragment. An explicit replay is allowed.
       if (
@@ -553,12 +600,31 @@ export function useVoice(options: VoiceOptions) {
         return
       const text = value.trim()
       if (!sessionId || !text) return
+      // The realtime socket may produce a second reply while the first is
+      // still playing. With interruptions off, serialize both WAV and TTS.
+      const queue = queuedAudio.current
+      if (source !== 'manual' && playback.current && realtimeMode.current === 'off') {
+        if (
+          queue.length >= 8 ||
+          queue.reduce((n, item) => n + item.value.length, text.length) > 8 * 1024 * 1024
+        ) {
+          mute()
+          setError('网络传输积压，已暂停麦克风')
+        } else queue.push({ value: text, messageId, source })
+        return
+      }
+      if (source === 'manual' || playback.current) queue.length = 0
       playback.current?.controller.abort()
       const playing = { controller: new AbortController(), paused: holdPlayback.current }
       playback.current = playing
       setSpeaking(true)
       setPlaybackError('')
       try {
+        if (source === 'native') {
+          await readyToPlay(playing)
+          await playAudio(playing, text)
+          return
+        }
         const max = tts ? 4096 : 160
         for (let offset = 0; offset < text.length; offset += max) {
           if (playing.controller.signal.aborted) return
@@ -571,15 +637,18 @@ export function useVoice(options: VoiceOptions) {
         if (playback.current === playing) {
           playback.current = null
           setSpeaking(false)
+          const next = queuedAudio.current.shift()
+          if (next) void speak(next.value, next.messageId, next.source)
         }
       }
     },
-    [sessionId, tts?.id],
+    [sessionId, tts?.id, mute],
   )
 
   const start = useCallback(async () => {
     if (capture.current) return
     if (!sessionId || status === 'paused' || status === 'ended') return setError('请先开启会话')
+    if (!available || (live && status !== 'active')) return setError('当前会话无法使用此语音模式')
     if (!navigator.mediaDevices?.getUserMedia)
       return setError('请通过本机地址或 HTTPS 打开工作区以启用麦克风')
     const controller = new AbortController()
@@ -589,6 +658,7 @@ export function useVoice(options: VoiceOptions) {
     setOpening('permission')
     function fail(message: string) {
       if (!signal.aborted) {
+        if (live) silence()
         mute()
         setError(message)
       }
@@ -629,7 +699,7 @@ export function useVoice(options: VoiceOptions) {
       // A later final may supersede audio queued after the first interruption.
       // Stop that new playback without repeating the server-side interruption.
       silence()
-      if (!interrupted) {
+      if (!interrupted && !live) {
         interrupted = true
         requestInterrupt()
       }
@@ -712,8 +782,34 @@ export function useVoice(options: VoiceOptions) {
     }
     const callbacks: Capture = {
       signal,
+      estimate: setEstimate,
+      realtime:
+        method === 'cascade'
+          ? undefined
+          : {
+              method,
+              early,
+              transcript(text, speechId, final) {
+                if (signal.aborted) return
+                if (!outstanding) setInterim(final ? '' : text)
+                const kind = serverKind ?? speechEvidence(text, configFor(current.current), !final)
+                if (interruptionAction(mode(), text.trim() ? kind : 'empty', final) === 'interrupt')
+                  interrupt()
+                if (outstanding && mode() === 'semantic') hold(true)
+                if (final && kind === 'backchannel') {
+                  const receipts = acknowledgements.current
+                  receipts.add(speechId)
+                  if (receipts.size > receiptWindow) receipts.delete(receipts.values().next().value!)
+                }
+              },
+              play(audio, id) {
+                if (!signal.aborted && current.current.session?.status === 'active')
+                  void speak(audio, id, 'native')
+              },
+            },
       fail,
       decision(nextMode, kind, more = false) {
+        if (live) realtimeMode.current = nextMode
         outstanding = more
         serverMode = nextMode
         serverKind = kind
@@ -722,7 +818,8 @@ export function useVoice(options: VoiceOptions) {
       final: (text, speechId, recognition) => handleText(text, true, speechId, recognition),
       overlap(active) {
         if (signal.aborted) return
-        if (asr) setRecognizing(active)
+        if (live && active) setInterim('')
+        if (asr || live) setRecognizing(active)
         if (!active) interrupted = false
         const action = interruptionAction(mode(), 'onset')
         if (active && action === 'interrupt') interrupt()
@@ -732,7 +829,7 @@ export function useVoice(options: VoiceOptions) {
     try {
       // Some output devices default to 88.2 kHz, which the Rust capture
       // service does not accept. Web Audio resamples the input stream here.
-      const context = new AudioContext(asr ? { sampleRate: 48000 } : undefined)
+      const context = new AudioContext(asr || live ? { sampleRate: 48000 } : undefined)
       signal.addEventListener(
         'abort',
         () => {
@@ -758,7 +855,7 @@ export function useVoice(options: VoiceOptions) {
       context.createMediaStreamSource(stream).connect(analyser)
       const samples = new Float32Array(analyser.fftSize)
       let gate: ((volume: number) => void) | undefined
-      if (!asr) {
+      if (!asr && !live) {
         if ('models' in current.current.state) browserRecognition(callbacks)
         else {
           // Keep every final in order. A newer transcript supersedes any
@@ -837,6 +934,11 @@ export function useVoice(options: VoiceOptions) {
       else fail(reason instanceof Error ? reason.message : '麦克风启动失败')
     }
   }, [
+    method,
+    live,
+    early,
+    available,
+    speak,
     asr?.id,
     asr?.baseUrl,
     asr?.model,
@@ -856,6 +958,7 @@ export function useVoice(options: VoiceOptions) {
     listening,
     speaking,
     interim,
+    estimate,
     error: error || playbackError,
     captureError: !!error,
     clearError,

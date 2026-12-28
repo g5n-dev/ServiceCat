@@ -32,8 +32,9 @@ import { action, api, ApiError, Avatar, failed, Modal, stamp } from './ui'
 import type { Identity } from './workspaceIdentity'
 import type { RecognitionEvidence } from '../recognition'
 import type { Session } from '../shared'
-import type { PublicVoice } from '../workspaceContracts'
+import type { PublicVoice, VoiceMethod } from '../workspaceContracts'
 import { useVoice } from './useVoice'
+import { GuestVoiceModes, VoiceHint } from './GuestVoiceModes'
 import { InterruptedReply } from './InterruptedReply'
 import { SoundField } from './SoundField'
 import './customer.css'
@@ -66,6 +67,8 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   const tr = useT('support')
   const [key, select] = useState(state.sessions[0]?.id || '')
   const [voice, call] = useState(false)
+  const [method, setMethod] = useState<VoiceMethod>('cascade')
+  const [early, setEarly] = useState(false)
   const [history, show] = useState(false)
   const [joining, start] = useState(false)
   // Drafts are local to this signed-in customer. The empty key holds the
@@ -148,6 +151,8 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   const mic = useVoice({
     session: s,
     state: state.voice,
+    method,
+    early,
     delivering: working,
     onPartial(value, speechId, recognition) {
       if (s?.status === 'active')
@@ -167,6 +172,35 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   const reply = recent?.outcome ? recent : mic.latest
   const opening = joining || !!mic.opening
   const played = useRef(reply?.id)
+  const human = s?.status === 'human'
+  // A new route requires a fresh socket. Revoking a route always leaves the
+  // microphone off; the visitor can restart it on the available path.
+  useLayoutEffect(() => {
+    if (human || !state.voice.realtime || (method === 'hybrid' && !state.voice.tts)) {
+      setMethod('cascade')
+      setEarly(false)
+    } else if (!state.voice.earlyVoice) setEarly(false)
+  }, [method, human, state.voice.realtime, state.voice.tts, state.voice.earlyVoice])
+  const voiceModes = (
+    <GuestVoiceModes
+      voice={state.voice}
+      method={method}
+      early={early}
+      human={human}
+      locked={locked || opening || mic.recognizing || !!s?.pendingReply || !!reply?.streaming}
+      listening={mic.listening}
+      onEarly={setEarly}
+      onChange={(next) => {
+        if (next === method) return
+        const resume = voice && mic.listening
+        mic.stop()
+        played.current = reply?.id
+        setEarly(false)
+        setMethod(next)
+        start(resume)
+      }}
+    />
+  )
   // Keep the operation tied to the originating conversation even when a
   // different chat is opened while the HTTP response is still in flight.
   async function run(kind: Operation['kind'], outgoing?: Draft, speechEchoed?: () => boolean) {
@@ -293,6 +327,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   function stop() {
     call(false)
     start(false)
+    setEarly(false)
     mic.stop()
   }
   function signOut() {
@@ -361,6 +396,9 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
     if ((!active || s.status === 'paused') && voice && s) stop()
     if (!reply || reply.streaming || reply.id === played.current) return
     played.current = reply.id
+    // Native audio arrives over the microphone socket. The corresponding
+    // history entry must not also trigger speech synthesis on the SSE path.
+    if (reply.nativeVoice || (method === 'native' && !state.voice.tts)) return
     if (voice && reply.role === 'assistant' && active) void mic.speak(reply.text, reply.id)
   }, [key, reply?.id, reply?.text, reply?.streaming, s?.status])
   function switchTo(id = '', pointer?: string, hit?: string) {
@@ -464,7 +502,9 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
                   tr('您可以直接说出问题')
                 ))}
             </p>
-            {mic.error && <p className="danger">{mic.error}</p>}
+            {mic.estimate && <VoiceHint value={mic.estimate} interim={!!mic.interim} />}
+            {mic.error && <p className="danger">{tr(mic.error)}</p>}
+            {voiceModes}
             <div className="row">
               <button
                 className="btn"
@@ -596,7 +636,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
                   <ReplyWait>{submitting ? tr('正在发送…') : waitingText || tr('正在查询…')}</ReplyWait>
                 </p>
               )}
-              {mic.error && <p className="danger">{mic.error}</p>}
+              {mic.error && <p className="danger">{tr(mic.error)}</p>}
             </div>
           </>
         )}
@@ -611,6 +651,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
               </button>
             </div>
           )}
+          {voiceModes}
           <div className="portal-tools">
             <button
               data-attention={(s?.status === 'active' && recent?.outcome === 'uncertain') || undefined}

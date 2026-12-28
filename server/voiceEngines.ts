@@ -41,6 +41,7 @@ export function voiceEngines(
   ) {
     return arbitrate({
       ...processors,
+      endpoint,
       pipeline: Buffer.isBuffer(wav) ? preview : wav.pipeline,
       device: d,
       state: store.state,

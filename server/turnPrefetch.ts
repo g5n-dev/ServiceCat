@@ -92,6 +92,9 @@ function canDraft(state: State, plan: Plan, capabilityId: string, text: string) 
 }
 
 const ttl = 5000
+// Only the owner of the live utterance can transfer this private snapshot.
+// It is never sent to a browser, saved in an intent or provided to a model.
+export type VoiceRead = { trace: TurnCallHistory; read: Preparation }
 // Only 'call' may be serialized. Keep shallow input references for equality
 // rather than duplicating arbitrarily long transcripts in every cache key.
 export type Preparation = {

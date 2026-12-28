@@ -3,6 +3,7 @@ import { transcriptKey } from '../speech.ts'
 export type RealtimeGuidance = { instructions: string; current: () => boolean; confirmed?: () => void }
 export type RealtimeGate = ((transcript: string) => boolean | RealtimeGuidance) & {
   preview?: (partial: string) => RealtimeGuidance | undefined
+  budget?: { deadline: number; expired: boolean }
 }
 type Wire = {
   update: (instructions: string) => void
@@ -27,6 +28,7 @@ export function realtimeGate(gate: RealtimeGate, base: string, wire: Wire) {
   let candidate: { key: string; guidance: RealtimeGuidance } | undefined
   let pending: Confirmation | undefined
   let beforePlayback: (() => boolean) | undefined
+  let audioTimer: NodeJS.Timeout | undefined
   let awaitingAudio = false
   let committed = false,
     discarded = false,
@@ -39,11 +41,33 @@ export function realtimeGate(gate: RealtimeGate, base: string, wire: Wire) {
   function discard() {
     if (closed || discarded) return
     discarded = true
+    clearTimeout(audioTimer)
     clearConfirmation()
     candidate = partial = beforePlayback = undefined
     wire.discard()
   }
+  // Expiry cancels only native generation. The wire stays open until it
+  // receives the authoritative transcript or the input itself fails.
+  function expired() {
+    if (!gate.budget || performance.now() < gate.budget.deadline) return false
+    gate.budget.expired = true
+    discard()
+    return true
+  }
+  function boundAudio() {
+    if (closed || discarded || !gate.budget || expired() || audioTimer) return
+    const remaining = Math.ceil(gate.budget.deadline - performance.now())
+    audioTimer = setTimeout(
+      () => {
+        audioTimer = undefined
+        boundAudio()
+      },
+      Math.max(1, remaining),
+    ).unref()
+  }
   function guide({ instructions, current, confirmed }: RealtimeGuidance) {
+    boundAudio()
+    if (discarded || closed) return
     if (
       typeof instructions !== 'string' ||
       instructions.length > 1200 ||
@@ -86,7 +110,8 @@ export function realtimeGate(gate: RealtimeGate, base: string, wire: Wire) {
     if (discarded) return wire.discard()
     if (candidate && transcriptKey(text) !== candidate.key) return discard()
     const decision = gate(text)
-    if (closed) return
+    if (decision) boundAudio()
+    if (closed || discarded) return
     awaitingAudio = true
     if (candidate) {
       const { guidance } = candidate
@@ -113,7 +138,7 @@ export function realtimeGate(gate: RealtimeGate, base: string, wire: Wire) {
     // A replay of the initial session.updated cannot release a candidate.
     if (!pending || pending.instructions !== instructions) return
     const { confirmed } = pending
-    if (performance.now() >= pending.deadline || !current(pending.current)) return discard()
+    if (expired() || performance.now() >= pending.deadline || !current(pending.current)) return discard()
     clearConfirmation()
     if (closed) return
     try {
@@ -146,6 +171,8 @@ export function realtimeGate(gate: RealtimeGate, base: string, wire: Wire) {
     admit() {
       // Once exposed to the consumer, failure can no longer safely
       // trigger a replacement answer to the same input.
+      clearTimeout(audioTimer)
+      if (expired()) return false
       awaitingAudio = false
       const check = beforePlayback
       beforePlayback = undefined
@@ -154,6 +181,7 @@ export function realtimeGate(gate: RealtimeGate, base: string, wire: Wire) {
     },
     close() {
       closed = true
+      clearTimeout(audioTimer)
       clearConfirmation()
       candidate = partial = beforePlayback = undefined
     },
