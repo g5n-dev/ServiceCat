@@ -22,6 +22,16 @@
 
 <p align="center"><sub>Recorded in Chrome · Synthesized Mandarin through a virtual microphone · Local Whisper transcription · Sample order · Silent GIF</sub></p>
 
+## From a traffic peak to a conversation
+
+Open the [operations overview](http://127.0.0.1:4318/studio#overview), pick a channel and select a time interval. The queue and service quality reflect that selection. Open a conversation to inspect the original message, then go back to restore the filters. The detail table exports UTC intervals and counts only.
+
+[![Operations overview showing sample conversations, activity and channels](docs/showcase/workspace-overview.png)](docs/dashboard.md)
+
+Use `⌘ K` or `Ctrl K` to search the workspace. In the [inbox](docs/showcase/workspace-inbox.png), press `/` to find a message or `⌘ /` or `Ctrl /` in the composer to insert a quick reply for review. Hover, drag or use the arrow keys on a slider to see its [value and unit](docs/showcase/slider-tooltip.png). Press `Esc` to dismiss the hint.
+
+[Dashboard filters](docs/dashboard.md) · [Keyboard controls, components and checks](docs/workspace-ui.md) (Chinese)
+
 [Agent clarification and topic guidance](docs/clarification.md) · [Task evidence and speech naturalness](docs/training.md) · [Architecture and performance checks](docs/interaction-performance.md) (中文)
 
 In **Turn analytics**, filter for rows with branches. Open a turn, choose a child, then use the slider to compare replies, intents, tool execution and Tvoice after the fork. Press Escape to return to the same review queue. Inherited messages are read-only. [See the two paths](docs/showcase/branch-evidence.png)

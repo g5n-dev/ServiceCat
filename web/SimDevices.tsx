@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   AudioLines,
   Cable,
+  ChevronDown,
   Cloud,
   Cpu,
   PhoneCall,
@@ -174,7 +175,7 @@ export default function SimDevices({ state, go }: PageProps) {
           {!fleet.ready && active?.engine !== 'realtime' && (
             <div className="sd-warning">
               {tr('接打电话前请配置语音识别和语音合成。')}{' '}
-              <button className="tm-related" onClick={() => go('models', undefined, 'audio')}>
+              <button className="subtle-link" onClick={() => go('models', undefined, 'audio')}>
                 {tr('语音配置')} ↗
               </button>
             </div>
@@ -228,7 +229,7 @@ export default function SimDevices({ state, go }: PageProps) {
                       <>
                         {' '}
                         {tr('转写分流还需启用工作区语音合成。')}{' '}
-                        <button className="tm-related" onClick={() => go('models', undefined, 'audio')}>
+                        <button className="subtle-link" onClick={() => go('models', undefined, 'audio')}>
                           {tr('语音配置')} ↗
                         </button>
                       </>
@@ -379,6 +380,7 @@ export default function SimDevices({ state, go }: PageProps) {
             <summary>
               <Cable size={17} />
               {tr('接入示例 · Linux SIM 网关')}
+              <ChevronDown size={16} aria-hidden />
             </summary>
             <ol>
               <li>

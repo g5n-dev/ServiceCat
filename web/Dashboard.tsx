@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useMemo } from 'react'
 import {
   Activity,
@@ -187,7 +188,7 @@ function MetricValue({ value, fraction }: { value: string | number; fraction?: n
 }
 
 export function Dashboard(props: Props) {
-  const tr = useT()
+  const tr = useT('dashboard')
   const { range, change, user } = props
   const role = user?.role || ''
   const { config, draft, request, ready, busy, identityChanged, canSave, edit, save, close, reload } =
@@ -319,7 +320,7 @@ export function Dashboard(props: Props) {
                 ))}
               </select>
             </div>
-            <div className="dm-choices">
+            <ButtonGroup variant="chip" className="dm-choices" aria-label={tr('自定义指标')}>
               {allowed.map((k) => (
                 <button
                   key={k}
@@ -331,7 +332,7 @@ export function Dashboard(props: Props) {
                   {tr(info[k][0])}
                 </button>
               ))}
-            </div>
+            </ButtonGroup>
             <div className="dm-list">
               {draft.metrics.map((k, i) => (
                 <div key={k} data-preview={k}>

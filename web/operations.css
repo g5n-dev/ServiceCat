@@ -1003,11 +1003,11 @@
   font-size: 12px;
 }
 .decision-diff del {
-  color: var(--danger);
+  color: var(--red);
   overflow-wrap: anywhere;
 }
 .decision-diff ins {
-  color: var(--success);
+  color: var(--accent);
   text-decoration: none;
   overflow-wrap: anywhere;
 }

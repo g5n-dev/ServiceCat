@@ -1,3 +1,4 @@
+import { unavailable } from './ChunkFallback'
 import { appendEvents, mergeRows } from './workspaceDelta'
 import { useT } from './i18n'
 import { PreferencesProvider } from './Preferences'
@@ -11,20 +12,6 @@ import { endNavigation, startNavigation } from './navigation'
 import { clearSessionMemory } from './sessionMemory'
 import { streamingTokens } from './streamingDrafts'
 
-// A deployment may remove an older chunk. Reload the document only when
-// requested, so the browser can read the current asset manifest.
-function ReloadEntry() {
-  const tr = useT()
-  return (
-    <div className="splash connection-retry" role="alert">
-      {tr('操作未成功，请稍后重试')}
-      <button className="btn" onClick={() => window.location.reload()}>
-        {tr('刷新页面')}
-      </button>
-    </div>
-  )
-}
-const unavailable = () => ({ default: ReloadEntry })
 const Login = lazy(() => import('./Access').then((m) => ({ default: m.Login }), unavailable))
 const Desk = lazy(() => import('./Access').then((m) => ({ default: m.Desk }), unavailable))
 const Customer = lazy(() => import('./Customer').then((m) => ({ default: m.Customer }), unavailable))

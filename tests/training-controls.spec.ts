@@ -136,7 +136,7 @@ test('大量用例汇总为三个比例段，保留各条结果和筛选', async
   for (let i = 0; i < 64; ++i) await add(i)
   const run = await page.request.post(api + '/run', { data: {} })
   expect(run.ok()).toBeTruthy()
-  const results: { passed: boolean }[] = await run.json()
+  const results: { text: string; passed: boolean }[] = await run.json()
   const pass = results.filter((entry) => entry.passed).length
   const fail = results.length - pass
   await add(64)
@@ -146,8 +146,24 @@ test('大量用例汇总为三个比例段，保留各条结果和筛选', async
   expect(
     await strip.evaluateAll((parts) => parts.map((part) => Number(getComputedStyle(part).flexGrow))),
   ).toEqual([pass, fail, 1])
-  const rows = page.locator('.op-tests button.op-stack')
-  await expect(rows).toHaveCount(results.length + 1)
+  const pager = page.getByRole('navigation', { name: '测试用例分页' })
+  const next = pager.getByRole('button', { name: '下一页' })
+  const rows = page.locator('.op-tests button.op-stack strong')
+  // The strip summarizes the whole suite. Check every page for missing or
+  // duplicated cases, including the untested case added after the run.
+  async function verifyPages(expected: string[]) {
+    const seen: string[] = []
+    for (let offset = 0; offset < expected.length; offset += 20) {
+      const end = Math.min(offset + 20, expected.length)
+      await expect(pager.getByRole('status')).toHaveText(`${offset + 1}–${end} / ${expected.length}`)
+      await expect(rows).toHaveCount(end - offset)
+      seen.push(...(await rows.allTextContents()))
+      if (end < expected.length) await next.click()
+    }
+    await expect(next).toBeDisabled()
+    expect(seen.sort()).toEqual(expected.sort())
+  }
+  await verifyPages([...results.map((entry) => entry.text), '转人工客服 64'])
   await page.locator('.op-tests .op-tabs button').filter({ hasText: '未通过' }).click()
-  await expect(rows).toHaveCount(fail)
+  await verifyPages(results.filter((entry) => !entry.passed).map((entry) => entry.text))
 })

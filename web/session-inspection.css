@@ -1,0 +1,251 @@
+.ins-tabs {
+  --indicator-bottom: -1px;
+  display: flex;
+  justify-content: flex-start;
+  gap: 27px;
+  padding: 0 21px;
+  flex-shrink: 0;
+  height: 56px;
+  border-bottom: 1px solid var(--line);
+}
+.ins-tabs button {
+  position: relative;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.ins-tabs button.chosen {
+  font-weight: 700;
+}
+.ins-scroll {
+  overflow: auto;
+  min-height: 0;
+  scrollbar-width: none;
+}
+
+.ins-scroll section,
+.intent,
+.mini-trace {
+  padding: 21px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.ins-scroll .intent {
+  background: linear-gradient(155deg, var(--panel-wash), transparent 76%);
+}
+.ins-scroll section:last-child {
+  border: none;
+}
+.sessions h3,
+.intent h3,
+.mini-trace h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.ins-scroll h3 svg,
+.intent h3 svg,
+.mini-trace h3 svg {
+  color: var(--accent);
+}
+.intent-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+  font-weight: 650;
+  margin: 18px 0;
+  width: 100%;
+}
+.intent-title svg {
+  margin-left: auto;
+  color: var(--dim);
+}
+.intent-title code {
+  font-size: 11px;
+  color: var(--accent);
+  background: var(--tint);
+  padding: 3px 6px;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+.metric {
+  font-size: 12px;
+  color: var(--muted);
+}
+.metric b {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 750;
+}
+.confidence {
+  margin: 7px 0 4px;
+}
+.parameters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 20px;
+}
+.parameters p {
+  width: 100%;
+  font-size: 12px;
+  color: var(--muted);
+}
+.parameters > span {
+  display: inline-flex;
+  background: var(--soft);
+  padding: 5px 8px;
+  border-radius: 6px;
+  gap: 8px;
+  align-items: center;
+  overflow-wrap: anywhere;
+  font-size: 11.5px;
+}
+.parameters > span span {
+  color: var(--muted);
+}
+.parameters code {
+  color: var(--secondary);
+  font-size: 11.5px;
+}
+.reason {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 12px;
+}
+.mini-trace .between {
+  margin-bottom: 18px;
+}
+.stage {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 11px;
+  position: relative;
+  text-align: left;
+  padding-bottom: 18px;
+  isolation: isolate;
+}
+.stage:last-child {
+  padding-bottom: 0;
+}
+.stage:hover strong {
+  color: var(--accent);
+}
+.stage:not(:last-of-type):before {
+  content: '';
+  position: absolute;
+  width: 1px;
+  background: var(--line);
+  top: 24px;
+  left: 13px;
+  bottom: 0;
+  z-index: -1;
+}
+.stage .ico {
+  height: 27px;
+  width: 27px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, currentColor 10%, var(--panel));
+  box-shadow: 0 0 0 3px var(--panel);
+  flex-shrink: 0;
+}
+.stage > span:nth-child(2) {
+  min-width: 0;
+}
+.stage strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  display: block;
+}
+.stage code {
+  font-size: 10.8px;
+  color: var(--muted);
+  display: block;
+  margin-top: 1px;
+}
+.stage time {
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  margin-left: auto;
+  line-height: 22px;
+}
+.kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  margin: 16px 0;
+  word-break: break-all;
+  text-align: right;
+  font-size: 12.5px;
+}
+.kv span:first-child {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.intent-list {
+  margin-top: 12px;
+  display: grid;
+  gap: 3px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.intent-list button {
+  display: flex;
+  gap: 8px;
+  padding: 7px 8px;
+  align-items: center;
+  text-align: left;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.intent-list b {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.intent-list .ellipsis {
+  flex: 1;
+}
+.intent-list button[aria-pressed='true'],
+.intent-list button:hover {
+  background: var(--tint);
+  color: var(--accent);
+}
+.intent-list button:last-child {
+  justify-content: flex-end;
+  color: var(--accent);
+  gap: 4px;
+}
+.inspector button.kv:hover {
+  color: var(--accent);
+  background: var(--soft);
+}
+@media (max-height: 850px) {
+  .stage {
+    padding-bottom: 13px;
+  }
+  .ins-scroll section {
+    padding: 17px 18px;
+  }
+}
+@media (max-width: 1200px) {
+  .ins-scroll section {
+    padding: 16px;
+  }
+}
+@media (max-height: 500px) {
+  .ins-tabs {
+    padding-block: 6px;
+  }
+  .ins-tabs {
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ins-scroll > section {
+    animation: fade-in 190ms var(--ease-out);
+  }
+}

@@ -15,15 +15,19 @@
   margin-right: 4px;
 }
 .trend-mode {
+  --mode-size: 31px;
+  --mode-gap: 2px;
+  isolation: isolate;
+  position: relative;
   background: var(--soft);
   border-radius: 9px;
   padding: 3px;
-  gap: 2px;
+  gap: var(--mode-gap);
 }
 .trend-mode button {
   justify-content: center;
   height: 25px;
-  width: 31px;
+  width: var(--mode-size);
   color: var(--muted);
   border-radius: 6px;
 }
@@ -33,15 +37,11 @@
 .trend-mode button[aria-pressed='true'] {
   color: var(--accent);
 }
-.trend-mode {
-  position: relative;
-  isolation: isolate;
-}
 .trend-mode::before {
   content: '';
   position: absolute;
   inset: 3px auto 3px 3px;
-  width: 31px;
+  width: var(--mode-size);
   border-radius: 6px;
   background: var(--panel);
   box-shadow: 0 1px 4px #12263a20;
@@ -49,10 +49,10 @@
   transition: translate var(--motion-enter) var(--ease-spring);
 }
 .trend-mode:has(button:nth-child(2)[aria-pressed='true'])::before {
-  translate: 33px 0;
+  translate: calc(100% + var(--mode-gap)) 0;
 }
 .trend-mode:has(button:last-child[aria-pressed='true'])::before {
-  translate: 66px 0;
+  translate: calc(200% + 2 * var(--mode-gap)) 0;
 }
 .trend-tools .icon-btn {
   height: 30px;

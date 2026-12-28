@@ -102,7 +102,7 @@ function AccountPreferences({ account, children }: { account: string; children: 
   const dark = settings.mode === 'system' ? systemDark : settings.mode === 'dark'
   const color = settings.catColor === 'theme' ? settings.skin : settings.catColor
   const key = storageKey(account)
-  const { language, translate, unavailable } = useLocale(settings.language)
+  const { language, dictionary, unavailable } = useLocale(settings.language)
   const [started, markStarted] = useState(settings.language !== 'en')
   useLayoutEffect(() => {
     if (settings.language === language) markStarted(true)
@@ -176,7 +176,7 @@ function AccountPreferences({ account, children }: { account: string; children: 
     <PreferencesContext.Provider value={value}>
       <CatColorContext.Provider value={color}>
         <Language.Provider value={language}>
-          <Translation.Provider value={translate}>{children}</Translation.Provider>
+          <Translation.Provider value={dictionary}>{children}</Translation.Provider>
         </Language.Provider>
       </CatColorContext.Provider>
     </PreferencesContext.Provider>

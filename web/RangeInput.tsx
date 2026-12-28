@@ -86,7 +86,14 @@ export function RangeInput({ min, max, value, ...props }: Props) {
     window.addEventListener(
       'keydown',
       (event) => {
-        if (event.key === 'Escape') clear()
+        if (event.key !== 'Escape' || event.isComposing) return
+        // Dismiss the active hint before cancelling a dialog with unsaved changes.
+        // A pointer resting on a slider must not swallow another control's Escape.
+        if (event.target === input) {
+          event.preventDefault()
+          event.stopPropagation()
+        }
+        clear()
       },
       options,
     )

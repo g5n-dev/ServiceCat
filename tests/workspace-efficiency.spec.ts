@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { test, expect, type Page } from '@playwright/test'
+import type { State } from '../shared'
 import { newWorkspace } from './commitFixture'
 import { dashboardDefaults } from '../dashboard'
 
@@ -103,13 +104,26 @@ test('慢到的大盘默认配置不会覆盖选定时段，进入意图洞察�
 })
 
 test('全局搜索按任务、会话切换范围，匹配词可定位到原话，网址只保存编号', async ({ page }) => {
-  await page.goto('/studio#overview')
+  const { prefix } = await newWorkspace(page)
+  const api = prefix + '/api'
+  const created = await page.request.post(api + '/sessions', {
+    data: { agentId: 'mia', name: '林晓雨', channel: 'chat' },
+  })
+  expect(created.ok()).toBeTruthy()
+  const { id } = await created.json()
+  const sent = await page.request.post(api + '/sessions/' + id + '/messages', {
+    data: { text: '查物流 SC20260519，明天能收到吗？' },
+  })
+  expect(sent.ok()).toBeTruthy()
+  const { tasks }: State = await (await page.request.get(api + '/state')).json()
+  expect(tasks).toMatchObject([{ sessionId: id, status: 'completed', input: { orderId: 'SC20260519' } }])
+  await page.goto(prefix + '/studio#overview')
   await page.locator('.cmd').click()
   const scope = page.getByLabel('搜索范围')
   const input = page.locator('.command input')
   await scope.selectOption('tasks')
   await input.fill('SC20260519')
-  const task = page.locator('.command .navlink').filter({ hasText: 'task-SC-8216' })
+  const task = page.locator('.command .navlink').filter({ hasText: tasks[0].id })
   await expect(task.locator('mark')).toHaveText('SC20260519')
   await scope.selectOption('conversations')
   await input.fill('到达杭州转运中心')
@@ -217,4 +231,34 @@ test('深色和减少动态效果设置下保留渐变、选中态与切换键�
   const final = await tabs.last().innerText()
   await page.keyboard.press('Enter')
   await expect(page.locator('.kb-tabs [aria-pressed=true]')).toHaveText(final)
+})
+
+test('榜单保留模型列，搜索与列切换不改变原始参考或本地部署数据', async ({ page }) => {
+  await page.goto('/studio#evaluations?tab=leaderboard')
+  const rows = page.locator('.lb-table tbody tr')
+  const columns = page.locator('.lb-table thead tr:last-child th')
+  const region = page.locator('.lb-scroll')
+  await expect(rows).toHaveCount(8)
+  await expect(columns).toHaveCount(13)
+  const id = (await rows.first().locator('.lb-dir').innerText()).trim()
+  const search = page.getByRole('searchbox', { name: '搜索模型或供应商' })
+  await search.fill(id.toUpperCase())
+  await expect(rows).toHaveCount(1)
+  await button(page, '官方参考').click()
+  await expect(columns).toHaveCount(6)
+  await expect(page.locator('.lb-head-local')).toHaveCount(0)
+  await button(page, '本地适配').click()
+  await expect(columns).toHaveCount(8)
+  await expect(rows.getByRole('rowheader')).toContainText(id)
+  await expect(search).toHaveValue(id.toUpperCase())
+  await search.fill('---no-match---')
+  await expect(page.getByText('没有匹配的模型')).toBeVisible()
+  await button(page, '清除筛选').click()
+  await expect(rows).toHaveCount(8)
+  await button(page, '全部列').click()
+  await expect(columns).toHaveCount(13)
+  await region.focus()
+  await region.press('ArrowRight')
+  await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+  await expect(rows.first().getByRole('rowheader')).toHaveCSS('position', 'sticky')
 })

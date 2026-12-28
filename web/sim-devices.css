@@ -2,9 +2,8 @@
   container: sim / inline-size;
   overflow-wrap: anywhere;
 }
-.sd-page > * {
-  max-width: 1120px;
-  margin-inline: auto;
+.sd-page > :not(.page-head) + * {
+  margin-top: 18px;
 }
 .sd-page small,
 .sd-setup p,
@@ -16,14 +15,13 @@
 .sd-setup,
 .sd-columns aside {
   padding: clamp(16px, 2.1vw, 30px);
-  margin-bottom: 18px;
 }
 .sd-path {
   display: grid;
   grid-template-columns: auto 1fr auto 1fr auto;
   align-items: center;
   gap: 18px;
-  background: linear-gradient(107deg, var(--tint), var(--panel) 70%);
+  background: linear-gradient(107deg, var(--tint), var(--panel) 70%, var(--panel-wash)), var(--panel);
 }
 .sd-path div,
 .sd-heading,
@@ -93,7 +91,7 @@
   font-weight: 500;
 }
 .sd-columns aside button[aria-pressed='true'] {
-  background: var(--tint);
+  background: var(--selected-surface);
   color: var(--accent);
   font-weight: 700;
 }
@@ -177,14 +175,32 @@
   font-size: 12px;
   max-width: 100%;
 }
+.sd-warning .subtle-link,
+.sd-station .subtle-link {
+  color: var(--accent);
+  font-weight: 650;
+}
+.sd-setup summary svg:last-child {
+  margin-inline-start: auto;
+  flex: none;
+  color: var(--muted);
+  transition: rotate var(--motion-fast) var(--ease-out);
+}
+.sd-setup[open] summary svg:last-child {
+  rotate: 180deg;
+}
+.sd-setup summary:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
 .sd-warning {
-  margin-bottom: 18px;
   color: var(--orange);
 }
 @container sim (max-width:760px) {
   .sd-path,
   .sd-columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .sd-path {
     gap: 0;
   }
   .sd-path > span {

@@ -13,9 +13,7 @@ import type { Policy } from '../shared'
 import type { PolicyReport } from '../quality'
 import { useT } from './i18n'
 import { api, Modal, toast, type PageProps } from './ui'
-import { currentDraft, navigateHash, seedVisitState, useVisitState } from './navigation'
-import { promptTab } from './phraseScenes'
-import './strategy-guide.css'
+import { currentDraft, navigateHash, seedVisitState } from './navigation'
 
 const tracks = {
   policy: ['运行策略', 'policies'],
@@ -37,7 +35,7 @@ const labels = {
 }
 type Step = keyof typeof labels
 const steps = Object.keys(labels) as Step[]
-type Context = {
+export type GuideContext = {
   track: GuideTrack
   step: Step
   editor?: string
@@ -45,28 +43,6 @@ type Context = {
   candidate?: Policy
   reportId?: string
   releaseDistance?: number
-}
-function initial({ page, sub }: PageProps): Context | undefined {
-  if (page === 'policies' && sub === 'release') return { track: 'policy', step: 'publish' }
-  if (page === 'quality' && sub === 'ab') return { track: 'policy', step: 'experiment' }
-  if (page === 'quality' && sub === 'policy') return { track: 'policy', step: 'validate' }
-  if (page === 'quality' && sub === 'metrics') return { track: 'policy', step: 'observe' }
-  if (page === 'deployment') return { track: 'policy', step: 'publish' }
-  const track =
-    page === 'policies'
-      ? sub === 'avatar'
-        ? 'avatar'
-        : 'policy'
-      : page === 'voice' && sub === 'interruptions'
-        ? 'interruption'
-        : page === 'quality' && promptTab(sub)
-          ? 'phrases'
-          : page === 'quality' && sub === 'automation'
-            ? 'quality'
-            : page === 'cards' || page === 'intents'
-              ? page
-              : undefined
-  return track ? { track, step: 'configure', editor: location.hash.slice(1), distance: 0 } : undefined
 }
 const checks = {
   interruption: [
@@ -163,9 +139,9 @@ function Settings({ config, track, close }: { config: StrategyGuide; track: Guid
   )
 }
 
-export function ProcessGuide(props: PageProps) {
+export default function StrategyGuide(props: PageProps & { entry: GuideContext }) {
   const tr = useT()
-  const [entry] = useVisitState<Context | undefined>('guide.context', () => initial(props))
+  const { entry } = props
   const [modal, open] = useState<'choose' | 'settings' | 'validate' | 'publish'>()
   const rail = useRef<HTMLDivElement>(null)
   const config = props.state.strategyGuide ?? defaultStrategyGuide
@@ -181,7 +157,6 @@ export function ProcessGuide(props: PageProps) {
     observer.observe(area)
     return () => observer.disconnect()
   }, [entry, config.version])
-  if (!entry) return null
   const context = entry
   const { track, step } = entry
   const hidden: readonly Step[] = config.hidden[track] ?? []
@@ -238,7 +213,7 @@ export function ProcessGuide(props: PageProps) {
         inspecting && (releasing || context.releaseDistance) ? (context.releaseDistance ?? 0) + 1 : undefined,
       step: next,
       distance: context.editor ? (context.distance ?? 0) + 1 : undefined,
-    } satisfies Context)
+    } satisfies GuideContext)
     if (next === 'train') seedVisitState('ev.view', 'preference')
     if (next === 'experiment' && candidate) seedVisitState('ab.candidate', candidate)
     if (candidate && next === 'validate') seedVisitState('quality.candidate', candidate)
@@ -303,7 +278,7 @@ export function ProcessGuide(props: PageProps) {
       </Modal>
     ) : null
   return (
-    <nav className="sg-bar" aria-label={tr('策略流程指引')}>
+    <>
       <button
         className="sg-track"
         aria-label={tr('切换策略流程')}
@@ -340,6 +315,6 @@ export function ProcessGuide(props: PageProps) {
         </button>
       )}
       {dialog && createPortal(dialog, document.body)}
-    </nav>
+    </>
   )
 }

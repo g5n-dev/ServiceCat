@@ -13,7 +13,7 @@ const menus: Record<string, string> = {
   overview: '',
   billing: '',
   sessions: 'active human ended compare',
-  voice: 'phone avatar interruptions',
+  voice: 'phone avatar interruptions devices',
   executions: 'approval live issues done cancelled',
   agents: 'enabled disabled',
   models: 'chat asr tts audio connect',
@@ -25,7 +25,7 @@ const menus: Record<string, string> = {
   policies: 'avatar release',
   quality: 'policy ab cases metrics challenges annotations training automation scripts phrase.waiting',
   simulator: 'phone avatar voice',
-  evaluations: 'fail pass idle evidence',
+  evaluations: 'fail pass idle evidence race leaderboard',
   insights: 'discovery',
   trace: 'voice system',
   deployment: 'history',
@@ -96,6 +96,9 @@ try {
           .locator('.content[data-page="' + key + '"][data-tab="' + sub + '"] > :not(.splash)')
           .first()
           .waitFor({ timeout: 6000 })
+        if (route === 'voice?tab=devices') await page.locator('.sd-setup').waitFor({ timeout: 6000 })
+        if (route === 'evaluations?tab=leaderboard')
+          await page.locator('.lb-table').waitFor({ timeout: 6000 })
         if (route === 'trace?view=apm') await page.locator('.apm-view').waitFor({ timeout: 6000 })
         if ((key === 'quality' && !sub) || sub === 'automation')
           await page.locator('.ps-page,.qa-page .qa-layout').first().waitFor()

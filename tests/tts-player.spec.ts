@@ -84,6 +84,7 @@ test('原声无背景请求，混音随主轨播放、静音、调节增益、�
     .toBeCloseTo(-12, 1)
   await gain.press('End')
   await expect(gain).toHaveValue('0')
+  await expect(page.locator('.range-tip')).toHaveText('0 dB')
   await expect.poll(async () => (await gains())[1]).toBeCloseTo(0.485, 2)
   const [dry, wet] = await gains()
   expect(dry + wet).toBeLessThanOrEqual(1)

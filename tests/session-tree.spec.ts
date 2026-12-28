@@ -20,6 +20,7 @@ test('真实多层分叉按父链显示，滑动只比较分叉后各轮，切�
   await expect(dialog.locator('.branch-diff')).toContainText('营业时间')
   await expect(dialog.locator('.branch-pair').first()).toHaveAttribute('data-different', 'true')
   await dialog.getByRole('slider').press('End')
+  await expect(dialog.getByRole('tooltip')).toHaveText(/^轮次 \d+$/)
   await expect(dialog.locator('.branch-diff')).toContainText('父会话结尾')
   await branches.nth(1).click()
   await expect(dialog.locator('blockquote')).toHaveText('营业时间')

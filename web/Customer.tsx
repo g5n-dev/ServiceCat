@@ -62,7 +62,7 @@ function rememberRecent<T>(cache: Map<string, T>, key: string, value: T) {
 }
 
 export function Customer({ state, user, logout, online, leaving }: CustomerProps) {
-  const tr = useT()
+  const tr = useT('support')
   const [key, select] = useState(state.sessions[0]?.id || '')
   const [voice, call] = useState(false)
   const [history, show] = useState(false)

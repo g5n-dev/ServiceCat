@@ -1,0 +1,52 @@
+.cursor {
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  display: inline-block;
+  vertical-align: -0.12em;
+}
+.session-bottom {
+  height: 0;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 3;
+}
+.session-bottom .btn b {
+  min-width: 18px;
+  line-height: 18px;
+  padding-inline: 5px;
+  border-radius: 14px;
+  font-size: 11px;
+  color: var(--panel);
+  background: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.session-bottom .btn {
+  position: absolute;
+  right: 25px;
+  bottom: 12px;
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cursor {
+    animation: sc-live-caret 1.1s ease-in-out infinite;
+  }
+  .session-bottom .btn {
+    animation: sc-jump-in var(--motion-enter, 240ms) var(--ease-out, ease-out);
+  }
+}
+@keyframes sc-live-caret {
+  50% {
+    opacity: 0.23;
+  }
+}
+@keyframes sc-jump-in {
+  from {
+    opacity: 0.6;
+    translate: 0 5px;
+  }
+}

@@ -1,4 +1,4 @@
-import { ProcessGuide } from './StrategyGuide'
+import { ProcessGuide } from './GuideEntry'
 import { WorkspaceSidebar } from './WorkspaceSidebar'
 import {
   canVisit,
@@ -10,7 +10,8 @@ import {
 } from './workspaceMenu'
 import { AssistantEntry } from './AssistantEntry'
 import { useChallengeHub } from './challengeHub'
-import { WorkspaceSearch, WorkflowLinks, workflowLinks } from './WorkspaceSearch'
+import { WorkspaceSearch } from './WorkspaceSearch'
+import { WorkflowLinks, workflowLinks } from './WorkflowLinks'
 import { useT } from './i18n'
 import { PreferenceButton, usePreferences } from './Preferences'
 import { Workspace } from './Workspace'

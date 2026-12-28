@@ -1,13 +1,8 @@
 import { useState } from 'react'
-import type { PageProps } from './ui'
 import type { IntentRule } from '../shared'
 import type { SessionBrief } from '../sessionBrief'
 import { useT } from './i18n'
 import './session-brief.css'
-
-export function handlesPolicy(user: PageProps['user']) {
-  return user?.role === 'admin' || user?.role === 'operator'
-}
 
 export function cleanBrief(b: SessionBrief): SessionBrief {
   const note = b.note?.trim(),

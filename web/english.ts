@@ -129,14 +129,27 @@ const english: Record<string, string> = {
   ...sessionBrief,
   ...turnOps,
 }
-export const translate = (message: string) => {
-  if (!message) return message
-  const key = message.trim()
-  if (!Object.hasOwn(english, key)) {
+
+// The same source label can address a visitor or name an internal review
+// state. Resolve the feature's own labels first, keeping shared fallbacks.
+function translator(labels?: Record<string, string>) {
+  return (message: string) => {
+    if (!message) return message
+    const key = message.trim()
+    if (labels && Object.hasOwn(labels, key)) return message.replace(key, () => labels[key])
+    if (Object.hasOwn(english, key)) return message.replace(key, () => english[key])
     const prefix = key.split(' · ', 1)[0]
     if (prefix !== key && Object.hasOwn(sandbox, prefix))
       return message.replace(prefix, () => english[prefix])
     return message
   }
-  return message.replace(key, () => english[key])
+}
+
+export const translate = translator()
+export const scoped = {
+  support: translator(support),
+  taskReview: translator(taskReview),
+  race: translator(race),
+  leaderboard: translator(leaderboard),
+  dashboard: translator(dashboard),
 }

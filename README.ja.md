@@ -22,6 +22,16 @@
 
 <p align="center"><sub>Chrome で画面を収録 · 中国語の合成音声を仮想マイクから入力 · ローカルの Whisper で認識 · サンプル注文を使用 · GIF は無音</sub></p>
 
+## アクセスが集中した時間帯から会話を探す
+
+[運用概要](http://127.0.0.1:4318/studio#overview)でチャネルを選び、グラフ上の時間帯を選択します。会話一覧とサービス品質が絞り込まれます。会話を開いてお客様の発言を確認し、ブラウザーで戻ると選択条件が復元されます。時間別の明細から、UTC の時間帯と件数だけを CSV に出力できます。
+
+[![運用概要の指標、会話の推移、チャネル別の内訳と会話一覧](docs/showcase/workspace-overview.png)](docs/dashboard.md)
+
+`⌘ K` または `Ctrl K` でワークスペースを検索できます。[会話一覧](docs/showcase/workspace-inbox.png)では `/` で発言を検索し、入力欄では `⌘ /` または `Ctrl /` で定型文を挿入できます。スライダーにポインターを合わせるか、ドラッグまたは矢印キーで調整すると[現在値と単位](docs/showcase/slider-tooltip.png)が表示されます。`Esc` で表示を閉じます。
+
+[ダッシュボードの絞り込み](docs/dashboard.md) · [キー操作とコンポーネントの検証](docs/workspace-ui.md)（中国語）
+
 [聞き返しと話題誘導](docs/clarification.md) · [タスク評価と音声の自然さ](docs/training.md) · [設計と性能の検証](docs/interaction-performance.md)（中国語）
 
 「轮次观测」で「有分支」を選ぶと、分岐点のあるターンだけを表示できます。子分岐を開き、スライダーで分岐後の応答、意図、ツールの実行状況、Tvoice を比較します。Esc で元のレビューに戻ります。引き継いだ履歴は読み取り専用です。[比較画面](docs/showcase/branch-evidence.png)

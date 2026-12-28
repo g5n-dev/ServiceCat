@@ -1,13 +1,8 @@
-import { ShareBar } from './ShareBar'
-import { ButtonGroup } from './ButtonGroup'
 import { StreamingText } from './streamingTokens'
 import { BranchButton } from './BranchButton'
 import { branchIndex } from './branchIndex'
 import { useLiveTail, useLiveSignal } from './useLiveMotion'
-import { handlesPolicy } from './BriefFields'
-import { NewSession } from './NewSession'
 import { ToolResult } from './ToolResult'
-import { PreparationLog } from './TurnTools'
 import { beforeExecution, WithdrawalNotice } from './WithdrawalNotice'
 import { relatedWithdrawal, retainedEvidence, withdrawalSummary } from './requestEvidence'
 import {
@@ -24,21 +19,11 @@ import { FeeClarification, useFeeLinks } from './FeeClarification'
 import { useLookupHistory } from './lookupHistory'
 import { KnowledgeCitation } from './KnowledgeCitation'
 import { orderFlowOutcome } from '../execution'
-import { inquiryTaskLabel, OrderInquiry, InquiryStatus } from './OrderInquiry'
+import { inquiryTaskLabel } from './OrderInquiry'
 import { OrderFlowOutcome } from './OrderFlowOutcome'
 import { buildTurns, type Turn } from '../turns'
-import { SessionPicker } from './SessionPicker'
-import { TopicDiagnosis } from './TopicControl'
-import { useWaitingReply } from './delivery'
-import { postWithDeadline, useDelivery } from './delivery'
-import {
-  currentDraft,
-  fromApproval,
-  useVisitState,
-  useVisibleSession,
-  visit,
-  navigateHash,
-} from './navigation'
+import { postWithDeadline, useDelivery, useWaitingReply } from './delivery'
+import { fromApproval, useVisibleSession, visit, navigateHash } from './navigation'
 import { useT } from './i18n'
 import { IntentMeteors, EffectSwitch, useIntentEffect } from './IntentMeteors'
 import { ResultCard } from './ResultCard'
@@ -60,46 +45,32 @@ import {
 } from 'react'
 import { InterruptedReply } from './InterruptedReply'
 import { phoneStatus, phoneSummary, waitingForCall } from './phoneView'
-import { eventLabels } from './eventLabels'
 import {
   Activity,
   ArrowLeft,
   ArrowUpRight,
   AudioLines,
-  Ban,
-  Box,
-  Check,
   ChevronRight,
   ClipboardList,
   Columns2,
   Ellipsis,
   ExternalLink,
-  Headset,
-  MessageCircle,
-  MessageSquareText,
   PanelRight,
   ArrowDown,
   Pause,
   Phone,
   Play,
-  Radio,
   ShieldCheck,
-  Sparkles,
   Square,
-  Target,
   UserRoundCheck,
-  Workflow,
   Wrench,
   X,
-  Zap,
 } from 'lucide-react'
-import type { EventRecord, Session } from '../shared'
+import type { Session } from '../shared'
 import {
   action,
   Avatar,
   ChannelIcon,
-  channels,
-  Empty,
   format,
   failed,
   Json,
@@ -109,333 +80,16 @@ import {
   tenantPrefix,
   type PageProps,
 } from './ui'
+import { SessionSidebar } from './SessionSidebar'
 import './sessions.css'
 import './sessionBranches.css'
+import './live-tail.css'
 
-const PolicyCandidate = lazy(() => import('./PolicyCandidate'))
-export function EventDetails({ event, onClose }: { event: EventRecord; onClose: () => void }) {
-  const tr = useT()
-  return (
-    <Modal title={tr('事件详情')} onClose={onClose} width={570}>
-      <div className="form">
-        <div className="between">
-          <code>{event.type}</code>
-          <span className="muted">{format(event.time)}</span>
-        </div>
-        <Json value={event} />
-      </div>
-    </Modal>
-  )
-}
-const stages: Record<string, [string, typeof Activity, string]> = {
-  'session.started': ['建立会话', Radio, 'blue'],
-  'message.received': ['收到消息', MessageSquareText, 'blue'],
-  'asr.partial.received': ['语音片段', AudioLines, 'blue'],
-  'intent.hypothesis.updated': ['意图预测', Sparkles, 'violet'],
-  'intent.recognized': ['意图识别', Target, 'violet'],
-  'policy.evaluated': ['策略校验', ShieldCheck, 'accent'],
-  'capability.matched': ['能力匹配', Box, 'orange'],
-  'execution.dispatched': ['发起调用', Zap, 'blue'],
-  'execution.completed': ['执行成功', Check, 'accent'],
-  'execution.waiting_approval': ['等待审批', ClipboardList, 'orange'],
-  'execution.approval_invalidated': ['原审批已失效', ClipboardList, 'orange'],
-  'execution.uncertain': ['待核实结果', ClipboardList, 'orange'],
-  'execution.reconciled': ['已人工核实', Check, 'accent'],
-  'execution.failed': ['执行失败', Ban, 'red'],
-  'model.started': ['模型调用', Sparkles, 'violet'],
-  'model.completed': ['模型生成', Sparkles, 'violet'],
-  'response.generated': ['生成回复', MessageCircle, 'accent'],
-  'runtime.interrupted': ['中断生成', Square, 'red'],
-}
-// undefined follows the live session. null means the requested message has no
-// retained turn, so its inspector must not borrow the latest customer's intent.
-type Inspection = { session: Session; focus?: Turn | null } & Pick<PageProps, 'state' | 'go'>
-export function Timeline({ state, session, go, focus }: Inspection) {
-  const tr = useT()
-  const [detail, set] = useState<EventRecord>()
-  const events = focus === undefined ? state.events.filter((e) => e.sessionId === session.id) : []
-  const latest = events.at(-1)?.traceId
-  const current = focus === undefined ? events.filter((e) => e.traceId === latest) : (focus?.events ?? [])
-  const path = 'trace/' + encodeURIComponent(session.id)
-  function openEvents() {
-    const event = focus?.events.at(-1)
-    if (!event) return go('trace', session.id)
-    navigateHash(path + '?event=' + encodeURIComponent(event.id))
-  }
-  const start = current[0]?.time || 0
-  return (
-    <section className="mini-trace">
-      <div className="between">
-        <h3>
-          <Activity size={17} /> {tr('执行链路')}
-        </h3>
-        <button
-          className="subtle-link"
-          aria-label={tr('会话 APM')}
-          disabled={focus === null}
-          onClick={() =>
-            navigateHash(path + '?view=apm' + (focus ? '&turn=' + encodeURIComponent(focus.input.id) : ''))
-          }
-        >
-          APM
-        </button>
-        <button
-          className="subtle-link"
-          disabled={focus !== undefined && !current.length}
-          onClick={openEvents}
-        >
-          {tr('查看全部')} <ArrowUpRight size={14} />
-        </button>
-      </div>
-      {current.slice(-9).map((e) => {
-        const [name, Icon, color] =
-          stages[e.type] ||
-          (e.type.startsWith('phone.') && eventLabels[e.type]
-            ? ([eventLabels[e.type], Phone, 'accent'] as const)
-            : (['状态更新', Activity, 'muted'] as const))
-        return (
-          <button className="stage" key={e.id} onClick={() => set(e)}>
-            <span className="ico" style={{ color: 'var(--' + color + ')' }}>
-              <Icon size={14} />
-            </span>
-            <span>
-              <strong>{tr(name)}</strong>
-              <code className="ellipsis">{e.type}</code>
-            </span>
-            <time>{e.time - start} ms</time>
-          </button>
-        )
-      })}
-      {!current.length && <Empty>{tr(focus === undefined ? '等待交互事件' : '没有关联的轮次事件')}</Empty>}
-      {detail && <EventDetails event={detail} onClose={() => set(undefined)} />}
-    </section>
-  )
-}
-export function IntentInfo({ session, state, go, focus }: Inspection) {
-  const tr = useT()
-  const [selected, choose] = useState(() => (focus && currentDraft<string>('inspector.inquiry')) || '')
-  const last =
-    focus === undefined
-      ? session.intents.findLast((i) => i.status !== 'cancelled' || !!i.messageId)
-      : undefined
-  const group =
-    focus?.intents ?? (last?.messageId ? session.intents.filter((i) => i.messageId === last.messageId) : [])
-  const current = group.find((i) => i.id === selected) || group[0] || last
-  const review = new Set(
-    state.tasks.filter((t) => t.sessionId === session.id && t.status === 'uncertain').map((t) => t.intentId),
-  )
-  const rate = Math.round((current?.confidence || 0) * 100)
-  const [expanded, expand] = useState(false)
-  return (
-    <section className="intent">
-      <div className="between">
-        <h3>
-          <Target size={17} />{' '}
-          {focus ? tr('第 {n} 轮意图').replace('{n}', String(focus.ordinal)) : tr('当前意图')}
-        </h3>
-        {current && (
-          <InquiryStatus intent={current} fallback={review.has(current.id) ? 'uncertain' : current.status} />
-        )}
-      </div>
-      {session.intents.at(-1)?.preloads && <PreparationLog {...session.intents.at(-1)!.preloads!} />}
-      {current ? (
-        <>
-          {group.length > 1 && (
-            <div className="intent-list">
-              {group.map((intent, index) => (
-                <button
-                  key={intent.id}
-                  aria-pressed={intent.id === current.id}
-                  onClick={() => choose(intent.id)}
-                >
-                  <b>{intent.rank || index + 1}</b>
-                  <span className="ellipsis">
-                    {intent.parentIntentId ? '↳ ' : ''}
-                    {state.rules.find((r) => r.type === intent.type)?.name || intent.type}
-                  </span>
-                  <InquiryStatus
-                    intent={intent}
-                    fallback={review.has(intent.id) ? 'uncertain' : intent.status}
-                  />
-                </button>
-              ))}
-              <button onClick={() => go('quality', current.messageId, 'metrics')}>
-                {tr('查看轮次')}
-                <ChevronRight size={13} />
-              </button>
-            </div>
-          )}
-          <button className="intent-title" onClick={() => expand(true)}>
-            {state.rules.find((r) => r.type === current.type)?.name || tr('未知意图')}{' '}
-            <code>{current.type}</code>
-            <ChevronRight size={14} />
-          </button>
-          <div className="between metric">
-            <span title={tr('由匹配规则与订单信息计算')}>{tr('置信度')}</span>
-            <b>{rate}%</b>
-          </div>
-          <ShareBar className="confidence" value={rate} total={100} />
-          <OrderInquiry
-            session={session}
-            intent={current}
-            state={state}
-            open={(id) => go('executions', id)}
-          />
-          <OrderFlowOutcome
-            flow={orderFlowOutcome(state.tasks, current.id, session.id)}
-            open={(id) => go('executions', id)}
-          />
-          <TopicDiagnosis live={focus === undefined} intent={current} rules={state.rules} />
-          {Object.entries(current.entities).length > 0 && (
-            <div className="parameters">
-              <p>{tr('识别参数')}</p>
-              {Object.entries(current.entities).map(([k, v]) => (
-                <span key={k}>
-                  <span>
-                    {{
-                      orderId: tr('订单号'),
-                      address: tr('地址'),
-                      order_time: tr('时间'),
-                      shipping_status: tr('发货状态'),
-                    }[k] || k}
-                  </span>
-                  <code>{v}</code>
-                </span>
-              ))}
-            </div>
-          )}
-          {current.reason && <p className="reason">{tr(current.reason)}</p>}
-          {expanded && (
-            <Modal title={tr('意图详情')} onClose={() => expand(false)}>
-              <Json value={current} />
-            </Modal>
-          )}
-        </>
-      ) : (
-        <Empty>{tr(focus === undefined ? '等待客户输入' : '没有关联的意图记录')}</Empty>
-      )}
-    </section>
-  )
-}
-function Inspector({
-  session: s,
-  state,
-  go,
-  memory,
-  focus,
-  messageId,
-  user,
-  onBranch,
-}: Inspection & { session: Session; memory: SessionMemory; onBranch: (id: string) => void } & PageProps) {
-  const tr = useT()
-  const policyAccess = handlesPolicy(user)
-  const [tab, select] = useVisitState(
-    messageId ? 'inspector.focus.tab' : 'inspector.tab',
-    messageId || (!policyAccess && memory.inspectorTab === 2) ? 0 : memory.inspectorTab,
-  )
-  const panel = useRef<HTMLDivElement>(null)
-  const key = threadKey(s) + ':inspector:' + tab + (messageId ? ':' + messageId : '')
-  useLayoutEffect(() => {
-    if (panel.current) panel.current.scrollTop = memory.positions.get(key) || 0
-    if (!messageId) memory.inspectorTab = tab
-  }, [key, memory, tab, messageId])
-  const a = state.agents.find((a) => a.id === s.agentId)
-  const model = state.models.find((m) => (a?.modelId ? m.id === a.modelId : m.active && m.kind === 'chat'))
-  const jobs = state.tasks.filter((t) => t.sessionId === s.id)
-  const review = new Set(jobs.filter((t) => t.status === 'uncertain').map((t) => t.intentId))
-  return (
-    <>
-      <ButtonGroup variant="underline" className={policyAccess ? 'ins-tabs sb-tabs' : 'ins-tabs'}>
-        {[tr('运行状态'), tr('会话信息'), ...(policyAccess ? [tr('候选策略')] : [])].map((name, i) => (
-          <button
-            key={i}
-            aria-pressed={i === tab}
-            onClick={() => select(i)}
-            className={i === tab ? 'chosen' : ''}
-          >
-            {name}
-          </button>
-        ))}
-      </ButtonGroup>
-      <div
-        className="ins-scroll"
-        ref={panel}
-        onScroll={(e) => memory.positions.set(key, e.currentTarget.scrollTop)}
-      >
-        {tab === 2 && policyAccess ? (
-          <Suspense fallback={<p>{tr('正在加载')}</p>}>
-            <PolicyCandidate key={s.id} state={state} session={s} onBranch={onBranch} />
-          </Suspense>
-        ) : tab === 0 ? (
-          <>
-            <IntentInfo session={s} state={state} go={go} focus={focus} />
-            <Timeline state={state} session={s} go={go} focus={focus} />
-          </>
-        ) : (
-          <>
-            <section>
-              <h3>
-                <Headset size={16} /> {tr('接待详情')}
-              </h3>
-              {Object.entries({
-                客户: s.name,
-                会话编号: s.id,
-                接入渠道: tr(channels[s.channel]),
-                ...(s.phone && { 通话状态: phoneSummary(s, tr) }),
-                ...(s.phone?.purpose && { 呼出目的: s.phone.purpose }),
-                ...(s.phone?.connectedAt && { 接通时间: format(s.phone.connectedAt) }),
-                创建时间: format(s.createdAt),
-                ...(!waitingForCall(s) && { 接待方式: tr(statuses[s.status]) }),
-                智能体: a?.name,
-                配置模型: model?.model || tr('本地规则'),
-                数据来源: s.demo
-                  ? tr('示例会话')
-                  : s.simulation?.sandbox
-                    ? tr('沙盒')
-                    : s.simulation
-                      ? tr('仿真会话')
-                      : tr('本地工作空间'),
-              }).map(([k, v]) => (
-                <div className="kv" key={k}>
-                  <span>{tr(k)}</span>
-                  {v}
-                </div>
-              ))}
-              <button className="btn sm" onClick={() => go('agents', s.agentId)}>
-                {tr('查看智能体')} <ArrowUpRight size={13} />
-              </button>
-            </section>
-            <section>
-              <h3>
-                <Workflow size={16} /> {tr('意图历史')}
-              </h3>
-              {[...s.intents].reverse().map((i) => (
-                <div key={i.id} className="kv">
-                  <code>{i.type}</code>
-                  <InquiryStatus intent={i} fallback={review.has(i.id) ? 'uncertain' : i.status} />
-                </div>
-              ))}
-              {!s.intents.length && <Empty>{tr('暂无记录')}</Empty>}
-            </section>
-            <section>
-              <h3>
-                <ClipboardList size={16} /> {tr('关联任务')}
-              </h3>
-              {jobs.map((job) => (
-                <button className="kv" key={job.id} onClick={() => go('executions', job.id)}>
-                  {inquiryTaskLabel(job, s, tr) ||
-                    state.capabilities.find((c) => c.id === job.capabilityId)?.name}
-                  <FeeStatus task={job} />
-                </button>
-              ))}
-              {!jobs.length && <Empty>{tr('暂无任务')}</Empty>}
-            </section>
-          </>
-        )}
-      </div>
-    </>
-  )
-}
+const SessionPicker = lazy(() =>
+  import('./SessionPicker').then(({ SessionPicker }) => ({ default: SessionPicker })),
+)
+const NewSession = lazy(() => import('./NewSession').then(({ NewSession }) => ({ default: NewSession })))
+
 function Conversation({
   s,
   focus,
@@ -1201,7 +855,7 @@ export function Sessions(props: PageProps) {
             >
               <X size={16} />
             </button>
-            <Inspector
+            <SessionSidebar
               key={props.messageId}
               focus={focus}
               {...props}
@@ -1224,18 +878,34 @@ export function Sessions(props: PageProps) {
           )}
         </div>
       )}
-      {compare && (
-        <SessionPicker
-          state={state}
-          initial={compare}
-          onClose={() => pick(undefined)}
-          onApply={(ids) => {
-            pick(undefined)
-            go('sessions', ids.join(','), 'compare')
-          }}
-        />
+      {(compare || create) && (
+        <Suspense
+          fallback={
+            <Modal
+              title={tr(create ? '新建会话' : '对比会话')}
+              onClose={() => {
+                pick(undefined)
+                show(false)
+              }}
+            >
+              <p role="status">{tr('正在加载…')}</p>
+            </Modal>
+          }
+        >
+          {compare && (
+            <SessionPicker
+              state={state}
+              initial={compare}
+              onClose={() => pick(undefined)}
+              onApply={(ids) => {
+                pick(undefined)
+                go('sessions', ids.join(','), 'compare')
+              }}
+            />
+          )}
+          {create && <NewSession {...props} onClose={() => show(false)} />}
+        </Suspense>
       )}
-      {create && <NewSession {...props} onClose={() => show(false)} />}
     </div>
   )
 }

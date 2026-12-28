@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { ArrowUpRight, LoaderCircle, Play } from 'lucide-react'
+import { ShareBar } from './ShareBar'
 import { api, failed, toast, type PageProps } from './ui'
 import { useT } from './i18n'
 import './race.css'
@@ -55,11 +57,25 @@ type GateSummary = {
   exitCode: 0 | 1 | 2 | 3
   passed: boolean
   reason: string
-  models: { modelId: string; provider: string; model: string; casesOk: number; casesTotal: number; avgContract: number; passed: boolean }[]
+  models: {
+    modelId: string
+    provider: string
+    model: string
+    casesOk: number
+    casesTotal: number
+    avgContract: number
+    passed: boolean
+  }[]
 }
 
 type RegressionResult = {
-  badcase: { id: string; passed?: boolean; actual?: string; race?: Record<string, unknown>; rerunReportId?: string }
+  badcase: {
+    id: string
+    passed?: boolean
+    actual?: string
+    race?: Record<string, unknown>
+    rerunReportId?: string
+  }
   evaluation: { id: string; passed?: boolean; origin: { kind: string } }
   rerun: { status: string; text: string }
   rerunReportId?: string
@@ -88,6 +104,13 @@ const providerLabel: Record<string, string> = {
   vertex: 'Vertex Gemini',
 }
 
+const dimensions: Record<string, string> = {
+  contract: '契约匹配',
+  completeness: '完整度',
+  cost: '成本',
+  latency: '延迟',
+}
+
 function statusLabel(status: string) {
   if (status === 'ok') return '成功'
   if (status === 'timeout') return '超时'
@@ -96,7 +119,7 @@ function statusLabel(status: string) {
 }
 
 export function RaceHub({ state, go }: PageProps) {
-  const tr = useT()
+  const tr = useT('race')
   const chatModels = state.models.filter((m) => m.kind === 'chat')
   const [selected, setSelected] = useState<string[]>(chatModels.map((m) => m.id))
   const [mode, setMode] = useState<'offline' | 'live'>('offline')
@@ -105,7 +128,7 @@ export function RaceHub({ state, go }: PageProps) {
   const [report, setReport] = useState<RaceReport | null>(null)
   const [reports, setReports] = useState<RaceReport[]>([])
   const [gate, setGate] = useState<GateSummary | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'gate' | 'run' | null>(null)
   const [openTranscript, setOpenTranscript] = useState<string>('')
   const [regressions, setRegressions] = useState<Record<string, RegressionResult>>({})
   const [links, setLinks] = useState<RaceLink[]>([])
@@ -149,6 +172,7 @@ export function RaceHub({ state, go }: PageProps) {
     try {
       const next = await api<RaceReport>('/race/reports/' + id)
       setReport(next)
+      setOpenTranscript('')
       setRegressions({})
       await loadLinks(next)
     } catch (error) {
@@ -168,7 +192,7 @@ export function RaceHub({ state, go }: PageProps) {
       toast(tr('请填写任务内容并至少选择一个模型'), true)
       return
     }
-    setBusy(true)
+    setBusy('run')
     try {
       const next = await api<RaceReport>('/race/run', {
         text,
@@ -177,6 +201,7 @@ export function RaceHub({ state, go }: PageProps) {
         mode,
       })
       setReport(next)
+      setOpenTranscript('')
       setRegressions({})
       setLinks([])
       setLinksError(null)
@@ -184,7 +209,7 @@ export function RaceHub({ state, go }: PageProps) {
     } catch (error) {
       failed(error)
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
@@ -192,6 +217,7 @@ export function RaceHub({ state, go }: PageProps) {
     try {
       const next = await api<RaceReport>('/race/replay/' + id, {}, 'POST')
       setReport(next)
+      setOpenTranscript('')
       setRegressions({})
       setLinks([])
       setLinksError(null)
@@ -203,14 +229,14 @@ export function RaceHub({ state, go }: PageProps) {
   }
 
   const runGate = async () => {
-    setBusy(true)
+    setBusy('gate')
     try {
       const summary = await api<GateSummary>('/race/gate', { modelIds: selected })
       setGate(summary)
     } catch (error) {
       failed(error)
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
@@ -240,22 +266,31 @@ export function RaceHub({ state, go }: PageProps) {
   }
 
   return (
-    <section className="race-hub" aria-labelledby="race-hub-title">
-      <header className="race-head">
+    <section className="page race-hub" aria-labelledby="race-hub-title">
+      <header className="page-head race-head">
         <div>
-          <h2 id="race-hub-title">{tr('多模型竞跑')}</h2>
-          <p>{tr('同一任务并行调用所选模型，名次来自可机读评分（契约匹配 / 完整度 / 成本 / 延迟）；离线夹具不访问云服务，也不产生业务写。')}</p>
+          <h1 id="race-hub-title">{tr('多模型竞跑')}</h1>
+          <p>
+            {tr(
+              '同一任务并行调用所选模型，名次来自可机读评分（契约匹配 / 完整度 / 成本 / 延迟）；离线夹具不访问云服务，也不产生业务写。',
+            )}
+          </p>
         </div>
       </header>
 
       <div className="race-panel panel">
-        <div className="race-mode" role="group" aria-label={tr('参与竞跑的模型')}>
+        <div className="race-mode" role="radiogroup" aria-label={tr('竞跑模式')}>
           <label className="race-mode-option">
-            <input type="radio" checked={mode === 'offline'} onChange={() => setMode('offline')} />
+            <input
+              type="radio"
+              name="race-mode"
+              checked={mode === 'offline'}
+              onChange={() => setMode('offline')}
+            />
             <span>{tr('离线夹具')}</span>
           </label>
           <label className="race-mode-option">
-            <input type="radio" checked={mode === 'live'} onChange={() => setMode('live')} />
+            <input type="radio" name="race-mode" checked={mode === 'live'} onChange={() => setMode('live')} />
             <span>{tr('实时')}</span>
           </label>
           {mode === 'live' && <em>{tr('实时模式复用已配置模型与密钥，会访问所选供应商。')}</em>}
@@ -264,32 +299,61 @@ export function RaceHub({ state, go }: PageProps) {
         <div className="race-models" role="group" aria-label={tr('参与竞跑的模型')}>
           {chatModels.map((model) => (
             <label key={model.id} className="race-model">
-              <input type="checkbox" checked={selected.includes(model.id)} onChange={() => toggle(model.id)} />
+              <input
+                type="checkbox"
+                checked={selected.includes(model.id)}
+                onChange={() => toggle(model.id)}
+              />
               <span>{providerLabel[model.provider] ?? model.provider}</span>
               <em>{model.model}</em>
             </label>
           ))}
-          {chatModels.length === 0 && <p className="race-empty">{tr('尚未配置对话模型，可在「模型接入」中添加。')}</p>}
+          {chatModels.length === 0 && (
+            <p className="race-empty">
+              {tr('尚未配置对话模型，可在「模型接入」中添加。')}{' '}
+              <button type="button" className="btn sm" onClick={() => go('models')}>
+                {tr('前往模型接入')}
+                <ArrowUpRight size={14} aria-hidden />
+              </button>
+            </p>
+          )}
         </div>
 
         <label className="race-field">
           <span>{tr('任务内容')}</span>
-          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="查一下订单 SC20260519 的退款进度" />
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={3}
+            placeholder={tr('查一下订单 SC20260519 的退款进度')}
+          />
         </label>
         <label className="race-field">
           <span>{tr('期望关键词（逗号分隔，用于契约匹配）')}</span>
-          <input value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="订单, 退款" />
+          <input
+            value={keywords}
+            onChange={(e) => setKeywords(e.target.value)}
+            placeholder={tr('订单, 退款')}
+          />
         </label>
 
         <div className="race-actions">
-          <button type="button" className="btn" disabled={busy} onClick={run}>
-            {busy ? tr('运行中…') : tr('运行竞跑')}
+          <button type="button" className="btn primary" disabled={!!busy} onClick={run}>
+            {busy === 'run' ? (
+              <LoaderCircle className="spin" size={15} aria-hidden />
+            ) : (
+              <Play size={15} aria-hidden />
+            )}
+            {busy === 'run' ? tr('运行中…') : tr('运行竞跑')}
           </button>
-          <button type="button" className="btn sm" disabled={busy} onClick={runGate}>
+          <button type="button" className="btn" disabled={!!busy} onClick={runGate}>
+            {busy === 'gate' && <LoaderCircle className="spin" size={15} aria-hidden />}
             {tr('离线门禁')}
           </button>
         </div>
-        <p className="race-note">{tr('密封报告已持久化，重启后可在历史报告中回放；离线夹具不访问云服务。')}</p>
+        <p className="race-note">
+          {tr('密封报告已持久化，重启后可在历史报告中回放；离线夹具不访问云服务。')}
+        </p>
       </div>
 
       {gate && (
@@ -337,7 +401,9 @@ export function RaceHub({ state, go }: PageProps) {
             <div>
               <h3>{tr('竞跑报告')}</h3>
               <p className="race-meta">
-                {tr('密封')} · v{report.schemaVersion ?? '—'} · {tr('输入哈希')} {report.inputHash.slice(0, 12)} · {tr('传输')} {report.transport === 'sealed' ? tr('密封回放') : report.live ? tr('实时') : tr('离线夹具')}
+                {tr('密封')} · v{report.schemaVersion ?? '—'} · {tr('输入哈希')}{' '}
+                {report.inputHash.slice(0, 12)} · {tr('传输')}{' '}
+                {report.transport === 'sealed' ? tr('密封回放') : report.live ? tr('实时') : tr('离线夹具')}
                 {report.replayOf ? ` · ${tr('密封回放')} ${report.replayOf.slice(0, 8)}` : ''}
                 {report.originReportId ? ` · ${tr('原始报告')} ${report.originReportId.slice(0, 8)}` : ''}
                 {report.rerunOf ? ` · ${tr('回归重跑')} ${report.rerunOf.reportId.slice(0, 8)}` : ''}
@@ -365,7 +431,11 @@ export function RaceHub({ state, go }: PageProps) {
                       {tr('评估')} {link.evaluationId.slice(0, 8)}
                     </span>
                   )}
-                  <button type="button" className="race-link" onClick={() => go('quality', link.badcaseId, 'cases')}>
+                  <button
+                    type="button"
+                    className="race-link"
+                    onClick={() => go('quality', link.badcaseId, 'cases')}
+                  >
                     {tr('查看回归')}
                   </button>
                   {link.rerunAvailable && (
@@ -373,7 +443,11 @@ export function RaceHub({ state, go }: PageProps) {
                       <span className="race-link-rerun">
                         {tr('重跑')} {link.rerunReportId.slice(0, 8)}
                       </span>
-                      <button type="button" className="race-link" onClick={() => openReport(link.rerunReportId)}>
+                      <button
+                        type="button"
+                        className="race-link"
+                        onClick={() => openReport(link.rerunReportId)}
+                      >
                         {tr('查看重跑报告')}
                       </button>
                     </>
@@ -397,21 +471,25 @@ export function RaceHub({ state, go }: PageProps) {
                     <span className="race-model-name">
                       {providerLabel[entry.provider] ?? entry.provider} · {entry.model}
                     </span>
-                    <span className={'race-status ' + entry.status}>{statusLabel(entry.status)}</span>
-                    <span className="race-score">得分 {entry.score.toFixed(2)}</span>
+                    <span className={'race-status ' + entry.status}>{tr(statusLabel(entry.status))}</span>
+                    <span className="race-score">
+                      {tr('得分')} {entry.score.toFixed(2)}
+                    </span>
                     <span className="race-duration">{entry.durationMs}ms</span>
                   </div>
                   <div className="race-dims">
                     {Object.entries(entry.dimensionScores).map(([key, value]) => (
                       <span key={key}>
-                        {key} {value.toFixed(2)}
+                        <span>{tr(dimensions[key] ?? key)}</span>
+                        <b>{value.toFixed(2)}</b>
+                        <ShareBar value={value} />
                       </span>
                     ))}
                   </div>
                   {outcome?.error && <p className="race-error">{outcome.error}</p>}
                   {outcome?.text && <p className="race-text">{outcome.text}</p>}
                   {outcome && entry.status !== 'ok' && (
-                    <button type="button" className="race-promote" onClick={() => promote(outcome)}>
+                    <button type="button" className="btn sm race-promote" onClick={() => promote(outcome)}>
                       {tr('提升为回归')}
                     </button>
                   )}
@@ -424,14 +502,23 @@ export function RaceHub({ state, go }: PageProps) {
                         {tr('查看回归')}
                       </button>
                       {regression.rerunReportId && (
-                        <button type="button" className="race-link" onClick={() => openReport(regression.rerunReportId!)}>
+                        <button
+                          type="button"
+                          className="race-link"
+                          onClick={() => openReport(regression.rerunReportId!)}
+                        >
                           {tr('查看重跑报告')}
                         </button>
                       )}
                     </div>
                   )}
                   {outcome && (
-                    <button type="button" className="race-transcript-toggle" onClick={() => setOpenTranscript(open ? '' : entry.modelId)}>
+                    <button
+                      type="button"
+                      className="race-transcript-toggle"
+                      aria-expanded={open}
+                      onClick={() => setOpenTranscript(open ? '' : entry.modelId)}
+                    >
                       {open ? tr('收起 transcript') : tr('查看 transcript')}
                     </button>
                   )}
@@ -456,10 +543,29 @@ export function RaceHub({ state, go }: PageProps) {
         <div className="race-history">
           <h3>{tr('历史报告')}</h3>
           {reports.map((item) => (
-            <button key={item.reportId} type="button" data-report-id={item.reportId} onClick={() => openReport(item.reportId)}>
-              <span>{item.gate.code} · {item.ranking.length} {tr('个模型')}</span>
-              {item.replayOf ? <em>{tr('密封回放')} {item.replayOf.slice(0, 8)}</em> : ''}
-              {item.rerunOf ? <em>{tr('回归重跑')} {item.rerunOf.reportId.slice(0, 8)}</em> : ''}
+            <button
+              key={item.reportId}
+              type="button"
+              data-report-id={item.reportId}
+              onClick={() => openReport(item.reportId)}
+            >
+              <span>
+                {item.gate.code} · {item.ranking.length} {tr('个模型')}
+              </span>
+              {item.replayOf ? (
+                <em>
+                  {tr('密封回放')} {item.replayOf.slice(0, 8)}
+                </em>
+              ) : (
+                ''
+              )}
+              {item.rerunOf ? (
+                <em>
+                  {tr('回归重跑')} {item.rerunOf.reportId.slice(0, 8)}
+                </em>
+              ) : (
+                ''
+              )}
             </button>
           ))}
         </div>

@@ -143,3 +143,79 @@ test('运营助手按需加载，延迟加载期间保留大盘请求并复用�
   await expect(prompt).toHaveValue('只看近 24 小时的模型成功率')
   expect(requested.filter((path) => pack.test(path))).toHaveLength(1)
 })
+
+test('语音只加载共享的检查视图，会话编辑与对比弹窗首次打开时再下载，关闭恢复焦点', async ({ page }) => {
+  const scripts = new Set<string>()
+  page.on('request', (request) => {
+    const match = new URL(request.url()).pathname.match(/\/assets\/(\w+?)-[\w-]+\.js$/)
+    if (match) scripts.add(match[1])
+  })
+  await page.goto('/studio#voice')
+  await expect(page.locator('.voice-stage')).toBeVisible()
+  expect(scripts.has('Sessions')).toBe(false)
+  await page.goto('/studio#sessions')
+  await expect(page.locator('.composer textarea')).toBeVisible()
+  for (const entry of ['NewSession', 'BriefFields', 'SessionPicker']) expect(scripts.has(entry)).toBe(false)
+  for (const [name, entry] of [
+    ['新建会话', 'NewSession'],
+    ['对比会话', 'SessionPicker'],
+  ]) {
+    const opener = page.locator('.inbox').getByRole('button', { name, exact: true })
+    await opener.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.locator('input').first()).toBeVisible()
+    expect(scripts.has(entry)).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(opener).toBeFocused()
+  }
+})
+
+test('概览按需加载搜索结果和策略指引，慢速网络下保留输入、选择和焦点', async ({ page }) => {
+  const pack = /\/assets\/WorkspaceResults-[\w-]+\.js$/
+  const guide = /\/assets\/StrategyGuide-[\w-]+\.js$/
+  const requested: string[] = []
+  page.on('request', (r) => requested.push(new URL(r.url()).pathname))
+  let release!: () => void
+  const wait = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(pack, async (route) => {
+    await wait
+    await route.continue()
+  })
+  await page.goto('/studio#overview')
+  await expect(page.locator('.ov-trend')).toBeVisible()
+  expect(requested.filter((path) => pack.test(path) || guide.test(path))).toEqual([])
+  const field = page.locator('.command input')
+  const scope = page.locator('.command select')
+  try {
+    await page.keyboard.press('Control+k')
+    await expect(field).toBeFocused()
+    await scope.selectOption('pages')
+    await field.fill('轮次')
+    await expect(page.locator('.command [role=status]')).toBeVisible()
+    await expect(field).toHaveValue('轮次')
+  } finally {
+    release()
+  }
+  await expect(page.locator('.command .navlink').first()).toContainText('轮次观测')
+  await expect(field).toBeFocused()
+  await expect(scope).toHaveValue('pages')
+  await field.press('Enter')
+  await expect(page).toHaveURL(/#quality\?tab=metrics$/)
+  await expect(page.locator('.sg-bar [aria-current=location]')).toBeVisible()
+  expect(requested.filter((path) => pack.test(path))).toHaveLength(1)
+  expect(requested.filter((path) => guide.test(path))).toHaveLength(1)
+})
+
+test('搜索结果脚本加载失败可退出，输入草稿和会话页面保持可用', async ({ page }) => {
+  await page.route(/\/assets\/WorkspaceResults-[\w-]+\.js$/, (route) => route.abort())
+  await page.goto('/studio#sessions/SC-8216')
+  const field = page.locator('.composer textarea').first()
+  await field.fill('保留当前草稿')
+  await page.keyboard.press('Control+k')
+  await expect(page.locator('.command [role=alert]')).toContainText('刷新页面')
+  await page.keyboard.press('Escape')
+  await expect(field).toHaveValue('保留当前草稿')
+})

@@ -91,3 +91,34 @@ test.describe('触屏调整', () => {
     await checkPosition(duration)
   })
 })
+
+test('同一浮签支持策略、A/B、执行延迟与声学滑杆，各自使用对应单位', async ({ page }) => {
+  const tip = page.locator('.range-tip')
+  await page.goto('/studio#policies')
+  await page.getByRole('slider', { name: '最低置信度' }).first().press('End')
+  await expect(tip).toHaveText('100%')
+  await page.goto('/studio#quality?tab=ab')
+  await page.getByRole('slider', { name: 'B 组分配比例' }).press('Home')
+  await expect(tip).toHaveText('10%')
+  await page.goto('/studio#simulator')
+  await page.getByRole('button', { name: '交互设置', exact: true }).click()
+  const latency = page.getByRole('dialog').getByRole('slider', { name: /附加执行延迟/ })
+  await latency.press('End')
+  await expect(tip).toHaveText('10000 ms')
+  await page.keyboard.press('Escape')
+  await expect(tip).toHaveCount(0)
+  await expect(latency).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(latency).toHaveCount(0)
+  await page.goto('/studio#voice?tab=interruptions')
+  for (const [name, text] of [
+    ['续话阈值比例', '0.5 ×'],
+    ['起话阈值', '0.003 RMS'],
+    ['连续起话时长', '20 ms'],
+  ]) {
+    const slider = page.getByRole('slider', { name, exact: true })
+    await slider.press('Home')
+    await expect(tip).toHaveText(text)
+    await expect(slider).toHaveAttribute('aria-valuetext', text)
+  }
+})

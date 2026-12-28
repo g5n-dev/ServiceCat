@@ -91,7 +91,7 @@
 }
 .dm-choices [aria-pressed='true'] {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  background: var(--selected-surface);
   color: var(--accent);
 }
 .dm-list {

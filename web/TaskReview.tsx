@@ -11,7 +11,7 @@ import './task-review.css'
 const presets = ['已解决', '已转人工', '待跟进', '未解决']
 const status = { pass: '通过', fail: '未通过', unknown: '未核实' }
 function Judgment({ value }: { value: TaskVerdict }) {
-  const tr = useT()
+  const tr = useT('taskReview')
   const Icon = value === 'pass' ? Check : value === 'fail' ? X : CircleHelp
   return (
     <span className="tq-judgment" data-verdict={value}>
@@ -22,7 +22,7 @@ function Judgment({ value }: { value: TaskVerdict }) {
 }
 
 function Trace({ evidence }: { evidence: TaskEvidence }) {
-  const tr = useT()
+  const tr = useT('taskReview')
   return (
     <div className="tq-trace">
       <div className="ta-row">
@@ -69,7 +69,7 @@ function StatePicker({
   value: string
   change: (s: string) => void
 }) {
-  const tr = useT()
+  const tr = useT('taskReview')
   const [custom, edit] = useState(false)
   const writing = custom || (!!value && !presets.includes(value))
   const name = tr(observed ? '实际终态' : '预期终态')
@@ -117,7 +117,7 @@ function ToolSequence({
   items: string[]
   change: (tools: string[]) => void
 }) {
-  const tr = useT()
+  const tr = useT('taskReview')
   const [entry, set] = useState('')
   const seq = useRef<HTMLOListElement>(null)
   const tools = value.filter(Boolean)
@@ -226,7 +226,7 @@ type Props = {
   onChange: (value: TrainingTask | undefined) => void
 }
 export function TaskReview({ input, turns, onChange }: Props) {
-  const tr = useT()
+  const tr = useT('taskReview')
   const [removing, confirm] = useState(false)
   const { task, prompt, source, label } = input
   const enabled = !!task
@@ -319,7 +319,7 @@ export function TaskReview({ input, turns, onChange }: Props) {
 }
 
 export function TaskDetails({ task, evidence }: { task: TrainingTask; evidence?: TaskEvidence }) {
-  const tr = useT()
+  const tr = useT('taskReview')
   const state = (value: string) => (presets.includes(value) ? tr(value) : value || tr('未核实'))
   return (
     <section className="tq-review">

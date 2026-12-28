@@ -1,4 +1,11 @@
 export default {
+  竞跑模式: 'Race mode',
+  契约匹配: 'Contract match',
+  完整度: 'Completeness',
+  延迟: 'Latency',
+  得分: 'Score',
+  '查一下订单 SC20260519 的退款进度': 'Check the refund status for order SC20260519',
+  '订单, 退款': 'order, refund',
   多模型竞跑: 'Multi-model race',
   '同一任务并行调用所选模型，名次来自可机读评分（契约匹配 / 完整度 / 成本 / 延迟）；离线夹具不访问云服务，也不产生业务写。':
     'Run the same task across selected models; ranking comes from machine-readable scores (contract / completeness / cost / latency). Offline fixtures only: no cloud calls and no business writes.',

@@ -8,3 +8,7 @@ export type Identity<View = State> = {
   online: boolean
   leaving: boolean
 }
+
+export function handlesPolicy(user: User | undefined) {
+  return user?.role === 'admin' || user?.role === 'operator'
+}
