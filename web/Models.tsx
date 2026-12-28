@@ -47,6 +47,7 @@ const protocols = {
   anthropic: 'Anthropic',
   ollama: 'Ollama',
   dashscope: 'DashScope ASR',
+  vertex: 'Vertex Gemini',
 }
 function protocolLabel(provider: Provider, kind: Kind) {
   return provider === 'dashscope' && kind === 'tts' ? 'DashScope TTS' : protocols[provider]
@@ -56,7 +57,7 @@ const groups = [
   { id: 'cloud', title: '云端服务', Icon: Cloud },
   { id: 'local', title: '本机部署', Icon: Cpu },
 ] as const
-const customProtocols: Provider[] = ['openai', 'anthropic', 'ollama']
+const customProtocols: Provider[] = ['openai', 'anthropic', 'ollama', 'vertex']
 
 function KindPicker({
   value,

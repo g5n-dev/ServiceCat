@@ -387,6 +387,6 @@ export function Tau2Leaderboard({ go }: PageProps) {
 function protocolLabel(tr: (s: string) => string, protocol: string): string {
   if (protocol === 'anthropic-messages') return tr('Anthropic Messages')
   if (protocol === 'openai-chat') return tr('OpenAI Chat')
-  if (protocol === 'vertex-openai-compatible') return tr('Vertex 兼容预留')
+  if (protocol === 'vertex-native') return tr('Vertex Gemini 原生')
   return tr('OpenAI 兼容预留')
 }

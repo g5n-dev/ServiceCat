@@ -72,6 +72,18 @@ test('全矩阵 loopback 契约：binding → ModelConfig → gateway live，请
       usage: { input_tokens: 11, output_tokens: 9 },
     })
   })
+  vendor.post(/^\/publishers\/google\/models\//, (req, res) => {
+    seen.push({ path: req.url!, body: req.body })
+    res.json({
+      candidates: [
+        {
+          content: { parts: [{ text: '订单退款已为您提交进度查询' }] },
+          finishReason: 'FINISH_REASON_STOP',
+        },
+      ],
+      usageMetadata: { promptTokenCount: 11, candidatesTokenCount: 9, totalTokenCount: 20 },
+    })
+  })
   const loopback = await listen(vendor)
   t.after(() => loopback.close())
 
@@ -119,10 +131,27 @@ test('全矩阵 loopback 契约：binding → ModelConfig → gateway live，请
     assert.equal(output.outputTokens, 9)
     if (output.usage?.total !== undefined) assert.equal(output.usage.total, 20)
 
-    const call = seen.slice(before).find((c) => c.path === (entry.adapter.family === 'anthropic' ? '/messages' : '/chat/completions'))
-    assert.ok(call, `expected ${entry.adapter.family} transport call`)
-    assert.equal((call.body.model as string), editableModel, 'editable model ID must reach the vendor body')
-    assert.ok(Array.isArray(call.body.messages) && (call.body.messages as unknown[]).length >= 1)
+    const family = entry.adapter.family
+    const isVertex = family === 'vertex'
+    const matchesPath = (p: string) =>
+      family === 'anthropic'
+        ? p === '/messages'
+        : isVertex
+          ? p.startsWith('/publishers/google/models/')
+          : p === '/chat/completions'
+    const call = seen.slice(before).find((c) => matchesPath(c.path))
+    assert.ok(call, `expected ${family} transport call`)
+    if (isVertex) {
+      assert.ok(
+        call.path.includes('/publishers/google/models/' + editableModel + ':'),
+        `native Vertex path must carry the bare model id: ${call.path}`,
+      )
+      assert.ok(Array.isArray(call.body.contents) && (call.body.contents as unknown[]).length >= 1)
+      assert.equal((call.body.generationConfig as Record<string, unknown> | undefined)?.maxOutputTokens, 1024)
+    } else {
+      assert.equal((call.body.model as string), editableModel, 'editable model ID must reach the vendor body')
+      assert.ok(Array.isArray(call.body.messages) && (call.body.messages as unknown[]).length >= 1)
+    }
 
     const savedAudit = events.find((e) => e.type === 'tau2.binding.saved' && e.data.dirId === entry.dirId)
     assert.ok(savedAudit, 'binding save must carry audit lineage')

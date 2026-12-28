@@ -69,10 +69,18 @@ test('family/protocol mapping rides existing local contracts for Anthropic/OpenA
   assert.equal(gpt.protocol, 'openai-chat')
   assert.equal(gpt.localContract, 'pass')
 
-  // Vertex / Zhipu / Qwen ride the OpenAI-compatible body, which now has a
-  // loopback contract in leaderboard-contract.test.ts. Native vendor transports
-  // are still not implemented, and real credentials stay unverified.
-  for (const id of ['gemini-3-flash_sierra_2026-03-02', 'gemini-3-pro_sierra_2026-03-02', 'glm-5-think_sierra_2026-03-02', 'qwen3.5-397b-a17b-think_sierra_2026-03-02']) {
+  const flash = byId['gemini-3-flash_sierra_2026-03-02'].adapter
+  const pro = byId['gemini-3-pro_sierra_2026-03-02'].adapter
+  for (const vertex of [flash, pro]) {
+    assert.equal(vertex.family, 'vertex')
+    assert.equal(vertex.protocol, 'vertex-native')
+    assert.equal(vertex.localContract, 'pass')
+    assert.equal(vertex.realConnected, false)
+  }
+
+  // Zhipu / Qwen still ride the OpenAI-compatible body, which has a loopback
+  // contract; real credentials stay unverified until a real probe succeeds.
+  for (const id of ['glm-5-think_sierra_2026-03-02', 'qwen3.5-397b-a17b-think_sierra_2026-03-02']) {
     assert.equal(byId[id].adapter.localContract, 'pass')
   }
 })

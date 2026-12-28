@@ -14,7 +14,7 @@ export const DASHSCOPE_ASR_MODEL = 'qwen-audio-3.0-asr-flash'
 export interface ModelConfig {
   id: string
   name: string
-  provider: 'openai' | 'ollama' | 'anthropic' | 'dashscope'
+  provider: 'openai' | 'ollama' | 'anthropic' | 'dashscope' | 'vertex'
   model: string
   kind: 'chat' | 'asr' | 'tts'
   baseUrl: string
@@ -66,11 +66,11 @@ export interface MatrixBinding {
   savedAt: number
 }
 
-/** Adapter family → existing local transport provider. Vertex/Qwen/Zhipu ride the OpenAI-compatible body shape. */
+/** Adapter family → local transport provider. Vertex rides the native Gemini REST transport; Qwen/Zhipu ride the OpenAI-compatible body shape. */
 export const FAMILY_TO_PROVIDER: Record<string, ModelConfig['provider']> = {
   anthropic: 'anthropic',
   openai: 'openai',
-  vertex: 'openai',
+  vertex: 'vertex',
   qwen: 'openai',
   zhipu: 'openai',
 }

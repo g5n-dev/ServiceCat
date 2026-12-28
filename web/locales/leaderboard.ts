@@ -36,7 +36,7 @@ export default {
     'Note: official scores are public references only. ServiceCat protocol/contract/connection status updates only after saving and a real probe in model setup.',
   'Anthropic Messages': 'Anthropic Messages',
   'OpenAI Chat': 'OpenAI Chat',
-  'Vertex 兼容预留': 'Vertex compatible (reserved)',
+  'Vertex Gemini 原生': 'Vertex Gemini native',
   'OpenAI 兼容预留': 'OpenAI-compatible (reserved)',
   '部署映射': 'Deployment mapping',
   '已保存': 'Saved',

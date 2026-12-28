@@ -202,3 +202,11 @@
 - **同一构建媒体**：`npm run capture:media` 先构建再执行 7/7 采集，并生成两条 GIF；manifest 的 buildHash 为 `12e324682ad1ef462e47a1e7efe15dfe021564dfcc98295ea36613b41bb5703c`。录屏 `.work/` 仅本机保留、可由脚本重建，不入库。
 - **文档门禁**：79 份文档、217 处本地图片引用、177 个独立媒体文件，0 断链、0 空文件；三语 README、矩阵、竞跑、审批、粒子和性能索引已同步。
 - **边界不变**：未运行官方云端榜单、真实 LLM 用户模拟器、语义/NL judge 或真实云凭据；Vertex 原生 `generateContent` 未实现，竞跑报告重启后不可回放。`/loop 20min` 因无可用真实调度工具而未建立，未用系统 cron 冒充。
+
+## 第 11 轮：Vertex 原生 Gemini 协议与异常完成反证（2026-12-28）
+
+**实际改动**：`ModelConfig.provider` 最小新增 `vertex`，τ² 两条 Gemini 绑定由 OpenAI 兼容预留改为原生 `generateContent` / `streamGenerateContent?alt=sse`；保留官方 `vertex_ai/...` ID 用于血缘，实际路径使用去前缀模型 ID。请求覆盖 `systemInstruction`、`contents`、`generationConfig`，assistant 映射为 `model`，图片仍经 `vision === true` 双门控后使用 `inlineData`；响应读取 candidates 与 `usageMetadata`。凭据栏仅接受用户已签发的 OAuth access token，不自动交换或刷新，`realConnected` 继续为 false。
+
+**批判与失败修复**：独立批判者复核官方 [Vertex inference 契约](https://cloud.google.com/vertex-ai/generative-ai/docs/model-reference/inference)，发现非空但以 SAFETY/RECITATION/OTHER 等结束的候选会误计成功，以及 Vertex 模拟器会保存后在 resolver 才失效。新增反例首次实测 2 个失败；修复为仅 STOP/FINISH_REASON_STOP 正常完成，MAX_TOKENS 两种枚举继续归一为长度错误，其余异常 finishReason 拒绝计分；Vertex 作为 simulator 在绑定路由直接 409 且不写状态。另一次浏览器首跑因旧 `dist` 显示 3 个协议而失败，重建后 6/6 通过，未用旧构建验收。
+
+**复测**：Vertex＋τ² 定向 **80/80**；类型检查 0 错误；矩阵/模型 UI Playwright **6/6**。真实 Vertex 云凭据和官方榜单仍未运行，loopback 通过不代表真实联通。

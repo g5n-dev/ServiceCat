@@ -18,7 +18,7 @@ import {
 } from './model-transport.ts'
 
 const inputSchema = z.object({
-  provider: z.enum(['openai', 'ollama', 'anthropic', 'dashscope']),
+  provider: z.enum(['openai', 'ollama', 'anthropic', 'dashscope', 'vertex']),
   kind: z.enum(['chat', 'asr', 'tts']).default('chat'),
   name: z.string().trim().min(1).max(80),
   model: z.string().trim().min(1).max(200),
@@ -176,7 +176,7 @@ export function createGateway({
     if (data.provider === 'dashscope') {
       if (discovery) throw new ModelError('百炼语音识别使用固定模型，不支持获取模型列表')
       data.stream = false
-    } else if (data.provider !== 'openai' && data.kind !== 'chat')
+    } else if (data.provider !== 'openai' && data.provider !== 'vertex' && data.kind !== 'chat')
       throw new ModelError('语音服务需要 OpenAI 兼容协议或百炼语音识别协议')
     if (saved && data.kind !== saved.kind) throw new ModelError('已保存的模型不能更改用途')
     if (data.provider === 'anthropic' && (data.temperature ?? 0) > 1)

@@ -81,6 +81,13 @@ export function createLeaderboardRoutes({ state, commitConfig, emit }: Leaderboa
 
     const existing = bindings().find((b) => b.dirId === dirId)
     const provider = providerForFamily(entry.adapter.family)
+    // The deterministic adapter's LLM user currently speaks chat/completions.
+    // Vertex native is a valid agent transport, but saving it as a simulator
+    // would only fail later in the resolver; reject before creating state.
+    if (provider === 'vertex' && resolvedRole === 'simulator') {
+      res.status(409).json({ error: 'Vertex 原生模型当前仅支持客服 Agent；官方用户模拟器请绑定 GPT-5.2' })
+      return
+    }
 
     const stage = () => {
       const modelIdKey = existing?.modelId ?? randomUUID()

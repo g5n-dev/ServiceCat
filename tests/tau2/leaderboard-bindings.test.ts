@@ -11,6 +11,7 @@ import { loadLeaderboardMatrix } from '../../server/tau2/leaderboardMatrix.ts'
 const SONNET = 'claude-sonnet-4-5_sierra_2026-02-26'
 const OPENAI = 'gpt-5-2_sierra_2026-02-26'
 const QWEN = 'qwen3.5-397b-a17b-think_sierra_2026-03-02'
+const GEMINI = 'gemini-3-flash_sierra_2026-03-02'
 
 async function appFor(store: ReturnType<typeof openStore>) {
   const app = express().use(express.json())
@@ -86,6 +87,24 @@ test('绑定角色与模拟器独立：agent / simulator 分别记录，模型�
   assert.ok(simModel)
   assert.equal(simModel.provider, 'openai')
   assert.ok(store.state.models.some((m) => m.id === simBinding.modelId))
+})
+
+test('Vertex 原生模型绑定模拟器时明确拒绝，不保存不可执行配置', async (t: TestContext) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'servicecat-lb-vertex-sim-'))
+  t.after(() => rmSync(dataDir, { recursive: true, force: true }))
+  const store = openStore(dataDir, false)
+  t.after(() => store.close())
+  const { base, server } = await appFor(store)
+  t.after(() => closeServer(server))
+  const res = await fetch(base + '/bindings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dirId: GEMINI, role: 'simulator' }),
+  })
+  assert.equal(res.status, 409)
+  assert.match((await res.json()).error, /仅支持客服 Agent/)
+  assert.equal(store.state.models.length, 0)
+  assert.equal(store.state.matrixBindings?.length ?? 0, 0)
 })
 
 test('绑定与模型配置经 commitConfig 落库，重开工作区后留存；审计事件记录血缘', async (t: TestContext) => {

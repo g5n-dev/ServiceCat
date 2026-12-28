@@ -43,7 +43,7 @@ test('添加模型默认打开百炼对话草稿，协议随预设锁定，自�
 
   await presetSelect.selectOption('自定义服务')
   await expect(protocol).toBeEnabled()
-  await expect(protocol.locator('option')).toHaveCount(3)
+  await expect(protocol.locator('option')).toHaveCount(4)
 
   // 图片输入默认关闭，且仅对话模型显示该开关；说明文案不构成留存/训练承诺。
   await dialog.locator('summary', { hasText: '调用参数' }).click()

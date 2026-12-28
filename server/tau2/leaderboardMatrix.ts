@@ -62,7 +62,7 @@ export type AdapterFamily =
 export type AdapterProtocol =
   | 'anthropic-messages'
   | 'openai-chat'
-  | 'vertex-openai-compatible'
+  | 'vertex-native'
   | 'openai-compatible'
 
 export type ModelIdStatus = 'known' | 'needs-user-id'
@@ -219,10 +219,10 @@ function familyFor(providerName: string | null, deployment: string | null): {
   if (p.includes('google')) {
     return {
       family: 'vertex',
-      protocol: 'vertex-openai-compatible',
+      protocol: 'vertex-native',
       endpoint: 'needs-user-endpoint',
       localContract: 'pass',
-      note: '经 OpenAI 兼容 body 走本地 loopback 契约；Vertex 原生 generateContent 未实现，端点与真实凭据需用户提供。',
+      note: '原生 Vertex Gemini generateContent / streamGenerateContent(SSE) 本地 loopback 契约；完整 Base URL（项目/地域）与已签发的 OAuth access token 需用户提供，不自动交换或刷新凭据，未配置不联通。',
     }
   }
   if (p.includes('zhipu') || p.includes('z.ai') || p.includes('glm')) {
