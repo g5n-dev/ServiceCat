@@ -220,6 +220,9 @@ test('tau2 Standard matrix and deployment mapping', async ({ page }) => {
   await page.goto('/studio#evaluations?tab=leaderboard')
   await expect(page.getByRole('heading', { name: 'τ² 官方榜单矩阵' })).toBeVisible()
   await expect(page.locator('.lb-table tbody tr')).toHaveCount(8)
+  // The native Vertex Gemini row keeps its official ID and vertex-native badge.
+  await expect(page.locator('.lb-table')).toContainText('vertex_ai/gemini-3-flash-preview')
+  await expect(page.locator('.lb-table')).toContainText('Vertex Gemini 原生')
   await capture(page, join(output, 'tau2-standard-matrix.png'), 'official reference columns')
   const scroller = page.locator('.lb-scroll')
   await scroller.evaluate((el) => { el.scrollLeft = el.scrollWidth })
@@ -268,6 +271,10 @@ test('live race, transcript and failure regression', async ({ page }) => {
     await expect(failed).toHaveCount(1)
     await failed.getByRole('button', { name: '提升为回归' }).click()
     await expect(page.locator('.race-regression')).toContainText('重跑结果')
+    // Persisted original → evaluation/badcase → rerun association must be visible
+    // in the same captured build (read from the links endpoint, not fabricated).
+    await expect(page.locator('.race-links')).toBeVisible()
+    await expect(page.locator('.race-link-row')).toHaveCount(1)
     await capture(page, join(output, 'race-live-contract.png'), 'live race failure isolation transcript and regression')
   } finally {
     server.close()

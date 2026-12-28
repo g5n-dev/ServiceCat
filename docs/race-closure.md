@@ -14,7 +14,7 @@
 
 | 环节 | 改动前现状（实证位置） | 缺口 |
 | --- | --- | --- |
-| 配置 UI | `web/Models.tsx` 维护 OpenAI 兼容 / Ollama / Anthropic / DashScope 模型，CRUD 走 `/api/models` | 无同任务多选对比入口 |
+| 配置 UI | `web/Models.tsx` 维护 OpenAI 兼容 / Ollama / Anthropic / Vertex Gemini 原生 / DashScope 语音模型，CRUD 走 `/api/models` | 改动前无同任务多选对比入口 |
 | 运行时选择 | `server/runtime.ts` 按 `agent.modelId` 或当前 active 选**单个** chat 模型；`server/gateway.ts#resolve` 解析连接 | 无并行多模型编排 |
 | 路由 | 单模型单轮；`server/model-transport.ts` 按 provider 分发 chat/asr/tts | 无 head-to-head 竞跑，无跨 provider 结果归集 |
 | 失败隔离 | 单模型失败在本轮被捕获，本地规则兜底并发出 `model.failed` | 失败结果未独立结构化，兄弟结果与错误证据未在同一证据模型内隔离呈现 |
@@ -50,7 +50,7 @@
 
 ### 不纳入本次范围的上游模型
 
-上游的公共 judge 白名单（`gpt-5-mini / claude-haiku-4-5 / gemini-2.5-flash`）、try-cli 演示字符串（`gpt-5-codex`、`kimi-k2`、`qwen3-coder`、deepseek 等）以及 xAI / OpenRouter / Mistral / Gemini / 通用 custom 等泛平台端点，**均不作为 ServiceCat 模型预设或接入项**。现有本地传输只覆盖 OpenAI 兼容 chat、Ollama、Anthropic Messages、DashScope ASR 四类；未实现的协议不靠模型名猜传输，也不发布任何连通性或质量分数。
+上游的公共 judge 白名单（`gpt-5-mini / claude-haiku-4-5 / gemini-2.5-flash`）、try-cli 演示字符串（`gpt-5-codex`、`kimi-k2`、`qwen3-coder`、deepseek 等）以及 xAI / OpenRouter / Mistral / 通用 custom 等泛平台端点，**均不作为 ServiceCat 模型预设或接入项**。当前客服主榜范围内的 Gemini 3 Flash/Pro 是明确例外：使用 Vertex 原生 `generateContent` / SSE，而不是 Gemini Developer API 或 OpenAI 兼容伪装。其他未实现协议不靠模型名猜传输，也不发布任何连通性或质量分数。
 
 
 ## 4. 数据契约
@@ -83,7 +83,11 @@
   "ranking": [{ "modelId": "…", "score": 0.92, "passed": true, "dimensionScores": { "contract": 1, "completeness": 1, "cost": 0.86, "latency": 1 }, "durationMs": 12 }],
   "gate": { "code": "pass | fail | warn | insufficient", "reason": "…", "counts": { "ok": 2, "error": 1, "timeout": 0, "abort": 0 }, "gateDimensions": ["contract"] },
   "sealed": true,
-  "transport": "live | fixture | sealed"
+  "transport": "live | fixture | sealed",
+  "replayOf": "直接前驱报告 ID（仅回放）",
+  "originReportId": "最初原始报告 ID（嵌套回放保持）",
+  "live": false,
+  "schemaVersion": 1
 }
 ```
 
@@ -100,16 +104,18 @@
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | POST | `/api/race/run` | 同任务竞跑；`mode: 'offline' \| 'live'`（默认离线）；可指定 `modelIds / expected.keywords / system`；报告 `live` 标记原始是否触达供应商 |
-| GET | `/api/race/reports` | 最近报告（**内存投影，仅本次进程**，上限 100） |
-| GET | `/api/race/reports/:id` | 读取密封报告 |
-| POST | `/api/race/replay/:id` | 仅回放密封 transcript，不调用传输、不写业务 |
+| GET | `/api/race/reports` | 最近持久化报告，上限 100；损坏/不支持版本的行显式 500 并返回原因和 ID，不静默隐藏 |
+| GET | `/api/race/reports/:id` | 读取密封报告并校验版本与 SHA-256 |
+| GET | `/api/race/reports/:id/links` | 查询 original→badcase/evaluation→rerun 双向关联 |
+| POST | `/api/race/replay/:id` | 仅回放密封 transcript，不调用传输、不写业务；生成新 reportId，保留 replayOf/originReportId |
 | POST | `/api/race/reports/:id/outcomes/:outcomeId/regression` | 失败/未达标 outcome 提升为回归：按来源血缘落 badcase + 正式用例，同一模型经原传输实际重跑，返回 `link`；重复提升不重复收录 |
 | POST | `/api/race/gate` | 离线数据集 × 夹具 provider 的确定性门禁汇总 |
 
-### 持久化与进程边界
+### 持久化与完整性边界
 
-- **竞跑报告**：`reports` Map 是进程内审计投影；重启后不可回放，文档与 UI 均明确标注“仅本次进程”，不充当持久报告库。
-- **回归血缘**：badcase 与正式用例经既有 `commitConfig` 事务写入 SQLite（含 `race` 血缘：`reportId / outcomeId / modelId / provider / model / inputHash`）。`tests/race.test.ts` 的“回归血缘持久化”用例在重开同一工作区目录后断言血缘与正式用例保留。
+- **竞跑报告**：`server/raceStore.ts` 使用每个工作区自己的 `dataDir/race.sqlite`，按 `schemaVersion=1`、报告正文 SHA-256、回放/重跑指针保存；原始、回放和 fresh rerun 均可跨真实 close/reopen 读取。损坏 JSON、哈希不符、不支持版本会拒绝读取，历史列表同样显式报错而非静默过滤。
+- **回放隔离**：每次回放生成新 `reportId`；`replayOf` 指直接前驱，`originReportId` 指最初原件，outcome lineage 仍指向原始轨迹。回放自身 `live=false`，不触达供应商，也不覆盖原报告。
+- **回归血缘**：badcase 与正式用例经既有 `commitConfig` 事务写入 `studio.sqlite`；`race_regressions` 关联 originReportId/outcomeId、badcase/evaluation 和 rerunReportId。fresh rerun 独立持久化并保留 `rerunOf`；重复提升复用 badcase/evaluation，链接指向最新重跑，历史重跑仍在报告中可审计。
 - 回放不执行真实业务写：测试断言竞跑与回放后 `sessions / tasks` 数量均为 0。
 
 ## 5. 离线夹具与外部联调边界
@@ -119,26 +125,25 @@
 - DashScope 沿用现有边界：竞跑 chat 不接入 DashScope（其在现有链路中仅承担 ASR/TTS）。
 - 回放不执行真实业务写：测试断言竞跑与回放后 `sessions / tasks` 数量均为 0。
 - 联调边界：接入真实供应商时，在 `/run` 传 `mode: 'live'`；本闭环不提供云侧质量结论，未使用任何真实凭据，不发布连通性、延迟或质量分数。
-- 现有本地传输只覆盖 OpenAI 兼容 chat、Ollama、Anthropic Messages、DashScope ASR；未实现的协议（如 Gemini 原生、OpenAI Responses）不由现有 chat 传输承接，也不在模型接入中暴露为可用端点。
+- 现有 chat 传输覆盖 OpenAI 兼容 chat、Ollama、Anthropic Messages 和 Vertex Gemini 原生；DashScope 仍仅承担 ASR/TTS。OpenAI Responses 等未实现协议不由现有 chat 传输承接，也不在模型接入中暴露为可用端点。
 
 ## 6. 验证证据与命令
 
 ### 定向测试
 
 ```bash
-npx tsx --test tests/race.test.ts
+npx tsx --test tests/race.test.ts tests/race-persistence.test.ts tests/vertex-transport.test.ts
 ```
 
-结果：**8 个子用例全部通过**。`tests/race.test.ts` 覆盖：
+第 11～13 轮定向结果：**20/20 通过**（race 9、persistence 3、Vertex 8）。覆盖：
 
-1. **失败隔离**：成功 / 上游错误 / 超时 / 取消四类结果隔离，兄弟成功结果的文本与 token 不受污染；
-2. **机读排序**：名次来自 `dimensionScores` 与总分，输入顺序反转后名次不变；契约分高者在前；
-3. **密封回放**：回放前后传输调用次数不变，血缘一致，篡改副本不影响原件；
-4. **路由与门禁**：夹具竞跑、报告读取、回放、404；门禁退出码 `0 / 1 / 3`；审计事件含模型维度与输入哈希；
-5. **实时分发**：经现有网关打到 OpenAI 兼容 `/chat/completions`、Anthropic `/messages`、Ollama `/api/chat`，校验各自请求体形状；
-6. **回归持久化**：提升后重开同一工作区目录，badcase 血缘与正式用例保留；竞跑报告 Map 不跨进程；
-7. **CLI 门禁**：子进程退出码与 JSON 汇总一致；输出不携带 `Bearer / sk- / secret / password`；
-8. **汇总门禁**：无成功结果判证据不足（3），全部达标才通过（0）。
+1. **失败隔离与机读排序**：成功 / 上游错误 / 超时 / 取消隔离，名次由维度分、总分和确定性排序产生；
+2. **密封回放**：回放前后传输调用次数不变，新 reportId 不覆盖原件，嵌套回放保留 originReportId，live=false；
+3. **版本化持久化**：原始/回放/rerun 跨两次 close/reopen 恢复，badcase/evaluation/rerun 链接不丢；
+4. **损坏反例**：坏 JSON、哈希失配、不支持版本在 get/list 均拒绝，列表返回原因和 reportId；
+5. **Vertex 原生**：非流/SSE 路径与请求体、usage、图片双门控、异常 finishReason、错误和模型 ID 前缀；
+6. **实时分发与 CLI**：OpenAI/Anthropic/Ollama/Vertex 经现有网关，离线门禁退出码与凭据扫描；
+7. **评分不变量**：NaN/Infinity token、负时长、无成功结果与全达标门禁。
 
 ### Playwright 端到端
 
@@ -151,10 +156,11 @@ npx playwright test tests/race.spec.ts
 ### 全量回归
 
 ```bash
-npm test
+npx tsx --test tests/*.test.ts tests/tau2/*.test.ts
+npx playwright test
 ```
 
-最近一次全量结果：**1665 个用例，1650 通过，1 失败，14 跳过**（约 152.1s）。唯一失败为 `tests/discovery-assets.test.ts`；该文件单独运行 **5/5 通过**，在全量批量运行下因资源/端口竞争偶发（100s 超时），与竞跑链路无共享代码、不在本次改动文件内。竞跑相关用例（`tests/race.test.ts`）在通过集合内。
+第 13 轮最终结果：Node **1,747 项 / 1,733 通过 / 14 跳过 / 0 失败**；完整 Playwright **714 项 / 707 通过 / 7 跳过 / 0 失败**，41.2 分钟且未触发重试。曾偶发的 `discovery-assets` mock timer/undici 清理问题已在 `finally` 中显式恢复计时器并纳入最终全量验证，不再以“与竞跑无关”豁免失败。
 
 ### 门禁脚本退出码（实测）
 
@@ -179,9 +185,13 @@ npx tsx scripts/race-gate.ts --scenario good --artifact-dir artifacts/race-gate
 - `server/race.ts`：竞跑引擎、评分维度、排序、门禁汇总、密封回放；
 - `server/raceFixtures.ts`：确定性夹具传输与离线数据集；
 - `server/raceRoutes.ts`：竞跑 / 回放 / 门禁 / 回归提升路由与审计事件；
+- `server/raceStore.ts`：工作区级 SQLite 持久化、schemaVersion/SHA-256 校验、回放与回归关联；
+- `server/model-transport.ts`：新增 Vertex 原生 generateContent/SSE，既有协议分支保持；
 - `scripts/race-gate.ts`：离线确定性 CI 门禁 CLI（退出码 0/1/3）；
 - `web/RaceHub.tsx`、`web/race.css`、`web/locales/race.ts`：多模型竞跑面板（离线/实时、模型选择、排名卡片、transcript、回放、回归提升、门禁表、中英双语）；
 - `tests/race.test.ts`：引擎、隔离、回放、血缘、路由、实时分发、回归持久化、CLI 退出码；
+- `tests/race-persistence.test.ts`：原始/回放/rerun 跨重开、损坏/版本反例、链接完整性；
+- `tests/vertex-transport.test.ts`：原生请求、SSE、异常完成、图片与错误反例；
 - `tests/race.spec.ts`：Playwright 端到端（实时竞跑、隔离、回放、回归、离线、窄屏、英文）；
 - `.github/workflows/race-gate.yml`：离线 CI 门禁；
 - `docs/race-closure.md`：本文档。

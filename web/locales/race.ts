@@ -40,4 +40,11 @@ export default {
   '尚未配置对话模型，可在「模型接入」中添加。': 'No chat model configured. Add one in Models.',
   '运行中…': 'Running…',
   未通过: 'Fail',
+  关联链路: 'Linked cases',
+  原件: 'Original',
+  评估: 'Evaluation',
+  重跑: 'Rerun',
+  通过: 'Passed',
+  关联加载失败: 'Failed to load case links',
+  历史报告加载失败: 'Failed to load report history',
 }

@@ -137,10 +137,41 @@ test('实时竞跑：UI→/race/run→网关→本地 mock 供应商，失败隔
   await failedEntry.getByRole('button', { name: '提升为回归' }).click()
   await expect(page.locator('.race-regression').first()).toBeVisible()
   await expect(page.locator('.race-regression')).toContainText('重跑结果')
-  await page.locator('.race-regression').first().getByRole('button', { name: '查看回归' }).click()
+
+  // Persisted association graph: original → evaluation/badcase → rerun, read from
+  // /race/reports/:id/links. Only IDs and the persisted passed flag are shown.
+  await expect(page.locator('.race-links')).toBeVisible()
+  const linkRow = page.locator('.race-link-row').first()
+  await expect(linkRow).toContainText('原件')
+  await expect(linkRow).toContainText('评估')
+  await expect(linkRow.getByRole('button', { name: '查看回归' })).toBeVisible()
+  const rerunButton = linkRow.getByRole('button', { name: '查看重跑报告' })
+  await expect(rerunButton).toBeVisible()
+
+  // Open the persisted rerun report from the link; the association survives the jump.
+  const state: State = await (await page.request.get(api + '/state')).json()
+  const promoted = (state.badCases ?? []).find((b) => b.race?.reportId === run.reportId)
+  expect(promoted?.rerunReportId).toBeTruthy()
+  await rerunButton.click()
+  await expect(page.locator('.race-entry').first()).toBeVisible()
+  await expect(page.locator('.race-link-row').first()).toContainText(promoted!.rerunReportId!.slice(0, 8))
+
+  // Reopen the original from history after a reload: the persisted link must still be visible.
+  // Full reload clears the in-memory open report; the history list then renders
+  // from persisted reports. A hash-only goto would keep the SPA state and the
+  // open report, so the reload must actually re-bind the document.
+  await page.reload()
+  const history = await (await page.request.get(api + '/race/reports')).json()
+  expect(history.some((r: { reportId: string }) => r.reportId === run.reportId)).toBeTruthy()
+  const originalBtn = page.locator(`.race-history button[data-report-id="${run.reportId}"]`)
+  await expect(originalBtn).toBeVisible()
+  await originalBtn.click()
+  await expect(page.locator('.race-links')).toBeVisible()
+  await expect(page.locator('.race-link-row').first()).toContainText(run.reportId.slice(0, 8))
+
+  await page.locator('.race-link-row').first().getByRole('button', { name: '查看回归' }).click()
   await expect(page).toHaveURL(new RegExp('#quality/[a-z0-9-]+\\?tab=cases'))
 
-  const state: State = await (await page.request.get(api + '/state')).json()
   const badcase = (state.badCases ?? []).find((b) => b.race?.reportId === run.reportId)
   expect(badcase, 'badcase 应带 race 血缘').toBeTruthy()
   expect(badcase!.race!.modelId).toBe(ollama)
@@ -205,5 +236,17 @@ test('窄屏与英语：竞跑页双语完整、无横向溢出、无 pageerror'
     return { scroll: hub.scrollWidth, client: hub.clientWidth }
   })
   expect(overflow.scroll).toBeLessThanOrEqual(overflow.client)
+
+  // A corrupted persisted row must be visible in the UI, not disappear into an
+  // empty history with only a transient toast.
+  await page.route('**/api/race/reports', async (route) => {
+    await route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'corrupt report corrupt-123', reason: 'integrity_mismatch', corruptReports: ['corrupt-123'] }),
+    })
+  })
+  await page.reload()
+  await expect(page.locator('.race-history-error')).toContainText('corrupt-123')
   expect(errors).toEqual([])
 })

@@ -17,6 +17,9 @@
 | [OpenAI 兼容](https://platform.openai.com/docs/api-reference/chat/create) | `https://api.openai.com/v1` | `POST /chat/completions`、`GET /models` |
 | [Ollama 原生](https://docs.ollama.com/api/chat) | `http://127.0.0.1:11434` | `POST /api/chat`、`GET /api/tags` |
 | [Anthropic](https://platform.claude.com/docs/en/build-with-claude/streaming) | `https://api.anthropic.com/v1` | `POST /messages`、`GET /models` |
+| [Vertex AI Gemini 原生](https://cloud.google.com/vertex-ai/generative-ai/docs/model-reference/inference) | `https://<region>-aiplatform.googleapis.com/v1/projects/<project>/locations/<region>` | `POST /publishers/google/models/<model>:generateContent`、`:streamGenerateContent?alt=sse` |
+
+Vertex 原生只用于对话模型，不支持 ASR/TTS，也不提供模型列表发现。`vertex_ai/` 前缀会在原生请求路径中剥离；项目、地域和端点必须由用户提供，不能从显示名推断。凭据栏接收**已签发的 OAuth access token**，应用不执行 OAuth 交换或刷新；无完整端点或有效凭据时保持未真实联通。仅 STOP 类 finishReason 视为正常完成，MAX_TOKENS 报长度错误，安全/内容策略等异常结束即使带部分文本也不会计为成功。
 
 填写 Base URL 即可，路径由网关追加。远程服务使用 HTTPS，回环地址也接受 HTTP。对话模型只有在声明并显式开启「允许图片输入」后才会接收图片，选择视觉模型本身不会自动开启。兼容服务不支持流式用量时，可在「调用参数」关闭流式输出。成功调用缺少用量时，工作台会[本地估算缺失项](guide.md#系统-apm会话-apm-和-token-统计)，明确上报的零值仍保留。费用和预算只采用实报的输入与输出分项。流式响应中途明确报错时，即使随后收到结束标记，也不会把已生成的片段计为成功调用。
 

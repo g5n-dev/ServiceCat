@@ -336,12 +336,27 @@ export function FlowStudio({ state, id, go }: StudioProps) {
     : edges
   const focusNode = tool?.type === 'node' && tool.fromPreview ? tool.id : undefined
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
+    let frame = 0
+    let attempts = 0
+    const locate = () => {
       const target = focusNode && instance.current?.getNode(focusNode)
-      if (target) instance.current?.fitView({ nodes: [target], duration: 240, padding: 26, maxZoom: 1.05 })
-      else fit()
-    })
-    return () => cancelAnimationFrame(id)
+      // React Flow can expose the selected node before its measured dimensions
+      // are ready. Falling back to a global fit at that point loses the preview
+      // target permanently because focusNode itself has not changed.
+      if (target && target.measured?.width && target.measured.height) {
+        instance.current?.fitView({ nodes: [target], duration: 240, padding: 26, maxZoom: 1.05 })
+        return
+      }
+      // Keep waiting across the first layout/visibility transition. A deleted
+      // remote node must not leave an endless RAF loop, so eventually fall back.
+      if (focusNode && attempts++ < 120) {
+        frame = requestAnimationFrame(locate)
+        return
+      }
+      fit()
+    }
+    frame = requestAnimationFrame(locate)
+    return () => cancelAnimationFrame(frame)
   }, [hasInspector, debugging, showing, full, focusNode])
   function select(id: string, fromPreview = false) {
     setTool({ type: 'node', id, fromPreview })

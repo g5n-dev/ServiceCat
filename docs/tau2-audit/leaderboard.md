@@ -53,6 +53,12 @@
 - 缺 API ID（5 条）：Qwen3.5-397B-A17B、Claude Opus 4.5、GPT-5.2、GLM-5、GPT-5.2（none 变体）。
 - 缺公开可调用 endpoint：全部 8 条；接入时需用户自行提供 base URL / 项目端点与鉴权。
 
+### Vertex 原生适配与凭据边界
+
+两条 Gemini 均绑定 `provider=vertex`、`protocol=vertex-native`。原生请求使用 [Vertex inference API](https://cloud.google.com/vertex-ai/generative-ai/docs/model-reference/inference) 的 `generateContent` / `streamGenerateContent?alt=sse`，路径模型 ID 去掉官方 `vertex_ai/` 前缀，但审计和矩阵仍保留原 ID。请求/响应覆盖 `systemInstruction`、`contents`、`generationConfig`、candidates 与 `usageMetadata`；仅 STOP 类结束计成功，长度和内容策略异常不会把部分文本计为有效答案。
+
+完整 Base URL 必须已包含用户自己的项目与地域；凭据栏只接收已签发 OAuth access token，应用不交换或刷新。loopback 仅验证本机协议契约，没有真实 Vertex 授权、费用、延迟或官方跑分证据，`realConnected=false` 不变。Vertex 当前只可绑定客服 Agent；官方模拟器仍为独立 GPT-5.2，Vertex simulator 绑定在写状态前明确 409。
+
 ## 3. 扫描证据与排除项（不混入主矩阵）
 
 全量扫描结果保留在 `leaderboard-core.json` 的 `scanEntries`（25 条含任一核心域结果）与 `excluded`（38 条），供审计与排除视图，**不提升到主矩阵**：

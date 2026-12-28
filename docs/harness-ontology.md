@@ -64,7 +64,7 @@
 
 模型通过 `ModelConfig`、gateway 和 transport 替换，Harness 不依赖某一厂商。当前支持范围以预设目录和后端 provider/schema 为准，不为未接入供应商显示死按钮。
 
-τ²-bench 当前 Standard 客服主榜的 7 个去重模型、8 条提交均有可编辑部署映射；GPT-5.2 用户模拟器单独配置。OpenAI/Anthropic 复用现有传输，Qwen/GLM/Vertex 通过各自 OpenAI 兼容 endpoint 接入；七模型五族 loopback 契约与 UI→竞跑链已测，真实云凭据联通和官方榜单运行未做。官方 Pass^k 与本地结果分开保存，详见[榜单来源](tau2-audit/leaderboard.md)和[适配闭环](tau2-audit/audit.md)。
+τ²-bench 当前 Standard 客服主榜的 7 个去重模型、8 条提交均有可编辑部署映射；GPT-5.2 用户模拟器单独配置。OpenAI/Anthropic 复用现有传输，Qwen/GLM 通过 OpenAI 兼容 endpoint 接入，Gemini 使用 Vertex 原生 `generateContent` / `streamGenerateContent?alt=sse`。七模型五族 loopback 契约与 UI→竞跑链已测，真实云凭据联通和官方榜单运行未做；Vertex 需完整项目/地域端点和已签发 OAuth access token，不自动交换或刷新凭据。官方 Pass^k 与本地结果分开保存，详见[榜单来源](tau2-audit/leaderboard.md)和[适配闭环](tau2-audit/audit.md)。
 
 | 控制          | 已实现                                                                      | 没有被该控制证明的事项                         |
 | ------------- | --------------------------------------------------------------------------- | ---------------------------------------------- |

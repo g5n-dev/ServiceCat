@@ -254,57 +254,64 @@ test('仅保留最新 100 版，按 UTF-8 整体 JSON 字节限制裁剪，超�
 test('下调租户留存时间同事务清理，重置状态后仍按原期限调度，关闭、启动和手动操作均清理过期版本', async (t) => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() })
   const { env, scanned, assign, read } = await setup(t)
-  const { admin } = env
-  function age(days: number) {
-    const current = env.store.state.intentDiscovery!
-    current.assets![0].at = Date.now() - days * day
-    current.reviews[0].at = current.assets![0].at
+  try {
+    const { admin } = env
+    function age(days: number) {
+      const current = env.store.state.intentDiscovery!
+      current.assets![0].at = Date.now() - days * day
+      current.reviews[0].at = current.assets![0].at
+    }
+    const first = await assign(scanned.revision)
+    age(2)
+    const db = new DatabaseSync(join(env.dir, 'studio.sqlite'))
+    t.after(() => db.close())
+    db.exec(`CREATE TRIGGER deny_prune BEFORE INSERT ON events WHEN json_extract(NEW.body,'$.type')='config.settings.saved'
+      BEGIN SELECT RAISE(ABORT,'fixture'); END`)
+    const before = await read()
+    await admin.call('/settings', { retentionDays: 1 }, 400)
+    assert.deepEqual(await read(), before)
+    db.exec('DROP TRIGGER deny_prune')
+    await admin.call('/settings', { retentionDays: 1 })
+    const cleaned = await read()
+    assert.equal(cleaned.revision, first.revision + 1)
+    assert.deepEqual(cleaned.reviews, [])
+    assert.deepEqual(cleaned.assets, [])
+    assert.equal(cleaned.nextAt, first.nextAt)
+    await admin.call(replay, { assetRevision: first.revision }, 404)
+    t.mock.timers.tick(20 * 60000)
+    const continued = await read()
+    assert.equal(continued.last!.at, cleaned.nextAt)
+    assert.equal(continued.last!.source, 'scheduled')
+    const second = await assign(continued.revision)
+    age(2)
+    await admin.call(replay, { assetRevision: second.revision }, 404)
+    assert.equal((await read()).revision, second.revision)
+    t.mock.timers.tick(20 * 60000)
+    const expired = await read()
+    assert.deepEqual(expired.assets, [])
+    assert.equal(expired.revision, second.revision + 1)
+    const third = await assign(expired.revision)
+    age(2)
+    const disabled = await admin.call(path + '/settings', {
+      revision: third.revision,
+      config: { ...third.config, enabled: false },
+    })
+    assert.deepEqual(disabled.assets, [])
+    const fourth = await assign(disabled.revision)
+    age(2)
+    await env.reopenWorkspace()
+    const rebooted = await read()
+    assert.equal(rebooted.revision, fourth.revision + 1)
+    assert.deepEqual(rebooted.assets, [])
+    assert.equal(rebooted.nextAt, undefined)
+    const fifth = await assign(rebooted.revision)
+    age(2)
+    const manual = await admin.call(path + '/run', { revision: fifth.revision })
+    assert.deepEqual(manual.assets, [])
+  } finally {
+    // Restore real timers before environment teardown. Otherwise the 20-minute
+    // synthetic ticks can fire undici keep-alive timers left by the prior test
+    // after its sockets have already been closed.
+    t.mock.timers.reset()
   }
-  const first = await assign(scanned.revision)
-  age(2)
-  const db = new DatabaseSync(join(env.dir, 'studio.sqlite'))
-  t.after(() => db.close())
-  db.exec(`CREATE TRIGGER deny_prune BEFORE INSERT ON events WHEN json_extract(NEW.body,'$.type')='config.settings.saved'
-    BEGIN SELECT RAISE(ABORT,'fixture'); END`)
-  const before = await read()
-  await admin.call('/settings', { retentionDays: 1 }, 400)
-  assert.deepEqual(await read(), before)
-  db.exec('DROP TRIGGER deny_prune')
-  await admin.call('/settings', { retentionDays: 1 })
-  const cleaned = await read()
-  assert.equal(cleaned.revision, first.revision + 1)
-  assert.deepEqual(cleaned.reviews, [])
-  assert.deepEqual(cleaned.assets, [])
-  assert.equal(cleaned.nextAt, first.nextAt)
-  await admin.call(replay, { assetRevision: first.revision }, 404)
-  t.mock.timers.tick(20 * 60000)
-  const continued = await read()
-  assert.equal(continued.last!.at, cleaned.nextAt)
-  assert.equal(continued.last!.source, 'scheduled')
-  const second = await assign(continued.revision)
-  age(2)
-  await admin.call(replay, { assetRevision: second.revision }, 404)
-  assert.equal((await read()).revision, second.revision)
-  t.mock.timers.tick(20 * 60000)
-  const expired = await read()
-  assert.deepEqual(expired.assets, [])
-  assert.equal(expired.revision, second.revision + 1)
-  const third = await assign(expired.revision)
-  age(2)
-  const disabled = await admin.call(path + '/settings', {
-    revision: third.revision,
-    config: { ...third.config, enabled: false },
-  })
-  assert.deepEqual(disabled.assets, [])
-  const fourth = await assign(disabled.revision)
-  age(2)
-  await env.reopenWorkspace()
-  const rebooted = await read()
-  assert.equal(rebooted.revision, fourth.revision + 1)
-  assert.deepEqual(rebooted.assets, [])
-  assert.equal(rebooted.nextAt, undefined)
-  const fifth = await assign(rebooted.revision)
-  age(2)
-  const manual = await admin.call(path + '/run', { revision: fifth.revision })
-  assert.deepEqual(manual.assets, [])
 })

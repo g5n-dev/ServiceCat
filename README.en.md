@@ -24,11 +24,11 @@
 
 ## Quick start
 
-For this round's Harness / Ontology / UI acceptance record, see [Ten optimization and verification rounds](docs/harness-iterations.md) (Chinese), including code changes, independent review, test commands, and known limits. Shared objects, action permissions, audit lineage, ERP accountability, and model-sovereignty boundaries are defined in the [decision-loop contract](docs/harness-ontology.md) (Chinese).
+For this round's Harness / Ontology / UI acceptance record, see [Thirteen optimization and verification rounds](docs/harness-iterations.md) (Chinese), including code changes, independent review, test commands, and known limits. Shared objects, action permissions, audit lineage, ERP accountability, and model-sovereignty boundaries are defined in the [decision-loop contract](docs/harness-ontology.md) (Chinese).
 
 ### τ²-bench Standard customer-service model matrix
 
-All **7 distinct models / 8 submissions** on the current official Standard core leaderboard have configurable mappings. OpenAI, Anthropic, Qwen (vLLM / DashScope compatible), GLM (Zhipu compatible), and Gemini (Vertex OpenAI compatible) accept editable model IDs and Base URLs; GPT-5.2 can also be configured independently as the evaluation user simulator. Local loopback contracts pass across the seven models and five transport families. No real cloud credential has been connected and no official leaderboard run has been performed. Official Pass^1–4 values are references, not ServiceCat results.
+All **7 distinct models / 8 submissions** on the current official Standard core leaderboard have configurable mappings. OpenAI, Anthropic, Qwen (vLLM / DashScope compatible), GLM (Zhipu compatible), and Gemini (native Vertex `generateContent` / SSE) accept editable model IDs and Base URLs; GPT-5.2 can also be configured independently as the evaluation user simulator. Local loopback contracts pass across the seven models and five transport families. No real cloud credential has been connected and no official leaderboard run has been performed. Vertex requires a user-supplied project/location Base URL and an already-issued OAuth access token; ServiceCat does not exchange or refresh credentials. Official Pass^1–4 values are references, not ServiceCat results. Race reports now persist in `race.sqlite` with schema versions and SHA-256 integrity checks, supporting restart recovery, non-overwriting replay, and original–regression–rerun links.
 
 ![τ²-bench Standard customer-service model matrix](docs/screenshots/harness-round10/tau2-standard-matrix.png)
 
@@ -210,7 +210,7 @@ Raising concurrency from 16 to 64 increased order lookup throughput by about 2% 
 
 ### Verification
 
-2026-12-27 · Final Node run: 1,735 tests (1,721 passed, 14 skipped, 0 failed). Full Chrome run: 714 tests (707 passed, 7 skipped, 0 failed). The same build also passed 7/7 media captures and 80/80 τ²/race tests from a clean export. Skipped tests require their respective external integrations; this does not verify real cloud models or telephone lines.
+2026-12-28 · Final Node run: 1,747 tests (1,733 passed, 14 skipped, 0 failed). Full Chrome run: 714 tests (707 passed, 7 skipped, 0 failed), 41.2 minutes with no retries. The same final build passed all 7 media captures, both GIF conversions, and the documentation/media integrity gate. A clean export also passed `npm ci`, the build, and **92/92** τ²/race/Vertex tests. Skipped tests require their respective external integrations; this does not verify real cloud models or telephone lines.
 
 [Voice agent design review and current results](docs/voice-agent-review.md) · [Browser scenarios](docs/interaction-coverage.md) · [Database checks](docs/database-import.md#可选的本机集成验收)
 

@@ -24,11 +24,11 @@
 
 ## 快速开始
 
-本轮 Harness / Ontology / UI 验收记录见 [十轮优化与验证记录](docs/harness-iterations.md)，代码差异、批判复审、测试命令和限制逐项可查。共享对象、动作权限、审计血缘、ERP 与模型主权边界见[决策闭环契约](docs/harness-ontology.md)。
+本轮 Harness / Ontology / UI 验收记录见 [十三轮优化与验证记录](docs/harness-iterations.md)，代码差异、批判复审、测试命令和限制逐项可查。共享对象、动作权限、审计血缘、ERP 与模型主权边界见[决策闭环契约](docs/harness-ontology.md)。
 
 ### τ²-bench Standard 客服模型矩阵
 
-当前官方 Standard 主榜的 **7 个去重模型、8 条提交均可配置映射**：OpenAI、Anthropic、Qwen（vLLM / DashScope 兼容）、GLM（Zhipu 兼容）与 Gemini（Vertex OpenAI 兼容）支持可编辑模型 ID 和 Base URL，GPT-5.2 也可独立配置为评测用户模拟器。七模型五族 loopback 契约已通过；真实云凭据联通和官方榜单运行均未执行。官方 Pass^1–4 仅作参考，不是 ServiceCat 自测成绩。
+当前官方 Standard 主榜的 **7 个去重模型、8 条提交均可配置映射**：OpenAI、Anthropic、Qwen（vLLM / DashScope 兼容）、GLM（Zhipu 兼容）与 Gemini（Vertex 原生 `generateContent` / SSE）支持可编辑模型 ID 和 Base URL，GPT-5.2 也可独立配置为评测用户模拟器。七模型五族 loopback 契约已通过；真实云凭据联通和官方榜单运行均未执行，Vertex 需用户自行提供完整项目/地域端点及已签发 OAuth access token，应用不交换或刷新凭据。官方 Pass^1–4 仅作参考，不是 ServiceCat 自测成绩。竞跑报告现以带版本和 SHA-256 完整性校验的 `race.sqlite` 持久化，支持重启后恢复、非覆盖回放及原始轨迹—回归—重跑关联。
 
 ![τ²-bench Standard 客服模型矩阵](docs/screenshots/harness-round10/tau2-standard-matrix.png)
 
@@ -210,7 +210,7 @@ node --import tsx docs/examples/compare.mjs
 
 ### 验证结果
 
-2026-12-27 · 最终全量 Node 共 1,735 项（1,721 通过、14 跳过、0 失败）；完整 Chrome 共 714 项（707 通过、7 跳过、0 失败）。另有同一构建的媒体采集 7/7 和 τ²／竞跑干净导出 80/80。跳过项需要相应外部集成，不代表已验证真实云服务或电话线路。
+2026-12-28 · 最终全量 Node 共 1,747 项（1,733 通过、14 跳过、0 失败）；完整 Chrome 共 714 项（707 通过、7 跳过、0 失败，41.2 分钟且未触发重试）。同一最终构建的媒体采集 7/7、GIF 2 条和文档媒体完整性门禁均通过；干净导出经 `npm ci`、构建及 τ²／竞跑／Vertex **92/92** 复测。跳过项需要相应外部集成，不代表已验证真实云服务或电话线路。
 
 [语音 Agent 设计审查与本轮实测](docs/voice-agent-review.md) · [逐场景浏览器轨迹](docs/interaction-coverage.md) · [数据库接入验收](docs/database-import.md#可选的本机集成验收)
 

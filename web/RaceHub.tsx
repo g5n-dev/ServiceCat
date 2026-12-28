@@ -66,6 +66,20 @@ type RegressionResult = {
   link: string
 }
 
+// Persisted association graph read from /race/reports/:id/links. The link row
+// only carries IDs and a persisted `passed` flag; rerun status/text is not
+// mirrored here, so the reopened view must not invent any.
+type RaceLink = {
+  badcaseId: string
+  originReportId: string
+  originOutcomeId: string
+  originModelId: string
+  evaluationId: string | null
+  rerunReportId: string
+  passed: boolean
+  rerunAvailable: boolean
+}
+
 const providerLabel: Record<string, string> = {
   openai: 'OpenAI 兼容',
   ollama: 'Ollama',
@@ -94,10 +108,41 @@ export function RaceHub({ state, go }: PageProps) {
   const [busy, setBusy] = useState(false)
   const [openTranscript, setOpenTranscript] = useState<string>('')
   const [regressions, setRegressions] = useState<Record<string, RegressionResult>>({})
+  const [links, setLinks] = useState<RaceLink[]>([])
+  const [linksError, setLinksError] = useState<string | null>(null)
+  const [historyError, setHistoryError] = useState<string | null>(null)
 
   const refresh = async () => {
-    const list = await api<RaceReport[]>('/race/reports')
-    setReports(list)
+    try {
+      const list = await api<RaceReport[]>('/race/reports')
+      setReports(list)
+      setHistoryError(null)
+    } catch (error) {
+      setHistoryError(error instanceof Error ? error.message : String(error))
+      throw error
+    }
+  }
+
+  // Walk replay/rerun metadata back to the sealed original. The regression link
+  // is keyed on the original report, so a replay or rerun view resolves it too.
+  const rootOriginId = (report: RaceReport) =>
+    report.originReportId ?? report.replayOf ?? report.rerunOf?.reportId ?? report.reportId
+
+  const loadLinks = async (report: RaceReport) => {
+    try {
+      const ids = [...new Set([report.reportId, rootOriginId(report)])]
+      const collected: RaceLink[] = []
+      for (const id of ids) {
+        const rows = await api<RaceLink[]>('/race/reports/' + id + '/links')
+        collected.push(...rows)
+      }
+      const seen = new Set<string>()
+      setLinks(collected.filter((l) => (seen.has(l.badcaseId) ? false : seen.add(l.badcaseId))))
+      setLinksError(null)
+    } catch (error) {
+      setLinksError(error instanceof Error ? error.message : '关联加载失败')
+      failed(error)
+    }
   }
 
   const openReport = async (id: string) => {
@@ -105,6 +150,7 @@ export function RaceHub({ state, go }: PageProps) {
       const next = await api<RaceReport>('/race/reports/' + id)
       setReport(next)
       setRegressions({})
+      await loadLinks(next)
     } catch (error) {
       failed(error)
     }
@@ -132,6 +178,8 @@ export function RaceHub({ state, go }: PageProps) {
       })
       setReport(next)
       setRegressions({})
+      setLinks([])
+      setLinksError(null)
       await refresh()
     } catch (error) {
       failed(error)
@@ -144,6 +192,10 @@ export function RaceHub({ state, go }: PageProps) {
     try {
       const next = await api<RaceReport>('/race/replay/' + id, {}, 'POST')
       setReport(next)
+      setRegressions({})
+      setLinks([])
+      setLinksError(null)
+      await loadLinks(next)
       toast(tr('回放密封 transcript'))
     } catch (error) {
       failed(error)
@@ -173,6 +225,9 @@ export function RaceHub({ state, go }: PageProps) {
         'POST',
       )
       setRegressions((current) => ({ ...current, [outcome.outcomeId]: result }))
+      // Re-read the persisted association graph so the reopened original keeps
+      // the badcase/evaluation/rerun link instead of relying on the in-memory copy.
+      await loadLinks(report!)
       toast(tr('回归已收录'))
     } catch (error) {
       failed(error)
@@ -270,6 +325,12 @@ export function RaceHub({ state, go }: PageProps) {
         </div>
       )}
 
+      {historyError && (
+        <p className="race-history-error race-links-error" role="alert">
+          {tr('历史报告加载失败')}：{historyError}
+        </p>
+      )}
+
       {report && (
         <article className="race-report panel">
           <header className="between">
@@ -286,6 +347,44 @@ export function RaceHub({ state, go }: PageProps) {
               {tr('回放密封 transcript')}
             </button>
           </header>
+          {linksError && (
+            <p className="race-links-error" role="alert">
+              {tr('关联加载失败')}：{linksError}
+            </p>
+          )}
+          {!linksError && links.length > 0 && (
+            <div className="race-links">
+              <h4>{tr('关联链路')}</h4>
+              {links.map((link) => (
+                <div key={link.badcaseId} className="race-link-row">
+                  <span className="race-link-origin">
+                    {tr('原件')} {link.originReportId.slice(0, 8)}
+                  </span>
+                  {link.evaluationId && (
+                    <span className="race-link-eval">
+                      {tr('评估')} {link.evaluationId.slice(0, 8)}
+                    </span>
+                  )}
+                  <button type="button" className="race-link" onClick={() => go('quality', link.badcaseId, 'cases')}>
+                    {tr('查看回归')}
+                  </button>
+                  {link.rerunAvailable && (
+                    <>
+                      <span className="race-link-rerun">
+                        {tr('重跑')} {link.rerunReportId.slice(0, 8)}
+                      </span>
+                      <button type="button" className="race-link" onClick={() => openReport(link.rerunReportId)}>
+                        {tr('查看重跑报告')}
+                      </button>
+                    </>
+                  )}
+                  <span className={link.passed ? 'ok' : 'bad'}>
+                    {link.passed ? tr('通过') : tr('未通过')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
           <ol className="race-ranking">
             {report.ranking.map((entry, index) => {
               const outcome = report.outcomes.find((o) => o.modelId === entry.modelId)
@@ -357,7 +456,7 @@ export function RaceHub({ state, go }: PageProps) {
         <div className="race-history">
           <h3>{tr('历史报告')}</h3>
           {reports.map((item) => (
-            <button key={item.reportId} type="button" onClick={() => openReport(item.reportId)}>
+            <button key={item.reportId} type="button" data-report-id={item.reportId} onClick={() => openReport(item.reportId)}>
               <span>{item.gate.code} · {item.ranking.length} {tr('个模型')}</span>
               {item.replayOf ? <em>{tr('密封回放')} {item.replayOf.slice(0, 8)}</em> : ''}
               {item.rerunOf ? <em>{tr('回归重跑')} {item.rerunOf.reportId.slice(0, 8)}</em> : ''}
