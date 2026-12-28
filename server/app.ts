@@ -217,7 +217,7 @@ function startWorkspace(
       throw new Error('已达到工作空间设置的模型预算')
     return gateway.generate(request)
   }
-  const race = keep(createRaceRoutes({ state, generate, emit, commitConfig }))
+  const race = keep(createRaceRoutes({ state, generate, emit, commitConfig, dataDir }))
   const leaderboard = keep(createLeaderboardRoutes({ state, commitConfig, emit }))
   const exploration = keep(createExploration(store, generate, knowledge.search))
   const runtime = keep(

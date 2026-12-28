@@ -124,6 +124,13 @@ test('实时竞跑：UI→/race/run→网关→本地 mock 供应商，失败隔
   const replay = await (await replayResponse).json()
   expect(replay.transport).toBe('sealed')
   expect(replay.replayOf).toBe(run.reportId)
+  expect(replay.originReportId).toBe(run.reportId)
+  expect(replay.live).toBe(false)
+  // The replay carries a fresh reportId and must not overwrite the sealed original.
+  expect(replay.reportId).not.toBe(run.reportId)
+  expect(replay.outcomes.map((o: { lineage: { reportId: string } }) => o.lineage.reportId)).toEqual(
+    run.outcomes.map((o: { lineage: { reportId: string } }) => o.lineage.reportId),
+  )
   await expect.poll(() => Object.values(vendor.calls).reduce((sum, n) => sum + n, 0)).toBe(callsBeforeReplay)
 
   // 失败提升为回归：badcase + 正式用例落库，带来源血缘，实际重跑。

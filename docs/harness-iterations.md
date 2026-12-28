@@ -210,3 +210,11 @@
 **批判与失败修复**：独立批判者复核官方 [Vertex inference 契约](https://cloud.google.com/vertex-ai/generative-ai/docs/model-reference/inference)，发现非空但以 SAFETY/RECITATION/OTHER 等结束的候选会误计成功，以及 Vertex 模拟器会保存后在 resolver 才失效。新增反例首次实测 2 个失败；修复为仅 STOP/FINISH_REASON_STOP 正常完成，MAX_TOKENS 两种枚举继续归一为长度错误，其余异常 finishReason 拒绝计分；Vertex 作为 simulator 在绑定路由直接 409 且不写状态。另一次浏览器首跑因旧 `dist` 显示 3 个协议而失败，重建后 6/6 通过，未用旧构建验收。
 
 **复测**：Vertex＋τ² 定向 **80/80**；类型检查 0 错误；矩阵/模型 UI Playwright **6/6**。真实 Vertex 云凭据和官方榜单仍未运行，loopback 通过不代表真实联通。
+
+## 第 12 轮：竞跑报告版本化持久化与恢复回放（2026-12-28）
+
+**实际改动**：新增 `server/raceStore.ts`，在每个工作区 `dataDir/race.sqlite` 独立保存报告与回归关联，不塞入 workspace 配置快照。每条记录带 `schemaVersion=1`、SHA-256 `bodyHash`、回放/重跑指向；原始报告、回放、fresh rerun、badcase/evaluation 链接均可经真实 close/reopen 恢复。回放使用新 `reportId`，原 outcome/lineage 不变；`originReportId` 贯穿嵌套回放，回放自身 `live=false`。UI 可重开历史、查看原始/重跑报告，并从原件血缘提升回归。
+
+**批判与失败修复**：独立批判者实测发现历史列表会静默过滤损坏/旧版本行，违背审计可见性；新增列表反例首次失败（200 而非 500），修复为显式返回损坏原因和 reportId，UI 不再吞掉加载错误。另补嵌套回放根血缘和实时标记反例。开发期一次断言失败暴露测试清理位于断言之后、导致服务器未及时关闭，已改为 `try/finally`，不通过降低断言解决。
+
+**复测**：race＋persistence Node **12/12**，race＋leaderboard Playwright **7/7**，类型检查/构建通过。worker 在批判修复前另跑全量 Node 1747 total / 1733 pass / 14 skip / 0 fail；最终全量以第 13 轮统一复跑为准。竞跑与回放仍不创建业务 session/task，真实云模型未调用。

@@ -7,6 +7,14 @@ import type { BadCase, RaceCaseSource } from '../badcases.ts'
 import type { Evaluation } from '../routing.ts'
 import { replaySealedReport, runRace, summarizeGate, type RaceModel, type RaceReport } from './race.ts'
 import { fixtureTransport, gateDataset, type FixtureScript } from './raceFixtures.ts'
+import {
+  createMemoryRaceStore,
+  createSqliteRaceStore,
+  RACE_SCHEMA_VERSION,
+  type RaceEnvelope,
+  type RaceRerunRef,
+  type RaceReportStore,
+} from './raceStore.ts'
 
 const body = z.strictObject({
   text: z.string().trim().min(1).max(12000),
@@ -36,6 +44,8 @@ type RaceDeps = {
   generate: Generate
   emit: (type: string, sessionId: string, data: Record<string, unknown>) => void
   commitConfig: (stage: () => void) => void
+  /** dataDir opens the durable race.sqlite store. Omit for a process-only projection. */
+  dataDir?: string
 }
 
 function chatModels(state: State, ids?: string[]): ModelConfig[] {
@@ -55,21 +65,33 @@ function causeFor(outcome: { status: string }): BadCase['cause'] {
   return 'answer'
 }
 
+function envelopeFor(report: RaceReport, replayOf: string | null, rerunOf: RaceRerunRef | null): RaceEnvelope {
+  return {
+    schemaVersion: RACE_SCHEMA_VERSION,
+    reportId: report.reportId,
+    createdAt: report.createdAt,
+    replayOf,
+    rerunOf,
+    report,
+  }
+}
+
+// Surface the sealed report plus its durable projection metadata. The original
+// RaceReport body is left untouched; replay/rerun association lives in the
+// envelope so an immutable original report is never re-annotated in place.
+function present(envelope: RaceEnvelope) {
+  return {
+    ...envelope.report,
+    schemaVersion: envelope.schemaVersion,
+    replayOf: envelope.replayOf ?? undefined,
+    rerunOf: envelope.rerunOf ?? undefined,
+    persisted: true,
+  }
+}
+
 export function createRaceRoutes(deps: RaceDeps) {
   const { state, generate, emit, commitConfig } = deps
-  // Reports are an in-memory audit projection for this process only. The
-  // durable lineage is mirrored into state.events; a restart does not restore
-  // the reports Map, so old reports cannot be replayed after a restart.
-  const reports = new Map<string, RaceReport>()
-  const MAX_REPORTS = 100
-
-  function remember(report: RaceReport) {
-    reports.set(report.reportId, report)
-    if (reports.size > MAX_REPORTS) {
-      const oldest = reports.keys().next().value
-      if (oldest) reports.delete(oldest)
-    }
-  }
+  const store: RaceReportStore = deps.dataDir ? createSqliteRaceStore(deps.dataDir) : createMemoryRaceStore()
 
   async function runOne(
     input: Parameters<typeof runRace>[0]['input'],
@@ -86,7 +108,7 @@ export function createRaceRoutes(deps: RaceDeps) {
       transportKind: mode === 'live' ? 'live' : 'fixture',
       signal: AbortSignal.timeout(60_000),
     })
-    remember(report)
+    store.put(envelopeFor(report, null, null))
     emit('race.run.started', '', {
       reportId: report.reportId,
       inputHash: report.inputHash,
@@ -126,41 +148,76 @@ export function createRaceRoutes(deps: RaceDeps) {
       input.scripts as Record<string, FixtureScript> | undefined,
       res.locals.user?.name,
     )
-    res.json(report)
+    res.json(present(envelopeFor(report, null, null)))
   })
 
   router.get('/reports', (_req, res) => {
-    res.json([...reports.values()].reverse())
+    const rows = store.list()
+    const corrupt = rows.filter((row) => row.kind === 'corrupt')
+    if (corrupt.length) {
+      const reasons = [...new Set(corrupt.map((row) => row.kind === 'corrupt' ? row.reason : ''))]
+      return res.status(500).json({
+        error: '竞跑报告历史包含损坏或版本不支持的记录',
+        reason: reasons[0],
+        corruptReports: corrupt.map((row) => row.kind === 'corrupt' ? row.reportId : ''),
+      })
+    }
+    res.json(rows.map((row) => row.kind === 'ok' ? present(row.envelope) : null).filter(Boolean))
   })
 
   router.get('/reports/:id', (req, res) => {
-    const report = reports.get(req.params.id)
-    if (!report) return res.status(404).json({ error: '竞跑报告不存在或已过期（仅本次进程内可回放）' })
-    res.json(report)
+    const found = store.get(req.params.id)
+    if (found.kind === 'missing') return res.status(404).json({ error: '竞跑报告不存在' })
+    if (found.kind === 'corrupt') return res.status(500).json({ error: '竞跑报告已损坏或版本不支持', reason: found.reason })
+    res.json(present(found.envelope))
   })
 
   // Replay from the sealed transcript only. No transport call, no session or
-  // task is created; the response carries the original lineage untouched.
+  // task is created; the replay carries a fresh reportId and keeps the original
+  // outcome lineage untouched.
   router.post('/replay/:id', (req, res) => {
-    const original = reports.get(req.params.id)
-    if (!original) return res.status(404).json({ error: '竞跑报告不存在或已过期（仅本次进程内可回放）' })
-    const replay = replaySealedReport(original)
-    remember(replay)
+    const original = store.get(req.params.id)
+    if (original.kind === 'missing') return res.status(404).json({ error: '竞跑报告不存在' })
+    if (original.kind === 'corrupt') return res.status(500).json({ error: '竞跑报告已损坏或版本不支持', reason: original.reason })
+    const replay = replaySealedReport(original.envelope.report)
+    store.put(envelopeFor(replay, original.envelope.report.reportId, null))
     emit('race.replayed', '', {
-      replayOf: original.reportId,
+      replayOf: original.envelope.report.reportId,
       reportId: replay.reportId,
-      inputHash: original.inputHash,
-      outcomes: original.outcomes.map((o) => o.lineage),
+      inputHash: original.envelope.report.inputHash,
+      outcomes: original.envelope.report.outcomes.map((o) => o.lineage),
     })
-    res.json(replay)
+    res.json(present(envelopeFor(replay, original.envelope.report.reportId, null)))
+  })
+
+  // Readable association graph: original report/outcome -> badcase/evaluation ->
+  // persisted fresh rerun report. Works after a restart because the link lives
+  // in the durable store, not only in the in-memory projection.
+  router.get('/reports/:id/links', (req, res) => {
+    const id = req.params.id
+    const links = store.regressions().filter((r) => r.originReportId === id || r.rerunReportId === id)
+    res.json(
+      links.map((r) => ({
+        badcaseId: r.badcaseId,
+        originReportId: r.originReportId,
+        originOutcomeId: r.originOutcomeId,
+        originModelId: r.originModelId,
+        evaluationId: r.evaluationId,
+        rerunReportId: r.rerunReportId,
+        passed: r.passed,
+        rerunAvailable: store.get(r.rerunReportId).kind === 'ok',
+      })),
+    )
   })
 
   // Promote one outcome to a persisted badcase regression, then actually
-  // re-run the same task through the same model and record the fresh result.
+  // re-run the same task through the same model and persist the fresh result.
   // The race lineage is stored on the case and the formal evaluation row.
   router.post('/reports/:id/outcomes/:outcomeId/regression', async (req, res) => {
-    const report = reports.get(req.params.id)
-    if (!report) return res.status(404).json({ error: '竞跑报告不存在或已过期（仅本次进程内可回放）' })
+    const found = store.get(req.params.id)
+    if (found.kind === 'missing') return res.status(404).json({ error: '竞跑报告不存在' })
+    if (found.kind === 'corrupt') return res.status(500).json({ error: '竞跑报告已损坏或版本不支持', reason: found.reason })
+    const report = found.envelope.report
     const outcome = report.outcomes.find((o) => o.outcomeId === req.params.outcomeId)
     if (!outcome) return res.status(404).json({ error: '竞跑结果不存在' })
     const agent = state.agents.find((a) => a.enabled)
@@ -192,6 +249,8 @@ export function createRaceRoutes(deps: RaceDeps) {
       transportKind: report.live ? 'live' : 'fixture',
     })
     const rerun = single.outcomes[0]
+    // Persist the fresh rerun report; it is bound to the sealed original outcome.
+    store.put(envelopeFor(single, null, { reportId: report.reportId, outcomeId: outcome.outcomeId }))
     const passed = rerun.status === 'ok' && rerun.scores.contract >= 0.6
     const now = Date.now()
     const actor = res.locals.user?.name || 'operator'
@@ -219,6 +278,7 @@ export function createRaceRoutes(deps: RaceDeps) {
     item.passed = passed
     item.at = now
     item.status = passed ? 'review' : 'open'
+    item.rerunReportId = single.reportId
 
     const evaluation: Evaluation = {
       id: 'race-' + outcome.outcomeId,
@@ -236,6 +296,18 @@ export function createRaceRoutes(deps: RaceDeps) {
         ? (state.badCases ?? []).map((c) => (c.id === item.id ? item : c))
         : [item, ...(state.badCases ?? [])]
       state.evaluations = [evaluation, ...state.evaluations.filter((e) => e.id !== evaluation.id)]
+      // One link per badcase: repeated promotion updates the rerun reference
+      // rather than creating ambiguous duplicate rows.
+      store.putRegression({
+        badcaseId: item.id,
+        originReportId: report.reportId,
+        originOutcomeId: outcome.outcomeId,
+        originModelId: outcome.modelId,
+        evaluationId: evaluation.id,
+        rerunReportId: single.reportId,
+        passed,
+        createdAt: now,
+      })
       emit('config.badcase.created', '', {
         key: item.id,
         operator: actor,
@@ -248,10 +320,17 @@ export function createRaceRoutes(deps: RaceDeps) {
         passed,
         rerunStatus: rerun.status,
         rerunContract: rerun.scores.contract,
+        rerunReportId: single.reportId,
       })
     })
 
-    res.json({ badcase: item, evaluation, rerun, link: '#quality/' + item.id + '?tab=cases' })
+    res.json({
+      badcase: item,
+      evaluation,
+      rerun,
+      rerunReportId: single.reportId,
+      link: '#quality/' + item.id + '?tab=cases',
+    })
   })
 
   // Deterministic offline gate over the built-in dataset. The live gateway is
@@ -277,8 +356,8 @@ export function createRaceRoutes(deps: RaceDeps) {
       baseline,
       cases: perCase.length,
     })
-    res.json({ ...summary, perCase })
+    res.json({ ...summary, perCase: perCase.map((r) => present(envelopeFor(r, null, null))) })
   })
 
-  return { router, close() { reports.clear() } }
+  return { router, close() { store.close() } }
 }

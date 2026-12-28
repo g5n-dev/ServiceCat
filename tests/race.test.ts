@@ -95,7 +95,12 @@ test('回放 · 密封报告不再调用传输，不产生业务写，血缘保�
   const replay = replaySealedReport(original)
   assert.equal(calls.length, before)
   assert.equal(replay.replayOf, original.reportId)
+  assert.equal(replay.originReportId, original.reportId)
+  assert.equal(replay.live, false, '密封回放不得再标记为实时调用')
   assert.equal(replay.transport, 'sealed')
+  const nested = replaySealedReport(replay)
+  assert.equal(nested.replayOf, replay.reportId)
+  assert.equal(nested.originReportId, original.reportId, '再回放仍须定位最初原始报告')
   assert.deepEqual(
     replay.outcomes.map((o) => o.lineage),
     original.outcomes.map((o) => o.lineage),
@@ -225,7 +230,7 @@ test('路由 · 离线夹具竞跑、报告获取、回放与门禁非零失败�
   assert.equal((state.badCases ?? []).length, 1)
 })
 
-test('回归血缘持久化 · badcase/evaluation 经 commitConfig 落 SQLite，重开工作区后保留；竞跑报告仅本次进程', async (t: TestContext) => {
+test('回归血缘持久化 · badcase/evaluation 经 commitConfig 落 SQLite，重开工作区后保留；报告 durable 投影见 race-persistence 用例', async (t: TestContext) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'servicecat-race-persist-'))
   t.after(() => rmSync(dataDir, { recursive: true, force: true }))
   const store = openStore(dataDir, false)
@@ -280,9 +285,10 @@ test('回归血缘持久化 · badcase/evaluation 经 commitConfig 落 SQLite，
   assert.equal(ev!.origin!.kind, 'race')
   reopened.close()
 
-  // The race reports Map is an in-memory audit projection only: a fresh
-  // router (new process) has no persisted report to replay. This is documented
-  // as process-scoped, not a durable report store.
+  // The badcase and formal evaluation survive a restart through commitConfig.
+  // The durable race report projection (SQLite) and cross-restart replay/rerun
+  // recovery are covered in race-persistence.test.ts; here the router is a
+  // process-only in-memory projection.
   const freshRace = createRaceRoutes({
     state: reopened.state,
     generate: fixtureTransport(),

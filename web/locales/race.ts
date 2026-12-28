@@ -27,9 +27,14 @@ export default {
   重跑结果: 'Re-run result',
   查看回归: 'Open regression',
   历史报告: 'Recent reports',
-  '报告仅保存于本次进程，重启后不可回放。':
-    'Reports live in this process only and cannot be replayed after a restart.',
+  '密封报告已持久化，重启后可在历史报告中回放；离线夹具不访问云服务。':
+    'Sealed reports are persisted and replayable from history after a restart; offline fixtures never reach the cloud.',
+  密封: 'Sealed',
+  回归重跑: 'Regression rerun',
+  查看重跑报告: 'Open rerun report',
+  个模型: 'models',
   密封回放: 'Sealed replay',
+  原始报告: 'Original report',
   '收起 transcript': 'Hide transcript',
   '查看 transcript': 'Show transcript',
   '尚未配置对话模型，可在「模型接入」中添加。': 'No chat model configured. Add one in Models.',

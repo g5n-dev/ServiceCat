@@ -114,6 +114,8 @@ export type RaceReport = {
   // Whether the original run reached a configured provider (false for fixtures).
   live: boolean
   replayOf?: string
+  /** Root sealed report across replay-of-replay chains. */
+  originReportId?: string
   replayedAt?: number
 }
 
@@ -361,15 +363,25 @@ export async function runRace(options: RunRaceOptions): Promise<RaceReport> {
 
 // Replay a sealed report from its stored transcript. No transport call is made
 // and no business write can run: the replay only re-presents the immutable
-// lineage and outcomes captured during the original run.
-export function replaySealedReport(report: RaceReport, now: number = Date.now()): RaceReport {
+// lineage and outcomes captured during the original run. The replay receives a
+// fresh reportId so it never overwrites the sealed original; outcome lineage
+// (reportId, outcomeId, inputHash) stays bound to the original report.
+export function replaySealedReport(
+  report: RaceReport,
+  now: number = Date.now(),
+  reportId: string = randomUUID(),
+): RaceReport {
   if (!report.sealed) throw new Error('仅密封的竞跑报告可以回放')
   const clone = structuredClone(report)
   return {
     ...clone,
+    reportId,
     replayOf: report.reportId,
+    originReportId: report.originReportId ?? report.reportId,
     replayedAt: now,
     transport: 'sealed',
+    // The source may have been live; this replay itself makes no provider call.
+    live: false,
     gate: { ...report.gate },
   }
 }

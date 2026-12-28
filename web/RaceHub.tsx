@@ -43,7 +43,11 @@ type RaceReport = {
   gate: { code: string; reason: string; counts: Record<string, number>; gateDimensions: string[] }
   transport: 'live' | 'fixture' | 'sealed'
   live: boolean
+  schemaVersion?: number
+  persisted?: boolean
   replayOf?: string
+  originReportId?: string
+  rerunOf?: { reportId: string; outcomeId: string }
   replayedAt?: number
 }
 
@@ -55,9 +59,10 @@ type GateSummary = {
 }
 
 type RegressionResult = {
-  badcase: { id: string; passed?: boolean; actual?: string; race?: Record<string, unknown> }
+  badcase: { id: string; passed?: boolean; actual?: string; race?: Record<string, unknown>; rerunReportId?: string }
   evaluation: { id: string; passed?: boolean; origin: { kind: string } }
   rerun: { status: string; text: string }
+  rerunReportId?: string
   link: string
 }
 
@@ -66,6 +71,7 @@ const providerLabel: Record<string, string> = {
   ollama: 'Ollama',
   anthropic: 'Anthropic',
   dashscope: 'DashScope',
+  vertex: 'Vertex Gemini',
 }
 
 function statusLabel(status: string) {
@@ -94,8 +100,18 @@ export function RaceHub({ state, go }: PageProps) {
     setReports(list)
   }
 
+  const openReport = async (id: string) => {
+    try {
+      const next = await api<RaceReport>('/race/reports/' + id)
+      setReport(next)
+      setRegressions({})
+    } catch (error) {
+      failed(error)
+    }
+  }
+
   useEffect(() => {
-    refresh().catch(() => undefined)
+    refresh().catch(failed)
   }, [])
 
   const toggle = (id: string) =>
@@ -148,8 +164,11 @@ export function RaceHub({ state, go }: PageProps) {
 
   const promote = async (outcome: Outcome) => {
     try {
+      // The outcome lineage stays bound to the sealed original report even when
+      // the current view is a replay; promote the original, not the replay copy.
+      const sourceReportId = outcome.lineage.reportId ?? report!.reportId
       const result = await api<RegressionResult>(
-        `/race/reports/${report!.reportId}/outcomes/${outcome.outcomeId}/regression`,
+        `/race/reports/${sourceReportId}/outcomes/${outcome.outcomeId}/regression`,
         {},
         'POST',
       )
@@ -215,7 +234,7 @@ export function RaceHub({ state, go }: PageProps) {
             {tr('离线门禁')}
           </button>
         </div>
-        <p className="race-note">{tr('报告仅保存于本次进程，重启后不可回放。')}</p>
+        <p className="race-note">{tr('密封报告已持久化，重启后可在历史报告中回放；离线夹具不访问云服务。')}</p>
       </div>
 
       {gate && (
@@ -257,8 +276,10 @@ export function RaceHub({ state, go }: PageProps) {
             <div>
               <h3>{tr('竞跑报告')}</h3>
               <p className="race-meta">
-                {tr('输入哈希')} {report.inputHash.slice(0, 12)} · {tr('传输')} {report.live ? tr('实时') : tr('离线夹具')}
+                {tr('密封')} · v{report.schemaVersion ?? '—'} · {tr('输入哈希')} {report.inputHash.slice(0, 12)} · {tr('传输')} {report.transport === 'sealed' ? tr('密封回放') : report.live ? tr('实时') : tr('离线夹具')}
                 {report.replayOf ? ` · ${tr('密封回放')} ${report.replayOf.slice(0, 8)}` : ''}
+                {report.originReportId ? ` · ${tr('原始报告')} ${report.originReportId.slice(0, 8)}` : ''}
+                {report.rerunOf ? ` · ${tr('回归重跑')} ${report.rerunOf.reportId.slice(0, 8)}` : ''}
               </p>
             </div>
             <button type="button" className="btn sm" onClick={() => replay(report.reportId)}>
@@ -303,6 +324,11 @@ export function RaceHub({ state, go }: PageProps) {
                       <button type="button" className="race-link" onClick={() => openRegression(regression)}>
                         {tr('查看回归')}
                       </button>
+                      {regression.rerunReportId && (
+                        <button type="button" className="race-link" onClick={() => openReport(regression.rerunReportId!)}>
+                          {tr('查看重跑报告')}
+                        </button>
+                      )}
                     </div>
                   )}
                   {outcome && (
@@ -327,12 +353,14 @@ export function RaceHub({ state, go }: PageProps) {
         </article>
       )}
 
-      {reports.length > 1 && !report && (
+      {reports.length > 0 && !report && (
         <div className="race-history">
           <h3>{tr('历史报告')}</h3>
           {reports.map((item) => (
-            <button key={item.reportId} type="button" onClick={() => setReport(item)}>
-              {item.createdAt} · {item.gate.code} · {item.ranking.length} 个模型
+            <button key={item.reportId} type="button" onClick={() => openReport(item.reportId)}>
+              <span>{item.gate.code} · {item.ranking.length} {tr('个模型')}</span>
+              {item.replayOf ? <em>{tr('密封回放')} {item.replayOf.slice(0, 8)}</em> : ''}
+              {item.rerunOf ? <em>{tr('回归重跑')} {item.rerunOf.reportId.slice(0, 8)}</em> : ''}
             </button>
           ))}
         </div>

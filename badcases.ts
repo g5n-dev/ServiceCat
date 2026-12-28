@@ -43,6 +43,8 @@ export type BadCase = {
   actual?: string
   passed?: boolean
   at?: number
+  // Persisted fresh re-run race report that captured the regression result.
+  rerunReportId?: string
 }
 
 export type CaseSource = { sessionId?: string; messageId?: string; eventId?: string }
