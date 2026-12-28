@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useMemo, useState } from 'react'
 import { CornerDownRight, Target, X } from 'lucide-react'
 import type { Intent, IntentRule } from '../shared'
@@ -144,7 +145,7 @@ export function TopicControl({
             </div>
             <p className="st-muted">{tr('每个主题包含所选意图和它的全部子意图。勾选顺序不影响优先级。')}</p>
             {!!roots.length && (
-              <div className="topic-chips">
+              <ButtonGroup className="topic-chips">
                 {roots.map((id) => (
                   <button
                     key={id}
@@ -156,9 +157,9 @@ export function TopicControl({
                     <X size={13} />
                   </button>
                 ))}
-              </div>
+              </ButtonGroup>
             )}
-            <div className="topic-choices" role="group" aria-label={tr('允许的主题')}>
+            <ButtonGroup className="topic-choices" aria-label={tr('允许的主题')}>
               {matches.map((rule) => {
                 const path = parents.get(rule.id) || []
                 const inherited = path.find((parent) => selected.has(parent))
@@ -200,7 +201,7 @@ export function TopicControl({
                 )
               })}
               {!matches.length && <p className="st-muted">{tr('没有符合条件的意图')}</p>}
-            </div>
+            </ButtonGroup>
           </div>
           <div className="topic-group">
             <div className="topic-line">
@@ -223,7 +224,7 @@ export function TopicControl({
             <p className="st-muted">{tr('连续偏离达到指定轮次前，发送边界话术。回到主题后重新计数。')}</p>
           </div>
           <div className="topic-group">
-            <div className="topic-chips" role="group" aria-label={tr('引导模板')}>
+            <ButtonGroup className="topic-chips" aria-label={tr('引导模板')}>
               {topicPresets.map(({ label, boundary, redirect }) => (
                 <button
                   type="button"
@@ -239,7 +240,7 @@ export function TopicControl({
                   {tr(label)}
                 </button>
               ))}
-            </div>
+            </ButtonGroup>
             <p className="st-muted">{tr('选择模板会替换两组当前选中的话术。每组按触发顺序轮换。')}</p>
           </div>
           {(['boundary', 'redirect'] as const).map((kind) => (

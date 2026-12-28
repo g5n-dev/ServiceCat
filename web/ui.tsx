@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom'
 export { navigateHash } from './navigation'
 import {
   AlertCircle,
+  Inbox,
+  type LucideIcon,
   CheckCircle2,
   X,
   Globe,
@@ -235,6 +237,11 @@ export function Avatar({ s, size = 34 }: { s?: Session; size?: number }) {
 export function Json({ value }: { value: unknown }) {
   return <pre className="json">{JSON.stringify(value, null, 2)}</pre>
 }
-export function Empty({ children }: { children: ReactNode }) {
-  return <div className="empty">{children}</div>
+export function Empty({ children, icon: Icon = Inbox }: { children: ReactNode; icon?: LucideIcon }) {
+  return (
+    <div className="empty empty-state">
+      <Icon className="empty-icon" size={20} aria-hidden="true" />
+      {children}
+    </div>
+  )
 }

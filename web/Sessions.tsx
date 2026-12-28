@@ -1,4 +1,5 @@
-import { streamingText } from './streamingDrafts'
+import { ShareBar } from './ShareBar'
+import { ButtonGroup } from './ButtonGroup'
 import { StreamingText } from './streamingTokens'
 import { BranchButton } from './BranchButton'
 import { branchIndex } from './branchIndex'
@@ -11,23 +12,16 @@ import { SessionPicker } from './SessionPicker'
 import { TopicDiagnosis } from './TopicControl'
 import { useWaitingReply } from './delivery'
 import { postWithDeadline, useDelivery } from './delivery'
-import { useVisitState, useVisibleSession, visit, navigateHash } from './navigation'
+import { useVisibleSession, visit, navigateHash } from './navigation'
 import { useT } from './i18n'
 import { IntentMeteors, EffectSwitch, useIntentEffect } from './IntentMeteors'
 import { ResultCard } from './ResultCard'
-import { AttachmentDraft, AttachmentPicker, encodeFiles } from './Attachments'
+import { encodeFiles } from './Attachments'
+import { SessionComposer } from './SessionComposer'
+import { Divider } from './SessionDivider'
+import { SessionInbox, useInbox } from './SessionInbox'
 import { getSessionMemory, draftKey, threadKey, type SessionMemory } from './sessionMemory'
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useSyncExternalStore,
-  useRef,
-  useState,
-  type PointerEvent,
-} from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   ArrowLeft,
@@ -44,15 +38,11 @@ import {
   Headset,
   MessageCircle,
   MessageSquareText,
-  Mic,
   PanelRight,
   ArrowDown,
   Pause,
   Play,
-  Plus,
   Radio,
-  Search,
-  Send,
   ShieldCheck,
   Sparkles,
   Square,
@@ -209,9 +199,7 @@ export function IntentInfo({ session, state, go }: Pick<PageProps, 'go' | 'state
             <span title={tr('由匹配规则与订单信息计算')}>{tr('置信度')}</span>
             <b>{rate}%</b>
           </div>
-          <div className="confidence">
-            <i style={{ width: rate + '%' }} />
-          </div>
+          <ShareBar className="confidence" value={rate} total={100} />
           <TopicDiagnosis live intent={current} rules={state.rules} />
           {Object.entries(current.entities).length > 0 && (
             <div className="parameters">
@@ -266,7 +254,7 @@ function Inspector({
   const jobs = state.tasks.filter((t) => t.sessionId === s.id)
   return (
     <>
-      <div className={policyAccess ? 'ins-tabs sb-tabs' : 'ins-tabs'}>
+      <ButtonGroup variant="underline" className={policyAccess ? 'ins-tabs sb-tabs' : 'ins-tabs'}>
         {[tr('运行状态'), tr('会话信息'), ...(policyAccess ? [tr('候选策略')] : [])].map((name, i) => (
           <button
             key={i}
@@ -277,7 +265,7 @@ function Inspector({
             {name}
           </button>
         ))}
-      </div>
+      </ButtonGroup>
       <div
         className="ins-scroll"
         ref={panel}
@@ -378,8 +366,7 @@ function Conversation({
   const messageId = props.messageId
   const position = threadKey(s) + (messageId ? ':' + messageId : '')
   const target = useRef<HTMLDivElement>(null)
-  const entry = memory.drafts.get(key) || { text: '', files: [], pending: false }
-  const { text: draft, files, pending } = entry
+  const entry = memory.drafts.get(key)
   const [dialog, view] = useState<Task>()
   const [ending, askEnd] = useState(false)
   const [changing, statusPending] = useState('')
@@ -392,17 +379,39 @@ function Conversation({
   const unread = away ? Math.max(0, s.messages.length - pausedAt) : 0
   const body = useLiveTail(s.id, s.messages, !away && !messageId)
   const liveStatus = useLiveSignal<HTMLSpanElement>(s.id, s.status)
-  const scroll = useRef<HTMLDivElement>(null),
-    input = useRef<HTMLTextAreaElement>(null)
-  const edited = useRef(false)
-  function write(text: string) {
-    edited.current = true
-    memory.set(key, { text, files, pending: false })
-  }
+  const scroll = useRef<HTMLDivElement>(null)
+  const actions = useRef<HTMLButtonElement>(null)
+  const popover = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!menu) return
+    function outside(event: Event) {
+      // Branch comparison opens a native dialog from a portal inside this menu.
+      if (document.querySelector('dialog[open]')) return
+      if (
+        !actions.current?.contains(event.target as Node) &&
+        !popover.current?.contains(event.target as Node)
+      )
+        show('')
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.isComposing || document.querySelector('dialog[open]')) return
+      show('')
+      actions.current?.focus({ preventScroll: true })
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [menu])
   function bottom() {
     if (messageId) {
       memory.positions.delete(threadKey(s))
-      navigateHash('sessions/' + encodeURIComponent(s.id), true)
+      const tab = props.sub ? '?tab=' + encodeURIComponent(props.sub) : ''
+      navigateHash('sessions/' + encodeURIComponent(s.id) + tab, true)
     }
     memory.positions.delete(position)
     pauseAt(undefined)
@@ -411,7 +420,7 @@ function Conversation({
   const list = s.messages,
     assistant = state.agents.find((a) => a.id === s.agentId),
     human = s.status === 'human'
-  const generating = pending || list.some((m) => m.streaming)
+  const generating = !!entry?.pending || list.some((m) => m.streaming)
   const waitingText = useWaitingReply(s)
   const jobs = state.tasks.filter((t) => t.sessionId === s.id)
   const last = list.at(-1)
@@ -446,18 +455,16 @@ function Conversation({
   useEffect(() => {
     if (s.unread) void action('/sessions/' + s.id + '/read')
   }, [s.id, s.unread])
-  useEffect(() => {
-    if (!edited.current || human || s.status !== 'active' || generating || !draft) return
-    const timer = setTimeout(() => void action('/sessions/' + s.id + '/partial', { text: draft }), 260)
-    return () => clearTimeout(timer)
-  }, [draft, s.id, s.status, generating])
-  async function send(value = draft) {
-    const msg = value.trim()
-    if (memory.closed || memory.drafts.get(key)?.pending || (!msg && !files.length)) return
-    const clientMessageId = entry.clientMessageId || crypto.randomUUID()
-    const outgoing = { clientMessageId, files, text: value, pending: true }
+  async function send(value?: string) {
+    // Read the current draft at submission. Keystrokes are local to SessionComposer.
+    const current = memory.drafts.get(key)
+    if (memory.closed || current?.pending || (value !== undefined && current)) return
+    const { text = '', files = [], clientMessageId: retry } = current ?? {}
+    const msg = (value ?? text).trim()
+    if (!msg && !files.length) return
+    const clientMessageId = retry || crypto.randomUUID()
+    const outgoing = { clientMessageId, files, text: value ?? text, pending: true }
     memory.set(key, outgoing)
-    edited.current = false
     show('')
     bottom()
     try {
@@ -483,9 +490,6 @@ function Conversation({
       }
     }
   }
-  const snippet = human
-    ? ['您好，我来帮您处理。', '请稍等，我正在核实。', '感谢您的耐心等待。']
-    : ['帮我查一下昨天的订单', '查询 SC20260519 的物流', '如果昨天的订单没发货，就帮我取消', '帮我转人工']
   return (
     <div className="conversation">
       <div className="conversation-head">
@@ -528,6 +532,8 @@ function Conversation({
         )}
         <button
           className="icon-btn"
+          ref={actions}
+          aria-expanded={!!menu}
           aria-label={tr('会话操作')}
           disabled={!!changing}
           onClick={() => show(menu ? '' : 'actions')}
@@ -538,7 +544,7 @@ function Conversation({
           <PanelRight size={17} />
         </button>
         {menu === 'actions' && (
-          <div className="popover head-menu">
+          <div ref={popover} className="popover head-menu">
             <EffectSwitch {...effects} />
             {(s.fork || forks) && <BranchButton state={state} go={go} seed={s.id} />}
             <button
@@ -714,7 +720,7 @@ function Conversation({
                       <ResultCard
                         card={m.card}
                         onSend={
-                          s.status === 'active' && !generating && !files.length && !draft
+                          s.status === 'active' && !generating && !entry
                             ? (value) => void send(value)
                             : undefined
                         }
@@ -775,96 +781,14 @@ function Conversation({
       {s.channel === 'sim' && s.status === 'active' ? (
         <div className="inactive">{tr('通话中，接管后可向此终端发送语音回复。')}</div>
       ) : s.status === 'active' || human ? (
-        <div className="composer">
-          {entry.error && (
-            <div role="alert" className="session-context send-error">
-              <span>{tr(entry.error)}</span>
-              <button onClick={() => void send()} disabled={generating}>
-                {tr('重试发送')}
-              </button>
-            </div>
-          )}
-          <AttachmentDraft
-            files={files}
-            change={(files) => memory.set(key, { text: draft, files, pending: false })}
-            disabled={pending}
-          />
-          <textarea
-            ref={input}
-            readOnly={pending}
-            rows={2}
-            maxLength={12000}
-            value={draft}
-            onChange={(e) => {
-              write(e.target.value)
-              if (!e.target.value && !human) void action('/sessions/' + s.id + '/partial', { text: '' })
-            }}
-            placeholder={human ? tr('输入人工回复…') : tr('模拟客户发送消息…')}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault()
-                void send()
-              }
-            }}
-          />
-          <div className="compose-bar">
-            <AttachmentPicker
-              files={files}
-              change={(files) => memory.set(key, { text: draft, files, pending: false })}
-              disabled={pending}
-            />
-            <button
-              className="icon-btn"
-              title={tr('常用语')}
-              disabled={pending}
-              onClick={() => show(menu ? '' : 'texts')}
-            >
-              <MessageSquareText size={17} />
-            </button>
-            {s.channel !== 'sim' && (
-              <button className="icon-btn" title={tr('进入语音交互')} onClick={() => go('voice', s.id)}>
-                <Mic size={17} />
-              </button>
-            )}
-            <div className="space" />
-            {pending && !last?.streaming && !list.some((m) => m.clientMessageId === entry.clientMessageId) ? (
-              <span className="muted">{tr('正在发送…')}</span>
-            ) : generating ? (
-              <button className="btn sm" onClick={() => call('interrupt')}>
-                <Square size={13} />
-                {tr('停止生成')}
-              </button>
-            ) : (
-              <>
-                <span className="shortcut">{tr('↵ 发送')}</span>
-                <button
-                  className="btn primary send"
-                  onClick={() => void send()}
-                  disabled={!draft.trim() && !files.length}
-                >
-                  <Send size={15} />
-                  {tr('发送')}
-                </button>
-              </>
-            )}
-          </div>
-          {menu === 'texts' && (
-            <div className="popover snippets">
-              {snippet.map((line) => (
-                <button
-                  key={line}
-                  onClick={() => {
-                    write((draft + line).slice(0, 12000))
-                    show('')
-                    input.current?.focus()
-                  }}
-                >
-                  {line}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <SessionComposer
+          s={s}
+          memory={memory}
+          go={go}
+          generating={generating}
+          send={send}
+          interrupt={() => void call('interrupt')}
+        />
       ) : (
         <div className="inactive">
           {s.status === 'ended' ? tr('会话已结束') : tr('接待已暂停')}
@@ -914,27 +838,6 @@ function Conversation({
     </div>
   )
 }
-function Divider({ side }: { side: 'left' | 'right' }) {
-  function resize(e: PointerEvent<HTMLDivElement>) {
-    const parent = e.currentTarget.parentElement!,
-      rect = parent.getBoundingClientRect()
-    function move(ev: globalThis.PointerEvent) {
-      const x = side === 'left' ? ev.clientX - rect.left : rect.right - ev.clientX
-      parent.style.setProperty('--' + side, Math.min(400, Math.max(225, x)) + 'px')
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', () => window.removeEventListener('pointermove', move), {
-      once: true,
-    })
-  }
-  return (
-    <div
-      className={'separator ' + side}
-      onPointerDown={resize}
-      onDoubleClick={(e) => e.currentTarget.parentElement?.style.removeProperty('--' + side)}
-    />
-  )
-}
 export function Sessions(props: PageProps) {
   const tr = useT()
   const { state, go, id } = props
@@ -946,34 +849,18 @@ export function Sessions(props: PageProps) {
     return () => query.removeEventListener('change', resize)
   }, [])
   const [compare, pick] = useState<string[]>()
-  const sorted = [...state.sessions].sort((a, b) => b.updatedAt - a.updatedAt)
   const memory = getSessionMemory(tenantPrefix + '|' + props.user?.id)
-  useSyncExternalStore(memory.subscribe, memory.snapshot)
-  const inbox = useRef<HTMLDivElement>(null)
-  const [first] = useVisitState('inbox.first', memory.first || sorted[0]?.id)
-  const initial = state.sessions.find((s) => s.id === (id || first))
-  const tab = ['active', 'human', 'ended'].includes(props.sub || '') ? props.sub! : ''
-  const [q, search] = useVisitState('inbox.q', memory.q),
-    [ins, toggle] = useState(memory.inspectorOpen),
-    [create, show] = useState(false),
-    [channel, filter] = useVisitState('inbox.channel', memory.channel)
-  const term = q.trim().toLowerCase()
-  const list = sorted.filter(
-    (s) =>
-      (!channel || s.channel === channel) &&
-      (!tab || (tab === 'active' ? ['active', 'paused'].includes(s.status) : s.status === tab)) &&
-      (!term ||
-        s.name.toLowerCase().includes(term) ||
-        s.id.toLowerCase().includes(term) ||
-        s.messages.some(
-          (m) =>
-            streamingText(m).toLowerCase().includes(term) ||
-            m.attachments?.some((f) => f.name.toLowerCase().includes(term)),
-        )),
-  )
+  const inbox = useInbox(state.sessions, props, memory)
+  const { list, first } = inbox
+  const [ins, toggle] = useState(memory.inspectorOpen)
+  const [create, show] = useState(false)
   // The compact inbox has no open conversation. Mounting a hidden default
   // conversation would acknowledge messages before the user opens them.
-  const s = id ? initial : compact ? undefined : initial && list.includes(initial) ? initial : list[0]
+  const s = id
+    ? state.sessions.find((row) => row.id === id)
+    : compact
+      ? undefined
+      : (list.find((row) => row.id === first) ?? list[0])
   useVisibleSession(props.visibleSession, s?.id)
   useEffect(() => {
     if (!ins || !s) return
@@ -991,20 +878,9 @@ export function Sessions(props: PageProps) {
     return () => window.removeEventListener('keydown', dismiss)
   }, [ins, s?.id])
   useLayoutEffect(() => {
-    memory.channel = channel
-    memory.q = q
     memory.inspectorOpen = ins
     if (!id && s) memory.first = s.id
-  }, [memory, q, tab, ins, channel, id, s?.id])
-  useLayoutEffect(() => {
-    if (inbox.current) inbox.current.scrollTop = memory.inboxTop
-  }, [memory, id])
-  function clearFilters() {
-    search('')
-    filter('')
-    memory.channel = memory.q = ''
-    if (tab) navigateHash('sessions' + (id ? '/' + encodeURIComponent(id) : ''), true)
-  }
+  }, [memory, ins, id, s?.id])
   function backToList() {
     const previous = visit()?.previous || ''
     if (/^#sessions(?:[?]|$)/.test(previous) || /^#sessions\/[^?]+\?tab=compare$/.test(previous))
@@ -1013,147 +889,19 @@ export function Sessions(props: PageProps) {
   }
   return (
     <div className={'sessions' + (id ? ' opened' : '') + (ins ? ' flipped' : '')}>
-      <section className="inbox">
-        <div className="inbox-head">
-          <div className="between">
-            <h2>
-              {tr('会话列表')}{' '}
-              <span>
-                {list.length}
-                {list.length !== sorted.length && ' / ' + sorted.length}
-              </span>
-            </h2>
-            <div className="row">
-              <button
-                className="btn sm inbox-compare"
-                aria-label={tr('对比会话')}
-                title={tr('对比会话')}
-                onClick={() => pick(s ? [s.id] : [])}
-              >
-                <Columns2 size={15} />
-                <span>{tr('对比')}</span>
-              </button>
-              <button
-                className="icon-btn new"
-                aria-label={tr('新建会话')}
-                title={tr('新建会话')}
-                onClick={() => show(true)}
-              >
-                <Plus size={17} />
-              </button>
-            </div>
-          </div>
-          <div className="lookup-row">
-            <div className="lookup">
-              <Search size={15} />
-              <input
-                type="search"
-                aria-label={tr('搜索会话')}
-                placeholder={tr('搜索会话')}
-                value={q}
-                onChange={(e) => search(e.target.value)}
-              />
-            </div>
-            <select
-              className={channel ? 'filtered' : ''}
-              value={channel}
-              aria-label={tr('筛选渠道')}
-              onChange={(e) => filter(e.target.value)}
-            >
-              <option value="">{tr('所有渠道')}</option>
-              {Object.entries(channels).map(([key, name]) => (
-                <option key={key} value={key}>
-                  {tr(name)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="filters">
-            {Object.entries({
-              '': tr('全部'),
-              active: tr('AI 接待'),
-              human: tr('人工'),
-              ended: tr('已结束'),
-            }).map(([key, label]) => (
-              <button
-                key={key}
-                className={key === tab ? 'chosen' : ''}
-                onClick={() => {
-                  props.onSub?.(key || 'all')
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div
-          className="session-list"
-          ref={inbox}
-          onScroll={(e) => {
-            if (e.currentTarget.clientHeight) memory.inboxTop = e.currentTarget.scrollTop
-          }}
-        >
-          {s && !list.includes(s) && (
-            <div className="session-context">
-              <span>{tr('当前会话不在筛选结果中')}</span>
-              <button onClick={clearFilters}>{tr('清除筛选')}</button>
-            </div>
-          )}
-          {list.map((item) => (
-            <button
-              className={'session-item' + (item.id === s?.id ? ' selected' : '')}
-              key={item.id}
-              onClick={() => {
-                toggle(false)
-                go('sessions', item.id)
-              }}
-            >
-              <span className="face">
-                <Avatar s={item} size={38} />
-                <i className={'dot ' + item.status} />
-              </span>
-              <span className="item-copy">
-                <span className="between">
-                  <b className="ellipsis">{item.name}</b>
-                  {memory.drafts.has(draftKey(item)) && (
-                    <span className="session-draft">
-                      {memory.drafts.get(draftKey(item))?.pending ? tr('发送中') : tr('草稿')}
-                    </span>
-                  )}
-                  <time>{stamp(item.updatedAt)}</time>
-                </span>
-                <span className="preview ellipsis">
-                  {item.messages.at(-1)?.streaming ? (
-                    <StreamingText message={item.messages.at(-1)!} fallback={tr('等待输入…')} />
-                  ) : (
-                    item.messages.at(-1)?.text || tr('等待输入…')
-                  )}
-                </span>
-                <span className="source">
-                  <ChannelIcon channel={item.channel} />
-                  {tr(channels[item.channel])}
-                  {item.simulation?.sandbox && <span className="tag orange">{tr('沙盒')}</span>}
-                  {item.status === 'human' && <span className="tag orange">{tr('人工')}</span>}
-                  <span className="space" />
-                  {!!item.unread && <em>{item.unread}</em>}
-                </span>
-              </span>
-            </button>
-          ))}
-          {!list.length && (
-            <div className="session-recovery">
-              {sorted.length ? tr('没有匹配的会话') : tr('暂无会话')}
-              {sorted.length > 0 && !s && (
-                <button className="btn sm" onClick={clearFilters}>
-                  {tr('清除筛选')}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </section>
-      <Divider side="left" />
+      <SessionInbox
+        {...inbox}
+        s={s}
+        props={props}
+        memory={memory}
+        compare={() => pick(s ? [s.id] : [])}
+        create={() => show(true)}
+        open={(item) => {
+          toggle(false)
+          go('sessions', item.id)
+        }}
+      />
+      <Divider side="left" memory={memory} />
       {s ? (
         <>
           <Conversation
@@ -1165,7 +913,7 @@ export function Sessions(props: PageProps) {
             compare={() => pick([s.id])}
             toggle={() => toggle(!ins)}
           />
-          <Divider side="right" />
+          <Divider side="right" memory={memory} />
           <aside className="inspector">
             <button
               className="icon-btn ins-close"

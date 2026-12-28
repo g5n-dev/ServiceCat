@@ -1,3 +1,4 @@
+import { appendEvents, mergeRows } from './workspaceDelta'
 import { useT } from './i18n'
 import { PreferencesProvider } from './Preferences'
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
@@ -157,16 +158,6 @@ function validTokens(data: unknown): data is Token[] {
   )
 }
 
-function merge<T extends { id: string }>(rows: T[] = [], changes: T[] = []) {
-  if (!changes.length) return rows
-  const updates = new Map(changes.map((row) => [row.id, row]))
-  const next = rows.map((row) => {
-    const fresh = updates.get(row.id)
-    if (fresh) updates.delete(row.id)
-    return fresh || row
-  })
-  return [...Array.from(updates.values()).reverse(), ...next]
-}
 function ConnectionNotice({
   retry,
   problem,
@@ -316,16 +307,12 @@ export function Workspace({ Studio, Loading }: { Studio: ComponentType<Identity>
         drafts.bind(diff.sessions)
         set((old) => {
           if (!old) return old
-          const seen = new Set(old.events?.slice(-diff.events?.length || -1).map((e) => e.id))
           return {
             ...old,
             ...diff,
-            sessions: merge(old.sessions, diff.sessions),
-            tasks: merge(old.tasks, diff.tasks),
-            events: [
-              ...(old.events || []),
-              ...(diff.events || []).filter((e: { id: string }) => !seen.has(e.id)),
-            ].slice(-3000),
+            sessions: mergeRows(old.sessions, diff.sessions),
+            tasks: mergeRows(old.tasks, diff.tasks),
+            events: appendEvents(old.events, diff.events),
           }
         })
       })

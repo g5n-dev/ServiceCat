@@ -176,3 +176,185 @@
     max-width: 86px;
   }
 }
+
+/* A consistent contrast surface across themes, derived from the user's skin. */
+.panel.dm-monitor {
+  --dm-base: color-mix(in srgb, var(--primary) 48%, #0a192b);
+  --dm-ink: color-mix(in srgb, var(--primary) 32%, white);
+  --dm-line: #ffffff25;
+  background:
+    radial-gradient(
+      ellipse 48% 110% at 43% 105%,
+      color-mix(in srgb, var(--primary) 52%, transparent),
+      transparent
+    ),
+    linear-gradient(108deg, color-mix(in srgb, var(--primary) 75%, #081828), var(--dm-base) 69%, #112436);
+  color: white;
+  border-color: #ffffff0d;
+  border-radius: 15px;
+  box-shadow: 0 8px 20px -13px var(--dm-base);
+}
+.dm-monitor .dm-head {
+  isolation: isolate;
+  position: relative;
+  padding-block: 10px;
+  border-color: var(--dm-line);
+}
+.dm-monitor .dm-head::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 25%;
+  z-index: -1;
+  background: radial-gradient(circle, #fff3 0.8px, transparent 1px) center/9px 9px;
+  mask-image: linear-gradient(100deg, transparent, #000b 48%, transparent 92%);
+}
+.dm-monitor .dm-time {
+  color: #ffffffc4;
+  font: 11px var(--mono);
+  padding-left: 11px;
+  margin-left: 3px;
+  border-left: 1px solid #ffffff40;
+}
+.dm-monitor .dm-head b svg {
+  color: var(--dm-ink);
+  stroke-width: 2.3;
+}
+.dm-monitor .dm-head .btn {
+  background: #ffffff0f;
+  box-shadow: none;
+  border-color: #ffffff42;
+  color: white;
+}
+.dm-monitor .dm-head .btn:first-child {
+  background: #ffffff1f;
+  color: white;
+}
+.dm-monitor .dm-head .btn:enabled:is(:hover, :focus-visible) {
+  background: white;
+  color: var(--dm-base);
+}
+.dm-monitor button:focus-visible {
+  outline-color: white;
+  outline-offset: -2px;
+}
+.dm-monitor .ad-error {
+  background: var(--panel);
+}
+.dm-monitor .dm-stats {
+  padding: 12px 8px;
+  gap: 8px 0;
+}
+.dm-monitor .dm-stats button {
+  --metric: var(--dm-ink);
+  padding: 6px 14px;
+  position: relative;
+  isolation: isolate;
+  color: white;
+  border-color: var(--dm-line);
+}
+.dm-monitor [data-metric]:is([data-metric='coverage'], [data-metric='success'], [data-metric='latency']) {
+  --metric: #acd8ff;
+}
+.dm-monitor [data-metric]:is([data-metric='tasks'], [data-metric='tokens'], [data-metric='releases']) {
+  --metric: #dacaff;
+}
+.dm-monitor [data-metric]:is([data-metric='waiting'], [data-metric='handoff'], [data-metric='budget']) {
+  --metric: #ffd59d;
+}
+.dm-monitor [data-metric]:is([data-metric='missed'], [data-metric='failures']) {
+  --metric: #ffbbaa;
+}
+.dm-monitor [data-metric]::before {
+  content: '';
+  position: absolute;
+  inset: -3px 4px;
+  border-radius: 10px;
+  z-index: -1;
+  transition: background-color var(--motion-fast);
+}
+.dm-monitor [data-metric]:is(:hover, :focus-visible)::before {
+  background-color: #ffffff16;
+}
+.dm-monitor .dm-stats button > span {
+  color: #fffffff0;
+}
+.dm-monitor .dm-stats button > span svg:first-child {
+  color: var(--metric);
+  background: color-mix(in srgb, var(--metric) 13%, transparent);
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border-radius: 7px;
+}
+.dm-monitor .dm-stats button > span svg:last-child {
+  color: #ffffffa8;
+  transition: translate var(--motion-fast) var(--ease-out);
+}
+.dm-monitor .dm-stats button:hover > span svg:last-child {
+  translate: 2px -2px;
+  color: white;
+}
+.dm-monitor .dm-stats button strong {
+  color: white;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 790;
+  line-height: 1.2;
+  padding-top: 3px;
+  font-size: clamp(20px, 2.25cqw, 28px);
+}
+.dm-monitor .dm-stats button small {
+  color: #ffffffc4;
+  font-variant-numeric: tabular-nums;
+}
+.dm-gauge {
+  flex-shrink: 0;
+  margin-left: auto;
+  margin-right: 2px;
+  width: 24px;
+  height: 24px;
+  rotate: -90deg;
+  fill: none;
+  stroke: var(--metric);
+  stroke-width: 3.8;
+  transition: scale var(--motion-enter) var(--ease-spring);
+}
+.dm-gauge circle:last-child {
+  transition: stroke-dashoffset 340ms var(--ease-out);
+  animation: dm-reveal 560ms var(--ease-out);
+}
+@keyframes dm-reveal {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+.dm-stats button:is(:hover, :focus-visible) .dm-gauge {
+  scale: 1.12;
+}
+@container (max-width:605px) {
+  .dm-monitor .dm-stats {
+    padding: 6px 2px;
+  }
+  .dm-monitor .dm-stats button {
+    padding-inline: 9px;
+  }
+  .dm-monitor .dm-stats button:nth-child(even) {
+    border-color: var(--dm-line);
+  }
+}
+@container (max-width:335px) {
+  .dm-gauge {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .dm-monitor .dm-stats button > span,
+  .dm-monitor .dm-stats button small {
+    color: ButtonText;
+  }
+  .dm-gauge {
+    display: none;
+  }
+}

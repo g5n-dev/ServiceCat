@@ -153,9 +153,6 @@
 }
 .entry-quota progress {
   width: 100%;
-  height: 6px;
-  accent-color: var(--accent);
-  min-width: 0;
 }
 .entry-quota > div {
   grid-column: 1/-1;

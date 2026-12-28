@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import {
   useEffect,
   useEffectEvent,
@@ -187,7 +188,7 @@ function Recording({
         </label>
       </div>
       {receipts.length > 0 && (
-        <div className="tts-tags ta-row" role="group" aria-label={tr('本轮合成')}>
+        <ButtonGroup className="tts-tags ta-row" aria-label={tr('本轮合成')}>
           <small>{tr('本轮合成')}</small>
           {receipts.map((preset) => (
             <button
@@ -201,10 +202,10 @@ function Recording({
               {preset.voice} · {preset.provider} · {preset.model}
             </button>
           ))}
-        </div>
+        </ButtonGroup>
       )}
       {(presets.length > 0 || historical) && (
-        <div className="tts-tags ta-row" role="group" aria-label={tr('可选音色')}>
+        <ButtonGroup className="tts-tags ta-row" aria-label={tr('可选音色')}>
           <small>{tr('可选音色')}</small>
           {presets.map((preset) => {
             const id = presetKey(preset)
@@ -232,7 +233,7 @@ function Recording({
               {tr('原听评预设')} · {savedPreset.voice} · {savedPreset.model}
             </button>
           )}
-        </div>
+        </ButtonGroup>
       )}
       {value.preset ? (
         <div className="ta-row">
@@ -435,7 +436,7 @@ export default function TtsListening({
           </div>
         ))}
       </div>
-      <div className="tts-tags ta-row" role="group" aria-label={tr('听感缺陷')}>
+      <ButtonGroup className="tts-tags ta-row" aria-label={tr('听感缺陷')}>
         <small>{tr('听感缺陷（选填）')}</small>
         {ttsIssues.map((issue) => {
           const checked = value.issues.includes(issue)
@@ -457,7 +458,7 @@ export default function TtsListening({
             </button>
           )
         })}
-      </div>
+      </ButtonGroup>
     </section>
   )
 }

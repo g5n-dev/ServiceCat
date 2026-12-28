@@ -16,10 +16,6 @@
   font-weight: 600;
   border-bottom: 2px solid transparent;
 }
-.kb-tabs [aria-pressed='true'] {
-  color: var(--accent);
-  border-color: var(--accent);
-}
 .kb-index header,
 .kb-heading,
 .kb-grid > div:first-child,
@@ -111,9 +107,12 @@
 .kb .empty {
   padding: 85px 10px;
 }
-.kb .empty svg,
 .kb-connect h2 svg {
   color: var(--accent);
+}
+.kb .empty-icon {
+  padding: 17px;
+  border-radius: 22px;
 }
 .kb .empty h2 {
   margin: 15px 0 5px;

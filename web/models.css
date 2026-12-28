@@ -42,8 +42,13 @@
   background: transparent;
   transition: background 0.15s ease;
 }
-.mg-route > button:hover {
-  background: var(--soft);
+.mg-route > button:is(:hover, :focus-visible) {
+  background: var(--selected-surface);
+}
+.mg-route > button:is(:hover, :focus-visible) .mg-icon {
+  color: var(--accent);
+  background: var(--panel);
+  box-shadow: var(--control-shadow);
 }
 .mg-route > button > svg {
   margin-left: auto;
@@ -64,7 +69,7 @@
   flex-shrink: 0;
 }
 .mg-icon.enabled {
-  background: var(--tint);
+  background: var(--selected-surface);
   color: var(--accent);
 }
 .mg-route-label {
@@ -220,9 +225,21 @@
   margin-left: auto;
   color: var(--muted);
 }
-.mg-presets button:hover {
-  border-color: var(--accent);
+.mg-presets button svg:first-child {
   color: var(--accent);
+}
+.mg-presets button svg:last-child {
+  transition: rotate var(--motion-enter) var(--ease-spring);
+}
+.mg-presets button:is(:hover, :focus-visible) svg:last-child {
+  color: var(--accent);
+  rotate: 90deg;
+}
+.mg-presets button:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+  background: var(--surface-sheen), var(--panel);
+  color: var(--accent);
+  box-shadow: var(--panel-shadow);
 }
 .mg-help {
   color: var(--muted);
@@ -297,9 +314,6 @@
   cursor: pointer;
 }
 .mg-kinds button[aria-pressed='true'] {
-  background: var(--panel);
-  color: var(--accent);
-  box-shadow: 0 1px 3px #101f2d17;
   font-weight: 600;
 }
 .mg-label,

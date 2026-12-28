@@ -1,6 +1,8 @@
+import { CustomerHistory } from './CustomerHistory'
+import { sendOnEnter } from './messageKeys'
+import { useLiveTail } from './useLiveMotion'
 import { CatMark } from './CatMark'
-import { useWaitingReply } from './delivery'
-import { postWithDeadline, useDelivery } from './delivery'
+import { useWaitingReply, postWithDeadline, useDelivery } from './delivery'
 import { useT } from './i18n'
 import { PreferenceButton } from './Preferences'
 import { ResultCard } from './ResultCard'
@@ -9,13 +11,15 @@ import { streamingText } from './streamingDrafts'
 import { StreamingText } from './streamingTokens'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import {
+  ArrowDown,
   ArrowUp,
   AudioLines,
   ChevronRight,
   Headset,
   History,
   LogOut,
-  MessageCircle,
+  PackageSearch,
+  ShieldCheck,
   Mic,
   MicOff,
   Plus,
@@ -23,7 +27,7 @@ import {
   Truck,
   Volume2,
 } from 'lucide-react'
-import { action, api, Avatar, failed, format, Modal, stamp } from './ui'
+import { action, api, Avatar, failed, stamp } from './ui'
 import type { Identity } from './workspaceIdentity'
 import type { RecognitionEvidence } from '../recognition'
 import type { Session } from '../shared'
@@ -70,6 +74,10 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   const entry = useRef('')
   const visits = useRef(new Map<string, string>())
   const positions = useRef(new Map<string, number>())
+  const [away, setAway] = useState(false)
+  const [matched, mark] = useState<string>()
+  const target = useRef<HTMLDivElement>(null)
+  const pendingHit = useRef<string>(undefined)
   function markVisit(id: string, replace = false) {
     const pointer = crypto.randomUUID()
     const state = { ...window.history.state, consultation: pointer }
@@ -81,8 +89,10 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   function rememberPosition() {
     const el = view.current
     if (!el || voice) return
-    if (el.scrollHeight - el.clientHeight - el.scrollTop < 24) positions.current.delete(key)
+    const reading = el.scrollHeight - el.clientHeight - el.scrollTop >= 24
+    if (!reading) positions.current.delete(key)
     else rememberRecent(positions.current, key, el.scrollTop)
+    setAway(reading)
   }
   const [created, remember] = useState<Session>()
   const sessions =
@@ -255,21 +265,50 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
     !!draft &&
     s?.messages.findLast((m) => m.role === 'user')?.clientMessageId === draft.clientMessageId
   useLayoutEffect(() => {
-    if (echoed) positions.current.delete(key)
+    if (echoed) {
+      positions.current.delete(key)
+      mark(undefined)
+    }
   }, [key, echoed])
-  function follow() {
-    const el = view.current
-    if (el && !voice) el.scrollTop = positions.current.get(key) ?? el.scrollHeight
+  const body = useLiveTail(
+    voice ? undefined : key,
+    s?.messages,
+    !voice && !away && !matched && !positions.current.has(key),
+  )
+  function latest() {
+    mark(undefined)
+    positions.current.delete(key)
+    setAway(false)
+    if (view.current) view.current.scrollTop = view.current.scrollHeight
   }
-  useLayoutEffect(follow, [key, voice, recent?.id, recent?.text, recent?.streaming, s?.status])
+  useLayoutEffect(() => {
+    const el = view.current
+    if (!el || voice) return
+    if (pendingHit.current && target.current) {
+      const row = target.current.getBoundingClientRect()
+      el.scrollTop +=
+        row.top - el.getBoundingClientRect().top - Math.max(0, (el.clientHeight - row.height) / 2)
+      rememberPosition()
+    } else {
+      el.scrollTop = positions.current.get(key) ?? el.scrollHeight
+      setAway(positions.current.has(key))
+    }
+    pendingHit.current = undefined
+  }, [key, voice, matched, recent?.id, echoed])
   useEffect(() => {
     if ((!active || s.status === 'paused') && voice && s) stop()
     if (!reply || reply.streaming || reply.id === played.current) return
     played.current = reply.id
     if (voice && reply.role === 'assistant' && active) void mic.speak(reply.text, reply.id)
   }, [key, reply?.id, reply?.text, reply?.streaming, s?.status])
-  function switchTo(id = '', pointer?: string) {
+  function switchTo(id = '', pointer?: string, hit?: string) {
     rememberPosition()
+    pendingHit.current = hit
+    mark(hit)
+    if (hit && hit === matched && id === key && target.current) {
+      target.current.scrollIntoView({ block: 'center' })
+      pendingHit.current = undefined
+    }
     stop()
     show(false)
     if (pointer) entry.current = pointer
@@ -393,7 +432,19 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
           <>
             {!s?.messages.length && (
               <div className="portal-start">
-                <Avatar size={68} />
+                <div className="portal-greeting" aria-hidden="true">
+                  <span className="portal-wave">
+                    {[7, 14, 24, 12, 34, 56, 32, 17, 23].map((h, i) => (
+                      <i key={i} style={{ height: h }} />
+                    ))}
+                  </span>
+                  <Avatar size={76} />
+                  <span className="portal-wave">
+                    {[23, 17, 32, 56, 34, 12, 24, 14, 7].map((h, i) => (
+                      <i key={i} style={{ height: h }} />
+                    ))}
+                  </span>
+                </div>
                 <h1>{tr('您好，想咨询什么？')}</h1>
                 <p>{tr('输入您的问题，或者直接和我说话。')}</p>
                 <div className="questions">
@@ -403,7 +454,15 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
                       disabled={locked || !!files.length || !!text || s?.status === 'paused'}
                       onClick={() => void send(query)}
                     >
-                      {i === 1 ? <Truck size={16} /> : <MessageCircle size={16} />}
+                      <span className="question-icon">
+                        {i === 0 ? (
+                          <PackageSearch size={21} />
+                        ) : i === 1 ? (
+                          <Truck size={21} />
+                        ) : (
+                          <ShieldCheck size={21} />
+                        )}
+                      </span>
                       {query}
                       <ChevronRight size={15} />
                     </button>
@@ -411,66 +470,78 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
                 </div>
               </div>
             )}
-            {s?.messages.map((m) => (
-              <div className={'portal-turn ' + m.role} key={m.id}>
-                {m.role !== 'user' && <Avatar size={32} />}
-                <div>
-                  {(m.text || m.streaming) && (
-                    <p>
-                      {m.streaming ? (
-                        <StreamingText
-                          message={m}
-                          follow={follow}
-                          fallback={waitingText || tr('正在输入…')}
-                        />
-                      ) : (
-                        m.text
-                      )}
-                    </p>
-                  )}
-                  <MessageAttachments files={m.attachments} />
-                  {m.card && (
-                    <ResultCard
-                      card={m.card}
-                      onSend={
-                        active && !locked && !text && !files.length && s.status === 'active'
-                          ? (value) => void send(value)
-                          : undefined
-                      }
-                    />
-                  )}
-                  {m.source && (
-                    <small className="knowledge-source">
-                      {tr('参考 ·')} {m.source.title}
-                    </small>
-                  )}
-                  <small>
-                    {m.role === 'operator' ? tr('人工客服 · ') : ''}
-                    {stamp(m.createdAt)}
-                    {m.role === 'assistant' && (
-                      <button
-                        title={tr('朗读')}
-                        disabled={leaving}
-                        onClick={() =>
-                          mic.speaking ? mic.silence() : void mic.speak(streamingText(m), m.id, 'manual')
-                        }
-                      >
-                        <Volume2 size={13} />
-                      </button>
+            <div ref={body}>
+              {s?.messages.map((m) => (
+                <div
+                  className={'portal-turn ' + m.role}
+                  key={m.id}
+                  data-live-item=""
+                  ref={matched === m.id ? target : undefined}
+                  data-match={matched === m.id || undefined}
+                >
+                  {m.role !== 'user' && <Avatar size={32} />}
+                  <div>
+                    {(m.text || m.streaming) && (
+                      <p>
+                        {m.streaming ? (
+                          <StreamingText message={m} fallback={waitingText || tr('正在输入…')} />
+                        ) : (
+                          m.text
+                        )}
+                      </p>
                     )}
-                  </small>
+                    <MessageAttachments files={m.attachments} />
+                    {m.card && (
+                      <ResultCard
+                        card={m.card}
+                        onSend={
+                          active && !locked && !text && !files.length && s.status === 'active'
+                            ? (value) => void send(value)
+                            : undefined
+                        }
+                      />
+                    )}
+                    {m.source && (
+                      <small className="knowledge-source">
+                        {tr('参考 ·')} {m.source.title}
+                      </small>
+                    )}
+                    <small>
+                      {m.role === 'operator' ? tr('人工客服 · ') : ''}
+                      {stamp(m.createdAt)}
+                      {m.role === 'assistant' && (
+                        <button
+                          title={tr('朗读')}
+                          disabled={leaving}
+                          onClick={() =>
+                            mic.speaking ? mic.silence() : void mic.speak(streamingText(m), m.id, 'manual')
+                          }
+                        >
+                          <Volume2 size={13} />
+                        </button>
+                      )}
+                    </small>
+                  </div>
                 </div>
-              </div>
-            ))}
-            {(working || waitingText) && recent?.role !== 'assistant' && (
-              <p className="muted">{waitingText || tr('正在查询…')}</p>
-            )}
-            {mic.error && <p className="danger">{mic.error}</p>}
+              ))}
+              {(working || waitingText) && recent?.role !== 'assistant' && (
+                <p className="muted">{waitingText || tr('正在查询…')}</p>
+              )}
+              {mic.error && <p className="danger">{mic.error}</p>}
+            </div>
           </>
         )}
       </div>
       {!voice && (
         <footer>
+          {(away || matched) && (
+            <div className="portal-latest">
+              <button className="btn sm" onClick={latest}>
+                <ArrowDown size={14} />
+                {tr('回到最新')}
+              </button>
+            </div>
+          )}
           <div className="portal-tools">
             <button
               disabled={locked || s?.status === 'human' || s?.status === 'paused'}
@@ -498,7 +569,9 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
             }}
           >
             <AttachmentPicker files={files} change={attach} disabled={locked || s?.status === 'paused'} />
-            <input
+            <textarea
+              rows={1}
+              onKeyDown={(e) => sendOnEnter(e, () => send(text, 'text'))}
               maxLength={12000}
               readOnly={locked}
               value={text}
@@ -518,35 +591,14 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
         </footer>
       )}
       {history && (
-        <Modal title={tr('我的咨询')} onClose={() => show(false)}>
-          {!sessions.length && !drafts[''] && <p className="muted">{tr('暂无咨询记录')}</p>}
-          {drafts[''] && (
-            <button className="navlink portal-history" onClick={() => switchTo()}>
-              <span className="ellipsis">{drafts[''].text || drafts[''].files[0]?.name}</span>
-              <small className="tag">{tr('草稿')}</small>
-            </button>
-          )}
-          {sessions.map((item) => (
-            <button
-              key={item.id}
-              className="navlink portal-history"
-              aria-current={item.id === key}
-              onClick={() => switchTo(item.id)}
-            >
-              <span className="ellipsis">
-                {item.messages[0]?.text ||
-                  item.messages[0]?.attachments?.[0]?.name ||
-                  (item.channel === 'voice' ? tr('语音咨询') : tr('新咨询'))}
-              </span>
-              {pending.some((op) => op.key === item.id && op.kind === 'messages') ? (
-                <small className="tag">{tr('发送中')}</small>
-              ) : drafts[item.id] ? (
-                <small className="tag">{tr('草稿')}</small>
-              ) : null}
-              <small>{format(item.createdAt)}</small>
-            </button>
-          ))}
-        </Modal>
+        <CustomerHistory
+          sessions={sessions}
+          current={key}
+          drafts={drafts}
+          sending={new Set(pending.filter((op) => op.kind === 'messages').map((op) => op.key))}
+          open={(id, hit) => switchTo(id, undefined, hit)}
+          close={() => show(false)}
+        />
       )}
     </main>
   )

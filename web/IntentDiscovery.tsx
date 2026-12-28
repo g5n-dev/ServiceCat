@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useEffect, useRef, useState } from 'react'
 import {
   AlarmClock,
@@ -28,6 +29,7 @@ import { seedVisitState, useVisitState, visit } from './navigation'
 import { useT } from './i18n'
 import { CorrectionCounts, correctionNames, DiscoveryLibrary, intentLabel } from './DiscoveryLibrary'
 import { sequenceSeparator } from '../routing'
+import './admin.css'
 import './intent-discovery.css'
 
 const root = '/quality/discovery'
@@ -324,7 +326,7 @@ export function IntentDiscovery({ state, go }: PageProps) {
         )}
         {noData ? (
           <section className="panel di-empty">
-            <ScanSearch size={32} />
+            <ScanSearch size={32} className="empty-icon" aria-hidden="true" />
             <h2>
               {tr(!run ? '等待首次扫描' : run.candidates ? '暂无达到门槛的高频问法' : '暂无需要归类的问法')}
             </h2>
@@ -364,13 +366,13 @@ export function IntentDiscovery({ state, go }: PageProps) {
                   ))}
                 </select>
               </div>
-              <div className="di-tabs">
+              <ButtonGroup variant="underline" className="di-tabs">
                 {(Object.keys(decisions) as Status[]).map((k) => (
                   <button key={k} aria-pressed={k === status} onClick={() => filter(k)}>
                     {tr(decisions[k])} <b>{agentRows.filter((g) => decision(g) === k).length}</b>
                   </button>
                 ))}
-              </div>
+              </ButtonGroup>
               <div className="di-scroll">
                 {shown.map((g) => (
                   <button

@@ -51,7 +51,7 @@ export function Toggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
     >
-      <i />
+      <i aria-hidden="true" className="switch-track" />
       {children}
     </button>
   )

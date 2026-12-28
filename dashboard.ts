@@ -31,7 +31,7 @@ export function dashboardDefaults(role: string): DashboardLayout {
     range: 'hour',
     metrics:
       role === 'admin'
-        ? ['active', 'success', 'latency', 'tokens', 'budget', 'releases']
+        ? ['active', 'coverage', 'completion', 'tasks', 'waiting', 'budget']
         : role === 'operator'
           ? ['active', 'coverage', 'completion', 'tasks', 'missed', 'handoff']
           : [],

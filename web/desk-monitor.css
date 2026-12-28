@@ -69,9 +69,8 @@
   background: var(--soft);
 }
 .sc-monitor-queues button[aria-pressed='true'] {
-  background: var(--tint);
-  box-shadow: inset 0 0 0 1px var(--accent);
-  color: var(--accent);
+  outline: 1px solid color-mix(in srgb, var(--accent) 36%, transparent);
+  outline-offset: -1px;
 }
 .sc-monitor-oldest,
 .sc-monitor-clear {

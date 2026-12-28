@@ -1,3 +1,6 @@
+import { ButtonGroup } from './ButtonGroup'
+import { QuickReplies } from './QuickReplies'
+import { sendOnEnter } from './messageKeys'
 import { CatMark } from './CatMark'
 import { lazy, Suspense } from 'react'
 import { Trophy } from 'lucide-react'
@@ -7,13 +10,12 @@ import { postWithDeadline } from './delivery'
 import { streamingText } from './streamingDrafts'
 import { StreamingText } from './streamingTokens'
 import { useT } from './i18n'
-import { PreferenceButton } from './Preferences'
+import { PreferenceButton, usePreferences } from './Preferences'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
   AudioLines,
-  ChevronDown,
   CircleAlert,
   ClipboardList,
   Eye,
@@ -24,7 +26,6 @@ import {
   LoaderCircle,
   LogOut,
   MessageCircle,
-  MessageSquareText,
   Mic,
   Pause,
   Play,
@@ -55,11 +56,14 @@ function Wordmark() {
 // The signal field is drawn once per size change. It has no animation loop and
 // makes no requests while the sign-in form is idle.
 function SignalField() {
+  const { skin } = usePreferences()
+
   const surface = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = surface.current!
     const ctx = canvas.getContext('2d')
     if (!ctx) return
+    const signal = getComputedStyle(canvas).getPropertyValue('--glow').trim()
     function draw() {
       const { width: w, height: h } = canvas.getBoundingClientRect()
       if (!w || !h || !ctx) return
@@ -67,6 +71,7 @@ function SignalField() {
       canvas.width = Math.round(w * density)
       canvas.height = Math.round(h * density)
       ctx.scale(density, density)
+      ctx.fillStyle = signal
       for (let layer = 0; layer < 42; layer++) {
         const k = layer / 41
         const depth = Math.sin(Math.PI * k)
@@ -80,7 +85,7 @@ function SignalField() {
               0.048 * Math.sin(12 * u - 2 * k) +
               (k - 0.5) * (0.07 + 0.18 * Math.cos(8 * u)))
           const light = depth * (0.5 + 0.5 * Math.cos(8 * u + 3 * k))
-          ctx.fillStyle = 'rgba(125,255,221,' + (0.12 + 0.52 * light) + ')'
+          ctx.globalAlpha = 0.16 + 0.7 * light
           ctx.beginPath()
           ctx.arc(x, y, 0.56 + 0.6 * light, 0, 2 * Math.PI)
           ctx.fill()
@@ -90,7 +95,7 @@ function SignalField() {
     const observer = new ResizeObserver(draw)
     observer.observe(canvas)
     return () => observer.disconnect()
-  }, [])
+  }, [skin])
   return <canvas ref={surface} aria-hidden="true" />
 }
 
@@ -347,7 +352,6 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
   const error = data.error || readError
   const [ending, ask] = useState(false)
   const [details, show] = useState(false)
-  const [snippets, expand] = useState(false)
   const [saved] = useState(() => positions.get(s.id))
   const [limit, more] = useState(saved?.limit ?? 80)
   // History is append-only. While reading, keep the first rendered message
@@ -392,7 +396,6 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
     if (human && !document.activeElement?.matches('input[type=search]')) input.current?.focus()
   }, [human])
   async function act(kind: DeskAction) {
-    expand(false)
     if (await perform(kind)) ask(false)
   }
   return (
@@ -549,45 +552,14 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
               placeholder={tr('输入人工回复…')}
               readOnly={!!busy}
               onChange={(e) => write(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault()
-                  void act('messages')
-                }
-              }}
+              aria-keyshortcuts="Control+/ Meta+/"
+              onKeyDown={(e) => sendOnEnter(e, () => void act('messages'))}
             />
             <div className="between">
               <div className="row">
                 <AttachmentPicker files={files} change={attach} disabled={!!busy} />
-                <button
-                  type="button"
-                  className="sc-templates"
-                  disabled={!!busy}
-                  onClick={() => expand(!snippets)}
-                >
-                  <MessageSquareText size={15} />
-                  {tr('常用语')}
-                  <ChevronDown size={13} />
-                </button>
+                <QuickReplies input={input} lines={quickReplies} write={write} disabled={!!busy} />
               </div>
-              {snippets && (
-                <div className="sc-quick panel">
-                  {quickReplies.map((text) => (
-                    <button
-                      key={text}
-                      disabled={!!busy}
-                      type="button"
-                      onClick={() => {
-                        write((draft + text).slice(0, 12000))
-                        expand(false)
-                        input.current?.focus()
-                      }}
-                    >
-                      {text}
-                    </button>
-                  ))}
-                </div>
-              )}
               <div className="row">
                 <small>{tr('Enter 发送，Shift + Enter 换行')}</small>
                 <button
@@ -869,7 +841,7 @@ export function Desk({ state, user, logout, online }: Identity) {
                 }}
               />
             </label>
-            <nav>
+            <ButtonGroup as="nav" variant="underline" className="sc-filters">
               {filters.map(([key, title]) => (
                 <button
                   type="button"
@@ -883,7 +855,7 @@ export function Desk({ state, user, logout, online }: Identity) {
                   {tr(title)}
                 </button>
               ))}
-            </nav>
+            </ButtonGroup>
             <div ref={inbox}>
               {current && !list.includes(current) && (
                 <div className="sc-filter-context" role="status">

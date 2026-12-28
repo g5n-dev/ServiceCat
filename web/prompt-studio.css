@@ -159,9 +159,7 @@
   background: var(--soft);
 }
 .ps-scenes button[aria-pressed='true'] {
-  background: var(--tint);
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
-  color: var(--accent);
   font-weight: 700;
 }
 .ps-scenes button i {
@@ -220,11 +218,6 @@
   font-weight: 600;
   height: 32px;
   border-radius: 6px;
-}
-.ps-tabs button[aria-pressed='true'] {
-  color: var(--text);
-  background: var(--panel);
-  box-shadow: 0 1px 3px #142d4118;
 }
 .ps-probe {
   gap: 10px;

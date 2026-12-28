@@ -32,10 +32,10 @@
   accent-color: var(--accent);
 }
 .fq-card {
-  background: var(--panel);
+  background: var(--surface-sheen), var(--panel);
   border-radius: 14px;
   border: 1px solid var(--line);
-  box-shadow: var(--shadow);
+  box-shadow: var(--panel-shadow);
   min-width: 0;
 }
 .fq dl {
@@ -79,7 +79,6 @@
 .fq-detail button:hover {
   background: var(--soft);
 }
-.fq-tabs button[aria-pressed='true'],
 .fq .fq-row[aria-pressed='true'] {
   color: var(--accent);
   background: var(--tint);
@@ -146,19 +145,9 @@
 .fq-row[aria-pressed='true'] {
   box-shadow: inset 3px 0 var(--accent);
 }
-.fq-row > span > i {
+.fq-row .share-bar {
   margin-top: 6px;
-  border-radius: 4px;
-  display: block;
   background: var(--line);
-  height: 4px;
-}
-.fq-row i i {
-  display: block;
-  background: var(--accent2);
-  height: 4px;
-  border-radius: 4px;
-  min-width: 2px;
 }
 .fq-row .fq-up {
   color: var(--accent);

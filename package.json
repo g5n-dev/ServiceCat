@@ -21,6 +21,7 @@
     "voice:concurrent": "tsx scripts/verify-concurrent-voice.ts",
     "voice:bench": "tsx scripts/bench-voice.ts",
     "bench": "tsx scripts/bench.ts",
+    "bench:workspace": "tsx scripts/bench-workspace.ts",
     "bench:events": "tsx scripts/bench-events.ts",
     "bench:browser": "tsc --noEmit && vite build --logLevel error && tsx scripts/bench-browser.ts",
     "bench:performance": "tsc --noEmit && vite build --logLevel error && tsx scripts/bench-suite.ts",

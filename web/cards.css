@@ -12,7 +12,7 @@
   border-radius: 11px;
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
-  background: var(--panel);
+  background: linear-gradient(152deg, var(--tone-pale), transparent 43%), var(--panel);
   color: var(--muted);
   font-size: 11px;
   line-height: 1.55;
@@ -147,6 +147,13 @@
 .rc-stop.rc-done i,
 .rc-stop.rc-done:before {
   background: var(--tone-line);
+}
+.rc-stop.rc-done::before {
+  background: linear-gradient(
+    90deg,
+    var(--tone-line),
+    color-mix(in srgb, var(--tone-line) 65%, var(--panel))
+  );
 }
 .rc-stop[aria-current] {
   color: var(--tone);
@@ -644,6 +651,8 @@
   border-left: 1px solid var(--line);
 }
 .cd-tabs {
+  --indicator-bottom: -1px;
+  --indicator-inset: 20px;
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
@@ -661,15 +670,7 @@
   position: relative;
 }
 .cd-tabs button[aria-pressed='true'] {
-  color: var(--accent);
   font-weight: 650;
-}
-.cd-tabs button[aria-pressed='true']:before {
-  content: '';
-  position: absolute;
-  inset: auto 20px -1px;
-  height: 2px;
-  background: var(--accent);
 }
 .cd-settings {
   padding: 18px 20px;

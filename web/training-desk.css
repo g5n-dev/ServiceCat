@@ -467,8 +467,6 @@
   flex: 1;
   min-width: 60px;
   max-width: 100%;
-  accent-color: var(--accent);
-  height: 8px;
 }
 .ta-trace {
   color: var(--secondary);
@@ -510,9 +508,6 @@
   .ta-summary:is(:hover, :focus-visible) svg {
     color: var(--accent);
     translate: 1px -1px;
-  }
-  .ta-batch progress::-webkit-progress-value {
-    transition: width var(--motion-enter) var(--ease-out);
   }
 }
 @keyframes ta-select {

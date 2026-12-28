@@ -1,3 +1,4 @@
+import { ShareBar } from './ShareBar'
 import { useContext } from 'react'
 import { ArrowUpRight, ArrowRight, ChevronDown, ListChecks } from 'lucide-react'
 import type { Comparison, ComparisonRow, PolicyOutcome, PolicyReport, PolicyStats } from '../quality'
@@ -338,9 +339,7 @@ export function PassRates({ report }: { report: PolicyReport }) {
       ).map(([label, n]) => (
         <div key={label}>
           <b>{tr(label)}</b>
-          <div className="pc-track">
-            <span style={{ width: report.total ? pct(n / report.total) : '0%' }} />
-          </div>
+          <ShareBar className="pc-track" value={n} total={report.total} />
           <span>
             {n} / {report.total}
           </span>

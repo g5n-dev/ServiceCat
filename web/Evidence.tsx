@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { PreferenceLab } from './PreferenceLab'
 import { ReplyChecks } from './ReplyChecks'
 import { EvidenceRules } from './EvidenceRules'
@@ -350,7 +351,7 @@ export default function Evidence({ go, state, user, id }: PageProps) {
         )}
         {data ? (
           <section className="panel ev-body">
-            <nav className="ev-tabs">
+            <ButtonGroup as="nav" variant="underline" className="ev-tabs">
               <button aria-pressed={view === 'metrics'} onClick={() => show('metrics')}>
                 {tr('指标对比')}
                 <small>{data.metrics.filter((m) => m.a.n || m.b.n).length}</small>
@@ -390,7 +391,7 @@ export default function Evidence({ go, state, user, id }: PageProps) {
                   </>
                 )}
               </div>
-            </nav>
+            </ButtonGroup>
             {(view === 'replies' || view === 'preference') && example ? (
               <div className="ev-tools">
                 <p>

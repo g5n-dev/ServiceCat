@@ -1,21 +1,11 @@
+import { ButtonGroup } from './ButtonGroup'
+import { waitingSince } from './waitingSince'
 import { ArrowRight, CheckCircle2, Clock3, Headphones, MessageSquare, Pause } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Session } from '../shared'
 import { useT } from './i18n'
 import { format } from './ui'
 import './desk-monitor.css'
-
-// An AI handover confirmation is not an agent reply. Start the clock at
-// the first customer message in the most recent uninterrupted group.
-function waitingSince(s: Session) {
-  let since: number | undefined
-  for (let i = s.messages.length - 1; i >= 0; i--) {
-    const message = s.messages[i]
-    if (message.role === 'operator' || (message.role === 'assistant' && since !== undefined)) break
-    if (message.role === 'user') since = message.createdAt
-  }
-  return since
-}
 
 export function deskQueues(sessions: Session[]) {
   const staff: Session[] = []
@@ -86,7 +76,7 @@ export function DeskMonitor({
   const { oldest } = queues
   return (
     <section aria-label={tr('接待概览')} className="sc-monitor">
-      <div className="sc-monitor-queues">
+      <ButtonGroup variant="chip" className="sc-monitor-queues">
         {metrics.map(([key, label, Icon, help]) => (
           <button
             key={key}
@@ -103,7 +93,7 @@ export function DeskMonitor({
             <span>{tr(label)}</span>
           </button>
         ))}
-      </div>
+      </ButtonGroup>
       {oldest ? (
         <button
           className="sc-monitor-oldest"

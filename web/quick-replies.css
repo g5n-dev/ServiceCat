@@ -1,0 +1,36 @@
+.quick-replies {
+  position: absolute;
+  z-index: 6;
+  bottom: 50px;
+  left: 10px;
+  width: min(312px, calc(100% - 20px));
+  max-height: min(320px, calc(100dvh - 153px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--shadow);
+  padding: 6px;
+  animation: surface-enter var(--motion-fast) var(--ease-out);
+}
+.quick-replies > div {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 6px 10px 9px;
+}
+.quick-replies button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  min-height: 36px;
+  border-radius: 7px;
+}
+.reply-trigger[aria-expanded='true'],
+.quick-replies button:is(:focus-visible, :hover) {
+  color: var(--accent);
+  background: var(--tint);
+}
+.quick-replies button:focus-visible {
+  outline-offset: -2px;
+}

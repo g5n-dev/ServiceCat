@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { lazy, Suspense, useState, useMemo, useEffect, useRef } from 'react'
 import {
   ArrowRight,
@@ -797,7 +798,7 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
                   {tr('用合成文本填写标准答案')}
                 </button>
               )}
-              <div className="ta-quick-reasons" role="group" aria-label={tr('常用理由')}>
+              <ButtonGroup className="ta-quick-reasons" aria-label={tr('常用理由')}>
                 {quickNotes.map((item) => {
                   const text = tr(item)
                   const lines = input.note.split('\n')
@@ -818,7 +819,7 @@ export default function TrainingDesk({ state, user, go }: PageProps) {
                     </button>
                   )
                 })}
-              </div>
+              </ButtonGroup>
               <label className="ta-note">
                 {tr('标注理由（选填）')}
                 <textarea

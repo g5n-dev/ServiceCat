@@ -1,3 +1,4 @@
+import { taskMatches } from './taskMatch.ts'
 import type { Session, Task } from '../shared'
 
 const sections = [
@@ -30,22 +31,7 @@ export function executionList(
   for (const t of tasks) {
     capabilities.add(t.capabilityId)
     if (options.cap && options.cap !== t.capabilityId) continue
-    if (
-      needle &&
-      ![
-        t.id,
-        t.sessionId,
-        t.capabilityId,
-        names.get(t.capabilityId),
-        sessions.get(t.sessionId)?.name,
-        t.input.orderId,
-        admin ? t.receipt?.receiptId : undefined,
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(needle)
-    )
-      continue
+    if (!taskMatches(t, needle, sessions, names, admin)) continue
     const group = byStatus.get(t.status)
     const receipt = admin && group === 'approval' && !!t.receipt && !t.receipt.review
     counts.set('all', (counts.get('all') ?? 0) + 1)

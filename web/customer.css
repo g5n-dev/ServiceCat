@@ -2,7 +2,7 @@
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(175deg, var(--tint), var(--panel) 37%);
+  background: radial-gradient(ellipse 90% 68% at 50% 0, var(--tint), transparent 90%), var(--panel);
   color: var(--text);
 }
 .portal header,
@@ -51,8 +51,59 @@
   height: 100%;
   min-height: 350px;
 }
+.portal-start {
+  min-height: min-content;
+  gap: 10px;
+}
+.portal-greeting,
+.portal-wave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+.portal-greeting {
+  margin-bottom: 10px;
+}
+.portal-greeting .avatar {
+  box-shadow:
+    0 0 0 6px var(--panel),
+    0 4px 28px -3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.portal-wave {
+  gap: 5px;
+  color: color-mix(in srgb, var(--accent) 40%, var(--panel));
+  mask-image: linear-gradient(90deg, transparent, currentColor);
+}
+.portal-wave:last-child {
+  mask-image: linear-gradient(-90deg, transparent, currentColor);
+}
+.portal-wave i {
+  width: 4px;
+  border-radius: 10px;
+  background: currentColor;
+  animation: portal-signal 480ms var(--ease-spring);
+}
+.portal-wave i:nth-child(3n) {
+  animation-duration: 680ms;
+}
+.portal-wave i:nth-child(3n + 1) {
+  animation-duration: 840ms;
+}
+@keyframes portal-signal {
+  from {
+    transform: scaleY(0.16);
+    opacity: 0.3;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
 .portal-start h1 {
-  font-size: 27px;
+  font-size: clamp(23px, 3vw, 30px);
+  line-height: 1.32;
+  text-wrap: balance;
 }
 .portal-start p,
 .voice-call p {
@@ -60,26 +111,84 @@
   color: var(--secondary);
 }
 .questions {
-  margin-top: 14px;
+  margin-top: 22px;
   display: grid;
-  gap: 9px;
-  width: min(100%, 325px);
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
 }
 .questions button {
-  background: var(--panel);
-  padding: 13px 16px;
+  --question-color: var(--accent);
+  min-width: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px 8px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--question-color) 5%, transparent), transparent 75%),
+    var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 16px;
+  padding: 18px;
   text-align: left;
+  font-weight: 650;
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: var(--panel-shadow);
+  animation: surface-enter var(--motion-enter) var(--ease-out) backwards;
 }
-.questions button:hover {
-  border-color: var(--accent);
+.questions button:nth-child(2) {
+  --question-color: var(--blue);
+  animation-delay: 45ms;
 }
-.questions button svg {
+.questions button:nth-child(3) {
+  --question-color: var(--orange);
+  animation-delay: 90ms;
+}
+.question-icon {
+  grid-column: 1/-1;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  color: var(--question-color);
+  border-radius: 12px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, currentColor 18%, var(--panel)),
+    color-mix(in srgb, currentColor 6%, var(--panel))
+  );
+}
+.questions button > svg {
+  color: var(--muted);
+  transition: translate var(--motion-fast) var(--ease-out);
+}
+.questions button:enabled:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--question-color) 48%, var(--line));
+  box-shadow: var(--shadow);
+}
+.questions button:enabled:is(:hover, :focus-visible) > svg {
+  color: var(--question-color);
+  translate: 3px 0;
+}
+.portal-turn[data-match] > div:last-child {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+.portal-latest {
+  height: 0;
+  position: relative;
+}
+.portal-latest button {
+  position: absolute;
+  bottom: 8px;
+  right: 0;
+  box-shadow: var(--shadow);
+  border-radius: 20px;
   color: var(--accent);
-}
-.questions button svg:last-child {
-  margin-left: auto;
+  background: var(--panel);
+  animation: surface-enter var(--motion-enter) var(--ease-out);
 }
 .portal-turn {
   margin-bottom: 19px;
@@ -103,7 +212,7 @@
   justify-content: flex-end;
 }
 .portal-turn.user p {
-  background: var(--tint);
+  background: var(--message-surface);
   border-radius: 15px 3px 15px 15px;
 }
 .portal-turn small {
@@ -117,10 +226,12 @@
   justify-content: flex-end;
 }
 .portal footer {
-  padding-bottom: max(30px, env(safe-area-inset-bottom));
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+  flex-shrink: 0;
 }
 .portal-tools {
   padding-bottom: 12px;
+  flex-wrap: wrap;
 }
 .portal-tools button {
   font-size: 12.5px;
@@ -139,10 +250,22 @@
   border-radius: 16px;
   background: var(--panel);
 }
-.portal form input:not([type='range']),
-.portal form input:not([type='range']):focus {
+.portal form:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--line));
+  box-shadow:
+    0 0 0 3px var(--tint),
+    var(--shadow);
+}
+.portal form textarea,
+.portal form textarea:focus {
   flex: 1;
-  font-size: 15px;
+  min-width: 0;
+  line-height: 1.5;
+  resize: none;
+  field-sizing: content;
+  min-height: 38px;
+  max-height: min(134px, 20dvh);
+  font-size: 16px;
   border: 0;
   box-shadow: none;
   outline: none;
@@ -151,7 +274,8 @@
   border-radius: 12px;
   width: 38px;
   height: 38px;
-  background: #087e72;
+  flex-shrink: 0;
+  background: var(--brand-gradient);
   color: white;
 }
 .voice-call .sound-field {
@@ -178,31 +302,132 @@
   }
 }
 
-.portal-history[aria-current='true'] {
-  background: var(--tint);
+.history-dialog > div {
+  display: flex;
+  flex-direction: column;
+  max-height: 88dvh;
 }
-.portal-history > .ellipsis {
+.history-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.history-field {
+  position: relative;
+}
+.history-field svg {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  left: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.history-field input[type='search'] {
+  width: 100%;
+  padding: 10px 12px 10px 36px;
+}
+.history-tabs {
+  display: flex;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--soft);
+}
+.history-tabs button {
+  flex: 1;
+  color: var(--secondary);
+  font-size: 12px;
+  padding: 6px 2px;
+  border-radius: 8px;
+}
+.history-tabs button:hover {
+  color: var(--accent);
+}
+.history-tabs button[aria-pressed='true'] {
+  font-weight: 700;
+}
+.history-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  margin: -4px;
+  max-height: min(490px, 54dvh);
+  scroll-padding-block: 4px;
+}
+.portal-history {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 12px;
+  border-radius: 11px;
+}
+.portal-history > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.portal-history:hover {
+  background: var(--soft);
+}
+.portal-history[aria-current='true'] {
+  background: var(--selected-surface);
+}
+.portal-history[aria-current='true'] > svg {
+  color: var(--accent);
+}
+.history-copy {
   min-width: 0;
   flex: 1;
+  display: grid;
+  gap: 3px;
+  grid-template-columns: minmax(0, 1fr);
 }
-.portal-history small {
-  flex: none;
+.history-copy > span {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.history-copy small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--muted);
   font-size: 11px;
+}
+@media (max-width: 660px), (max-height: 490px) {
+  .questions {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, 385px);
+    margin-top: 12px;
+    gap: 9px;
+  }
+  .questions button {
+    padding: 11px 14px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 11px;
+  }
+  .question-icon {
+    grid-column: auto;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+  .question-icon svg {
+    width: 18px;
+  }
+  .portal-wave {
+    gap: 4px;
+  }
 }
 .portal-paused {
   color: var(--orange);
   margin-bottom: 8px;
 }
-.portal footer {
-  padding-bottom: max(16px, env(safe-area-inset-bottom));
-  flex-shrink: 0;
-}
 :root[data-skin] .portal form button.af-picker {
   color: var(--secondary);
   background: var(--soft);
-}
-.portal-start {
-  min-height: min-content;
 }
 @media (max-height: 640px) {
   .portal footer,
@@ -216,7 +441,13 @@
     padding-block: 10px;
   }
   .portal-start {
-    gap: 10px;
+    gap: 8px;
+  }
+  .portal-greeting {
+    margin-bottom: 4px;
+  }
+  .history-browser {
+    gap: 7px;
   }
   .portal-start .questions {
     margin-top: 5px;
@@ -244,6 +475,9 @@
     justify-items: center;
     align-content: center;
     gap: 4px 12px;
+  }
+  .portal-wave {
+    display: none;
   }
   .portal-start .questions {
     grid-column: 2;

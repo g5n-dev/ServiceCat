@@ -1,3 +1,5 @@
+import { RangeInput } from './RangeInput'
+import { ButtonGroup } from './ButtonGroup'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, Coffee, Headphones, LoaderCircle, RotateCcw, TrafficCone } from 'lucide-react'
 import { ambienceScenes, type AmbienceScene, type TtsLabel } from '../trainingTts'
@@ -198,7 +200,7 @@ function Player({ src, mix, onChange }: Props) {
       ) : (
         <small>{tr('选择匹配的录音即可试听已保存的混音。')}</small>
       )}
-      <div className="tts-controls" role="group" aria-label={tr('试听环境')}>
+      <ButtonGroup className="tts-controls" aria-label={tr('试听环境')}>
         {shortcuts.map(({ id, title, Icon }) => (
           <button
             type="button"
@@ -240,13 +242,12 @@ function Player({ src, mix, onChange }: Props) {
             <ChevronDown size={14} aria-hidden />
           )}
         </div>
-      </div>
+      </ButtonGroup>
       {mix && (
         <div className="tts-level">
           <label>
             {tr('背景增益')}
-            <input
-              type="range"
+            <RangeInput
               aria-label={tr('背景增益')}
               aria-valuetext={mix.gainDb + ' dB'}
               min={-36}

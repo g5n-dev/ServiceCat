@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, Send, UserRound, UsersRound } from 'lucide-react'
 import { dispatchLimit, type ChallengeHub, type Dispatch, type Mission, type Staff } from '../challenges'
@@ -222,14 +223,14 @@ export function DispatchDialog({
           </section>
           <section>
             <h3>{tr('分发方式')}</h3>
-            <div className="dsp-mode">
+            <ButtonGroup variant="chip" className="dsp-mode">
               {([1, 2] as const).map((n) => (
                 <button key={n} aria-pressed={copies === n} onClick={() => mode(n)}>
                   {n === 1 ? <UserRound size={15} /> : <UsersRound size={15} />}
                   {tr(n === 1 ? '单人评测' : '双人盲评')}
                 </button>
               ))}
-            </div>
+            </ButtonGroup>
             <div className="between">
               <h3>
                 {tr('分给谁')} <small>{assignees.length}</small>

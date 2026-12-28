@@ -166,9 +166,19 @@ function App({ user, state, logout, online, leaving }: Identity) {
   const linkTitle = (link: MenuLink) => (link.literal ? link.label : tr(link.label))
   const { dark, toggleDark } = usePreferences()
   const tr = useT()
-  const [fold, collapse] = useState(localStorage.fold === '1')
+  const [fold, collapse] = useState(() => {
+    try {
+      return localStorage.getItem('fold') === '1'
+    } catch {
+      return false
+    }
+  })
   useEffect(() => {
-    localStorage.fold = fold ? '1' : '0'
+    try {
+      localStorage.setItem('fold', fold ? '1' : '0')
+    } catch {
+      // A blocked store should only disable persistence, not navigation.
+    }
   }, [fold])
   const [mobile, open] = useState(false)
   const [compact, resize] = useState(compactScreen.matches)

@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Flag } from 'lucide-react'
 import {
@@ -142,7 +143,7 @@ export function TrajectoryReview({
               ))}
               {!hasReply && <small className="tr-missing">{tr('本轮缺少回复，暂不能复核。')}</small>}
             </div>
-            <div className="tr-options" role="group" aria-label={tr('本轮判断')}>
+            <ButtonGroup className="tr-options" aria-label={tr('本轮判断')}>
               {(Object.keys(verdictNames) as Verdict[]).map((v) => (
                 <button
                   type="button"
@@ -155,7 +156,7 @@ export function TrajectoryReview({
                   {tr(verdictNames[v])}
                 </button>
               ))}
-            </div>
+            </ButtonGroup>
             {mark && (
               <>
                 <div className="tf-bar">
@@ -234,7 +235,7 @@ export function TrajectoryReview({
       </div>
       <div className="tr-review">
         <b>{tr('整段对话结果（选填）')}</b>
-        <div className="tr-options" role="group" aria-label={tr('整段对话结果（选填）')}>
+        <ButtonGroup className="tr-options" aria-label={tr('整段对话结果（选填）')}>
           {(Object.keys(outcomeNames) as Outcome[]).map((v) => (
             <button
               type="button"
@@ -246,7 +247,7 @@ export function TrajectoryReview({
               {tr(outcomeNames[v])}
             </button>
           ))}
-        </div>
+        </ButtonGroup>
       </div>
     </>
   )

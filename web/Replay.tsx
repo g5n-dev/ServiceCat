@@ -1,3 +1,4 @@
+import { RangeInput } from './RangeInput'
 import { useT } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 import { Activity, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, UserRound } from 'lucide-react'
@@ -71,10 +72,10 @@ export default function Replay({
           {current.data && <Json value={current.data} />}
         </section>
       </div>
-      <input
+      <RangeInput
         aria-label={tr('回放进度')}
         className="op-scrubber"
-        type="range"
+        aria-valuetext={index + 1 + ' / ' + sequence.length}
         value={index}
         min={0}
         max={sequence.length - 1}

@@ -1,3 +1,4 @@
+import { RangeInput } from './RangeInput'
 import { useState, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from 'lucide-react'
 import { changeTrajectorySteps, relativeRewards, type DialogueStep, type TrainingLabel } from '../training'
@@ -76,13 +77,12 @@ function Score({ name, value, change }: Update<number> & { name: string }) {
           / 100
         </span>
       </label>
-      <input
-        type="range"
+      <RangeInput
         aria-label={tr('拖动调整') + ' ' + name}
         min={0}
         max={100}
         value={Number.isFinite(value) ? value : 0}
-        aria-valuetext={Number.isFinite(value) ? undefined : tr('未评分')}
+        aria-valuetext={Number.isFinite(value) ? value + ' / 100' : tr('未评分')}
         onChange={(e) => change(e.target.valueAsNumber)}
       />
     </div>

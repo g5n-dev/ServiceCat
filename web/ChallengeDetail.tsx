@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useState } from 'react'
 import {
   ArrowUpRight,
@@ -213,13 +214,13 @@ export function ChallengeDetail({ mission: m, staff, user, state, go, onUpdate, 
         )}
       </section>
       <nav className="ch-filter">
-        <div className="ch-tabs">
+        <ButtonGroup variant="underline" className="ch-tabs">
           {tabs.map((t) => (
             <button key={t.key} aria-pressed={filter === t.key} onClick={() => select(t.key)}>
               {tr(t.label)} <span>{t.count}</span>
             </button>
           ))}
-        </div>
+        </ButtonGroup>
       </nav>
       <section className="panel ch-list">
         {rows.map((i) => {

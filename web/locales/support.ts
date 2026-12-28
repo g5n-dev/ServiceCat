@@ -1,4 +1,13 @@
 export default {
+  '搜索消息、附件或草稿': 'Search messages, files or drafts',
+  筛选咨询记录: 'Filter chat history',
+  快捷筛选: 'Quick filters',
+  插入常用语: 'Insert quick reply',
+  '剩余字数不足，请先精简草稿。': 'Shorten your draft before inserting a reply.',
+  调整会话列表宽度: 'Resize inbox',
+  调整运行状态宽度: 'Resize inspector',
+  '拖动或按方向键调整，双击或按 Enter 复位':
+    'Drag or use the arrow keys. Double-click or press Enter to reset.',
   // Access
   '登录失败，请稍后重试': 'Sign-in failed. Please try again later.',
   '你好，我是客服喵。': 'Hi, I’m ServiceCat.',

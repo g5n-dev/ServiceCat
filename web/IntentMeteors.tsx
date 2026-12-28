@@ -35,7 +35,7 @@ export function EffectSwitch({ enabled, toggle }: ReturnType<typeof useIntentEff
     >
       <Sparkles size={16} />
       {tr('意图流星')}
-      <i />
+      <i aria-hidden="true" className="switch-track" />
     </button>
   )
 }

@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { branchIndex } from './branchIndex'
 import { DispatchDialog } from './DispatchDialog'
 import { RuleCases } from './RuleCases'
@@ -241,7 +242,7 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
       <DateFields {...periodProps} />
       <section className="panel tm-board">
         <div className="tm-board-top">
-          <div>
+          <ButtonGroup variant="segment" className="tm-panels">
             {(['overview', 'voice', 'execution', 'orchestration'] as const).map((key, i) => {
               const Icon = [ListChecks, AudioLines, Layers, Waypoints][i]
               return (
@@ -255,7 +256,7 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
                 </button>
               )
             })}
-          </div>
+          </ButtonGroup>
           <small>{tr('点击指标筛选轮次，耗时按降序排列')}</small>
         </div>
         <div className="tm-summary" data-control={control || undefined}>
@@ -306,13 +307,13 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
         </button>
       )}
       <section className="panel tm-table">
-        <div className="tm-tabs">
+        <ButtonGroup variant="underline" className="tm-tabs">
           {groups.map(([k, label, items]) => (
             <button key={k} aria-pressed={filter.view === k} onClick={() => update({ view: k })}>
               {tr(label)} <small>{items.length}</small>
             </button>
           ))}
-        </div>
+        </ButtonGroup>
         <div className="tm-grid tm-head">
           {['客户与轮序', '用户原话', '意图判定', control ? '话轮编排' : '处理状态', '阶段记录', column].map(
             (c) => (

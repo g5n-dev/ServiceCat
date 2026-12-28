@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { seedVisitState, useVisitState } from './navigation'
 import { useT } from './i18n'
 import { useRef, useState } from 'react'
@@ -217,7 +218,7 @@ export function Capabilities(props: StudioProps) {
         </section>
       )}
       <div className="st-toolbar">
-        <div className="st-tabs">
+        <ButtonGroup variant="segment" className="st-tabs">
           {[['all', tr('全部')], ...Object.entries(kinds).map(([key, v]) => [key, v.title])].map(
             ([key, label]) => (
               <button
@@ -233,7 +234,7 @@ export function Capabilities(props: StudioProps) {
               </button>
             ),
           )}
-        </div>
+        </ButtonGroup>
         <SearchField value={q} onChange={setQ} placeholder={tr('搜索名称、工具或标识')} />
       </div>
       <div className="st-list panel">
@@ -689,7 +690,7 @@ function CapabilityEditor({
         }}
       >
         {!exists && (
-          <div className="st-tabs">
+          <ButtonGroup variant="segment" className="st-tabs">
             {(['http', 'sql', 'mcp', 'a2a'] as const).map((kind) => {
               const Icon = kinds[kind].icon
               return (
@@ -712,7 +713,7 @@ function CapabilityEditor({
                 </button>
               )
             })}
-          </div>
+          </ButtonGroup>
         )}
         <div className="st-pair">
           <label className="field">

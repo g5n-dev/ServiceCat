@@ -1,3 +1,4 @@
+import { RangeInput } from './RangeInput'
 import { useReportArchive } from './useReportArchive'
 import { useRef, useState } from 'react'
 import {
@@ -91,12 +92,12 @@ export function PolicyEditor({
               {tr('B 组分配比例')}
               <strong>{split.percent}%</strong>
             </span>
-            <input
-              type="range"
+            <RangeInput
               min={10}
               max={90}
               step={1}
               aria-label={tr('B 组分配比例')}
+              aria-valuetext={split.percent + '%'}
               value={split.percent}
               onChange={(e) => split.change(e.target.valueAsNumber)}
             />
@@ -135,12 +136,12 @@ export function PolicyEditor({
             {tr('最低置信度')}
             <strong>{pct(candidate.minConfidence)}</strong>
           </span>
-          <input
-            type="range"
+          <RangeInput
             min={0}
             max={1}
             step={0.01}
             aria-label={tr('最低置信度')}
+            aria-valuetext={pct(candidate.minConfidence)}
             value={candidate.minConfidence}
             onChange={(e) => patch({ minConfidence: e.target.valueAsNumber })}
           />

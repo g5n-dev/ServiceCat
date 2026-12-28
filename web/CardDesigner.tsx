@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { CatMark } from './CatMark'
 import { navigateHash, useVisitState, visit } from './navigation'
 import { useT } from './i18n'
@@ -863,7 +864,7 @@ export function CardDesigner({ state, id, go }: PageProps) {
           </button>
         </div>
         <aside ref={propertyPanel} className="cd-right">
-          <div className="cd-tabs">
+          <ButtonGroup variant="underline" className="cd-tabs">
             <button aria-pressed={!selected} onClick={() => pick('')}>
               <SlidersHorizontal size={15} />
               {tr('卡片设置')}
@@ -876,7 +877,7 @@ export function CardDesigner({ state, id, go }: PageProps) {
               <Layers size={15} />
               {tr('组件属性')}
             </button>
-          </div>
+          </ButtonGroup>
           {selected ? (
             <div className="cd-settings">
               <div className="cd-operations">

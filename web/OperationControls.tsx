@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { eventLabels } from './eventLabels'
 import { useT } from './i18n'
 import { type ReactNode } from 'react'
@@ -39,14 +40,14 @@ export function Tabs({
   onChange: (value: string) => void
 }) {
   return (
-    <div className="op-tabs">
+    <ButtonGroup variant="underline" className="op-tabs">
       {tabs.map((t) => (
         <button key={t.key} aria-pressed={selected === t.key} onClick={() => onChange(t.key)}>
           {t.name}
           {t.count !== undefined && <small>{t.count}</small>}
         </button>
       ))}
-    </div>
+    </ButtonGroup>
   )
 }
 export function CopyKey({ value }: { value: string }) {

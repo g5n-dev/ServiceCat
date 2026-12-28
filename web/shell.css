@@ -23,7 +23,13 @@
   position: relative;
   min-width: 0;
   min-height: 0;
-  background: var(--bg);
+  background:
+    radial-gradient(
+      ellipse 75% 28rem at 8% 0,
+      color-mix(in srgb, var(--accent) 5%, transparent),
+      transparent 89%
+    ),
+    var(--bg);
   overflow: hidden;
 }
 .sidebar {
@@ -31,7 +37,14 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--nav);
+  background:
+    linear-gradient(
+      165deg,
+      var(--panel),
+      var(--nav) 42%,
+      color-mix(in srgb, var(--panel-wash) 64%, var(--nav))
+    ),
+    var(--nav);
   border-right: 1px solid var(--line);
   padding: 0 12px env(safe-area-inset-bottom, 0px);
 }
@@ -62,7 +75,8 @@
 }
 .ws-icon {
   color: var(--accent);
-  background: var(--tint);
+  background: var(--selected-surface);
+  box-shadow: inset 0 0 0 1px var(--panel-wash);
   height: 24px;
   width: 24px;
   border-radius: 6px;
@@ -135,6 +149,7 @@
   padding: 10px 0;
 }
 .topbar {
+  background: var(--surface-sheen), var(--panel);
   padding: 0 24px 0 17px;
   border-bottom: 1px solid var(--line);
   display: flex;
@@ -174,6 +189,11 @@
 }
 .offline .dot {
   background: var(--red);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 11%, transparent);
+}
+.connection:not(.offline) .dot {
+  background: linear-gradient(135deg, #16c98a, #048c72);
+  box-shadow: 0 0 0 4px #0cbb8815;
 }
 .cmd {
   border-radius: 8px;
@@ -200,9 +220,18 @@ kbd {
   padding: 1px 5px;
 }
 .profile {
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 3px var(--line);
   display: flex;
   align-items: center;
   margin-left: 5px;
+}
+.profile:hover {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 3px var(--accent);
 }
 .alert-icon {
   position: relative;
@@ -751,15 +780,52 @@ kbd {
   border-radius: 9px;
 }
 .sidebar .navlink.selected {
-  background: linear-gradient(105deg, var(--active), var(--tint));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 7%, transparent);
+  background: var(--brand-gradient);
+  color: white;
+  box-shadow:
+    0 3px 8px -5px var(--primary),
+    inset 0 1px 0 #ffffff25;
+}
+.sidebar .navlink.selected small {
+  background: #ffffff21;
+  color: white;
+}
+.sidebar .navlink.selected + .nav-arrow,
+.sidebar .navlink.selected + .nav-arrow svg {
+  color: white;
+}
+.sidebar .navlink.selected + .nav-arrow:hover {
+  background: #ffffff26;
+}
+.sidebar .navlink:not(.selected):hover {
+  color: var(--accent);
+  background: var(--tint);
+}
+.sidebar .navlink > svg {
+  transition:
+    scale var(--motion-fast) var(--ease-spring),
+    translate var(--motion-fast) var(--ease-out);
+}
+.sidebar .navlink:hover > svg {
+  translate: 1px 0;
+}
+.sidebar .navlink:not(:active).selected > svg {
+  animation: sc-nav-select var(--motion-enter) var(--ease-spring);
+}
+@keyframes sc-nav-select {
+  from {
+    transform: scale(0.84);
+  }
+  to {
+    transform: scale(1);
+  }
 }
 .sidebar .subnav button {
   padding-right: 6px;
   border-radius: 0 6px 6px 0;
 }
 .sidebar .subnav button[aria-current] {
-  background-color: color-mix(in srgb, var(--accent) 5%, transparent);
+  background: var(--selected-surface);
   font-weight: 700;
 }
 .sidebar .subnav button:not([aria-current]):hover {
@@ -770,7 +836,8 @@ kbd {
   letter-spacing: 0.025em;
 }
 .topbar .cmd {
-  background-color: var(--bg);
+  background: linear-gradient(120deg, var(--soft), var(--panel));
+  box-shadow: var(--control-shadow);
   color: var(--secondary);
 }
 .topbar .cmd kbd {
@@ -781,6 +848,7 @@ kbd {
   line-height: 1.65;
 }
 .topbar .cmd:is(:hover, :focus-visible) {
+  box-shadow: 0 0 0 3px var(--tint);
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
   background-color: var(--panel);

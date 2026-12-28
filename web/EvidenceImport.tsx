@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import {
   AlertTriangle,
@@ -1043,7 +1044,7 @@ export function EvidenceImport({
       <div className="ei-import">
         <div className="ei-body" inert={disabled}>
           <div className="ei-top">
-            <div className="ei-tabs">
+            <ButtonGroup variant="segment" className="ei-tabs">
               {(['data', 'audio'] as const).map((key) => (
                 <button
                   key={key}
@@ -1058,7 +1059,7 @@ export function EvidenceImport({
                   {tr(key === 'data' ? '数据文件' : '录音文件')}
                 </button>
               ))}
-            </div>
+            </ButtonGroup>
             <label className="ei-run">
               {tr('评测批次')}
               <input

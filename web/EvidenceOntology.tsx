@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import {
   EntityPicker,
   OverrideDialog,
@@ -378,7 +379,7 @@ function Workspace({ report, data, node, filterNode, go, onImport, busy, save, r
   return (
     <>
       <div className="eo-row eo-top">
-        <div className="eo-row eo-switch">
+        <ButtonGroup variant="segment" className="eo-row eo-switch">
           <button
             aria-pressed={!compare}
             onClick={() => {
@@ -393,7 +394,7 @@ function Workspace({ report, data, node, filterNode, go, onImport, busy, save, r
             <Columns2 size={14} aria-hidden="true" />
             {tr('样本对照')}
           </button>
-        </div>
+        </ButtonGroup>
         <small className="eo-summary">
           {data.groups.length} {tr('个批次标签')} · {tr('待处理')} {counts.todo} · {tr('已确认')}{' '}
           {counts.done}

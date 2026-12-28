@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useContext, useRef, useState } from 'react'
 import { ArrowUpRight, Check, Save, Undo2 } from 'lucide-react'
 import { agentCatColor, CatColorContext, CatMark } from './CatMark'
@@ -67,7 +68,7 @@ export default function AvatarPolicy({ id, state, go }: PageProps) {
           <h1>{tr('虚拟形象设置')}</h1>
           <p>{tr('按智能体配置语音交互和仿真中的客服喵。保存后在当前工作空间生效。')}</p>
         </div>
-        <div className="avatar-actions">
+        <ButtonGroup className="avatar-actions">
           <button className="btn" disabled={!draft || busy} onClick={discard}>
             <Undo2 size={15} />
             {tr('撤销形象修改')}
@@ -80,7 +81,7 @@ export default function AvatarPolicy({ id, state, go }: PageProps) {
             <Save size={15} />
             {busy ? tr('保存中…') : tr('保存形象')}
           </button>
-        </div>
+        </ButtonGroup>
       </header>
       <div className="avatar-columns">
         <div className="panel avatar-options">
@@ -155,7 +156,7 @@ export default function AvatarPolicy({ id, state, go }: PageProps) {
           )}
         </div>
         <div className="panel avatar-preview">
-          <div className="avatar-actions" role="group" aria-label={tr('预览状态')}>
+          <ButtonGroup className="avatar-actions" aria-label={tr('预览状态')}>
             {[false, true].map((option) => (
               <button
                 className="btn sm"
@@ -166,7 +167,7 @@ export default function AvatarPolicy({ id, state, go }: PageProps) {
                 {tr(option ? '播报效果' : '待机效果')}
               </button>
             ))}
-          </div>
+          </ButtonGroup>
           <CatColorContext.Provider value={color ?? personal}>
             <SoundField level={level} active={speaking} speaking={speaking} avatar />
             <strong className="ellipsis">

@@ -1,0 +1,53 @@
+/* Shared chart ramps. Keep the order and hue of a category independent
+   of the account's preferred action color and the background mode. */
+[data-chart-tone='jade'] {
+  --tone-deep: #06736e;
+  --tone: #0bb49d;
+  --tone-light: #68eed3;
+}
+[data-chart-tone='ocean'] {
+  --tone-deep: #5144cc;
+  --tone: #5778f3;
+  --tone-light: #54c6ff;
+}
+[data-chart-tone='amber'] {
+  --tone-deep: #bc4211;
+  --tone: #fc9325;
+  --tone-light: #ffdb72;
+}
+[data-chart-tone='iris'] {
+  --tone-deep: #4921ae;
+  --tone: #8755ed;
+  --tone-light: #dfadff;
+}
+[data-chart-tone='rose'] {
+  --tone-deep: #ac1f42;
+  --tone: #e4545c;
+  --tone-light: #ffb28d;
+}
+[data-chart-tone='sky'] {
+  --tone-deep: #115471;
+  --tone: #1596b3;
+  --tone-light: #91eeff;
+}
+[data-chart-tone='slate'] {
+  --tone-deep: #354864;
+  --tone: #7185a2;
+  --tone-light: #c8d7e9;
+}
+[data-chart-tone] {
+  --line-start: color-mix(in srgb, var(--tone-light) 68%, var(--tone));
+  --line-end: var(--tone-deep);
+  --tone-gradient: linear-gradient(104deg, var(--tone-deep), var(--tone) 51%, var(--tone-light));
+  --tone-column: linear-gradient(
+    180deg,
+    var(--tone),
+    color-mix(in srgb, var(--tone) 42%, var(--tone-light)) 42%,
+    color-mix(in srgb, var(--tone-light) 30%, transparent)
+  );
+  --tone-ink: color-mix(in srgb, var(--tone) 72%, var(--text));
+}
+:root[data-theme='dark'] [data-chart-tone] {
+  --line-start: var(--tone-light);
+  --line-end: color-mix(in srgb, var(--tone-deep) 50%, var(--tone-light));
+}

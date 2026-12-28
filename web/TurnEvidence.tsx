@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { TurnOrchestration } from './TurnOrchestration'
 import { TurnDecisions } from './TurnDecisions'
 import { TurnTools } from './TurnTools'
@@ -195,14 +196,14 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
             <span>{displayed.length}</span>
           </h3>
           {key.length > 0 && key.length < events.length && (
-            <div className="td-toggle">
+            <ButtonGroup variant="segment" className="td-toggle">
               <button aria-pressed={!all} onClick={() => toggle(false)}>
                 {tr('关键事件')}
               </button>
               <button aria-pressed={all} onClick={() => toggle(true)}>
                 {tr('全部事件')} {events.length}
               </button>
-            </div>
+            </ButtonGroup>
           )}
         </div>
         {focus && (

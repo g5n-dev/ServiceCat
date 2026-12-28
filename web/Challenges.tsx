@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { lazy, useEffect, useMemo, useState } from 'react'
 import {
   ChartColumn,
@@ -168,13 +169,13 @@ function Lobby({ state, go, user }: PageProps) {
           {missions.length ? (
             <>
               <div className="ch-filter">
-                <div className="ch-tabs">
+                <ButtonGroup variant="underline" className="ch-tabs">
                   {tabs.map((t) => (
                     <button key={t.key} aria-pressed={t.key === tab} onClick={() => switchTab(t.key)}>
                       {tr(t.label)} <span>{t.items.length}</span>
                     </button>
                   ))}
-                </div>
+                </ButtonGroup>
                 <input
                   type="search"
                   placeholder={tr('搜索挑战')}

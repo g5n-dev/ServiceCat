@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -325,14 +326,14 @@ export function DeliveryDialog({
         ) : (
           <>
             <div className="md-toolbar">
-              <div className="md-tabs">
+              <ButtonGroup variant="segment" className="md-tabs">
                 <button aria-pressed={!history} onClick={() => logs(false)}>
                   {tr('分发规则')} · {rules.length}
                 </button>
                 <button aria-pressed={history} onClick={() => logs(true)}>
                   {tr('发送记录')} {!!failed.length && <b>{failed.length}</b>}
                 </button>
-              </div>
+              </ButtonGroup>
               <button
                 type="button"
                 className="icon-btn"

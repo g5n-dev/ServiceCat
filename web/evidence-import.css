@@ -135,11 +135,6 @@
 .ei-nav button:hover {
   color: var(--accent);
 }
-.ei-tabs button[aria-pressed='true'] {
-  color: var(--accent);
-  background: var(--panel);
-  box-shadow: 0 1px 3px #182b391c;
-}
 .ei-run,
 .ei-options label {
   font-weight: 550;

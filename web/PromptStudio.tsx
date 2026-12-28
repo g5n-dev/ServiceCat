@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -462,7 +463,7 @@ function Editor({ state, go, agent, id, sub }: EditorProps) {
                 </button>
               )}
             </header>
-            <div className="ps-scenes">
+            <ButtonGroup variant="chip" className="ps-scenes">
               {scenes.map((key) => (
                 <button
                   key={key}
@@ -479,7 +480,7 @@ function Editor({ state, go, agent, id, sub }: EditorProps) {
                   ) : null}
                 </button>
               ))}
-            </div>
+            </ButtonGroup>
             <div className="ps-scene-heading">
               <strong>{tr(names[scene])}</strong>
               <button
@@ -546,7 +547,7 @@ function Editor({ state, go, agent, id, sub }: EditorProps) {
                 </span>
               )}
             </header>
-            <div className="ps-tabs">
+            <ButtonGroup variant="segment" className="ps-tabs">
               <button aria-pressed={!modelMode} onClick={() => toggle(false)}>
                 <SlidersHorizontal size={14} />
                 {tr('规则预览')}
@@ -555,7 +556,7 @@ function Editor({ state, go, agent, id, sub }: EditorProps) {
                 <Sparkles size={14} />
                 {tr('模型对比')}
               </button>
-            </div>
+            </ButtonGroup>
             {modelMode ? (
               <div className="ps-probe">
                 <label className="field">

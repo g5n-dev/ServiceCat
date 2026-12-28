@@ -198,3 +198,20 @@ test('语音帧处理、授权与仲裁不能直接执行工具，轮次提交�
   assert.equal(result.violations.length, modules.length)
   assert.ok(result.violations.every((v) => v.includes('unexpected runtime dependency')))
 })
+
+test('共享控件和数据计算不能反向加载工作台页面、接口或路由', async () => {
+  const result = await audit(
+    new Map([
+      ['web/Overview.tsx', "import './DataRing'"],
+      ['web/navigation.ts', ''],
+      ['web/ui.tsx', ''],
+      ['web/waitingSince.ts', ''],
+      ['web/DataRing.tsx', "import {useId} from 'react'; import './navigation'"],
+      ['web/ButtonGroup.tsx', "import type {ReactNode} from 'react'; import('./Overview')"],
+      ['web/overviewData.ts', "import './waitingSince.ts'; import './ui'"],
+      ['web/workspaceDelta.ts', "import 'react'"],
+    ]),
+  )
+  assert.equal(result.violations.length, 4)
+  assert.ok(result.violations.every((issue) => issue.includes('unexpected runtime dependency')))
+})

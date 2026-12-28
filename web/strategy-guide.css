@@ -76,12 +76,12 @@
 }
 .sg-steps button[aria-current],
 .sg-options button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  background: var(--selected-surface);
   color: var(--accent);
 }
 .sg-steps button[aria-current] span {
   color: white;
-  background: var(--accent);
+  background: var(--brand-gradient);
 }
 .sg-dialog {
   display: grid;

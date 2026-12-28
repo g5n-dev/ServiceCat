@@ -89,7 +89,7 @@ function Switch({ name, checked, change }: { name: string; checked: boolean; cha
       aria-checked={checked}
       onClick={() => change(!checked)}
     >
-      <i />
+      <i aria-hidden="true" className="switch-track" />
     </button>
   )
 }

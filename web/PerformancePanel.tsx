@@ -1,3 +1,5 @@
+import { ChartLine, ChartPaint } from './ChartPaint'
+import { ButtonGroup } from './ButtonGroup'
 import { memo, useEffect, useId, useMemo, useState, type PointerEvent } from 'react'
 import { ArrowUpRight, ChartSpline, ChevronDown, Radio, RotateCcw } from 'lucide-react'
 import {
@@ -226,7 +228,7 @@ const Chart = memo(function Chart({
             </optgroup>
           )}
         </select>
-        <div role="group" aria-label={tr('趋势时段')}>
+        <ButtonGroup variant="segment" className="pf-periods" aria-label={tr('趋势时段')}>
           {[1, 5, 0].map((m) => (
             <button
               key={m}
@@ -239,7 +241,7 @@ const Chart = memo(function Chart({
               {m ? m + ' min' : tr('全部')}
             </button>
           ))}
-        </div>
+        </ButtonGroup>
       </div>
       <div className="pf-body">
         <div className="pf-reading">
@@ -300,12 +302,7 @@ const Chart = memo(function Chart({
             }}
           >
             <svg aria-hidden="true" viewBox="0 0 1000 92" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
-                  <stop stopColor="var(--accent)" stopOpacity=".17" />
-                  <stop offset="1" stopColor="var(--accent)" stopOpacity=".02" />
-                </linearGradient>
-              </defs>
+              <ChartPaint id={gradient} />
               <path
                 d="M0 4H1000 M0 46H1000 M0 88H1000"
                 stroke="var(--line)"
@@ -317,14 +314,7 @@ const Chart = memo(function Chart({
                   {end > start && (
                     <path d={path + ' L' + end + ',88 L' + start + ',88 Z'} fill={'url(#' + gradient + ')'} />
                   )}
-                  <path
-                    d={path}
-                    stroke="var(--accent)"
-                    strokeWidth={start === end ? 4 : 2}
-                    vectorEffect="non-scaling-stroke"
-                    fill="none"
-                    strokeLinecap="round"
-                  />
+                  <ChartLine path={path} paint={gradient} single={start === end} />
                 </g>
               ))}
             </svg>

@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useT } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -722,7 +723,7 @@ function Editor({
         }}
       >
         <fieldset disabled={!!pending}>
-          <div className="mg-kinds">
+          <ButtonGroup variant="segment" className="mg-kinds">
             {kinds.map((kind) => {
               const Icon = icons[kind]
               return (
@@ -740,7 +741,7 @@ function Editor({
                 </button>
               )
             })}
-          </div>
+          </ButtonGroup>
           <div className="mg-grid">
             <label className="field">
               {tr('服务商预设')}
@@ -1013,7 +1014,7 @@ export function Models({ state, go, sub, user, onSub }: PageProps) {
         <div className="panel mg-list">
           {!visible.length && (
             <div className="mg-empty">
-              <Unplug size={24} />
+              <Unplug size={24} className="empty-icon" aria-hidden="true" />
               {models.length
                 ? tr('没有匹配的模型')
                 : admin

@@ -164,7 +164,7 @@
     gap: 4px;
     padding-left: 7px;
   }
-  .portal form:has(.af-picker) input:not([type='file']) {
+  .portal form:has(.af-picker) textarea {
     padding-inline: 6px;
   }
 }

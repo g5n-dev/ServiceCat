@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { on, once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -176,7 +176,8 @@ async function connect(t: TestContext, fullStart = false, mode: 'immediate' | 's
     }
   }
   return {
-    database: join(dataDir, 'studio.sqlite'),
+    // SQLite resolves symlinks such as macOS /var -> /private/var in location().
+    database: realpathSync(join(dataDir, 'studio.sqlite')),
     drain,
     state,
     store: service.store,

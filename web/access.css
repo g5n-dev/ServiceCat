@@ -19,9 +19,13 @@
   position: relative;
   min-height: min(690px, calc(100dvh - 30px));
   border-radius: 20px;
+  --cover-deep: color-mix(in srgb, var(--primary-deep) 44%, #081622);
+  --cover-mid: color-mix(in srgb, var(--primary) 58%, #0c2438);
+  --cover-light: color-mix(in srgb, var(--glow) 40%, white);
   background:
-    radial-gradient(ellipse 84% 65% at 68% 49%, #137365 0%, #094d46 43%, transparent 79%),
-    linear-gradient(155deg, #06352f, #062623);
+    radial-gradient(ellipse 82% 61% at 69% 49%, var(--primary), var(--cover-mid) 48%, transparent 81%),
+    radial-gradient(ellipse 70% 95% at 5% 12%, var(--cover-mid), transparent),
+    linear-gradient(145deg, var(--cover-deep), #0a1424);
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -38,12 +42,16 @@
 }
 .sc-cover:before {
   opacity: 0.33;
-  background-image: radial-gradient(circle at 1px 1px, #60b4a85c 1px, transparent 1.2px);
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in srgb, var(--glow) 45%, transparent) 1px,
+    transparent 1.2px
+  );
   background-size: 24px 24px;
   mask-image: linear-gradient(transparent 5%, black 23%, black 67%, transparent 90%);
 }
 .sc-cover:after {
-  background: linear-gradient(0deg, #032b28 0%, transparent 30%);
+  background: linear-gradient(0deg, var(--cover-deep), transparent 30%);
 }
 .sc-cover .sc-wordmark img {
   filter: brightness(1.24);
@@ -61,7 +69,7 @@
 .sc-motto p {
   font-size: clamp(14px, 1.27vw, 21px);
   font-weight: 450;
-  color: #b4ddd4;
+  color: var(--cover-light);
   letter-spacing: 0.1px;
 }
 .sc-art,
@@ -100,7 +108,7 @@
 }
 .sc-orbit i {
   width: 100%;
-  border: 1px solid #b8f4df3d;
+  border: 1px solid color-mix(in srgb, var(--cover-light) 26%, transparent);
 }
 .sc-orbit i:nth-child(2) {
   width: 72%;
@@ -112,7 +120,7 @@
 }
 .sc-core {
   width: 37%;
-  background: linear-gradient(135deg, #fff, #cffbf0);
+  background: linear-gradient(135deg, #fff 20%, var(--cover-light));
   box-shadow:
     0 0 0 12px #b4ffe514,
     0 0 0 13px #bcffec26,
@@ -125,10 +133,14 @@
 .sc-orbit-item {
   width: 13%;
   min-width: 32px;
-  background: linear-gradient(135deg, #306d63, #124a43);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--glow) 33%, var(--cover-deep)),
+    var(--cover-mid)
+  );
   border: 1px solid #ffffff38;
   box-shadow: 0 5px 25px #00382c63;
-  color: #b7ffe7;
+  color: var(--cover-light);
 }
 .sc-orbit-item:nth-child(5) {
   left: 7%;
@@ -196,8 +208,14 @@
   position: absolute;
   color: var(--muted);
 }
+.sc-auth-input:focus-within > svg {
+  color: var(--accent);
+}
 .sc-auth-input > svg {
   left: 14px;
+  transition:
+    color var(--motion-fast),
+    scale var(--motion-enter) var(--ease-spring);
   pointer-events: none;
 }
 .sc-auth-input .icon-btn {
@@ -217,6 +235,55 @@
 }
 .sc-entry .btn.primary {
   margin-top: 6px;
+  font-size: 15px;
+  border-radius: 11px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sc-entry form {
+    animation: fade-in var(--motion-enter) var(--ease-out);
+  }
+  .sc-orbit {
+    animation: sc-orbit-in 620ms var(--ease-out);
+  }
+  .sc-orbit-item {
+    animation: sc-dot-in 490ms 100ms var(--ease-spring) backwards;
+  }
+  .sc-orbit-item:nth-child(2n) {
+    animation-delay: 170ms;
+  }
+  .sc-auth-input:focus-within > svg {
+    scale: 1.1;
+  }
+  .sc-entry .btn.primary svg {
+    transition: translate var(--motion-fast) var(--ease-out);
+  }
+  .sc-entry .btn.primary:enabled:hover svg {
+    translate: 4px 0;
+  }
+  .sc-core {
+    transition:
+      scale 340ms var(--ease-out),
+      box-shadow 340ms var(--ease-out);
+  }
+  .sc-access:has(.sc-auth-input:focus-within) .sc-core {
+    scale: 1.045;
+    box-shadow:
+      0 0 0 9px #ffffff18,
+      0 0 0 10px #ffffff24,
+      0 0 56px color-mix(in srgb, var(--glow) 38%, transparent);
+  }
+}
+@keyframes sc-orbit-in {
+  from {
+    scale: 0.86;
+    opacity: 0.25;
+  }
+}
+@keyframes sc-dot-in {
+  from {
+    scale: 0.54;
+    opacity: 0.18;
+  }
 }
 .sc-choice {
   display: flex;
@@ -352,10 +419,6 @@
   font-weight: 600;
   font-size: 12.5px;
 }
-.sc-inbox nav button[aria-pressed='true'] {
-  color: var(--accent);
-  border-color: var(--accent);
-}
 .sc-inbox > div {
   overflow: auto;
   padding: 6px 10px;
@@ -386,7 +449,8 @@
   background: var(--soft);
 }
 .sc-contact[aria-pressed='true'] {
-  background: var(--active);
+  background: var(--selected-surface);
+  box-shadow: inset 3px 0 var(--accent);
 }
 .sc-contact > span:last-child {
   display: grid;
@@ -504,7 +568,7 @@
 }
 .outgoing-line .sc-bubble {
   border-radius: 13px 3px 13px 13px;
-  background: var(--tint);
+  background: var(--message-surface);
 }
 .sc-reply,
 .sc-handover,
@@ -529,7 +593,7 @@
 }
 .sc-reply:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--tint);
+  box-shadow: var(--focus-shadow);
 }
 .sc-reply textarea,
 .sc-reply textarea:focus {
@@ -551,23 +615,6 @@
   color: var(--secondary);
   font-size: 12.5px;
   padding: 8px 4px;
-}
-.sc-quick {
-  position: absolute;
-  left: 11px;
-  bottom: 54px;
-  padding: 5px;
-  box-shadow: 0 6px 24px #12353014;
-}
-.sc-quick button {
-  display: block;
-  width: 100%;
-  padding: 9px 12px;
-  text-align: left;
-  border-radius: 6px;
-}
-.sc-quick button:hover {
-  background: var(--soft);
 }
 .sc-task-panel {
   border-left: 1px solid var(--line);

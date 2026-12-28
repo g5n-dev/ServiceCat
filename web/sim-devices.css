@@ -297,42 +297,6 @@
   align-items: center;
   min-height: 36px;
 }
-.sd-candidate input {
-  margin: 0;
-  width: 30px;
-  height: 18px;
-  flex-shrink: 0;
-}
-@media (forced-colors: none) {
-  .sd-candidate input {
-    appearance: none;
-    border-radius: 18px;
-    background: var(--muted);
-    padding: 3px;
-  }
-  .sd-candidate input:before {
-    content: '';
-    display: block;
-    width: 12px;
-    height: 12px;
-    background: white;
-    border-radius: 50%;
-  }
-  .sd-candidate input:checked {
-    background: var(--accent);
-  }
-  .sd-candidate input:checked:before {
-    transform: translateX(12px);
-  }
-  .sd-candidate input:disabled {
-    opacity: 0.65;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .sd-candidate input:before {
-    transition: transform var(--motion-fast) var(--ease-out);
-  }
-}
 .sd-flow {
   width: 100%;
   container: stream / inline-size;
@@ -360,34 +324,12 @@
   box-shadow: 0 0 0 1px var(--panel);
 }
 .sd-flow progress {
-  appearance: none;
   display: block;
   width: 100%;
-  height: 7px;
-  background: var(--soft);
-  border: 0;
-  border-radius: 8px;
-  overflow: hidden;
-  accent-color: var(--accent);
-  --fill: linear-gradient(90deg, var(--accent), var(--accent2));
-}
-.sd-flow progress::-webkit-progress-bar {
-  background: var(--soft);
-}
-.sd-flow progress::-webkit-progress-value {
-  background: var(--fill);
-  border-radius: 8px;
-}
-.sd-flow progress::-moz-progress-bar {
-  background: var(--fill);
-  border-radius: 8px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .sd-meter i {
     transition: left var(--motion-enter, 240ms) var(--ease-out, ease-out);
-  }
-  .sd-flow progress::-webkit-progress-value {
-    transition: width var(--motion-enter, 240ms) var(--ease-out, ease-out);
   }
 }
 .sd-flow .sd-flow-meta {

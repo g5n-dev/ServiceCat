@@ -1,8 +1,10 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useEffect, useRef, useState } from 'react'
 import { BarChart3, Building2, Info, RefreshCw } from 'lucide-react'
 import type { TokenBucket, TokenScene, TokensReport as Report } from '../usage'
 import { api } from './ui'
 import { useT } from './i18n'
+import './charts.css'
 import './token-usage.css'
 
 export const sceneLabels: Record<TokenScene, string> = {
@@ -157,9 +159,13 @@ function Breakdown({ v }: { v: Volume }) {
   const base = Math.max(v.input + v.output, v.total, 1)
   return (
     <>
-      <i className="tu-in" style={{ flexGrow: v.input / base }} />
-      <i className="tu-out" style={{ flexGrow: v.output / base }} />
-      <i className="tu-rest" style={{ flexGrow: Math.max(0, v.total - v.input - v.output) / base }} />
+      <i className="tu-in" data-chart-tone="jade" style={{ flexGrow: v.input / base }} />
+      <i className="tu-out" data-chart-tone="ocean" style={{ flexGrow: v.output / base }} />
+      <i
+        className="tu-rest"
+        data-chart-tone="iris"
+        style={{ flexGrow: Math.max(0, v.total - v.input - v.output) / base }}
+      />
     </>
   )
 }
@@ -202,16 +208,16 @@ function Trend({ rows, today, days }: { rows: TokenBucket[]; today: string; days
         <h2>{tr('每日用量')}</h2>
         <div className="tu-legend">
           <span>
-            <i className="tu-in" />
+            <i className="tu-in" data-chart-tone="jade" />
             {tr('输入')}
           </span>
           <span>
-            <i className="tu-out" />
+            <i className="tu-out" data-chart-tone="ocean" />
             {tr('输出')}
           </span>
           {unsplit && (
             <span>
-              <i className="tu-rest" />
+              <i className="tu-rest" data-chart-tone="iris" />
               {tr('未拆分')}
             </span>
           )}
@@ -392,7 +398,7 @@ export function TokenUsage({ report, loading, error, refresh, filters, change, n
           <BarChart3 size={18} />
           {tr('Token 统计')}
         </h2>
-        <div className="ad-tabs" role="group" aria-label={tr('时间范围')}>
+        <ButtonGroup variant="segment" className="ad-tabs" aria-label={tr('时间范围')}>
           {Object.entries(periods).map(([n, label]) => (
             <button
               key={n}
@@ -402,7 +408,7 @@ export function TokenUsage({ report, loading, error, refresh, filters, change, n
               {tr(label)}
             </button>
           ))}
-        </div>
+        </ButtonGroup>
         <div className="tu-select">
           {platform && (
             <select
@@ -530,7 +536,7 @@ export function TokenUsage({ report, loading, error, refresh, filters, change, n
                 <div className="tu-split">
                   <div className="ad-between">
                     <h2>{tr('用量分布')}</h2>
-                    <div className="ad-tabs">
+                    <ButtonGroup variant="segment" className="ad-tabs">
                       {cross && (
                         <button aria-pressed={by === 'tenant'} onClick={() => group('tenant')}>
                           {tr('按租户')}
@@ -542,7 +548,7 @@ export function TokenUsage({ report, loading, error, refresh, filters, change, n
                       <button aria-pressed={by === 'id'} onClick={() => group('id')}>
                         {tr('按模型')}
                       </button>
-                    </div>
+                    </ButtonGroup>
                   </div>
                   <div className="tu-list">
                     {split.map((row) => {
@@ -593,7 +599,7 @@ export function TokenUsage({ report, loading, error, refresh, filters, change, n
             </>
           ) : (
             <div className="tu-empty" role="status">
-              <BarChart3 size={24} />
+              <BarChart3 size={24} className="empty-icon" aria-hidden="true" />
               <b>{tr('所选范围内没有模型调用')}</b>
               {report.rows.length > 0 && (
                 <button className="ad-link" onClick={() => reset(90)}>

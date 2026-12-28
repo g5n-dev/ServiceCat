@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useT } from './i18n'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
@@ -382,7 +383,7 @@ export function Tenants({ user }: PageProps) {
         </button>
       </div>
       <div className="tn-tools">
-        <div className="tn-tabs" role="group" aria-label={tr('租户状态')}>
+        <ButtonGroup variant="chip" className="tn-tabs" aria-label={tr('租户状态')}>
           {filters.map(([key, label, count]) => (
             <button
               key={key}
@@ -396,7 +397,7 @@ export function Tenants({ user }: PageProps) {
               <span>{count}</span>
             </button>
           ))}
-        </div>
+        </ButtonGroup>
         <div className="tn-search">
           <label>
             <Search size={15} />

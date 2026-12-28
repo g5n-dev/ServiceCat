@@ -102,12 +102,6 @@
   gap: 6px;
   cursor: pointer;
 }
-.pc-switches input {
-  margin: 0;
-  width: 15px;
-  height: 15px;
-  cursor: pointer;
-}
 .pc-number {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 89px;
@@ -162,20 +156,8 @@
   gap: 10px;
   align-items: center;
 }
-.pc-track {
-  height: 8px;
-  border-radius: 6px;
-  background: var(--soft);
-  overflow: hidden;
-}
-.pc-track span {
-  display: block;
-  background: var(--dim);
-  border-radius: inherit;
-  height: 100%;
-}
-.pc-rates > div:last-child .pc-track span {
-  background: var(--accent);
+.pc-rates > div:first-child .pc-track {
+  --share-fill: linear-gradient(100deg, var(--muted), var(--dim));
 }
 .pc-rates > div > :is(strong, span) {
   text-align: right;

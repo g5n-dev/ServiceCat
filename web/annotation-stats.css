@@ -90,23 +90,8 @@
 }
 .an-page progress {
   display: block;
-  height: 7px;
   width: 100%;
-  appearance: none;
-  border: none;
-  background: var(--line);
-  border-radius: 6px;
-  overflow: hidden;
   margin: 9px 0;
-}
-.an-page progress::-webkit-progress-bar {
-  background: var(--line);
-}
-.an-page progress::-webkit-progress-value {
-  background: var(--accent);
-}
-.an-page progress::-moz-progress-bar {
-  background: var(--accent);
 }
 .an-list-head {
   margin: 21px 0 10px;
@@ -430,11 +415,5 @@ button.an-row:hover,
   }
   .an-page button.an-row:is(:focus-visible, :hover) > svg {
     translate: 2px 0;
-  }
-  .an-page progress::-webkit-progress-value {
-    transition: width var(--motion-enter) var(--ease-out);
-  }
-  .an-page progress::-moz-progress-bar {
-    transition: width var(--motion-enter) var(--ease-out);
   }
 }

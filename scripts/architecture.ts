@@ -102,6 +102,20 @@ export function sources(root: string) {
 
 // Limit runtime edges at domain boundaries. Contracts can still be imported as types.
 const runtimeImports = new Map([
+  // Reusable controls must not pull in a page, router, API client or a live workspace.
+  ['web/ButtonGroup.tsx', []],
+  ['web/ChartPaint.tsx', []],
+  ['web/DataRing.tsx', ['react']],
+  ['web/MatchText.tsx', []],
+  ['web/RangeInput.tsx', ['react', 'react-dom']],
+  ['web/ShareBar.tsx', []],
+  // Browser selectors can run on recorded data without React or a DOM.
+  ['web/overviewData.ts', ['web/waitingSince.ts']],
+  ['web/waitingSince.ts', []],
+  ['web/sessionMemory.ts', []],
+  ['web/sessionSearch.ts', ['web/streamingDrafts.ts']],
+  ['web/taskMatch.ts', []],
+  ['web/workspaceDelta.ts', []],
   // Task evidence and branch comparison read the same in-memory turn data.
   ['turns.ts', []],
   ['turnSignals.ts', ['turns.ts', 'turnOrchestration.ts']],

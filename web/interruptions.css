@@ -145,10 +145,7 @@
   border-radius: 6px;
 }
 .ip-tabs button[aria-pressed='true'] {
-  background: var(--panel);
-  box-shadow: 0 1px 3px #1018280f;
   font-weight: 600;
-  color: var(--text);
 }
 .ip-tabs small {
   font: 11px var(--mono);

@@ -51,8 +51,6 @@
 }
 .dsp-mode button[aria-pressed='true'] {
   border-color: var(--accent);
-  background: var(--tint);
-  color: var(--accent);
   font-weight: 700;
 }
 .dsp-filter {

@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { ruleLabels } from './qualityLabels'
 import { IntentSequence } from './IntentSequence'
 import { useEffect, useRef, useState } from 'react'
@@ -150,7 +151,7 @@ export function BadCases(props: PageProps) {
         </div>
       </header>
       <section className="bc-board panel">
-        <div className="bc-metrics">
+        <ButtonGroup variant="underline" className="bc-metrics">
           {metrics.map(({ key, label, icon: Icon, match }) => (
             <button
               key={key}
@@ -164,7 +165,7 @@ export function BadCases(props: PageProps) {
               <strong>{base.filter(match).length}</strong>
             </button>
           ))}
-        </div>
+        </ButtonGroup>
         <div className="bc-tools">
           <label>
             <Search size={15} />
@@ -256,7 +257,7 @@ export function BadCases(props: PageProps) {
         ))}
         {!rows.length && (
           <div className="bc-empty">
-            <ListFilter size={24} />
+            <ListFilter size={24} className="empty-icon" aria-hidden="true" />
             <h3>{tr(cases.length ? '没有符合筛选条件的案例' : '还没有收录问题案例')}</h3>
             <p>{tr('可从会话或链路事件收录，也可以手动添加。')}</p>
             {cases.length ? (

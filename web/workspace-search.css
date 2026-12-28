@@ -27,6 +27,8 @@
   background-color: var(--tint);
 }
 .quick-space .workflow-jumps {
+  border-radius: 10px;
+  background: linear-gradient(100deg, var(--soft), var(--panel-wash));
   display: none;
   width: max-content;
   margin-inline: auto;
@@ -64,8 +66,20 @@
   display: flex;
   flex: none;
   align-items: center;
+  gap: 8px;
   margin: 0 20px 8px;
   position: relative;
+}
+.command-field select {
+  flex: none;
+  max-width: 35%;
+  height: 44px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--accent);
+  background-color: var(--tint);
+  border-color: transparent;
 }
 .command-field svg {
   position: absolute;
@@ -117,7 +131,7 @@
 }
 .command-field:focus-within + .command-scroll .navlink:first-of-type,
 .command .navlink:focus-visible {
-  background: var(--tint);
+  background: var(--selected-surface);
   color: var(--accent);
 }
 .command .navlink:focus-visible {
@@ -169,6 +183,11 @@
   }
   .command-field input:not([type='checkbox']) {
     font-size: 16px;
+  }
+  .command-field select {
+    max-width: 36%;
+    padding-inline: 5px;
+    font-size: 12px;
   }
   .command-field {
     margin-inline: 14px;

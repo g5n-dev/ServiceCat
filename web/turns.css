@@ -101,10 +101,6 @@
   font-weight: 650;
   color: var(--secondary);
 }
-.tm-tabs button[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
 .tm-tabs small {
   margin-left: 4px;
   font-weight: 500;
@@ -314,7 +310,7 @@
   flex-wrap: wrap;
   padding: 14px 18px 6px;
 }
-.tm-board-top > div {
+.tm-board-top .tm-panels {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -331,11 +327,6 @@
   padding: 6px 12px;
   font-weight: 650;
   color: var(--secondary);
-}
-.tm-board-top button[aria-pressed='true'] {
-  color: var(--accent);
-  background: var(--panel);
-  box-shadow: var(--shadow);
 }
 .tm-summary button:not(:disabled):hover,
 .tm-scope button:not(:disabled):hover {

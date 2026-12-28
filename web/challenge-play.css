@@ -92,23 +92,7 @@
   color: var(--accent);
 }
 .chp-progress progress {
-  accent-color: var(--accent);
   flex: 1;
-  min-width: 0;
-  height: 6px;
-  border: none;
-  appearance: none;
-  background: var(--line);
-  border-radius: 6px;
-  overflow: hidden;
-}
-.chp-progress progress::-webkit-progress-bar {
-  background: var(--line);
-}
-.chp-progress progress::-webkit-progress-value {
-  background: var(--accent);
-  border-radius: 6px;
-  transition: width 0.2s;
 }
 .chp-body,
 .chp-footer {

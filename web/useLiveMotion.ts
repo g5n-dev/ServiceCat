@@ -18,8 +18,15 @@ export function useLiveTail(
     const content = body.current
     const viewport = content?.parentElement
     if (!content || !viewport || !following) return
+    // A resize (e.g. an attachment tray opening) can run before React has
+    // processed the user's scroll event. Never undo that move into history.
+    let lastTop = viewport.scrollTop
     const observer = new ResizeObserver(() => {
-      viewport.scrollTop = viewport.scrollHeight
+      const top = viewport.scrollTop
+      const bottom = viewport.scrollHeight - viewport.clientHeight
+      if (top < lastTop && bottom - top >= 24) return
+      viewport.scrollTop = bottom
+      lastTop = viewport.scrollTop
     })
     observer.observe(content)
     observer.observe(viewport)

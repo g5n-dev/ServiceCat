@@ -1,3 +1,5 @@
+import { RangeInput } from './RangeInput'
+import { ButtonGroup } from './ButtonGroup'
 import { useT } from './i18n'
 import { useVisitState } from './navigation'
 import { useMemo, useState } from 'react'
@@ -261,12 +263,12 @@ export function Interruptions({ state, go }: PageProps) {
                 </div>
                 <div className="ip-row">
                   <small>{min}</small>
-                  <input
-                    type="range"
+                  <RangeInput
                     aria-label={tr(label)}
                     min={min}
                     max={max}
                     step={step}
+                    aria-valuetext={(key === 'threshold' ? config[key].toFixed(3) : config[key]) + ' ' + unit}
                     value={config[key]}
                     onChange={(e) => update({ [key]: Number(e.target.value) })}
                   />
@@ -286,13 +288,13 @@ export function Interruptions({ state, go }: PageProps) {
               <MessageCircle size={17} />
               {tr('语义词组')}
             </h2>
-            <div className="ip-tabs">
+            <ButtonGroup variant="segment" className="ip-tabs">
               {(Object.keys(lexicons) as Lexicon[]).map((key) => (
                 <button key={key} aria-pressed={key === tab} onClick={() => setTab(key)}>
                   {tr(lexicons[key].label)} <small>{config[key].length}</small>
                 </button>
               ))}
-            </div>
+            </ButtonGroup>
             <label className="field">
               {tr(lexicons[tab].hint)}
               <textarea
@@ -489,12 +491,12 @@ function Preview({
         </div>
         <label className="ip-adjust">
           {tr('峰值')}
-          <input
-            type="range"
+          <RangeInput
             aria-label={tr('峰值')}
             min=".003"
             max=".25"
             step=".001"
+            aria-valuetext={sample.volume.toFixed(3) + ' RMS'}
             value={sample.volume}
             onChange={(e) => change({ volume: +e.target.value })}
           />
@@ -502,12 +504,12 @@ function Preview({
         </label>
         <label className="ip-adjust">
           {tr('时长')}
-          <input
-            type="range"
+          <RangeInput
             aria-label={tr('时长')}
             min="20"
             max="2400"
             step="20"
+            aria-valuetext={sample.duration + ' ms'}
             value={sample.duration}
             onChange={(e) => change({ duration: +e.target.value })}
           />

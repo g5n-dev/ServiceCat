@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -135,13 +136,13 @@ function Instructions({ settings, agentId }: { settings: Settings; agentId: stri
   return (
     <section className="entry-docs">
       <h3>{tr('调用示例')}</h3>
-      <div className="st-tabs" role="group" aria-label={tr('调用协议')}>
+      <ButtonGroup variant="segment" className="st-tabs" aria-label={tr('调用协议')}>
         {protocols.map((name) => (
           <button type="button" key={name} aria-pressed={name === protocol} onClick={() => select(name)}>
             {name}
           </button>
         ))}
-      </div>
+      </ButtonGroup>
       <div className="entry-line">
         <b>{protocol === 'OpenAI' ? 'Base URL' : protocol}</b>
         <CopyValue label="复制服务地址" value={url} />

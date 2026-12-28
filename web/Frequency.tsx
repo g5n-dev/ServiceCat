@@ -1,3 +1,5 @@
+import { ShareBar } from './ShareBar'
+import { ButtonGroup } from './ButtonGroup'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react'
 import {
@@ -353,13 +355,13 @@ export default function Frequency({ state, go }: PageProps) {
           </div>
         ))}
       </dl>
-      <div className="fq-tabs" role="group" aria-label={tr('排行维度')}>
+      <ButtonGroup variant="chip" className="fq-tabs" aria-label={tr('排行维度')}>
         {frequencyKinds.map((k) => (
           <button key={k} aria-pressed={kind === k} onClick={() => pivot(k)}>
             {tr(names[k])}
           </button>
         ))}
-      </div>
+      </ButtonGroup>
       <div className="fq-grid" ref={area}>
         <div className="fq-card fq-ranking">
           <div className="fq-title">
@@ -406,9 +408,7 @@ export default function Frequency({ state, go }: PageProps) {
                     <small>{report.page * frequencyPageSize + i + 1}</small>
                     <span>
                       <Name kind={kind} row={row} />
-                      <i aria-hidden="true">
-                        <i style={{ width: (100 * row.count) / rows[0].count + '%' }} />
-                      </i>
+                      <ShareBar value={row.count} total={rows[0].count} />
                     </span>
                     <b>{row.count.toLocaleString()}</b>
                     <span>{row.sessions.toLocaleString()}</span>

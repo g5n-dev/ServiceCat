@@ -10,32 +10,6 @@
 .meteor-switch[aria-checked='true'] {
   color: var(--accent);
 }
-.meteor-switch i {
-  display: inline-flex;
-  width: 31px;
-  height: 18px;
-  flex-shrink: 0;
-  align-items: center;
-  padding: 3px;
-  border-radius: 14px;
-  background: var(--dim);
-  margin-left: auto;
-}
-.meteor-switch i::after {
-  content: '';
-  background: white;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  box-shadow: 0 1px 3px #1126352e;
-  transition: transform 0.2s;
-}
-.meteor-switch[aria-checked='true'] i {
-  background: var(--accent2);
-}
-.meteor-switch[aria-checked='true'] i::after {
-  transform: translateX(13px);
-}
 .meteor-pref {
   display: grid;
   gap: 6px;

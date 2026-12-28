@@ -1,3 +1,5 @@
+import { RangeInput } from './RangeInput'
+import { ButtonGroup } from './ButtonGroup'
 import { StreamingText } from './streamingTokens'
 import { useLiveTail, useLiveSignal } from './useLiveMotion'
 import { useWaitingReply } from './delivery'
@@ -735,9 +737,14 @@ export function Voice(props: PageProps) {
         </div>
       </section>
       <aside className="voice-log">
-        <div className="ins-tabs">
+        <ButtonGroup variant="underline" className="ins-tabs">
           {[tr('实时字幕'), tr('运行状态')].map((title, i) => (
-            <button key={i} className={i === panel ? 'chosen' : ''} onClick={() => tab(i)}>
+            <button
+              key={i}
+              aria-pressed={i === panel}
+              className={i === panel ? 'chosen' : ''}
+              onClick={() => tab(i)}
+            >
               {tr(title)}
             </button>
           ))}
@@ -747,7 +754,7 @@ export function Voice(props: PageProps) {
               <ArrowUpRight size={17} />
             </button>
           )}
-        </div>
+        </ButtonGroup>
         {panel === 1 && session ? (
           <div className="ins-scroll">
             <IntentInfo state={state} session={session} go={go} />
@@ -925,12 +932,12 @@ export function Voice(props: PageProps) {
                 {opened && <p className="muted">{tr('结束当前会话后可更改执行方式。')}</p>}
                 <label className="field">
                   {tr('附加执行延迟 ·')} {settings.latency} ms
-                  <input
-                    type="range"
+                  <RangeInput
                     min={0}
                     max={10000}
                     step={100}
                     disabled={locked}
+                    aria-valuetext={settings.latency + ' ms'}
                     value={settings.latency}
                     onChange={(e) => edit({ ...settings, latency: Number(e.target.value) })}
                   />

@@ -1,8 +1,3 @@
-.tu-panel {
-  --tu-input: var(--accent);
-  --tu-output: var(--blue);
-  --tu-other: var(--violet);
-}
 .tu-head,
 .tu-select,
 .tu-caption,
@@ -113,14 +108,11 @@
   height: 9px;
   border-radius: 3px;
 }
-.tu-in {
-  background: var(--tu-input);
+.tu-panel :is(.tu-in, .tu-out, .tu-rest) {
+  background: var(--tone-gradient);
 }
-.tu-out {
-  background: var(--tu-output);
-}
-.tu-rest {
-  background: var(--tu-other);
+.tu-panel .tu-bar > * {
+  --tone-gradient: linear-gradient(180deg, var(--tone), var(--tone-light));
 }
 .tu-plot {
   display: flex;
@@ -179,14 +171,14 @@
   flex-direction: column-reverse;
   overflow: hidden;
   border-radius: 4px 4px 0 0;
-  width: 62%;
-  max-width: 45px;
+  width: 36%;
+  max-width: 18px;
   min-height: 2px;
 }
 .tu-unknown,
 .tu-zero {
-  width: 62%;
-  max-width: 34px;
+  width: 36%;
+  max-width: 18px;
   border-top: 2px solid var(--muted);
 }
 .tu-unknown {

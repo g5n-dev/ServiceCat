@@ -64,8 +64,6 @@
   background: var(--panel);
 }
 .tn-tabs button[aria-pressed='true'] {
-  color: var(--accent);
-  background: var(--active);
   font-weight: 600;
 }
 .tn-tabs button span {

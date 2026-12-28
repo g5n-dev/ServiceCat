@@ -16,6 +16,8 @@ export class SessionMemory {
   q = ''
   channel = ''
   first = ''
+  queue: 'waiting' | 'drafts' | '' = ''
+  readonly widths: { left?: number; right?: number } = {}
   inboxTop = 0
   inspectorOpen = false
   inspectorTab = 0
@@ -33,9 +35,13 @@ export class SessionMemory {
   }
   set(key: string, next: Draft) {
     if (this.closed) return
+    const previous = this.drafts.get(key)
     if (next.text || next.files.length || next.pending) this.drafts.set(key, next)
     else this.drafts.delete(key)
-    this.version++
+    // Only the composer consumes draft contents. The inbox needs badge transitions.
+    const saved = this.drafts.get(key)
+    if (!!previous !== !!saved || previous?.pending !== saved?.pending || previous?.error !== saved?.error)
+      this.version++
     for (const listener of this.watchers) listener()
   }
   close() {
@@ -43,6 +49,7 @@ export class SessionMemory {
     this.watchers.clear()
     this.drafts.clear()
     this.positions.clear()
+    this.queue = ''
     this.q = this.channel = this.first = ''
   }
 }

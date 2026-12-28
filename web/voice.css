@@ -8,7 +8,7 @@
 .voice-stage {
   background:
     radial-gradient(ellipse at 50% 45%, var(--stage-tint), transparent 68%),
-    linear-gradient(155deg, var(--panel) 60%, color-mix(in srgb, var(--tint) 40%, var(--panel)));
+    linear-gradient(145deg, var(--tint), var(--panel) 36%, var(--panel) 64%, var(--tint));
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -186,7 +186,7 @@
 .call-now,
 .mic-btn.on,
 .send-text {
-  background: #087e72;
+  background: var(--brand-gradient);
   border-color: transparent;
   color: white;
 }
@@ -207,7 +207,7 @@
   font-size: 15px;
   padding: 0 32px;
   height: 53px;
-  box-shadow: 0 6px 24px #00866a2e;
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--primary) 24%, transparent);
 }
 .voice-samples {
   gap: 18px;
@@ -239,6 +239,7 @@
   padding: 6px 9px 6px 17px;
 }
 .voice-footer form:focus-within {
+  box-shadow: var(--focus-shadow);
   border-color: var(--accent);
 }
 .voice-footer form input:not([type='checkbox'], [type='radio'], [type='range']) {

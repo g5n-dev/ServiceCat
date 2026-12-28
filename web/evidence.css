@@ -182,10 +182,6 @@
   border-bottom: 2px solid transparent;
   padding-top: 2px;
 }
-.ev-tabs button[aria-pressed='true'] {
-  color: var(--accent);
-  border-color: var(--accent);
-}
 .ev-tabs small {
   font-size: 11px;
   border-radius: 5px;

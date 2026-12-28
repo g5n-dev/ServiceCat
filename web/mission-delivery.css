@@ -91,9 +91,6 @@ fieldset.md-body {
   line-height: 1.4;
 }
 .md-tabs button[aria-pressed='true'] {
-  background: var(--panel);
-  color: var(--accent);
-  box-shadow: var(--shadow);
   font-weight: 650;
 }
 .md-tabs b {

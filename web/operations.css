@@ -131,9 +131,6 @@
 .op-link:hover {
   color: var(--accent);
 }
-.op-tabs button[aria-pressed='true'] {
-  border-color: var(--accent);
-}
 .op-filter {
   color: var(--accent);
   background: var(--tint);
@@ -194,7 +191,7 @@
   background: var(--nav);
 }
 .op-selectable[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--tint) 68%, var(--panel));
+  background: var(--selected-surface);
   box-shadow: inset 3px 0 var(--accent);
 }
 .op-selectable:focus-visible {
@@ -208,7 +205,7 @@
   padding-block: 9px;
   color: var(--muted);
   font-size: 12px;
-  background: var(--nav);
+  background: linear-gradient(100deg, var(--soft), var(--nav));
 }
 .op-detail {
   overflow: auto;
@@ -521,8 +518,8 @@
 .op-tests .op-tabs button {
   height: 33px;
 }
-.op-tests .op-tabs button[aria-pressed='true'] {
-  border: 0;
+.op-tests .op-tabs {
+  --indicator-bottom: 0px;
 }
 .op-tests .op-search {
   max-width: 230px;
@@ -563,15 +560,15 @@
 .op-strip i {
   flex: 1;
   min-width: 0;
-  height: 7px;
-  border-radius: 2px;
+  height: 5px;
+  border-radius: 3px;
   background: var(--line);
 }
 .op-strip .pass {
-  background: var(--accent2);
+  background: var(--brand-meter);
 }
 .op-strip .fail {
-  background: var(--red);
+  background: linear-gradient(90deg, var(--red), color-mix(in srgb, var(--red) 70%, var(--panel)));
 }
 .op-totals {
   color: var(--secondary);

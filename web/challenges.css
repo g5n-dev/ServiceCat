@@ -103,22 +103,6 @@
   display: block;
   margin: 8px 0;
   width: 100%;
-  height: 6px;
-  appearance: none;
-  border: none;
-  background: var(--line);
-  border-radius: 8px;
-  overflow: hidden;
-}
-.ch-page progress::-webkit-progress-bar {
-  background: var(--line);
-}
-.ch-page progress::-webkit-progress-value {
-  background: var(--accent2);
-  border-radius: inherit;
-}
-.ch-page progress::-moz-progress-bar {
-  background: var(--accent2);
 }
 .ch-stats {
   justify-content: space-around;
@@ -156,10 +140,6 @@
   color: var(--secondary);
   padding: 7px 0;
   border-bottom: 2px solid transparent;
-}
-.ch-tabs button[aria-pressed='true'] {
-  color: var(--accent);
-  border-color: currentColor;
 }
 .ch-tabs span {
   font-size: 12px;

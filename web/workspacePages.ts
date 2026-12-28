@@ -9,6 +9,7 @@ const Evidence = lazy(() => import('./Evidence'))
 const SessionCompare = lazy(() => import('./SessionCompare').then((x) => ({ default: x.SessionCompare })))
 const Sessions = lazy(() => import('./Sessions').then((x) => ({ default: x.Sessions })))
 const Voice = lazy(() => import('./Voice').then((x) => ({ default: x.Voice })))
+const IntentDiscovery = lazy(() => import('./IntentDiscovery').then((x) => ({ default: x.IntentDiscovery })))
 const Admin = lazy(() => import('./Admin').then((x) => ({ default: x.Admin })))
 const PromptStudio = lazy(() => import('./PromptStudio').then((x) => ({ default: x.PromptStudio })))
 const BadCases = lazy(() => import('./BadCases').then((x) => ({ default: x.BadCases })))
@@ -42,8 +43,8 @@ const pages = {
   trace: lazy(() => import('./Trace')),
   evaluations: lazy(() => import('./Evaluations')),
   quality: PromptStudio,
-  overview: Admin,
-  insights: Admin,
+  overview: lazy(() => import('./Overview')),
+  insights: lazy(() => import('./Insights')),
   settings: Admin,
   billing: Admin,
   sessions: Sessions,
@@ -56,6 +57,7 @@ const pages = {
 } satisfies Record<Page, ComponentType<PageProps>>
 
 export function resolveBody(page: Page, sub?: string): ComponentType<PageProps> {
+  if (page === 'insights' && sub === 'discovery') return IntentDiscovery
   if (page === 'insights' && sub === 'frequency') return Frequency
   if (page === 'quality') {
     switch (sub) {

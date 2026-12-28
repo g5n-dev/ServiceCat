@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, CircleHelp, Crosshair, Plus, Trash2, X } from 'lucide-react'
 import type { TaskEvidence, TaskVerdict, TrainingTask, TrainingInput } from '../training'
@@ -73,7 +74,7 @@ function StatePicker({
   const writing = custom || (!!value && !presets.includes(value))
   const name = tr(observed ? '实际终态' : '预期终态')
   return (
-    <div role="group" aria-label={name} className="tq-pick">
+    <ButtonGroup aria-label={name} className="tq-pick">
       <b>{name}</b>
       <div className="tq-options">
         {(observed ? ['', ...presets] : presets).map((option) => (
@@ -103,7 +104,7 @@ function StatePicker({
           onChange={(e) => change(e.currentTarget.value)}
         />
       )}
-    </div>
+    </ButtonGroup>
   )
 }
 

@@ -37,15 +37,14 @@ import { dashboardTurnMetrics, type DashboardTurnCard } from '../dashboardTurns'
 import { callSummary, recentCalls } from '../systemApm'
 import { estimate } from '../usage'
 import type { Session } from '../shared'
-import { intentRows } from './adminData'
-import { api, ApiError, Modal, toast, type PageProps } from './ui'
+import { bucketFor, tokenLabel } from './adminData'
+import { ranges, durations, type Range } from './overviewData'
+import { useLiveSignal } from './useLiveMotion'
+import { api, ApiError, Modal, stamp, toast, type PageProps } from './ui'
 import { seedVisitState, useVisitState } from './navigation'
 import { useT } from './i18n'
 import './dashboard.css'
 
-type Range = DashboardLayout['range']
-export const durations = { hour: '近 1 小时', day: '近 24 小时', week: '近 7 天', month: '近 30 天' }
-export const ranges = { hour: 3600000, day: 86400000, week: 7 * 86400000, month: 30 * 86400000 }
 const info: Record<MetricId, [string, LucideIcon, string]> = {
   active: ['活跃会话', Inbox, '时段内有活动且尚未结束的会话'],
   coverage: ['意图承接率', Target, '已承接意图数 / 有效意图数'],
@@ -70,13 +69,16 @@ type Props = Pick<PageProps, 'state' | 'go' | 'user'> & {
   range: Range
   change: (v: Range) => void
   all: boolean
-  tokenLabel: (events: PageProps['state']['events']) => string
+  openInsights: () => void
+  onDefault: (v: Range) => void
 }
 function values(
-  { state, matching, go, now, all, tokenLabel }: Props,
+  { state, matching, go, now, all, openInsights }: Props,
   range: Range,
   voice: boolean,
   reuse: boolean,
+  modelCalls: ReturnType<typeof recentCalls>['calls'],
+  cost: number,
 ) {
   const cutoff = now - ranges[range]
   const sessions = matching.filter((s) => s.updatedAt >= cutoff)
@@ -86,23 +88,34 @@ function values(
   const tasks = state.tasks.filter((t) => bySession.has(t.sessionId) && t.updatedAt >= cutoff)
   const waiting = tasks.filter((t) => t.status === 'waiting_approval')
   const failed = tasks.filter((t) => t.status === 'failed')
-  const rows = intentRows(matching, cutoff)
-  const missed = rows.filter((r) => r.bucket === 'missed')
-  const done = rows.filter((r) => r.bucket === 'completed')
-  const calls = recentCalls(state.events).calls.filter(
-    (c) => c.event.time >= cutoff && (all || bySession.has(c.event.sessionId)),
-  )
+  let valid = 0,
+    missed = 0,
+    done = 0
+  for (const session of matching) {
+    for (const intent of session.intents) {
+      if (intent.createdAt < cutoff) continue
+      const bucket = bucketFor(intent)
+      if (!bucket) continue
+      valid++
+      if (bucket === 'missed') missed++
+      if (bucket === 'completed') done++
+    }
+  }
+  const calls = modelCalls.filter((c) => c.event.time >= cutoff && (all || bySession.has(c.event.sessionId)))
   const { counts, successRate, duration } = callSummary(calls)
   const successes = calls.filter((c) => c.status === 'success').map((c) => c.event)
   const budget = state.settings.budget
-  const cost = estimate(state.modelUsage ?? [], state.settings).total
   const pending = state.release?.requests.filter((r) => r.status === 'pending') ?? []
   const percent = (n: number, den: number) =>
     den ? ((n * 100) / den).toFixed(1).replace(/\.0$/, '') + '%' : '—'
   const apm = () => go('trace', undefined, 'system')
-  const insight = () => go('insights')
   const billing = () => go('billing')
-  const row = (value: number | string, note: string, open: () => void) => ({ value, note, open })
+  const row = (value: number | string, note: string, open: () => void, fraction?: number) => ({
+    value,
+    note,
+    open,
+    fraction,
+  })
   const sample = (n: number) => 'n = ' + n
   const turns = dashboardTurnMetrics({ sessions, tasks: state.tasks, events: state.events }, cutoff, now, {
     voice,
@@ -116,31 +129,68 @@ function values(
   return {
     active: row(active.length, '未结束', () => go('sessions', active[0]?.id)),
     coverage: row(
-      percent(rows.length - missed.length, rows.length),
-      rows.length - missed.length + ' / ' + rows.length,
-      insight,
+      percent(valid - missed, valid),
+      valid - missed + ' / ' + valid,
+      openInsights,
+      valid ? (valid - missed) / valid : undefined,
     ),
-    completion: row(percent(done.length, rows.length), done.length + ' / ' + rows.length, insight),
+    completion: row(
+      percent(done, valid),
+      done + ' / ' + valid,
+      openInsights,
+      valid ? done / valid : undefined,
+    ),
     tasks: row(tasks.length, '时段内更新', () => go('executions')),
     waiting: row(waiting.length, '待审批', () => go('executions', waiting[0]?.id, 'approval')),
     failures: row(failed.length, '异常任务', () => go('executions', failed[0]?.id, 'issues')),
-    missed: row(missed.length, sample(rows.length), insight),
-    handoff: row(percent(hands.length, sessions.length), hands.length + ' / ' + sessions.length, () =>
-      go('sessions', hands[0]?.id, 'human'),
+    missed: row(missed, sample(valid), openInsights),
+    handoff: row(
+      percent(hands.length, sessions.length),
+      hands.length + ' / ' + sessions.length,
+      () => go('sessions', hands[0]?.id, 'human'),
+      sessions.length ? hands.length / sessions.length : undefined,
     ),
     success: row(
       successRate === null ? '—' : percent(counts.success, counts.success + counts.failed),
       sample(counts.success + counts.failed),
       apm,
+      successRate ?? undefined,
     ),
     latency: row(duration.n ? duration.p95 + ' ms' : '—', sample(duration.n), apm),
     tvoice: turnRow(turns.tvoice),
     reuse: turnRow(turns.reuse),
     tokens: row(successes.length ? tokenLabel(successes) : '—', sample(successes.length), billing),
-    budget: row(percent(cost, budget), budget ? '工作区累计估算' : '未设置预算限制', billing),
+    budget: row(
+      percent(cost, budget),
+      budget ? '工作区累计估算' : '未设置预算限制',
+      billing,
+      budget ? cost / budget : undefined,
+    ),
     releases: row(pending.length, '工作区当前', () => go('policies', pending[0]?.id, 'release')),
   }
 }
+function MetricValue({ value, fraction }: { value: string | number; fraction?: number }) {
+  const ref = useLiveSignal<HTMLElement>('dashboard', value)
+  return (
+    <strong ref={ref}>
+      {value}
+      {fraction !== undefined && (
+        <svg className="dm-gauge" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="13" opacity=".22" />
+          <circle
+            cx="16"
+            cy="16"
+            r="13"
+            pathLength="100"
+            strokeDasharray="100"
+            strokeDashoffset={100 - Math.max(0, Math.min(1, fraction)) * 100}
+          />
+        </svg>
+      )}
+    </strong>
+  )
+}
+
 export function Dashboard(props: Props) {
   const tr = useT()
   const { range, change, user } = props
@@ -170,7 +220,8 @@ export function Dashboard(props: Props) {
       .then((next) => {
         if (abort.signal.aborted) return
         set(next)
-        change(next.range)
+        if (attempt) change(next.range)
+        else props.onDefault(next.range)
         rebase(false)
         if (proposal) {
           const plan = dashboardDraft(next, proposal, role)
@@ -188,9 +239,17 @@ export function Dashboard(props: Props) {
   const metrics = draft?.metrics ?? shown
   const voice = metrics.includes('tvoice')
   const reuse = metrics.includes('reuse')
+  const model = metrics.some((k) => k === 'success' || k === 'tokens' || k === 'latency')
+  const budget = metrics.includes('budget')
+  const { events, modelUsage, settings } = props.state
+  const calls = useMemo(() => (model ? recentCalls(events).calls : []), [model, events])
+  const cost = useMemo(
+    () => (budget ? estimate(modelUsage ?? [], settings).total : 0),
+    [budget, modelUsage, settings],
+  )
   const data = useMemo(
-    () => values(props, draft?.range ?? range, voice, reuse),
-    [props.state, props.matching, props.now, props.all, draft?.range, range, voice, reuse],
+    () => values(props, draft?.range ?? range, voice, reuse, calls, cost),
+    [props.state, props.matching, props.now, props.all, draft?.range, range, voice, reuse, calls, cost],
   )
   function move(index: number, offset: number) {
     if (!draft) return
@@ -248,6 +307,9 @@ export function Dashboard(props: Props) {
           <b>
             <Activity size={15} />
             {tr(role === 'admin' ? '管理员监控大盘' : '运营监控大盘')}
+            <time className="dm-time" dateTime={new Date(props.now).toISOString()}>
+              {stamp(props.now, true)}
+            </time>
           </b>
           <div>
             <button
@@ -274,7 +336,7 @@ export function Dashboard(props: Props) {
         <div className="ad-stats dm-stats" data-size={shown.length}>
           {shown.map((key) => {
             const [name, Icon, meaning] = info[key]
-            const { value, note, open } = data[key]
+            const { value, note, open, fraction } = data[key]
             return (
               <button data-metric={key} key={key} onClick={open} title={tr(meaning)}>
                 <span>
@@ -282,7 +344,7 @@ export function Dashboard(props: Props) {
                   {tr(name)}
                   <ArrowUpRight size={13} />
                 </span>
-                <strong>{value}</strong>
+                <MetricValue value={value} fraction={fraction} />
                 <small>{tr(note)}</small>
               </button>
             )
@@ -370,6 +432,20 @@ export function Dashboard(props: Props) {
                 <RotateCcw size={14} />
                 {tr('恢复角色默认')}
               </button>
+              {role === 'admin' && (
+                <button
+                  className="btn sm"
+                  disabled={busy}
+                  onClick={() =>
+                    edit({
+                      ...draft,
+                      metrics: ['active', 'success', 'latency', 'tokens', 'budget', 'releases'],
+                    })
+                  }
+                >
+                  {tr('模型监控布局')}
+                </button>
+              )}
               <div>
                 <button
                   className="btn sm"

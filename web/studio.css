@@ -182,11 +182,6 @@
   line-height: 1.4;
   font-weight: 550;
 }
-.st-tabs button[aria-pressed='true'] {
-  background: var(--panel);
-  color: var(--text);
-  box-shadow: 0 1px 3px #10182815;
-}
 .st-tabs button:hover {
   color: var(--text);
 }
@@ -235,30 +230,6 @@
   min-height: 24px;
   padding: 0;
   margin-right: 6px;
-}
-.st-toggle i {
-  width: 31px;
-  height: 18px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--muted) 52%, var(--panel));
-  padding: 3px;
-  transition: background-color 0.18s;
-}
-.st-toggle i:before {
-  content: '';
-  display: block;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 1px 2px #10182822;
-  transition: transform 0.18s;
-}
-.st-toggle[aria-checked='true'] i {
-  background: var(--accent);
-}
-.st-toggle[aria-checked='true'] i:before {
-  transform: translateX(13px);
 }
 .st-model-route {
   display: grid;
@@ -435,6 +406,7 @@
 }
 .st-agent {
   overflow: hidden;
+  background: radial-gradient(ellipse 90% 120px at 4% 0, var(--tint), transparent), var(--panel);
   transition:
     box-shadow 0.18s,
     border-color 0.18s;
@@ -444,9 +416,16 @@
   box-shadow: var(--st-shadow);
 }
 .st-agent .st-icon {
+  color: white;
+  background: var(--brand-gradient);
+  box-shadow: 0 5px 12px -6px var(--primary);
+  transition: scale var(--motion-enter) var(--ease-spring);
   width: 41px;
   height: 41px;
   border-radius: 11px;
+}
+.st-agent-main:is(:hover, :focus-visible) .st-icon {
+  scale: 1.07;
 }
 .st-agent .st-identity b {
   font-size: 16px;
@@ -786,7 +765,7 @@ button.st-cap:hover,
   overflow-wrap: anywhere;
 }
 .st-ver[aria-pressed='true'] {
-  background: var(--tint);
+  background: var(--selected-surface);
   color: var(--accent);
 }
 .st-ver[aria-pressed='true'] > svg {
@@ -958,7 +937,7 @@ button.st-cap:hover,
   padding: 15px 17px;
   border-radius: var(--graph-radius);
   border: 1px solid color-mix(in srgb, var(--line) 84%, var(--muted));
-  background: var(--panel);
+  background: var(--surface-sheen), var(--panel);
   box-shadow: var(--shadow);
   transition:
     border-color 0.15s,
@@ -976,6 +955,7 @@ button.st-cap:hover,
   padding-right: 28px;
 }
 .st-node:is(.is-selected, :hover) {
+  background: linear-gradient(130deg, var(--tint), transparent 78%), var(--panel);
   border-color: var(--accent);
   box-shadow: var(--graph-focus);
 }

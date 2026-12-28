@@ -1,3 +1,4 @@
+import { RangeInput } from './RangeInput'
 import { useT } from './i18n'
 import { seedVisitState, useVisitState } from './navigation'
 import { type ReactNode } from 'react'
@@ -126,12 +127,12 @@ export default function Policies({ state, go }: StudioProps) {
             </h3>
             <PolicyRow title={tr('最低置信度')} hint={tr('低于阈值的已识别意图将被拦截。')}>
               <div className="st-meter">
-                <input
+                <RangeInput
                   aria-label={tr('最低置信度')}
-                  type="range"
                   min="0"
                   max="1"
                   step=".01"
+                  aria-valuetext={Math.round(values.minConfidence * 100) + '%'}
                   value={values.minConfidence}
                   onChange={(e) => update({ minConfidence: +e.target.value })}
                 />

@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useT } from './i18n'
 import { useVisitState, visit } from './navigation'
 import { useState } from 'react'
@@ -114,7 +115,7 @@ export default function Agents(props: StudioProps) {
         </button>
       </header>
       <div className="st-toolbar">
-        <div className="st-tabs">
+        <ButtonGroup variant="segment" className="st-tabs">
           {[
             ['all', tr('全部')],
             ['enabled', tr('已启用')],
@@ -134,7 +135,7 @@ export default function Agents(props: StudioProps) {
               </small>
             </button>
           ))}
-        </div>
+        </ButtonGroup>
         <SearchField value={q} onChange={setQ} placeholder={tr('搜索智能体')} />
       </div>
       <div className="st-agent-grid">
@@ -364,7 +365,10 @@ function AgentEditor({
           })
         }}
       >
-        <div className={'st-tabs st-agent-tabs' + (admin ? ' has-clarification' : '')}>
+        <ButtonGroup
+          variant="segment"
+          className={'st-tabs st-agent-tabs' + (admin ? ' has-clarification' : '')}
+        >
           <button type="button" aria-pressed={tab === 'base'} onClick={() => setTab('base')}>
             <Bot size={15} />
             {tr('基础配置')}
@@ -391,7 +395,7 @@ function AgentEditor({
               {tr('消歧话术')}
             </button>
           )}
-        </div>
+        </ButtonGroup>
         {admin && tab === 'clarification' && (
           <ClarificationControl
             value={draft.clarification}

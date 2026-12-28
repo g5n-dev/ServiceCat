@@ -1,3 +1,4 @@
+import { RangeInput } from './RangeInput'
 import { useMemo, useState } from 'react'
 import { ArrowUpRight, GitBranch, Columns2, CornerDownRight } from 'lucide-react'
 import type { Session, Message } from '../conversation'
@@ -117,9 +118,9 @@ function BranchTurns({
         <span>
           {tr('轮次')} {start + index + 1}
         </span>
-        <input
-          type="range"
+        <RangeInput
           aria-label={tr('选择分叉后的轮次')}
+          aria-valuetext={tr('轮次') + ' ' + (start + index + 1)}
           value={index + 1}
           min={1}
           max={count}

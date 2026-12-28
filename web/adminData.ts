@@ -1,7 +1,15 @@
-import { estimate, modelUsage } from '../usage.ts'
+import { estimate, modelUsage, tokenCounts } from '../usage.ts'
 import type { EventRecord, Intent, Session, State } from '../shared'
 
 export type Source = 'all' | 'production' | 'demo' | 'sandbox'
+// A restricted session can carry the public sandbox flag without simulation details.
+export function matchesSource(session: Session, source: Source) {
+  const sandbox = !!(session.sandbox || session.simulation?.sandbox)
+  if (source === 'production') return !session.demo && !sandbox
+  if (source === 'demo') return !!session.demo
+  if (source === 'sandbox') return sandbox
+  return true
+}
 export const buckets = ['completed', 'active', 'failed', 'missed'] as const
 export type Bucket = (typeof buckets)[number]
 export function bucketFor(intent: Intent): Bucket | null {
@@ -57,4 +65,23 @@ export function grouped<T>(items: T[], key: (item: T) => string) {
 
 export function costs(events: EventRecord[], prices: Pick<State['settings'], 'inputPrice' | 'outputPrice'>) {
   return estimate(events.filter((e) => e.type === 'model.completed').map(modelUsage), prices)
+}
+
+export const share = (n: number, base: number) =>
+  base ? ((100 * n) / base).toFixed(1).replace(/\.0$/, '') + '%' : '暂无'
+export const count = (value: number) => value.toLocaleString('zh-CN')
+export function tokenLabel(events: EventRecord[]) {
+  let known = 0
+  let partial = false
+  let measured = false
+  let estimated = false
+  for (const event of events) {
+    const { input, output, total, estimated: fields } = tokenCounts(event)
+    estimated ||= !!fields?.includes('total')
+    known += total ?? (input ?? 0) + (output ?? 0)
+    partial ||= total === null
+    measured ||= total !== null || input !== null || output !== null
+  }
+  if (!measured && events.length) return '—'
+  return (estimated ? '≈ ' : partial ? '≥ ' : '') + count(known)
 }

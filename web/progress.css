@@ -1,0 +1,36 @@
+/* Leave the native element intact for assistive technology and forced
+   colors. Feature styles decide how much room a meter should occupy. */
+progress {
+  min-width: 0;
+  height: 5px;
+  accent-color: var(--accent);
+  vertical-align: middle;
+}
+@media (forced-colors: none) {
+  progress[value] {
+    appearance: none;
+    border: none;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--line);
+  }
+  progress[value]::-webkit-progress-bar {
+    background: var(--line);
+  }
+  progress[value]::-webkit-progress-value {
+    border-radius: inherit;
+    background: var(--brand-meter);
+  }
+  progress[value]::-moz-progress-bar {
+    border-radius: inherit;
+    background: var(--brand-meter);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  progress[value]::-webkit-progress-value {
+    transition: width var(--motion-enter) var(--ease-out);
+  }
+  progress[value]::-moz-progress-bar {
+    transition: width var(--motion-enter) var(--ease-out);
+  }
+}

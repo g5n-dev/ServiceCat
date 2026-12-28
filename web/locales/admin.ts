@@ -629,7 +629,7 @@ export default {
     'All chat models use the same rates. Set the budget to 0 for unlimited use. At the limit, new chat model calls are blocked. Calls in progress may still incur charges. Changing rates recalculates total costs.',
   '所有对话模型共用单价。预算设为 0\n          表示不限。达到预算后将拦截新的对话模型调用，已开始的调用仍可能产生费用。调价会按新单价重新计算累计成本。':
     'All chat models use the same rates. Set the budget to 0 for unlimited use. At the limit, new chat model calls are blocked. Calls in progress may still incur charges. Changing rates recalculates total costs.',
-  '新增 {n} 次': ' · New conversations {n}',
+  '新增 {n} 次': 'New conversations {n}',
   '人工接待 {n} 次': 'Human assisted {n}',
   '完成 {n} 条意图': 'Completed {n}',
   '等待审批 {n} 项': 'Pending approval {n}',

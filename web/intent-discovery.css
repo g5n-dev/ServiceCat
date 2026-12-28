@@ -115,8 +115,6 @@
   font-variant-numeric: tabular-nums;
 }
 .di-tabs [aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
   font-weight: 700;
 }
 .di-scroll {

@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useT } from './i18n'
 import { useVisitState, visit } from './navigation'
 import { useState, useEffect, useRef } from 'react'
@@ -503,13 +504,13 @@ export function Knowledge({ user, sub, onSub, state }: PageProps) {
           </div>
         )}
       </header>
-      <div className="kb-tabs">
+      <ButtonGroup variant="underline" className="kb-tabs">
         {Object.entries(tabs).map(([k, v]) => (
           <button key={k} aria-pressed={k === tab} onClick={() => onSub?.(k)}>
             {tr(v)}
           </button>
         ))}
-      </div>
+      </ButtonGroup>
       {error ? (
         <div className="empty">
           {tr(error)}
@@ -625,7 +626,7 @@ export function Knowledge({ user, sub, onSub, state }: PageProps) {
             </>
           ) : (
             <div className="empty">
-              <BookOpen size={38} />
+              <BookOpen size={38} className="empty-icon" aria-hidden="true" />
               <h2>
                 {dueOnly
                   ? tr('没有到期的线上知识')

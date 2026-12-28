@@ -1,3 +1,4 @@
+import { ButtonGroup } from './ButtonGroup'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Activity,
@@ -13,6 +14,8 @@ import {
 import { useT } from './i18n'
 import { usePreferences } from './Preferences'
 import { searchConversations } from './sessionSearch'
+import { MatchText } from './MatchText'
+import { taskMatches } from './taskMatch'
 import type { PageProps } from './ui'
 import { destination, type MenuLink, type MenuGroup, type MenuPage, type Target } from './workspaceMenu'
 import './workspace-search.css'
@@ -75,7 +78,7 @@ export function WorkflowLinks({ links, navigate, current }: Shortcuts & { curren
   const tr = useT()
   const { language } = usePreferences()
   return (
-    <div className="workflow-jumps" role="group" aria-label={tr('快捷访问')}>
+    <ButtonGroup className="workflow-jumps" aria-label={tr('快捷访问')}>
       {links.map((link) => {
         const { icon: Icon, label, short, alias } = link
         const active =
@@ -95,9 +98,18 @@ export function WorkflowLinks({ links, navigate, current }: Shortcuts & { curren
           </button>
         )
       })}
-    </div>
+    </ButtonGroup>
   )
 }
+
+const scopes = [
+  ['all', '全部', '搜索页面、客户、消息或智能体'],
+  ['pages', '页面', '搜索页面或菜单'],
+  ['conversations', '会话', '搜索客户、消息或附件'],
+  ['tasks', '业务操作', '搜索任务、订单号、能力或客户'],
+  ['agents', '智能体', '搜索智能体'],
+] as const
+type Scope = (typeof scopes)[number][0]
 
 type SearchProps = Shortcuts &
   Pick<PageProps, 'go' | 'state'> & {
@@ -123,11 +135,15 @@ export function WorkspaceSearch({
 }: SearchProps) {
   const tr = useT()
   const [q, search] = useState('')
+  const [scope, setScope] = useState<Scope>('all')
+  const includePages = scope === 'all' || scope === 'pages'
+  const placeholder = tr(scopes.find(([id]) => id === scope)![2])
   const list = useRef<HTMLDivElement>(null)
   const term = q.trim().toLowerCase()
   const pages: MenuPage[] = []
   const matches: { key: MenuPage; link: MenuLink; title: string }[] = []
   const first =
+    includePages &&
     term &&
     links.find(
       (link) =>
@@ -135,7 +151,7 @@ export function WorkspaceSearch({
         (link.sub === 'ontology' && term === '本体') ||
         (link.page === 'evaluations' && term === '评估'),
     )
-  for (const group of groups) {
+  for (const group of includePages ? groups : []) {
     const matchGroup =
       term.length >= 2 && [group.label, tr(group.label)].some((label) => label.toLowerCase().includes(term))
     for (const { page: key, keywords, links: children } of group.items) {
@@ -162,9 +178,36 @@ export function WorkspaceSearch({
       }
     }
   }
-  const conversations = useMemo(() => searchConversations(state.sessions, term), [state.sessions, term])
-  const agents = state.agents.filter((a) => a.name.toLowerCase().includes(term))
-  const tasks = term ? state.tasks.filter((t) => t.id.toLowerCase().includes(term)).slice(0, 10) : []
+  const conversations = useMemo(
+    () => (scope === 'all' || scope === 'conversations' ? searchConversations(state.sessions, term) : []),
+    [scope, state.sessions, term],
+  )
+  const agents =
+    scope === 'all' || scope === 'agents'
+      ? state.agents.filter((a) => a.name.toLowerCase().includes(term))
+      : []
+  const sessions = useMemo(
+    () => (scope === 'tasks' ? new Map(state.sessions.map((s) => [s.id, s])) : undefined),
+    [scope, state.sessions],
+  )
+  const capabilities = useMemo(
+    () => (scope === 'tasks' ? new Map(state.capabilities.map((c) => [c.id, c.name])) : undefined),
+    [scope, state.capabilities],
+  )
+  const tasks = useMemo(() => {
+    const result: typeof state.tasks = []
+    if (scope !== 'tasks' && !(scope === 'all' && term)) return result
+    for (const task of state.tasks) {
+      if (
+        sessions && capabilities
+          ? taskMatches(task, term, sessions, capabilities)
+          : task.id.toLowerCase().includes(term)
+      )
+        result.push(task)
+      if (result.length === 10) break
+    }
+    return result
+  }, [scope, term, state.tasks, sessions, capabilities])
   const empty =
     !first && !pages.length && !matches.length && !conversations.length && !agents.length && !tasks.length
   return (
@@ -172,6 +215,7 @@ export function WorkspaceSearch({
       className="command"
       onKeyDown={(e) => {
         if (
+          e.target instanceof HTMLSelectElement ||
           e.nativeEvent.isComposing ||
           e.nativeEvent.keyCode === 229 ||
           e.altKey ||
@@ -203,17 +247,32 @@ export function WorkspaceSearch({
         <Search size={17} aria-hidden="true" />
         <input
           data-initial-focus
-          aria-label={tr('搜索页面、客户、消息或智能体')}
-          placeholder={tr('搜索页面、客户、消息或智能体')}
+          inputMode="search"
+          aria-label={placeholder}
+          placeholder={placeholder}
           value={q}
           onChange={(e) => {
             if (list.current?.scrollTop) list.current.scrollTop = 0
             search(e.target.value)
           }}
         />
+        <select
+          value={scope}
+          aria-label={tr('搜索范围')}
+          onChange={(e) => {
+            if (list.current) list.current.scrollTop = 0
+            setScope(e.target.value as Scope)
+          }}
+        >
+          {scopes.map(([key, label]) => (
+            <option value={key} key={key}>
+              {tr(label)}
+            </option>
+          ))}
+        </select>
       </div>
       <div className="command-scroll" ref={list}>
-        {!term && (
+        {!term && includePages && (
           <>
             <h3>{tr('快捷访问')}</h3>
             <WorkflowLinks links={links} navigate={navigate} />
@@ -230,7 +289,9 @@ export function WorkspaceSearch({
         {matches.map(({ key, link, title }) => (
           <button key={key + '/' + destination(link)} className="navlink" onClick={() => navigate(link)}>
             <ChevronRight size={15} />
-            <span className="ellipsis">{title}</span>
+            <span className="ellipsis">
+              <MatchText text={title} term={term} />
+            </span>
             <small>{pageTitle(key)}</small>
           </button>
         ))}
@@ -246,24 +307,50 @@ export function WorkspaceSearch({
           >
             <Inbox size={16} />
             <span className="search-target">
-              <span className="ellipsis">{s.name}</span>
-              {snippet && <span className="ellipsis">{snippet}</span>}
+              <span className="ellipsis">
+                <MatchText text={s.name} term={term} />
+              </span>
+              {snippet && (
+                <span className="ellipsis">
+                  <MatchText text={snippet} term={term} />
+                </span>
+              )}
             </span>
-            <small>{s.id}</small>
+            <small>
+              <MatchText text={s.id} term={term} />
+            </small>
           </button>
         ))}
         {!!agents.length && <h3>{tr('智能体')}</h3>}
         {agents.map((a) => (
           <button key={a.id} className="navlink" onClick={() => go('agents', a.id)}>
             <Bot size={16} />
-            {a.name}
+            <MatchText text={a.name} term={term} />
           </button>
         ))}
         {!!tasks.length && <h3>{tr('业务操作')}</h3>}
         {tasks.map((t) => (
           <button key={'task/' + t.id} className="navlink" onClick={() => go('executions', t.id, '')}>
             <ListChecks size={16} />
-            <span className="ellipsis">{t.id}</span>
+            <span className="search-target">
+              <span className="ellipsis">
+                <MatchText text={t.id} term={term} />
+              </span>
+              {capabilities && (
+                <span className="ellipsis">
+                  <MatchText
+                    text={[
+                      capabilities.get(t.capabilityId) ?? t.capabilityId,
+                      sessions?.get(t.sessionId)?.name,
+                      typeof t.input.orderId === 'string' ? t.input.orderId : undefined,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    term={term}
+                  />
+                </span>
+              )}
+            </span>
             <small>{pageTitle('executions')}</small>
           </button>
         ))}

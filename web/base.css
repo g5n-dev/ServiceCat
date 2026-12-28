@@ -1,64 +1,8 @@
 @import '@fontsource-variable/manrope/index.css';
 @import '@fontsource-variable/jetbrains-mono/index.css';
-:root {
-  --motion-fast: 135ms;
-  --motion-enter: 240ms;
-  --ease-out: cubic-bezier(0.2, 0.75, 0.24, 1);
-  --ease-spring: cubic-bezier(0.24, 1.27, 0.32, 1);
-  --bg: #f5f7f9;
-  --panel: #fff;
-  --soft: #f3f5f7;
-  --nav: #fafbfc;
-  --text: #19232e;
-  --secondary: #475464;
-  --muted: #5e7081;
-  --dim: #8a95a2;
-  --line: #e1e6ec;
-  --accent: #087e72;
-  --accent2: #07927e;
-  --tint: #e5f6f2;
-  --active: #dcf3ec;
-  --red: #bf4444;
-  --orange: #ac630b;
-  --blue: #3679d2;
-  --violet: #7855cb;
-  --shadow: 0 12px 32px -12px #25354c24, 0 3px 8px -3px #25354c14;
-  --edge: color-mix(in srgb, var(--text) 6%, var(--line));
-  --control-shadow: inset 0 1px 0 #ffffff21, 0 1px 2px #12283e0b;
-  --panel-shadow: 0 1px 2px #152d4205, 0 4px 14px -9px #152d4214;
-  --mono: 'JetBrains Mono Variable', ui-monospace, monospace;
-  color-scheme: light;
-  font-family: 'Manrope Variable', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--text);
-  background: var(--bg);
-  -webkit-font-smoothing: antialiased;
-  font-weight: 500;
-}
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --bg: #101417;
-  --nav: #151a1f;
-  --panel: #191f24;
-  --soft: #222a31;
-  --line: #303941;
-  --text: #eff4f7;
-  --secondary: #c1cbd4;
-  --muted: #9faebb;
-  --dim: #8f9ba9;
-  --accent: #48cfb3;
-  --accent2: #69dac3;
-  --tint: #173633;
-  --active: #1a403a;
-  --orange: #ffb15a;
-  --red: #ff8885;
-  --blue: #79b3ff;
-  --violet: #ba9dff;
-  --shadow: 0 6px 24px #0004;
-  --panel-shadow: inset 0 1px 0 #ffffff05, 0 2px 7px #0001;
-  --control-shadow: inset 0 1px 0 #ffffff09, 0 1px 2px #0002;
-}
+@import './theme.css';
+@import './progress.css';
+@import './switch.css';
 * {
   box-sizing: border-box;
   scrollbar-width: thin;
@@ -96,6 +40,10 @@ h3 {
 a {
   color: var(--accent);
 }
+::selection {
+  background: color-mix(in srgb, var(--accent) 25%, var(--panel));
+  color: var(--text);
+}
 button,
 textarea,
 input,
@@ -108,7 +56,7 @@ button {
   background: none;
   border: 0;
   padding: 0;
-  transition-property: background-color, color, border-color, box-shadow;
+  transition-property: background-color, color, border-color, box-shadow, background-position;
   transition-duration: var(--motion-fast);
   transition-timing-function: var(--ease-out);
 }
@@ -147,14 +95,19 @@ select {
   padding: 8px 11px;
   outline: none;
   transition:
-    0.2s border-color,
-    0.2s box-shadow;
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
+}
+input:not([type='checkbox'], [type='radio'], [type='range']):enabled:not(:focus, :read-only):hover,
+textarea:enabled:not(:focus, :read-only):hover {
+  border-color: color-mix(in srgb, var(--accent) 31%, var(--line));
 }
 input:not([type='checkbox'], [type='radio'], [type='range']):focus,
 textarea:focus,
 select:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--tint);
+  box-shadow: var(--focus-shadow);
 }
 textarea {
   resize: vertical;
@@ -208,6 +161,7 @@ svg.lucide {
 .page-head h1 {
   font-size: var(--title-size);
   line-height: 1.35;
+  font-weight: 750;
   text-wrap: balance;
 }
 .page-head p {
@@ -244,7 +198,7 @@ svg.lucide {
   border-radius: 7px;
   gap: 5px;
 }
-.btn:not(:disabled):hover,
+.btn:where(:not(.primary)):not(:disabled):hover,
 .icon-btn:not(:disabled):hover {
   background: var(--soft);
   color: var(--text);
@@ -257,7 +211,9 @@ svg.lucide {
 }
 .btn.primary {
   background-color: var(--primary, #08796c);
-  background-image: linear-gradient(180deg, #ffffff0c, transparent 66%, #00000009);
+  background-image: var(--brand-gradient);
+  background-size: 135% 100%;
+  background-position: 0 50%;
   color: white;
   border-color: color-mix(in srgb, var(--primary, #08796c) 92%, black);
   box-shadow:
@@ -266,6 +222,7 @@ svg.lucide {
     0 2px 5px -2px color-mix(in srgb, var(--primary, #08796c) 40%, transparent);
 }
 .btn.primary:not(:disabled):hover {
+  background-position: 100% 50%;
   background-color: color-mix(in srgb, var(--primary, #08796c) 91%, black);
   border-color: color-mix(in srgb, var(--primary, #08796c) 78%, black);
   box-shadow:
@@ -294,8 +251,10 @@ svg.lucide {
 }
 .panel {
   border: 1px solid var(--line);
-  background: var(--panel);
-  border-radius: 12px;
+  background:
+    var(--surface-sheen) top / 100% 114px no-repeat,
+    var(--panel);
+  border-radius: 14px;
   box-shadow: var(--panel-shadow);
 }
 .field {
@@ -322,6 +281,27 @@ svg.lucide {
   text-align: center;
   padding: 40px 14px;
 }
+.empty-state {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+}
+.empty-icon {
+  color: var(--accent);
+  box-sizing: content-box;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--selected-surface);
+  box-shadow:
+    var(--control-shadow),
+    0 0 0 4px var(--panel-wash);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .empty-icon {
+    animation: surface-enter var(--motion-enter) var(--ease-out);
+  }
+}
 .mono,
 code,
 pre,
@@ -330,7 +310,7 @@ kbd {
   font-weight: 400;
 }
 .tag {
-  border-radius: 6px;
+  border-radius: 7px;
   font-variant-numeric: tabular-nums;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 8%, transparent);
   background: var(--soft);
@@ -378,8 +358,12 @@ kbd {
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 15px;
-  box-shadow: 0 20px 90px #0f192638;
-  background: var(--panel);
+  box-shadow:
+    0 25px 86px -10px #0f19264d,
+    0 5px 16px -7px #0f192617;
+  background:
+    linear-gradient(158deg, var(--tint), transparent 47%) top/100% 118px no-repeat,
+    var(--panel);
   color: var(--text);
   padding: 0;
   animation: surface-enter 180ms var(--ease-out);
@@ -390,8 +374,22 @@ kbd {
 .dialog > div > header {
   margin-bottom: 20px;
 }
+.dialog > div > header h2 {
+  font-size: 17px;
+  line-height: 1.45;
+}
+.dialog > div > header .icon-btn:hover {
+  background: var(--active);
+  color: var(--accent);
+}
+.dialog > div > header .icon-btn svg {
+  transition: rotate var(--motion-enter) var(--ease-out);
+}
+.dialog > div > header .icon-btn:hover svg {
+  rotate: 90deg;
+}
 .dialog::backdrop {
-  background: #1223314d;
+  background: linear-gradient(155deg, #0c17273d, #0d1e375e);
   animation: veil-in var(--motion-fast) ease-out;
 }
 .json {
@@ -427,10 +425,13 @@ kbd {
 .notice svg {
   width: 18px;
   height: 18px;
-  color: #30c7ab;
+  color: var(--glow);
 }
 .notice.bad svg {
-  color: #f97a7a;
+  color: light-dark(#ff9797, #b42331);
+}
+:root[data-theme='dark'] .notice:not(.bad) svg {
+  color: var(--primary);
 }
 @keyframes notice-in {
   from {
@@ -649,4 +650,10 @@ input[type='radio'] {
   .voice-stage {
     --inline-action-height: clamp(24px, 4.5dvh, 32px);
   }
+}
+.search-mark {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  border-radius: 3px;
+  font-weight: 700;
 }
