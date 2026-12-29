@@ -1,4 +1,11 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ComponentPropsWithRef,
+  type ReactNode,
+} from 'react'
 import { ArrowUpRight, Orbit } from 'lucide-react'
 import type { Message } from '../shared'
 import type { Intent } from '../routing'
@@ -108,6 +115,25 @@ function EntityDetails({
         )}
       </div>
     </Modal>
+  )
+}
+
+// During a multi-intent turn only its own text and task links subscribe to
+// changes of selection. Pass the original DOM ref through for history jumps.
+export function LinkedMessage({
+  message,
+  children,
+  ...props
+}: { message: Message } & ComponentPropsWithRef<'div'>) {
+  const owner = message.role === 'user' ? message.id : message.turnId
+  const active = useContext(ParallelIntent)
+  const entries = useContext(Annotations)
+  const selected =
+    active && (!owner || entries?.byTurn.get(owner)?.some((i) => i.id === active)) ? active : undefined
+  return (
+    <div {...props}>
+      <ParallelIntent.Provider value={selected}>{children}</ParallelIntent.Provider>
+    </div>
   )
 }
 

@@ -1,6 +1,6 @@
 import { ReplayButton } from './IntentSignals'
 import { useIntentGroup } from './intentChoice'
-import { latestIntent } from './dialogueTimeline'
+import { latestIntent } from './intentReading'
 import { IntentInspector } from './IntentInspector'
 import { PreparationLog } from './TurnTools'
 import { orderFlowOutcome } from '../execution'

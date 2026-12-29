@@ -44,12 +44,16 @@ function neighbours(network: Network, focus: Node, limit: number, oneHop: boolea
   const count = seen.size - 1
   if (!oneHop && count < limit) {
     // Only expand visible first-hop nodes. Stop as soon as the chart fills.
-    for (const entry of queue.slice()) {
-      collect(entry.node.id, 2)
+    for (let i = 0; i < count; i++) {
+      collect(queue[i].node.id, 2)
       if (queue.length === limit) break
     }
   }
   return { queue, count }
+}
+
+function charWidth(unit: number, size: number) {
+  return size * (unit < 128 ? 0.66 : 1)
 }
 
 // Fit labels without covering another marker or its text. Prefer the side
@@ -60,12 +64,10 @@ function labelFor(p: Point, w: number, h: number, boxes: Box[]) {
   const limit = Math.min(w * (p.level === 0 ? 0.44 : 0.29), p.level === 0 ? 225 : 133)
   let width = 0,
     length = 0
-  const widths: number[] = []
   for (const c of name) {
-    const value = size * (c.charCodeAt(0) < 128 ? 0.66 : 1)
+    const value = charWidth(c.charCodeAt(0), size)
     if (width + value > limit) break
     length += c.length
-    widths.push(value)
     width += value
   }
   const dir = p.level && p.y < h * 0.42 ? -1 : 1
@@ -87,9 +89,9 @@ function labelFor(p: Point, w: number, h: number, boxes: Box[]) {
         size,
       }
     }
-    width -= widths.pop()!
     // Remove a whole code point, keeping paired surrogates intact.
     length -= length > 1 && name.codePointAt(length - 2)! > 0xffff ? 2 : 1
+    width -= charWidth(name.charCodeAt(length), size)
   }
 }
 
@@ -100,7 +102,6 @@ function connection(a: Point, b: Point, all: Point[], w: number, h: number) {
     dy = b.y - a.y,
     d = Math.hypot(dx, dy) || 1
   const samples = Math.ceil(d / 8)
-  const nearby: Point[] = []
   let best = Infinity,
     path = ''
   for (const bend of [0.11, -0.11, 0.24, -0.24, 0.4, -0.4, 0.57, -0.57, 0]) {
@@ -117,27 +118,29 @@ function connection(a: Point, b: Point, all: Point[], w: number, h: number) {
       right = Math.max(sx, cx, ex)
     const top = Math.min(sy, cy, ey),
       bottom = Math.max(sy, cy, ey)
-    nearby.length = 0
+    let nearby: Point[] | undefined
     for (const p of all) {
       if (p === a || p === b) continue
       const gap = p.r + 7
-      if (p.x + gap >= left && p.x - gap <= right && p.y + gap >= top && p.y - gap <= bottom) nearby.push(p)
+      if (p.x + gap >= left && p.x - gap <= right && p.y + gap >= top && p.y - gap <= bottom)
+        (nearby ??= []).push(p)
     }
     let cost = 0
-    const check = nearby.length > 0 || left < 6 || right > w - 6 || top < 50 || bottom > h - 36
+    const check = nearby !== undefined || left < 6 || right > w - 6 || top < 50 || bottom > h - 36
     for (let i = 1; check && i < samples && cost < best; i++) {
       const t = i / samples,
         u = 1 - t
       const x = sx * u * u + cx * 2 * t * u + ex * t * t,
         y = sy * u * u + cy * 2 * t * u + ey * t * t
       if (x < 6 || x > w - 6 || y < 50 || y > h - 36) cost += 50
+      if (!nearby) continue
       for (const p of nearby) {
         const clearance = (p.r + 7) ** 2 - ((p.x - x) ** 2 + (p.y - y) ** 2)
         if (clearance > 0) cost += clearance
       }
     }
     if (cost < best) {
-      path = ['M', sx, sy, 'Q', cx, cy, ex, ey].join(' ')
+      path = `M ${sx} ${sy} Q ${cx} ${cy} ${ex} ${ey}`
       best = cost
     }
     if (!cost) break

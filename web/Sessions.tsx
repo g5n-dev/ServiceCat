@@ -1,5 +1,5 @@
 import { ReplyWait, StreamingText } from './streamingTokens'
-import { DialogueText, ParallelIntent } from './DialogueText'
+import { DialogueText, LinkedMessage, ParallelIntent } from './DialogueText'
 import { MessageSchedule } from './MessageSchedule'
 import { DialogueScope } from './DialogueScope'
 import { LivePrediction, CurrentSignal } from './IntentSignals'
@@ -502,7 +502,8 @@ function Conversation({
             const task = completed.length === 1 ? completed[0] : undefined
             const design = task && state.cards?.find((c) => c.published?.capabilityId === task.capabilityId)
             return (
-              <div
+              <LinkedMessage
+                message={m}
                 className="turn"
                 data-live-item=""
                 key={m.id}
@@ -644,7 +645,7 @@ function Conversation({
                   </div>
                 </div>
                 <MessageSchedule message={m.id} />
-              </div>
+              </LinkedMessage>
             )
           })}
           {!sending && (generating || waitingText) && !last?.streaming && last?.role === 'user' && (

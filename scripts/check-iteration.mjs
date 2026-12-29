@@ -97,6 +97,10 @@ for (const name of ['dialogue', 'dialogue-motion', 'dialogue-nested', 'dialogue-
     assert.equal(mounted, 3)
     assert.equal(buttons, 12)
     assert.equal(twoFramesAfterSelect.n, 20)
+    const { n, p50Ms, p95Ms, maxMs } = replay.schedule.selectionAndLayout
+    assert.equal(n, 40)
+    assert.ok([p50Ms, p95Ms, maxMs].every(Number.isFinite))
+    assert.ok(0 <= p50Ms && p50Ms <= p95Ms && p95Ms <= maxMs)
   }
   assert.ok(replay.mounted > 0 && replay.mounted <= 37, 'replay lost its visible window')
   assert.equal(replay.openingMs.length, 3)

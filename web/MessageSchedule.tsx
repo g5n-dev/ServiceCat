@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { memo, createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session, State, Intent, Message } from '../shared'
 import { useT } from './i18n'
 import { IntentChoice } from './intentChoice'
@@ -71,8 +71,7 @@ export function MessageSchedules({
   function render(after: string) {
     const anchor = anchors?.get(after)
     if (!anchor) return null
-    const { input, turn, older } = anchor
-    const message = input.id
+    const message = anchor.input.id
     const schedule = indexed?.get(message)
     if (!view || !schedule)
       return view === null ? (
@@ -81,42 +80,18 @@ export function MessageSchedules({
         </button>
       ) : null
     const live = !!choice && schedule.rows.some((r) => r.intent.id === current)
-    const plan = (
-      <view.IntentSchedule
+    return (
+      <TurnPlan
         state={state}
+        key={message}
         schedule={schedule}
-        input={input}
-        selected={live ? current : undefined}
-        inspect={(r, dispatch) => {
-          if (live) choice?.choose(r.intent.id)
-          else
-            replay(
-              message,
-              dispatch
-                ? r.dispatch?.key
-                : (r.recognition ??
-                    input.caseInfo?.registrations?.find((i) => i.intentId === r.intent.id)?.eventId ??
-                    r.intent.id),
-            )
-        }}
-        replay={() => replay(message)}
-        locate={(key) => replay(message, key)}
+        anchor={anchor}
+        view={view}
+        replay={replay}
+        current={live ? current : undefined}
+        choose={live ? choice.choose : undefined}
       />
     )
-    // Keep unresolved work expanded, even far back in a long history.
-    if (older && !live && !schedule.incomplete && schedule.rows.every((r) => r.status === 'completed'))
-      return (
-        <view.CompletedSchedule
-          key={message}
-          state={state}
-          schedule={schedule}
-          turn={turn}
-          replay={() => replay(message)}
-        >
-          {plan}
-        </view.CompletedSchedule>
-      )
-    return plan
   }
   return (
     <RecordedSchedules.Provider value={indexed}>
@@ -124,6 +99,58 @@ export function MessageSchedules({
     </RecordedSchedules.Provider>
   )
 }
+
+// A change in the current turn should not rebuild all the completed plans.
+const TurnPlan = memo(function TurnPlan({
+  state,
+  anchor,
+  schedule,
+  view,
+  current,
+  choose,
+  replay,
+}: {
+  state: State
+  anchor: { input: Message; turn: number; older: boolean }
+  schedule: Schedule
+  view: Renderer
+  current?: string
+  choose?: (id: string) => void
+  replay: (message: string, source?: string) => void
+}) {
+  const { input, turn, older } = anchor
+  const message = input.id
+  const plan = (
+    <view.IntentSchedule
+      state={state}
+      schedule={schedule}
+      input={input}
+      selected={current}
+      inspect={(r, dispatch) => {
+        if (choose) choose(r.intent.id)
+        else
+          replay(
+            message,
+            dispatch
+              ? r.dispatch?.key
+              : (r.recognition ??
+                  input.caseInfo?.registrations?.find((i) => i.intentId === r.intent.id)?.eventId ??
+                  r.intent.id),
+          )
+      }}
+      replay={() => replay(message)}
+      locate={(key) => replay(message, key)}
+    />
+  )
+  // Keep unresolved work expanded, even far back in a long history.
+  if (older && !choose && !schedule.incomplete && schedule.rows.every((r) => r.status === 'completed'))
+    return (
+      <view.CompletedSchedule state={state} schedule={schedule} turn={turn} replay={() => replay(message)}>
+        {plan}
+      </view.CompletedSchedule>
+    )
+  return plan
+})
 
 export function MessageSchedule({ message }: { message: string }) {
   return useContext(Schedules)?.(message) ?? null

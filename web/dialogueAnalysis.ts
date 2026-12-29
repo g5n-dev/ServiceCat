@@ -1,4 +1,5 @@
-import type { Change, Step } from './dialogueTimeline.ts'
+import type { Change } from './intentReading.ts'
+import type { Step } from './dialogueTimeline.ts'
 
 export type Finding = {
   step: Step

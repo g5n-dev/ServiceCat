@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArrowRight, Crosshair, LockKeyhole } from 'lucide-react'
 import type { State } from '../shared'
 import { slotLabel } from './dialogueEntities'
-import type { Reading, Change } from './dialogueTimeline'
+import type { Reading, Change } from './intentReading'
 import { useT } from './i18n'
 
 type Translate = (s: string) => string

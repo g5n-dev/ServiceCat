@@ -1,4 +1,6 @@
 export default {
+  '回放未能加载。可继续对话，稍后刷新页面再试。':
+    'Replay could not load. You can keep chatting and refresh the page later.',
   '此前的预判记录有缺失，无法比较相邻两次的变化。':
     'Earlier predictions are missing. Consecutive changes cannot be compared here.',
   在回放中查找: 'Find in replay',

@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Session, State, Intent } from '../shared'
-import { latestIntent } from './dialogueTimeline'
+import { latestIntent } from './intentReading'
 import { mentionIndex, spokenOrders, type Mention } from './dialogueEntities'
 import { SlotReplay, ParallelIntent, Annotations } from './DialogueText'
 import { MessageSchedules } from './MessageSchedule'
@@ -46,6 +46,12 @@ export function DialogueScope({
     review(undefined)
     choose(undefined)
   }, [session?.id])
+  const replay = useCallback(
+    (message: string, source?: string) => {
+      if (session?.id) review({ session: session.id, message, source })
+    },
+    [session?.id],
+  )
   const { entityMarks: enabled } = usePreferences()
   const motion = useSignalMotion()
   const allowed = enabled && (user?.role === 'admin' || user?.role === 'operator')
@@ -125,14 +131,7 @@ export function DialogueScope({
           }}
         >
           <ParallelIntent.Provider value={parallel}>
-            <MessageSchedules
-              session={session}
-              state={state}
-              byTurn={byTurn}
-              replay={(message, source) => {
-                if (session) review({ session: session.id, message, source })
-              }}
-            >
+            <MessageSchedules session={session} state={state} byTurn={byTurn} replay={replay}>
               {children}
             </MessageSchedules>
           </ParallelIntent.Provider>

@@ -13,7 +13,7 @@ import {
   reading,
   locksIntent,
   changedPlan,
-} from './dialogueTimeline'
+} from './intentReading'
 import { useT } from './i18n'
 import { displayReading, slotValue, sourceNames, CandidatePlan } from './SignalValues'
 import './intent-signals.css'
@@ -41,7 +41,7 @@ export function DeferredReplay(props: ComponentProps<ReplayView>) {
   if (View) return <View {...props} />
   return (
     <div className="is-loading" role={failed ? 'alert' : 'status'}>
-      {tr(failed ? '操作未成功，请稍后重试' : '正在加载')}
+      {tr(failed ? '回放未能加载。可继续对话，稍后刷新页面再试。' : '正在加载')}
       <button type="button" onClick={props.close}>
         {tr('关闭')}
       </button>

@@ -6,14 +6,8 @@ import { buildTurns } from '../turns.ts'
 import { replaySequence } from '../web/replaySequence.ts'
 import { turnFindings } from '../web/dialogueAnalysis.ts'
 import { recordedPath, livePath } from '../web/intentPath.ts'
-import {
-  activeVoicePreview,
-  dialogueTimeline,
-  latestIntent,
-  locksIntent,
-  slotHistory,
-  type Step,
-} from '../web/dialogueTimeline.ts'
+import { dialogueTimeline, type Step } from '../web/dialogueTimeline.ts'
+import { activeVoicePreview, latestIntent, locksIntent, slotHistory } from '../web/intentReading.ts'
 import { entitySpans, spokenOrders, mentionIndex, type Mention } from '../web/dialogueEntities.ts'
 import { previewHistory } from '../server/previewHistory.ts'
 

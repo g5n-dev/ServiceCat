@@ -1,7 +1,7 @@
 import { RangeInput } from './RangeInput'
 import { ButtonGroup } from './ButtonGroup'
 import { StreamingText } from './streamingTokens'
-import { DialogueText } from './DialogueText'
+import { DialogueText, LinkedMessage } from './DialogueText'
 import { MessageSchedule } from './MessageSchedule'
 import { DialogueScope } from './DialogueScope'
 import { LivePrediction, ReplayButton, CurrentSignal } from './IntentSignals'
@@ -961,7 +961,8 @@ export function Voice(props: PageProps) {
                     </div>
                   )}
                   {session?.messages.map((m) => (
-                    <div
+                    <LinkedMessage
+                      message={m}
                       className={'caption ' + m.role}
                       data-live-item=""
                       data-streaming={m.streaming || undefined}
@@ -1009,7 +1010,7 @@ export function Voice(props: PageProps) {
                         </small>
                       )}
                       <MessageSchedule message={m.id} />
-                    </div>
+                    </LinkedMessage>
                   ))}
                   {(mic.interim || simText) && <p className="muted">{mic.interim || simText} …</p>}
                 </div>

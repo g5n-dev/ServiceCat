@@ -6,7 +6,8 @@ import { realtimeFixture as fixture } from './guestRealtimeFixture.ts'
 import { interimTranscript } from '../server/realtimePreview.ts'
 import { realtimeInput } from '../server/realtimeInput.ts'
 import { buildTurns } from '../turns.ts'
-import { dialogueTimeline, activeVoicePreview, hypothesis } from '../web/dialogueTimeline.ts'
+import { dialogueTimeline } from '../web/dialogueTimeline.ts'
+import { activeVoicePreview, hypothesis } from '../web/intentReading.ts'
 
 const options = { timeout: 15000 }
 const query = '查订单 SC20260519'

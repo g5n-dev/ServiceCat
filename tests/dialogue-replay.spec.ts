@@ -621,3 +621,72 @@ test('关动效后发送、执行记录、物流卡和星图按钮静止，重�
   await cat.hover()
   await expect(cat).toHaveAttribute('data-peek', 'true')
 })
+
+test('实时预判和查槽不下载播放器，加载延迟时切换会话，旧回放不会覆盖新客户', async ({ page }) => {
+  const { post, input, url, studio } = await dialogue(page)
+  const other = await post('/sessions', { name: '另一位客户', agentId: 'mia', channel: 'chat' })
+  await input('查订单 SC20260518')
+  await post('/sessions/' + other.id + '/messages', { text: '查物流 SC20260519' })
+  const scripts: string[] = []
+  page.on('request', (req) => {
+    const match = new URL(req.url()).pathname.match(/\/assets\/(\w+?)-[\w-]+\.js$/)
+    if (match) scripts.push(match[1])
+  })
+  let release!: () => void
+  const wait = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const pack = /\/assets\/DialogueReplay-[\w-]+\.js$/
+  await page.route(pack, async (route) => {
+    await wait
+    await route.continue()
+  })
+  await page.goto(url)
+  const draft = page.locator('.composer textarea')
+  await draft.fill('查订单 SC20260518')
+  await expect(page.locator('.is-forecast')).toContainText('订单查询')
+  await expect(page.locator('.intent')).toContainText('SC20260518')
+  expect(
+    scripts.filter((name) => ['DialogueReplay', 'dialogueTimeline', 'IntentSchedule'].includes(name)),
+  ).toEqual([])
+  await draft.clear()
+  await expect(page.locator('.is-forecast')).toHaveCount(0)
+  try {
+    await view(page)
+    await expect(page.locator('.is-loading')).toBeVisible()
+    await expect.poll(() => scripts.includes('DialogueReplay')).toBe(true)
+    await page.goto(studio + 'sessions/' + other.id)
+    await expect(page.locator('.conversation-head')).toContainText('另一位客户')
+    await expect(page.locator('.is-loading')).toHaveCount(0)
+    const received = page.waitForResponse(pack)
+    release()
+    await received
+  } finally {
+    release()
+  }
+  await expect(draft).toBeEditable()
+  await expect(replay(page)).toHaveCount(0)
+  await view(page)
+  await expect(replay(page)).toContainText('另一位客户')
+  await expect(replay(page)).not.toContainText('SC20260518')
+  expect(scripts.filter((v) => v === 'DialogueReplay')).toHaveLength(1)
+})
+
+test('回放脚本请求失败可以关闭，当前会话、草稿和实时预判仍然可用', async ({ page }) => {
+  const { input, url } = await dialogue(page)
+  await input('我想修改收货地址')
+  await page.route(/\/assets\/DialogueReplay-[\w-]+\.js$/, (route) => route.abort())
+  await page.goto(url)
+  const draft = page.locator('.composer textarea')
+  await draft.fill('查订单 SC20260518')
+  await expect(page.locator('.is-forecast')).toContainText('订单查询')
+  await view(page)
+  const alert = page.locator('.is-loading[role=alert]')
+  await expect(alert).toContainText('回放未能加载。可继续对话')
+  await alert.getByRole('button', { name: '关闭' }).click()
+  await expect(alert).toHaveCount(0)
+  await expect(replay(page)).toHaveCount(0)
+  await expect(draft).toHaveValue('查订单 SC20260518')
+  await draft.fill('查物流 SC20260519')
+  await expect(page.locator('.is-forecast')).toContainText('物流查询')
+})

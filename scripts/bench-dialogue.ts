@@ -190,7 +190,37 @@ try {
           if (button.getAttribute('aria-pressed') !== 'true') throw Error('Wrong selection')
           clicked.push(performance.now() - t)
         }
+        // Separate synchronous work from display cadence. Start each click on
+        // a fresh frame. Check the selected row, source and tool after timing.
+        const sync: number[] = []
+        const terms = ['订单', '修改地址', '物流', '营业时间']
+        const row = last[last.length - 1].closest('.turn')!
+        const input = row.previousElementSibling!
+        const tools = new Set<Element>()
+        for (let n = 0; n < 48; n++) {
+          const index = (n + 1) % 4
+          const button = buttons[index]
+          await new Promise(requestAnimationFrame)
+          const t = performance.now()
+          button.click()
+          await Promise.resolve()
+          button.getBoundingClientRect()
+          if (n >= 8) sync.push(performance.now() - t)
+          if (button.getAttribute('aria-pressed') !== 'true') throw Error('Selection did not commit')
+          const source = input.querySelector('.dt-source, [data-clue]')
+          if (source?.textContent !== terms[index])
+            throw Error('Unexpected active term: ' + source?.textContent)
+          const linked = row.querySelectorAll('.tool-call button[data-related]')
+          if (linked.length !== 1) throw Error('Dispatch link count: ' + linked.length)
+          tools.add(linked[0])
+        }
+        if (
+          tools.size !== 4 ||
+          document.querySelectorAll('.transcript .tool-call button[data-related]').length !== 1
+        )
+          throw Error('Task link did not follow the current turn')
         return {
+          sync,
           mounted: last.length,
           buttons: document.querySelectorAll('.transcript .iq-row').length,
           elements: document.querySelectorAll('.transcript *').length,
@@ -303,6 +333,7 @@ try {
           buttons: schedules.buttons,
           elements: schedules.elements,
           twoFramesAfterSelect: latency(schedules.clicked),
+          selectionAndLayout: latency(schedules.sync),
         },
       }),
       mounted,

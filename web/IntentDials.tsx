@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { State } from '../shared'
-import type { Change } from './dialogueTimeline'
+import type { Change } from './intentReading'
 import type { PathPoint } from './intentPath'
 import { slotLabel } from './dialogueEntities'
 import { slotValue } from './SignalValues'
