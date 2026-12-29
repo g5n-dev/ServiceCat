@@ -1,0 +1,40 @@
+.ig-transfer {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  color: var(--violet);
+}
+.ig-transfer[data-route='dispatch'] {
+  color: var(--accent);
+}
+.ig-transfer i {
+  pointer-events: none;
+  position: absolute;
+  inset: -3px auto auto -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, currentColor 16%, transparent),
+    0 0 12px currentColor;
+}
+.ig-transfer i:nth-child(3n + 2) {
+  width: 5px;
+  height: 5px;
+}
+.ig-transfer i:nth-child(3n) {
+  width: 3px;
+  height: 3px;
+}
+:root[data-signal-motion='off'] .ig-transfer {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .ig-transfer {
+    display: none;
+  }
+}

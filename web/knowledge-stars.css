@@ -101,11 +101,45 @@
 }
 .ks-space.graph-grid {
   background-image:
-    radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 4%, transparent), transparent 68%),
-    radial-gradient(color-mix(in srgb, var(--graph-dot) 72%, transparent) 0.85px, transparent 1px);
-  background-size:
-    100% 100%,
-    18px 18px;
+    radial-gradient(ellipse at 31% 76%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 54%),
+    radial-gradient(ellipse at 68% 32%, color-mix(in srgb, var(--violet) 8%, transparent), transparent 59%);
+  background-size: 100% 100%;
+}
+.ks-nebula {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.ks-map {
+  display: block;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ks-map[data-pan] {
+  touch-action: none;
+  cursor: grab;
+}
+.ks-map[data-pan]:active {
+  cursor: grabbing;
+}
+.ks-map:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+.ks-head .signal-switch {
+  padding-inline: 7px;
+}
+.ks-body .ks-review {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--orange);
+  font-weight: 600;
+}
+.ks-item small {
+  flex-wrap: wrap;
 }
 .ks-space {
   position: relative;
@@ -117,7 +151,7 @@
 }
 .ks-scope,
 .ks-zoom,
-.ks-legend {
+.ks-footer {
   position: absolute;
   z-index: 1;
   font-size: 12px;
@@ -126,6 +160,8 @@
 .ks-scope {
   top: 21px;
   left: 19px;
+  max-width: calc(100% - 174px);
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 .ks-legend i {
@@ -182,10 +218,18 @@
   top: 12px;
   right: 14px;
 }
-.ks-legend {
-  bottom: 18px;
+.ks-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  bottom: 12px;
+  min-height: 30px;
   left: 18px;
   right: 18px;
+  pointer-events: none;
+}
+.ks-legend {
   flex-wrap: wrap;
   gap: 4px 16px;
   pointer-events: none;
@@ -193,13 +237,64 @@
 .ks-legend span {
   gap: 6px;
 }
+.ks-hops {
+  pointer-events: auto;
+  flex: none;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ks-hops:is([aria-pressed='true'], :hover) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.ks-connection {
+  display: none;
+  pointer-events: none;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  border-radius: 9px;
+  padding: 6px 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.ks-connection b,
+.ks-connection svg {
+  color: var(--accent);
+  flex: none;
+}
+.ks-footer:has([data-highlight]) .ks-legend {
+  display: none;
+}
+.ks-connection[data-highlight] {
+  display: flex;
+  order: -1;
+}
 .ks-star {
   cursor: pointer;
+}
+/* The SVG group includes its label. Focus the node itself with a
+   high-contrast circular ring, including when the label is off-centre. */
+.ks-star:focus {
+  outline: none;
+}
+.ks-star[tabindex]:focus-visible .ks-rim {
+  stroke-width: 3px;
+  stroke-dasharray: none;
+  opacity: 1;
 }
 .ks-star text {
   paint-order: stroke;
   stroke: var(--graph-surface);
-  stroke-width: 3px;
+  stroke-width: 4px;
   stroke-linejoin: round;
 }
 .ks-halo {
@@ -211,6 +306,27 @@
 .ks-core {
   stroke: var(--graph-surface);
   stroke-width: 1.5px;
+}
+.ks-star[data-depth='1'] .ks-core {
+  fill: var(--panel);
+  stroke: currentColor;
+  stroke-width: 1.3px;
+}
+.ks-star svg {
+  pointer-events: none;
+}
+.ks-comet,
+.ks-burst {
+  opacity: 0;
+  pointer-events: none;
+}
+.ks-comet {
+  stroke-linecap: round;
+  stroke-dasharray: 0.052 1;
+}
+.ks-path[data-branch] {
+  opacity: 0.95;
+  stroke-width: 2px;
 }
 .ks-star[aria-pressed='true'] .ks-rim {
   opacity: 0.65;
@@ -238,28 +354,81 @@
   opacity: 1;
   stroke-width: 2.3px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .ks-sky {
-    transition: transform var(--motion-enter, 240ms) var(--ease-out, ease-out);
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root:not([data-signal-motion='off']) {
+    .ks-sky {
+      transition: transform var(--motion-enter, 240ms) var(--ease-out, ease-out);
+    }
+    .ks-halo,
+    .ks-rim,
+    .ks-relation > svg {
+      transition:
+        opacity 135ms,
+        transform 135ms;
+    }
+    .ks-item[data-highlight] > svg {
+      transform: translateX(2px);
+    }
+    .ks-wave {
+      animation: ks-select 520ms var(--ease-out, ease-out);
+    }
+    .ks-burst {
+      animation: ks-scatter 700ms var(--ease-out, ease-out);
+    }
+    .ks-path[data-highlight] {
+      animation: ks-trace 280ms var(--ease-out, ease-out);
+    }
+    .ks-path:is([data-highlight], [data-branch]) + .ks-comet {
+      animation: ks-glide 830ms 80ms ease-out;
+    }
+    .ks-body h2,
+    .ks-connection[data-highlight] {
+      animation: ks-reveal var(--motion-enter, 240ms) var(--ease-out, ease-out);
+    }
   }
-  .ks-halo,
-  .ks-rim,
-  .ks-relation > svg {
-    transition:
-      opacity var(--motion-fast, 135ms),
-      transform var(--motion-fast, 135ms);
+}
+@media (forced-colors: active) {
+  .ks-nebula {
+    display: none;
   }
-  .ks-item[data-highlight] > svg {
-    transform: translateX(2px);
+  .ks-star .ks-core,
+  .ks-path {
+    stroke: CanvasText;
   }
-  .ks-wave {
-    animation: ks-select 280ms var(--ease-out, ease-out);
-  }
+  .ks-star:is([data-highlight], :focus-visible) .ks-rim,
   .ks-path[data-highlight] {
-    animation: ks-trace 280ms var(--ease-out, ease-out);
+    stroke: Highlight;
   }
-  .ks-body h2 {
-    animation: ks-reveal var(--motion-enter, 240ms) var(--ease-out, ease-out);
+  .ks-star text {
+    stroke: Canvas;
+    fill: CanvasText;
+  }
+}
+@keyframes ks-scatter {
+  from {
+    opacity: 0;
+    transform: scale(0.78);
+  }
+  18% {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.82);
+  }
+}
+@keyframes ks-glide {
+  from {
+    stroke-dashoffset: 0.05;
+    opacity: 0;
+  }
+  19%,
+  77% {
+    opacity: 0.92;
+  }
+  to {
+    stroke-dashoffset: -1;
+    opacity: 0;
   }
 }
 @keyframes ks-select {
@@ -300,14 +469,19 @@
     border-right: none;
     border-bottom: 1px solid var(--line);
   }
+  .ks-footer {
+    bottom: 5px;
+    left: 10px;
+    right: 10px;
+    gap: 6px;
+  }
   .ks-legend {
-    bottom: 10px;
-    left: 12px;
     gap: 4px 10px;
     font-size: 10px;
   }
   .ks-scope {
     left: 10px;
+    max-width: calc(100% - 126px);
     font-size: 10px;
   }
   .ks-zoom {
@@ -422,4 +596,33 @@
 .ks-identifier code {
   color: var(--accent);
   overflow-wrap: anywhere;
+}
+
+.ks-body .ks-row:has(.ks-kind),
+.ks-return {
+  flex-wrap: wrap;
+}
+.ks-return {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 6px;
+  margin: -6px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.ks-return button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 2px;
+  min-height: 30px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.ks-return button:hover {
+  background: var(--tint);
 }

@@ -271,3 +271,29 @@ test('搜索结果脚本加载失败可退出，输入草稿和会话页面保�
   await page.keyboard.press('Escape')
   await expect(field).toHaveValue('保留当前草稿')
 })
+
+test('搜索脚本加载前按方向键会保留选择，加载完成后才聚焦匹配项', async ({ page }) => {
+  let release!: () => void
+  const ready = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(/\/assets\/WorkspaceResults-[\w-]+\.js$/, async (route) => {
+    await ready
+    await route.continue()
+  })
+  await page.goto('/studio#overview')
+  await expect(page.locator('.ov-trend')).toBeVisible()
+  const field = page.locator('.command input')
+  try {
+    await page.keyboard.press('Control+k')
+    await field.fill('MCP')
+    await expect(page.locator('.command [role=status]')).toBeVisible()
+    await field.press('ArrowDown')
+    await expect(field).toBeFocused()
+  } finally {
+    release()
+  }
+  await expect(page.locator('.command .navlink').first()).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/#capabilities\?tab=mcp$/)
+})

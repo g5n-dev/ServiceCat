@@ -1,4 +1,19 @@
 export default {
+  返回待治理: 'Back to review',
+  返回搜索结果: 'Back to results',
+  下一项: 'Next',
+  '当前筛选下已无待治理实体。': 'No more entities need review with these filters.',
+  直接关联: 'Direct links',
+  拖动画布或用方向键平移: 'Drag or press arrow keys to pan',
+  仅直接关联: 'Direct only',
+  未发布: 'Unpublished',
+  待治理: 'Needs review',
+  说明: 'Description',
+  保存: 'Save',
+  '所选实体已不在图中，已显示当前中心。':
+    'The selected entity is no longer on the map. Showing the current centre.',
+  '没有符合条件的实体，请更换关键词或清空筛选。':
+    'No entities found. Try another keyword or clear your filters.',
   编号识别: 'Identifier matching',
   编号前缀: 'Prefix',
   产品型号: 'Product model',

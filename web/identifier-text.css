@@ -1,0 +1,7 @@
+.portal-code {
+  color: inherit;
+  font-weight: 600;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: 3px;
+  font-variant-numeric: tabular-nums;
+}

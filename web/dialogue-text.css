@@ -1,0 +1,154 @@
+/* Keep annotations inline so long addresses can wrap with the original text. */
+button.dt-entity {
+  --mention: var(--accent);
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  vertical-align: baseline;
+  font: inherit;
+  line-height: inherit;
+  color: inherit;
+  text-align: inherit;
+  white-space: inherit;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+  background: color-mix(in srgb, var(--mention) 11%, transparent);
+  text-decoration: underline solid color-mix(in srgb, var(--mention) 68%, transparent) 1.5px;
+  text-underline-offset: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  cursor: pointer;
+}
+button.dt-entity[data-kind='entity'] {
+  --mention: var(--violet);
+}
+button.dt-entity[data-kind='term'] {
+  --mention: var(--blue);
+  background: transparent;
+  text-decoration-style: dotted;
+}
+button.dt-entity[data-kind='code'] {
+  --mention: var(--orange);
+}
+button.dt-entity:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--mention) 22%, transparent);
+  text-decoration-color: var(--mention);
+}
+button.dt-entity[data-related] {
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel));
+  box-shadow: 0 0 0 1.5px var(--accent);
+  color: var(--text);
+  text-decoration: none;
+}
+.tool-call button[data-related] {
+  background: color-mix(in srgb, var(--tint) 85%, var(--panel));
+  border-color: var(--accent);
+  color: var(--accent);
+}
+@media (forced-colors: active) {
+  .tool-call button[data-related],
+  button.dt-entity[data-related] {
+    outline: 2px solid Highlight;
+  }
+}
+.dt-details {
+  display: grid;
+  gap: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.dt-details > strong {
+  font-size: 17px;
+  white-space: pre-wrap;
+}
+.dt-field,
+.dt-link {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.dt-field span,
+.dt-details p,
+.dt-link small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.dt-field code {
+  font-size: 12px;
+  color: var(--accent);
+}
+.dt-inspect {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 5px 9px;
+  margin-left: auto;
+  font-weight: 600;
+  font-size: 12.5px;
+  background: var(--soft);
+  color: var(--accent);
+  border-radius: 7px;
+}
+.dt-inspect:hover {
+  background: var(--tint);
+}
+.dt-link {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--soft);
+  text-align: left;
+  color: var(--accent);
+}
+.dt-link:hover {
+  background: var(--tint);
+}
+.dt-link span {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+.dt-link small {
+  display: block;
+  font-weight: 400;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root:not([data-signal-motion='off']) .dt-entity[data-arrival] {
+    animation: dt-light 760ms var(--ease-out);
+  }
+  :root:not([data-signal-motion='off']) :is(.dt-entity, .tool-call button)[data-related] {
+    animation: dt-follow 480ms var(--ease-out);
+  }
+  :root:not([data-signal-motion='off']) .dt-entity:active {
+    animation: dt-tap 200ms var(--ease-out);
+  }
+}
+@keyframes dt-follow {
+  28% {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 12px color-mix(in srgb, var(--accent) 38%, transparent);
+  }
+}
+@keyframes dt-light {
+  from {
+    background-color: color-mix(in srgb, var(--mention) 29%, transparent);
+    text-shadow: 0 0 8px color-mix(in srgb, var(--mention) 55%, transparent);
+  }
+  65% {
+    text-shadow: 0 0 1px transparent;
+  }
+}
+@keyframes dt-tap {
+  33% {
+    text-shadow: -1px 0 currentColor;
+  }
+  67% {
+    text-shadow: 1px 0 currentColor;
+  }
+}

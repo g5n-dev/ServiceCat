@@ -1,3 +1,4 @@
+import { useSignalMotion } from './Preferences'
 import { GraphZoom } from './GraphZoom'
 import { navigateHash, useVisitState, visit } from './navigation'
 import { useT } from './i18n'
@@ -207,6 +208,11 @@ type FlowDraft = {
   onSaved?: (latest: Flow, base: string) => void
 }
 
+// Keep this stable. React Flow also writes the prop to the store that
+// tracks queued viewport changes. A new object per zoom frame can replace
+// the requested node with an all-nodes fit.
+const fullView = { maxZoom: 1.05, padding: 26 }
+
 export function FlowStudio({ state, id, go }: StudioProps) {
   const tr = useT()
 
@@ -230,7 +236,15 @@ export function FlowStudio({ state, id, go }: StudioProps) {
   const [full, setFull] = useState(false)
   const [palette, setPalette] = useState(() => window.innerWidth > 800)
   const [zoom, setZoom] = useState(100)
-  const instance = useRef<ReactFlowInstance<VisualNode, Edge> | null>(null)
+  const canvas = useRef<HTMLDivElement>(null)
+  const viewportKey = flow.id + '/' + String(vertical)
+  const [ready, setReady] = useState<{ key: string; api: ReactFlowInstance<VisualNode, Edge> }>()
+  const instance = ready?.key === viewportKey ? ready.api : undefined
+  const motion = useSignalMotion()
+  const moveCamera = useRef(motion)
+  useLayoutEffect(() => {
+    moveCamera.current = motion
+  }, [motion])
   const { busy, run, alert, setError, isCurrent } = useMutation()
   const active = tool?.type === 'node' ? flow.nodes.find((n) => n.id === tool.id) : undefined
   const link = tool?.type === 'edge' ? flow.edges.find((e) => e.id === tool.id) : undefined
@@ -317,7 +331,7 @@ export function FlowStudio({ state, id, go }: StudioProps) {
     })
   }
   function fit() {
-    instance.current?.fitView({ duration: 240, padding: 26, maxZoom: 1.05 })
+    void instance?.fitView({ ...fullView, duration: moveCamera.current ? 240 : 0 })
   }
   const hasInspector = !!tool
   const debugging = tool?.type === 'debug'
@@ -331,34 +345,54 @@ export function FlowStudio({ state, id, go }: StudioProps) {
   const visibleEdges = pathEdges
     ? edges.map((e) =>
         pathEdges.has(e.id)
-          ? { ...e, animated: true, className: 'st-visited' }
+          ? { ...e, animated: motion, className: 'st-visited' }
           : { ...e, className: 'st-omitted' },
       )
     : edges
   const focusNode = tool?.type === 'node' && tool.fromPreview ? tool.id : undefined
   useEffect(() => {
+    const surface = canvas.current
+    if (!instance || !surface) return
+    if (!focusNode) {
+      const frame = requestAnimationFrame(fit)
+      return () => cancelAnimationFrame(frame)
+    }
     let frame = 0
     let attempts = 0
+    // Target this exact instance, including after the vertical layout
+    // remounts it. Resize the camera only on navigation or layout changes,
+    // leaving the user's subsequent pan and zoom alone.
     const locate = () => {
-      const target = focusNode && instance.current?.getNode(focusNode)
-      // React Flow can expose the selected node before its measured dimensions
-      // are ready. Falling back to a global fit at that point loses the preview
-      // target permanently because focusNode itself has not changed.
-      if (target && target.measured?.width && target.measured.height) {
-        instance.current?.fitView({ nodes: [target], duration: 240, padding: 26, maxZoom: 1.05 })
+      const target = instance.getNode(focusNode)
+      const { width: w, height: h } = target?.measured ?? {}
+      const width = surface.clientWidth,
+        height = surface.clientHeight
+      if (!width || !height) return
+      if (!target || !w || !h) {
+        if (attempts++ < 120) frame = requestAnimationFrame(locate)
         return
       }
-      // Keep waiting across the first layout/visibility transition. A deleted
-      // remote node must not leave an endless RAF loop, so eventually fall back.
-      if (focusNode && attempts++ < 120) {
-        frame = requestAnimationFrame(locate)
-        return
-      }
-      fit()
+      const zoom = Math.max(0.15, Math.min(fullView.maxZoom, (width - 32) / w, (height - 32) / h))
+      void instance.setViewport(
+        {
+          x: width / 2 - (target.position.x + w / 2) * zoom,
+          y: height / 2 - (target.position.y + h / 2) * zoom,
+          zoom,
+        },
+        { duration: moveCamera.current ? 240 : 0, interpolate: 'linear' },
+      )
     }
-    frame = requestAnimationFrame(locate)
-    return () => cancelAnimationFrame(frame)
-  }, [hasInspector, debugging, showing, full, focusNode])
+    const observe = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      attempts = 0
+      frame = requestAnimationFrame(locate)
+    })
+    observe.observe(surface)
+    return () => {
+      observe.disconnect()
+      cancelAnimationFrame(frame)
+    }
+  }, [instance, hasInspector, debugging, showing, full, focusNode])
   function select(id: string, fromPreview = false) {
     setTool({ type: 'node', id, fromPreview })
     setNodes((list) => list.map((n) => ({ ...n, selected: n.id === id })))
@@ -422,8 +456,8 @@ export function FlowStudio({ state, id, go }: StudioProps) {
   function onDrop(e: DragEvent<HTMLDivElement>) {
     e.preventDefault()
     const type = e.dataTransfer.getData('application/servicecat') as NodeKind
-    if (!Object.hasOwn(kinds, type) || !instance.current) return
-    const loc = instance.current.screenToFlowPosition({ x: e.clientX, y: e.clientY })
+    if (!Object.hasOwn(kinds, type) || !instance) return
+    const loc = instance.screenToFlowPosition({ x: e.clientX, y: e.clientY })
     const { x, y } = position({ x: loc.x - 90, y: loc.y - 40 }, vertical)
     append(type, x, y)
   }
@@ -584,6 +618,7 @@ export function FlowStudio({ state, id, go }: StudioProps) {
         )}
         <div
           className="st-canvas"
+          ref={canvas}
           onDragOver={(e) => {
             e.preventDefault()
             e.dataTransfer.dropEffect = 'copy'
@@ -592,12 +627,12 @@ export function FlowStudio({ state, id, go }: StudioProps) {
         >
           <Vertical.Provider value={vertical}>
             <ReactFlow
-              key={flow.id + String(vertical)}
+              key={viewportKey}
               nodes={visibleNodes}
               edges={visibleEdges}
               nodeTypes={nodeTypes}
-              fitView
-              fitViewOptions={{ maxZoom: 1.05, padding: 26 }}
+              fitView={!focusNode}
+              fitViewOptions={fullView}
               minZoom={0.15}
               maxZoom={2.2}
               deleteKeyCode={null}
@@ -612,7 +647,7 @@ export function FlowStudio({ state, id, go }: StudioProps) {
               onPaneClick={() => setTool(undefined)}
               onEdgeClick={(_, e) => setTool({ type: 'edge', id: e.id })}
               onInit={(i) => {
-                instance.current = i
+                setReady({ key: viewportKey, api: i })
                 setZoom(Math.round(i.getZoom() * 100))
               }}
               onMove={(_, v) => setZoom(Math.round(v.zoom * 100))}
@@ -630,9 +665,9 @@ export function FlowStudio({ state, id, go }: StudioProps) {
           <GraphZoom
             className="st-zoom"
             value={zoom}
-            zoomOut={() => instance.current?.zoomOut()}
-            zoomIn={() => instance.current?.zoomIn()}
-            reset={() => instance.current?.zoomTo(1)}
+            zoomOut={() => instance?.zoomOut()}
+            zoomIn={() => instance?.zoomIn()}
+            reset={() => instance?.zoomTo(1)}
             fit={fit}
           />
           <span className="st-canvas-caption">

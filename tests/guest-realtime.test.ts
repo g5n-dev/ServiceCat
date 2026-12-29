@@ -1,225 +1,13 @@
 import assert from 'node:assert/strict'
-import { test, type TestContext } from 'node:test'
-import { once, on } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { test } from 'node:test'
+import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
-import { WebSocket, WebSocketServer } from 'ws'
-import { createApp } from '../server/app.ts'
-import { mountVoice } from '../server/voice.ts'
-import { pcmWave } from '../server/pcm.ts'
+import { realtimeFixture as fixture } from './guestRealtimeFixture.ts'
 import { interimTranscript } from '../server/realtimePreview.ts'
 import { realtimeInput } from '../server/realtimeInput.ts'
-import { credential } from './httpFixture.ts'
+import { buildTurns } from '../turns.ts'
+import { dialogueTimeline, activeVoicePreview, hypothesis } from '../web/dialogueTimeline.ts'
 
-// Real HTTP, tenant, guest login, VAD bridge, realtime adapter and business
-// runtime. Only the Rust microphone and the cloud are local protocol peers.
-async function fixture(t: TestContext, tts = true, provider: 'dashscope' | 'openai' = 'dashscope') {
-  const dir = mkdtempSync(join(tmpdir(), 'sc-guest-speech-'))
-  const gate = new WebSocketServer({ host: '127.0.0.1', port: 0 })
-  const model = new WebSocketServer({ host: '127.0.0.1', port: 0 })
-  await Promise.all([once(gate, 'listening'), once(model, 'listening')])
-  const port = (server: WebSocketServer) => (server.address() as AddressInfo).port
-  const password = credential()
-  const settings = {
-    SERVICECAT_VOICE_PORT: String(port(gate)),
-    SERVICECAT_GUEST_REALTIME_PROVIDER: provider,
-    SERVICECAT_REALTIME_URL: 'ws://127.0.0.1:' + port(model) + '/?model=gpt-realtime',
-    SERVICECAT_REALTIME_KEY: 'local-loopback-only',
-    SERVICECAT_GUEST_REALTIME_EARLY: '1',
-    SERVICECAT_VOICE_INTENT_MODEL: '',
-    SERVICECAT_DASHSCOPE_REALTIME_URL: 'ws://127.0.0.1:' + port(model) + '/?model=qwen-fixture',
-    SERVICECAT_DASHSCOPE_REALTIME_KEY: 'local-loopback-only',
-    SERVICECAT_ADMIN_PASSWORD: password,
-  }
-  for (const [key, value] of Object.entries(settings)) {
-    const old = process.env[key]
-    process.env[key] = value
-    t.after(() => {
-      if (old === undefined) delete process.env[key]
-      else process.env[key] = old
-    })
-  }
-  const service = await createApp({ dataDir: dir, detect: false, demos: false })
-  const server = createServer(service.app)
-  const stop = mountVoice(server, service)
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
-  const sockets: WebSocket[] = []
-  t.after(() => {
-    for (const client of sockets) client.terminate()
-    stop()
-    for (const upstream of [gate, model]) {
-      for (const peer of upstream.clients) peer.terminate()
-      upstream.close()
-    }
-    server.closeAllConnections()
-    server.close()
-    service.close()
-    rmSync(dir, { recursive: true, force: true })
-  })
-  function client(root: string) {
-    let cookie = ''
-    return {
-      get cookie() {
-        return cookie
-      },
-      async call(path: string, body?: object) {
-        const res = await fetch(origin + root + path, {
-          headers: { cookie, 'content-type': 'application/json' },
-          method: body ? 'POST' : 'GET',
-          body: body ? JSON.stringify(body) : undefined,
-        })
-        cookie = res.headers.get('set-cookie')?.split(';')[0] ?? cookie
-        const data = await res.json()
-        assert.ok(res.ok, path + ' ' + JSON.stringify(data.error))
-        return data
-      },
-    }
-  }
-  const admin = client('/api')
-  await admin.call('/auth/login', { name: 'admin', password })
-  if (tts)
-    await admin.call('/models', {
-      name: '本机语音合成',
-      kind: 'tts',
-      model: 'voice',
-      provider: 'openai',
-      baseUrl: 'http://127.0.0.1:1/v1',
-      active: true,
-    })
-  const guest = client('/api/client')
-  await guest.call('/auth/guest', {})
-  const { id } = await guest.call('/sessions', { channel: 'voice' })
-  const session = service.store.getSession(id)!
-  const { state } = service.store
-  const frames = (n: number, value = 23) => {
-    const wav = pcmWave(640 * n)
-    wav.fill(value, 44)
-    return wav
-  }
-  gate.on('headers', (headers) => headers.push('x-servicecat-endpoints: 1'))
-  gate.on('connection', (peer) => {
-    peer.on('message', (msg, binary) => {
-      if (!binary) return peer.send('configured')
-      const code = (msg as Buffer)[0]
-      if (code === 1 || code === 5) peer.send('start')
-      if (code === 2) {
-        peer.send('preview')
-        peer.send(frames(4))
-      }
-      if (code === 6) {
-        const wav = frames(3000)
-        for (let i = 0; i < 3000; i++) wav.writeUInt16LE(i, 44 + i * 640)
-        return peer.send(wav)
-      }
-      if (code >= 3) peer.send(frames(8, code === 4 ? 80 : 23))
-    })
-  })
-  const events: string[] = []
-  const audio: Buffer[] = []
-  let generation = '你好，有什么可以帮您？'
-  const turns: { text: string; draft?: string; wait?: boolean }[] = []
-  const releases: (() => void)[] = []
-  model.on('connection', (peer) => {
-    const turn = turns.shift()
-    assert.ok(turn, 'unexpected second realtime call')
-    const emit = (type: string, data: object = {}) => peer.send(JSON.stringify({ type, ...data }))
-    let previewed = false
-    peer.on('message', (raw) => {
-      const event = JSON.parse(String(raw))
-      events.push(event.type)
-      if (event.type === 'session.update') {
-        assert.equal(event.session.tools, undefined)
-        const input = provider === 'openai' ? event.session.audio.input : event.session
-        assert.equal(input.turn_detection, null)
-        emit('session.updated')
-      }
-      if (event.type === 'input_audio_buffer.append') {
-        audio.push(Buffer.from(event.audio, 'base64'))
-        if (turn.draft && !previewed) {
-          previewed = true
-          emit('conversation.item.input_audio_transcription.text', {
-            text: turn.draft.slice(0, 2),
-            stash: turn.draft.slice(2),
-            item_id: 'a',
-          })
-        }
-      }
-      if (event.type === 'input_audio_buffer.commit') {
-        const final = () => {
-          if (peer.readyState !== WebSocket.OPEN) return
-          emit('input_audio_buffer.committed', { item_id: 'a' })
-          emit('conversation.item.input_audio_transcription.completed', {
-            transcript: turn.text,
-            item_id: 'a',
-          })
-        }
-        if (turn.wait) releases.push(final)
-        else final()
-      }
-      if (event.type === 'response.create') {
-        emit('response.audio.delta', { delta: Buffer.alloc(3200, 22).toString('base64') })
-        emit('response.audio_transcript.done', { transcript: generation })
-        emit('response.done', { response: { status: 'completed' } })
-      }
-    })
-  })
-  function connect(method: string, extra = '', cookie = guest.cookie) {
-    const url =
-      origin.replace('http:', 'ws:') +
-      '/api/client/voice/' +
-      id +
-      '?turns=1&rate=16000&method=' +
-      method +
-      extra
-    const socket = new WebSocket(url, { origin, headers: { cookie } })
-    sockets.push(socket)
-    return socket
-  }
-  async function open(method: 'native' | 'hybrid', early = false) {
-    const socket = connect(method, early ? '&early=1' : '')
-    const messages = on(socket, 'message', { close: ['close'] })
-    async function next(type: string) {
-      const r = await messages.next()
-      assert.ok(!r.done, 'socket closed before ' + type)
-      const event = JSON.parse(String(r.value[0]))
-      assert.equal(event.type, type, JSON.stringify(event).slice(0, 200))
-      return event
-    }
-    const ready = await next('ready')
-    assert.equal(ready.method, method)
-    assert.equal(ready.early, early)
-    return {
-      socket,
-      next,
-      send(code: number) {
-        socket.send(Buffer.of(code))
-      },
-    }
-  }
-  return {
-    service,
-    guest,
-    admin,
-    session,
-    state,
-    id,
-    turns,
-    events,
-    audio,
-    releases,
-    open,
-    connect,
-    setOutput(value: string) {
-      generation = value
-    },
-  }
-}
 const options = { timeout: 15000 }
 const query = '查订单 SC20260519'
 
@@ -319,6 +107,9 @@ test(
     const draft = await mic.next('partial')
     assert.equal(draft.speechId, speechId)
     assert.deepEqual(draft.estimate, { labels: ['订单查询'], source: 'rules' })
+    const forecast = f.state.events.find((e) => e.type === 'voice.intent' && e.data.speechId === speechId)
+    assert.equal(forecast?.data.type, 'order.query')
+    assert.doesNotMatch(JSON.stringify(forecast!.data), /SC2026|entities|"text"/)
     assert.equal(f.session.messages.length, 0)
     assert.equal(f.session.intents.length, 0)
     assert.equal(f.state.tasks.length, 0)
@@ -329,6 +120,9 @@ test(
     assert.equal(final.speechId, speechId)
     await until(() => f.session.messages.length >= 2 && !f.session.pendingReply)
     assert.equal(f.session.messages[0].caseInfo?.dispatch?.partial, 1)
+    assert.equal(forecast?.data.turnId, f.session.messages[0].id)
+    assert.equal(f.session.messages[0].caseInfo?.previews?.steps[0]?.id, forecast?.id)
+    assert.equal((await f.guest.call('/state')).sessions[0].messages[0].caseInfo, undefined)
     assert.equal(f.state.tasks.length, 1)
     assert.equal(Buffer.concat(f.audio).length, 8 * 640)
     assert.equal(f.events.filter((s) => s === 'input_audio_buffer.commit').length, 1)
@@ -338,6 +132,60 @@ test(
     assert.equal(f.session.messages.length, 2)
   },
 )
+
+test('语音预判 · 同个意图只改编号也能回放，版本去重且绝不向员工或客户泄露未提交的值', options, async (t) => {
+  const f = await fixture(t)
+  const mic = await f.open('hybrid', true)
+  f.turns.push({
+    draft: '查订单',
+    revisions: ['查订单 SC20260518', '查订单 SC20260518。', query],
+    text: query,
+  })
+  mic.send(1)
+  await mic.next('start')
+  mic.send(2)
+  for (let i = 0; i < 4; i++) {
+    const partial = await mic.next('partial')
+    assert.equal(partial.estimate.slots, undefined)
+    assert.equal(partial.estimate.entities, undefined)
+  }
+  const before = await f.admin.call('/state')
+  const latest = activeVoicePreview(f.session, before.events)
+  assert.deepEqual(hypothesis(latest!)?.slots, { orderId: 2 })
+  assert.doesNotMatch(
+    JSON.stringify(before.events.filter((e: { type: string }) => e.type === 'voice.intent')),
+    /SC2026|查订单|entities/,
+  )
+  assert.equal(f.state.tasks.length, 0)
+  mic.send(3)
+  await mic.next('final')
+  await until(() => f.session.messages.length >= 2 && !f.session.pendingReply)
+  const journal = f.session.messages[0].caseInfo!.previews!
+  assert.doesNotMatch(JSON.stringify(journal), /SC2026|查订单/)
+  assert.equal(journal.steps.length, 3)
+  assert.equal(activeVoicePreview(f.session, f.state.events), undefined)
+  assert.equal(f.state.tasks.length, 1)
+  assert.equal(f.state.tasks[0].input.orderId, 'SC20260519')
+  for (const events of [f.state.events, []]) {
+    const steps = dialogueTimeline(buildTurns({ ...f.state, events }), f.id)
+    const predictions = steps.filter((s) => s.stage === 'preview')
+    assert.equal(predictions.length, 3)
+    assert.deepEqual(
+      predictions.map((p) => p.changes[0].kind),
+      ['待补充', '已补齐', '已更正'],
+    )
+    assert.deepEqual(
+      predictions.map((p) => p.reading?.slots.orderId),
+      [undefined, 1, 2],
+    )
+    assert.ok(predictions.every((p) => !p.switched && !p.text))
+    const last = steps.find((s) => s.stage === 'intent')
+    assert.equal(last?.changes[0].kind, '终稿值')
+    assert.equal(last?.reading?.slots.orderId, 'SC20260519')
+  }
+  const visible = await f.guest.call('/state')
+  assert.doesNotMatch(JSON.stringify(visible), /voice\.intent|previews|SC20260518/)
+})
 
 test('访客原声 · 仅问候播原声，改口丢弃旧快照，退款进入同一审批链', options, async (t) => {
   const f = await fixture(t)
@@ -480,6 +328,10 @@ test('意图预判 · 工作区绑定的模型只收脱敏文字，结果计量�
   const final = await mic.next('final')
   assert.deepEqual(final.estimate, { labels: ['物流查询'], source: 'rules' })
   await until(() => !f.session.pendingReply)
+  assert.deepEqual(
+    f.session.messages[0].caseInfo?.previews?.steps.map((s) => s.source),
+    ['rules', 'both'],
+  )
   assert.equal(calls, 1)
   assert.deepEqual(
     f.state.tasks.map((j) => j.capabilityId),
@@ -520,4 +372,36 @@ test('分段撤销 · 访客关闭麦克风时，迟到的有效终稿也不能�
   await delay(35)
   assert.equal(f.session.messages.length, 0)
   assert.equal(f.state.tasks.length, 0)
+})
+
+test('语音预判 · 反复改口超出记录上限时结束展示，不伪造撤回或槽位移除，仍只办理终稿', options, async (t) => {
+  const f = await fixture(t)
+  const mic = await f.open('hybrid', true)
+  const drafts = Array.from({ length: 27 }, (_, i) => (i % 2 ? '查订单 SC20260518' : query))
+  f.turns.push({ draft: drafts[0], revisions: drafts.slice(1), text: query })
+  mic.send(1)
+  await mic.next('start')
+  mic.send(2)
+  for (const _ of drafts) await mic.next('partial')
+  const records = f.state.events.filter((e) => e.type === 'voice.intent')
+  assert.equal(records.length, 25)
+  assert.equal(records.at(-1)?.data.limited, true)
+  assert.equal(activeVoicePreview(f.session, f.state.events), undefined)
+  assert.equal(f.state.tasks.length, 0)
+  mic.send(3)
+  await mic.next('final')
+  await until(() => f.session.messages.length >= 2 && !f.session.pendingReply)
+  assert.equal(f.session.messages[0].caseInfo?.previews?.truncated, true)
+  assert.equal(f.state.tasks.length, 1)
+  assert.equal(f.state.tasks[0].input.orderId, 'SC20260519')
+  for (const events of [f.state.events, []]) {
+    const steps = dialogueTimeline(buildTurns({ ...f.state, events }), f.id)
+    const last = steps.filter((s) => s.stage === 'preview').at(-1)!
+    assert.equal(last.label, '预判记录已截断')
+    assert.deepEqual(last.changes, [])
+    assert.equal(
+      steps.some((s) => s.label === '预判已撤回'),
+      false,
+    )
+  }
 })

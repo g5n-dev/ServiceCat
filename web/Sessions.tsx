@@ -1,4 +1,8 @@
 import { ReplyWait, StreamingText } from './streamingTokens'
+import { DialogueText, ParallelIntent } from './DialogueText'
+import { DialogueScope } from './DialogueScope'
+import { LivePrediction, CurrentSignal } from './IntentSignals'
+import { SignalSwitch } from './Preferences'
 import { BranchButton } from './BranchButton'
 import { branchIndex } from './branchIndex'
 import { useLiveTail, useLiveSignal } from './useLiveMotion'
@@ -35,8 +39,8 @@ import { getSessionMemory, draftKey, threadKey, type SessionMemory } from './ses
 import {
   lazy,
   Suspense,
-  useId,
   useSyncExternalStore,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -109,6 +113,7 @@ function Conversation({
 }) {
   const tr = useT()
   const { state, go } = props
+  const parallel = useContext(ParallelIntent)
   const effects = useIntentEffect(props.user?.id)
   const [menu, show] = useState('')
   const deliver = useDelivery(state.sessions)
@@ -129,8 +134,8 @@ function Conversation({
   )
   const away = pausedAt !== undefined
   const unread = away ? Math.max(0, s.messages.length - pausedAt) : 0
-  const body = useLiveTail(s.id, s.messages, !away && !messageId)
-  const liveStatus = useLiveSignal<HTMLSpanElement>(s.id, s.status)
+  const { body, readingHistory, signalMotion } = useLiveTail(s.id, s.messages, !away && !messageId)
+  const liveStatus = useLiveSignal<HTMLSpanElement>(s.id, s.status, signalMotion)
   const scroll = useRef<HTMLDivElement>(null)
   const actions = useRef<HTMLButtonElement>(null)
   const popover = useRef<HTMLDivElement>(null)
@@ -185,7 +190,6 @@ function Conversation({
   const quotes = useChatQuotes(s, state.tasks, lookups)
   const feeLinks = useFeeLinks(s, state.tasks)
   const ordinal = focus?.ordinal
-  const evidenceId = useId()
   const approvalOrigin = !!messageId && !!focus && fromApproval(s.id, messageId, undefined, jobs)
   const quoteOrigin = !!messageId && !!focus && fromQuote(s.id, messageId, quotes)
   const returning = approvalOrigin || quoteOrigin
@@ -327,6 +331,7 @@ function Conversation({
         </button>
         {menu === 'actions' && (
           <div ref={popover} className="popover head-menu">
+            <SignalSwitch />
             <EffectSwitch {...effects} />
             {(s.fork || forks) && <BranchButton state={state} go={go} seed={s.id} />}
             <button
@@ -395,7 +400,7 @@ function Conversation({
         onScroll={(e) => {
           const el = e.currentTarget
           if (!el.clientHeight) return
-          const reading = !!messageId || el.scrollHeight - el.clientHeight - el.scrollTop > 20
+          const reading = !!messageId || readingHistory(el)
           if (reading) memory.positions.set(position, el.scrollTop)
           else memory.positions.delete(position)
           if (reading !== away) pauseAt(reading ? list.length : undefined)
@@ -438,7 +443,7 @@ function Conversation({
                   ref={messageId === m.id ? target : undefined}
                   data-match={messageId === m.id || undefined}
                 >
-                  {m.text}
+                  <DialogueText message={m} />
                   {(m.source || lookup?.follow) && (
                     <KnowledgeCitation reply={m} session={s} lookup={lookup} />
                   )}
@@ -470,16 +475,21 @@ function Conversation({
                       tabIndex: -1,
                       role: 'group',
                       'aria-label': tr('已定位到第 {n} 轮').replace('{n}', String(ordinal)),
-                      'aria-describedby': evidenceId,
+                      'aria-description': m.text || m.attachments?.map((f) => f.name).join(' '),
                     }
                   : {})}
                 data-match={messageId === m.id || undefined}
               >
                 {related.map((job) => {
                   const withdrawal = withdrawalSummary(job, s)
+                  const linked = !!parallel && job.intentId === parallel
                   return (
                     <div key={job.id} className="tool-call">
-                      <button onClick={() => view(job.id)}>
+                      <button
+                        data-related={linked || undefined}
+                        aria-description={linked ? tr('当前意图') : undefined}
+                        onClick={() => view(job.id)}
+                      >
                         <Wrench size={13} />{' '}
                         {inquiryTaskLabel(job, s, tr) ||
                           state.capabilities.find((c) => c.id === job.capabilityId)?.name ||
@@ -531,19 +541,14 @@ function Conversation({
                         </span>
                       )}
                     </div>
-                    <div
-                      className="bubble"
-                      id={returning && messageId === m.id ? evidenceId : undefined}
-                      data-streaming={m.streaming || undefined}
-                      title={m.model}
-                    >
+                    <div className="bubble" data-streaming={m.streaming || undefined} title={m.model}>
                       {m.streaming ? (
                         <StreamingText
                           message={m}
                           fallback={<ReplyWait>{waitingText || tr('正在生成…')}</ReplyWait>}
                         />
                       ) : (
-                        m.text
+                        <DialogueText message={m} />
                       )}
                       {m.streaming && <i className="cursor" aria-hidden="true" />}
                       {m.attachments?.map((f, i) => (
@@ -670,6 +675,12 @@ function Conversation({
             )
           })}
         </div>
+      )}
+      {focus === undefined && (
+        <>
+          <LivePrediction state={state} session={s} />
+          <CurrentSignal key={s.id} state={state} session={s} />
+        </>
       )}
       {waiting ? (
         <div className="inactive">
@@ -843,7 +854,7 @@ export function Sessions(props: PageProps) {
       />
       <Divider side="left" memory={memory} />
       {s ? (
-        <>
+        <DialogueScope session={s} user={props.user} state={state} live={focus === undefined}>
           <Conversation
             key={draftKey(s)}
             focus={focus}
@@ -875,7 +886,7 @@ export function Sessions(props: PageProps) {
               }}
             />
           </aside>
-        </>
+        </DialogueScope>
       ) : (
         <div className="session-recovery session-missing">
           {id ? tr('未找到此会话') : tr('暂无会话')}

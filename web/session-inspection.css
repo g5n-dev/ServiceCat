@@ -209,6 +209,13 @@
 .intent-list .ellipsis {
   flex: 1;
 }
+.intent-list .ellipsis small {
+  display: block;
+  font: 11px/1.55 var(--mono);
+  color: var(--secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .intent-list button[aria-pressed='true'],
 .intent-list button:hover {
   background: var(--tint);

@@ -459,9 +459,11 @@ function halt(plan: Plan, reason: string, status = 'blocked'): Plan {
     steps: [...plan.steps, reason],
     calls: [],
     waitMs: 0,
+    flowName: plan.flowName,
     nodeIds: plan.nodeIds,
     edgeIds: plan.edgeIds,
     conditions: plan.conditions,
+    testedSlots: plan.testedSlots,
   }
 }
 
@@ -493,6 +495,7 @@ function compile(
   if (agent.flowId && !flow) return blocked(plan, '智能体绑定的流程未启用')
   let approval = policy.approval === 'all' || intent.risk !== 'low' || isWrite(intent.type)
   if (flow) {
+    plan.flowName = flow.name
     const graph = route(flow)
     const { triggers } = graph
     let node: FlowNode | undefined =
@@ -512,6 +515,9 @@ function compile(
           const check = parseCondition(value, state.rules)
           if (typeof check === 'string') return blocked(plan, check)
           const branch = conditionMatches(check, intent, text) ? 'yes' : 'no'
+          if (['orderId', 'address', 'order_time', 'shipping_status'].includes(check.field)) {
+            ;(plan.testedSlots ??= []).push({ nodeId: current.id, field: check.field })
+          }
           ;(plan.conditions ??= []).push({
             nodeId: current.id,
             expression: value,

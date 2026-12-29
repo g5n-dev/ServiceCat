@@ -1,4 +1,5 @@
 import type { Generate } from '../models.ts'
+import { slotTracker } from './previewHistory.ts'
 import type { Session, State } from '../shared.ts'
 import type { VoiceEstimate } from '../workspaceContracts.ts'
 import { effectivePolicy, planTurn } from './intent.ts'
@@ -7,7 +8,11 @@ import { detectInjection } from './promptSafety.ts'
 import { fragmentQuestion, parseSpeech } from './refusal.ts'
 import { turnContext } from './turnResume.ts'
 
-type Preview = { estimate?: VoiceEstimate; accepts: (type: Category) => boolean }
+type Preview = {
+  fields?: Record<string, string>
+  estimate?: VoiceEstimate
+  accepts: (type: Category) => boolean
+}
 const clarify = (): Preview => ({ estimate: { labels: ['需要澄清'], source: 'rules' }, accepts: () => false })
 
 // Observe the same rules and active conversation as the planner. No
@@ -68,6 +73,8 @@ function inspect(state: State, session: Session, text: string, proposal?: Catego
     return { accepts, estimate: supported ? { labels: [voiceLabels[proposal]], source: 'model' } : undefined }
   return {
     accepts,
+    // Never assign the fields of a compound utterance to its first intent.
+    fields: plans.length === 1 ? plan.intent.entities : undefined,
     estimate: {
       labels: [...labels],
       ...(missing.size && { missing: [...missing] }),
@@ -77,12 +84,12 @@ function inspect(state: State, session: Session, text: string, proposal?: Catego
 }
 
 export function estimateIntent(state: State, session: Session, text: string): VoiceEstimate | undefined {
-  return evaluate(state, session, text)
+  return evaluate(state, session, text)?.estimate
 }
 
 function evaluate(state: State, session: Session, text: string, hint?: Category) {
   try {
-    return inspect(state, session, text, hint)?.estimate
+    return inspect(state, session, text, hint)
   } catch {
     // The optional observer must never take a turn away from the formal planner.
     return undefined
@@ -93,7 +100,7 @@ type Options = {
   state: State
   session: Session
   generate?: Generate
-  onEstimate: (text: string, estimate?: VoiceEstimate) => void
+  onEstimate: (text: string, estimate?: VoiceEstimate, versions?: Record<string, number>) => void
 }
 
 const sameWords = (a: string, b: string) => a === b || a + '。' === b || b + '。' === a
@@ -102,6 +109,7 @@ const sameWords = (a: string, b: string) => a === b || a + '。' === b || b + '�
 // generator only for explicitly opted-in sessions. Never await it at VAD end.
 export function voiceIntentPreview({ state, session, generate, onEstimate }: Options) {
   const model = generate && bindIntentModel(state, session)
+  const versions = slotTracker()
   let draft = ''
   let proposed: { type: Category; text: string } | undefined
   let timer: NodeJS.Timeout | undefined
@@ -149,7 +157,8 @@ export function voiceIntentPreview({ state, session, generate, onEstimate }: Opt
     if (!candidate || closed || ended || signal.aborted || !model.current()) return
     proposed = { type: candidate, text }
     const result = estimate()
-    if (result && result.source !== 'rules') onEstimate(draft, result)
+    if (result?.estimate && result.estimate.source !== 'rules')
+      onEstimate(draft, result.estimate, versions(result.fields))
   }
   function close() {
     closed = true
@@ -163,7 +172,8 @@ export function voiceIntentPreview({ state, session, generate, onEstimate }: Opt
       const value = text.length <= 250 ? text.trim() : ''
       if (value === draft) return
       revise(value)
-      onEstimate(draft, estimate())
+      const result = estimate()
+      onEstimate(draft, result?.estimate, versions(result?.fields))
       if (!closed && !ended && !requested && draft && model && !timer) {
         timer = setTimeout(() => void predict().catch(() => {}), 250).unref()
       }
@@ -176,7 +186,7 @@ export function voiceIntentPreview({ state, session, generate, onEstimate }: Opt
       if (closed) return
       try {
         revise(text.trim())
-        return estimate()
+        return estimate()?.estimate
       } finally {
         close()
       }

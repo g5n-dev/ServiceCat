@@ -130,6 +130,7 @@ export default {
   您可以直接说出问题: 'Ask your question out loud',
   静音: 'Mute',
   打开麦克风: 'Turn on microphone',
+  打开麦克风并通话: 'Start call with microphone',
   打断: 'Interrupt',
   回复已打断: 'Reply interrupted',
   已暂停播报: 'Playback paused',

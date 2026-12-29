@@ -56,6 +56,7 @@ export function EffectSwitch({
   description?: string
 }) {
   const tr = useT()
+  const { signalMotion } = usePreferences()
   const tip = useId()
   const [dismissed, dismiss] = useState(false)
   return (
@@ -71,7 +72,9 @@ export function EffectSwitch({
           if (e.key === 'Escape') dismiss(true)
         }}
         role="switch"
-        aria-checked={enabled}
+        aria-checked={signalMotion && enabled}
+        disabled={!signalMotion}
+        title={signalMotion ? undefined : tr('请先开启对话与图谱动效')}
         onClick={toggle}
       >
         <Icon size={16} aria-hidden />
@@ -145,7 +148,8 @@ export function IntentMeteors({
   state: State
   compact?: boolean
 }) {
-  const particles = usePreferences().soundStyle === 'particles' && !compact
+  const { soundStyle, signalMotion } = usePreferences()
+  const particles = soundStyle === 'particles' && !compact
   const reduced = useReducedMotion()
 
   const seen = useRef(snapshot(session))
@@ -155,7 +159,7 @@ export function IntentMeteors({
   useEffect(() => {
     const before = seen.current
     seen.current = snapshot(session)
-    if (!session || (before.id && session.id !== before.id) || style.current !== particles) {
+    if (!signalMotion || !session || (before.id && session.id !== before.id) || style.current !== particles) {
       style.current = particles
       show([])
       return
@@ -191,7 +195,7 @@ export function IntentMeteors({
       }
       return list
     })
-  }, [session?.intents, session?.id, compact, particles])
+  }, [session?.intents, session?.id, compact, particles, signalMotion])
   useEffect(() => {
     if (!items.length) return
     const timer = window.setTimeout(
@@ -200,6 +204,7 @@ export function IntentMeteors({
     )
     return () => clearTimeout(timer)
   }, [items])
+  if (!signalMotion) return null
   return <MeteorTrack compact={compact} items={items} particles={particles} reduced={reduced} />
 }
 

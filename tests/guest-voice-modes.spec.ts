@@ -24,6 +24,7 @@ async function guest(page: Page, tts = true) {
   // projection, then replay the same assistant receipt the server would publish.
   await page.addInitScript((tts) => {
     navigator.mediaDevices.getUserMedia = async () => {
+      document.documentElement.dataset.mics = String(Number(document.documentElement.dataset.mics || 0) + 1)
       const ctx = new AudioContext()
       const stream = ctx.createMediaStreamDestination().stream
       const track = stream.getAudioTracks()[0]
@@ -51,9 +52,14 @@ async function guest(page: Page, tts = true) {
     window.EventSource = class extends EventSource {
       constructor(url: string | URL) {
         super(url)
+        let available = true
+        window.addEventListener('disable-test-voice', () => {
+          available = false
+          this.dispatchEvent(new MessageEvent('patch', { data: '{"sessions":[]}' }))
+        })
         const project = (event: MessageEvent) => {
           const payload = JSON.parse(event.data)
-          payload.voice = { mode: 'semantic', asr: false, tts, realtime: true, earlyVoice: true }
+          payload.voice = { mode: 'semantic', asr: false, tts, realtime: available, earlyVoice: available }
           Object.defineProperty(event, 'data', { value: JSON.stringify(payload) })
         }
         this.addEventListener('snapshot', project)
@@ -280,5 +286,70 @@ test('访客原声 · 关闭打断后，重叠话段依次播报', async ({ page
   await expect(body).toHaveAttribute('data-played', 'native')
   await page.evaluate(() => window.dispatchEvent(new Event('audio-ended')))
   await expect(body).toHaveAttribute('data-played', 'nativenative')
+  expect(errors).toEqual([])
+})
+
+test('紧凑模式可直接开始指定语音一次，选择、关闭、刷新和提前识别不会开麦', async ({ page }, info) => {
+  const { button, errors, sockets, connect, submissions } = await guest(page)
+  await page.setViewportSize({ width: 320, height: 568 })
+  const open = button('语音模式 · 三段式级联')
+  const start = button('打开麦克风并通话')
+  await open.click()
+  await button('端到端实时语音').click()
+  await page.keyboard.press('Escape')
+  await expect(button('语音模式 · 端到端实时语音')).toBeVisible()
+  await page.reload()
+  await open.click()
+  await button('混合语音').click()
+  await page.getByRole('checkbox', { name: '提前识别意图' }).check()
+  await expect(start).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize({ width: 568, height: 320 })
+  await expect(start).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('quick-join.png') })
+  expect(sockets).toHaveLength(0)
+  expect(await page.locator('html').getAttribute('data-mics')).toBeNull()
+  await start.click()
+  await connect(0, 'hybrid', true)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('html')).toHaveAttribute('data-mics', '1')
+  await button('返回文字').click()
+  await expect(button('语音咨询')).toBeVisible()
+  await page.reload()
+  await expect(open).toBeVisible()
+  expect(await page.locator('html').getAttribute('data-mics')).toBeNull()
+  expect(sockets).toHaveLength(1)
+  expect(submissions).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('选择实时语音后建会期间该方式被撤下，不改用其他方式打开麦克风', async ({ page }) => {
+  const { button, sockets, errors } = await guest(page)
+  await page.setViewportSize({ width: 390, height: 610 })
+  let release!: () => void
+  const wait = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const url = '**/api/client/sessions'
+  await page.route(url, async (route) => {
+    await wait
+    await route.continue()
+  })
+  await button('语音模式 · 三段式级联').click()
+  await button('端到端实时语音').click()
+  const started = page.waitForRequest(url)
+  const created = page.waitForResponse(url)
+  await button('打开麦克风并通话').click()
+  await started
+  try {
+    await page.evaluate(() => window.dispatchEvent(new Event('disable-test-voice')))
+    await expect(page.locator('.guest-voice-summary')).toHaveCount(0)
+  } finally {
+    release()
+  }
+  expect((await created).ok()).toBeTruthy()
+  await expect(button('语音咨询')).toBeEnabled()
+  await expect(button('结束咨询')).toBeVisible()
+  expect(await page.locator('html').getAttribute('data-mics')).toBeNull()
+  expect(sockets).toHaveLength(0)
   expect(errors).toEqual([])
 })

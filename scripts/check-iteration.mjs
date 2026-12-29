@@ -77,12 +77,27 @@ assert.equal(
   cases.reduce((n, c) => n + c.matchingLayouts, 0),
   333,
 )
-for (const c of cases)
+for (const c of cases) {
+  assert.equal(c.checkedTwoHop, c.matchingLayouts)
+  assert.equal(c.checkedDirect, c.matchingLayouts)
+  assert.equal(c.after.sortedIndexReadsAcrossChecks, 0)
   assert.ok(c.after.medianMsPerLayout <= c.before.medianMsPerLayout * 1.25, 'layout drift')
+}
+for (const name of ['dialogue', 'dialogue-motion']) {
+  const replay = read(name)
+  assert.equal(replay.effects, name === 'dialogue-motion')
+  assert.equal(replay.steps, 4000)
+  assert.ok(replay.mounted > 0 && replay.mounted <= 37, 'replay lost its visible window')
+  assert.equal(replay.openingMs.length, 3)
+  assert.equal(replay.twoFramesAfterStep.n, 36)
+  const { freshMs, openMs } = replay.nodeBackgroundUpdates
+  assert.equal(openMs.n, 22)
+  assert.ok(openMs.p50Ms < freshMs.p50Ms, 'unrelated events rebuilt the open replay')
+}
 const { bundles } = read('interactions')
 const entryBytes = (bundle) => bundle.assets.reduce((sum, asset) => sum + asset.gzipBytes, 0)
 assert.equal(bundles.after.english.length, 1, 'expected one separate English translation chunk')
 assert.ok(entryBytes(bundles.after) <= entryBytes(bundles.before), 'compressed default entry grew')
 console.log(
-  'Realtime, SIM, knowledge retrieval, retail, turn latency, tool payload, layout and workspace entry checks passed',
+  'Realtime, SIM, knowledge retrieval, retail, turn latency, tool payload, layout, replay and workspace entry checks passed',
 )

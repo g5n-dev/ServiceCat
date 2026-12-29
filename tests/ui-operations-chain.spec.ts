@@ -173,6 +173,28 @@ test('画布创建和修改流程，智能体授权、复制和启停，客户�
   expect(final.sessions[0].status).toBe('ended')
 })
 
+test('在页面删除未绑定的临时流程，收到实际回执后切回保留流程，刷新后结果一致', async ({ page }) => {
+  const { api, studio, state } = await workspace(page)
+  const initial = (await state()).flows
+  const id = 'spare-' + randomUUID().slice(0, 8)
+  const flow = { ...initial[0], id, name: '备用流程', enabled: false }
+  expect((await page.request.post(api + '/flows', { data: flow })).ok()).toBeTruthy()
+  await studio('flow/' + id)
+  await button(page, '流程设置').click()
+  const current = page.getByLabel('当前流程')
+  await expect(current).toHaveValue(id)
+  const receipt = page.waitForResponse(
+    (r) => r.url().endsWith('/api/flows/' + id) && r.request().method() === 'DELETE',
+  )
+  await remove(page, page.locator('.st-inspector'))
+  expect((await receipt).ok()).toBeTruthy()
+  await expect(current).toHaveValue(initial[0].id)
+  await page.reload()
+  await expect(current).toHaveValue(initial[0].id)
+  await expect(current.locator('option').filter({ hasText: flow.name })).toHaveCount(0)
+  expect((await state()).flows).toEqual(initial)
+})
+
 test('流程删除回执迟到时不会跳离新打开的智能体编辑器', async ({ page }) => {
   const { api, studio, state } = await workspace(page)
   const id = 'delete-' + randomUUID().slice(0, 8)

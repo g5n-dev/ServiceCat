@@ -55,7 +55,28 @@ export type InterruptCause =
   | 'recovered'
   | 'realtime_cancelled'
 
+// Staff-only changes that survive rotation of the short event window. Slot
+// versions distinguish corrections without retaining unsubmitted values.
+export type PreviewStep = {
+  id: string
+  limited?: true
+  // True for a missing prefix, otherwise the immediately preceding omitted
+  // event ID. Live history may still contain that event until it rotates out.
+  gapBefore?: true | string
+  at: number
+  revision: number
+  type: string
+  slots?: Record<string, number>
+  inquiry?: string
+  missing?: string[]
+  source?: 'rules' | 'model' | 'both'
+  labels?: string[]
+}
+export type PreviewHistory = { steps: PreviewStep[]; truncated?: true }
+
 export type TurnCaseInfo = {
+  paths?: import('./flowEvidence.ts').FlowPath[]
+  previews?: PreviewHistory
   // Persist only decisions that cannot be reconstructed from the committed
   // transcript. Acknowledgements and normal replies already have timestamps.
   orchestration?: {

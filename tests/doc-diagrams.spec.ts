@@ -41,6 +41,7 @@ test('文档插图能独立解码，标注留在画布内且不相互遮挡', as
       },
       readFileSync(file, 'utf8'),
     )
+    await expect(page.locator('body > svg'), file).toBeVisible()
     expect(errors, file).toEqual([])
   }
 })
@@ -65,6 +66,7 @@ test('三语运行时与两种语音主路在手机上等比显示，运行时�
         )
         return { width: rect.width, height: rect.height, min: Math.min(...sizes) }
       }, svg)
+      await expect(page.locator('body > svg'), stem).toBeInViewport({ ratio: 0.99 })
       expect(size.width, stem).toBe(390)
       expect(size.height, stem).toBeLessThanOrEqual(844)
       expect(size.min, stem).toBeGreaterThanOrEqual(12)

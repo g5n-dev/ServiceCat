@@ -1,6 +1,10 @@
 import { RangeInput } from './RangeInput'
 import { ButtonGroup } from './ButtonGroup'
 import { StreamingText } from './streamingTokens'
+import { DialogueText } from './DialogueText'
+import { DialogueScope } from './DialogueScope'
+import { LivePrediction, ReplayButton, CurrentSignal } from './IntentSignals'
+import { SignalSwitch } from './Preferences'
 import { useLiveTail, useLiveSignal } from './useLiveMotion'
 import { useWaitingReply } from './delivery'
 import { postWithDeadline, useDelivery } from './delivery'
@@ -124,7 +128,11 @@ export function Voice(props: PageProps) {
   const session = state.sessions.find((s) => s.id === key) || local
   const [pausedAt, pauseAt] = useState<number>()
   const captionTop = useRef(0)
-  const captionBody = useLiveTail(session?.id, session?.messages, panel === 0 && pausedAt === undefined)
+  const {
+    body: captionBody,
+    readingHistory,
+    signalMotion,
+  } = useLiveTail(session?.id, session?.messages, panel === 0 && pausedAt === undefined)
   const unread = pausedAt === undefined ? 0 : Math.max(0, (session?.messages.length ?? 0) - pausedAt)
   useVisibleSession(props.visibleSession, session?.id)
   useLayoutEffect(() => {
@@ -573,7 +581,7 @@ export function Voice(props: PageProps) {
                   : session
                     ? tr('会话已结束')
                     : tr('准备就绪'))
-  const statusLabel = useLiveSignal<HTMLHeadingElement>(session?.id, status)
+  const statusLabel = useLiveSignal<HTMLHeadingElement>(session?.id, status, signalMotion)
   const hint =
     (ringing && tr('请选择模拟接听结果，接通前不会开启麦克风。')) ||
     (dialing && !session && tr('仅在本机仿真，接通后智能体会说明来意。')) ||
@@ -683,6 +691,7 @@ export function Voice(props: PageProps) {
             </h1>
             <p>{hint}</p>
           </div>
+          {session && <LivePrediction state={state} session={session} />}
           {(mic.error || error || dialIssue) && (
             <div className="voice-error" role="alert">
               {error || dialIssue || tr(mic.error)}
@@ -901,149 +910,162 @@ export function Voice(props: PageProps) {
         </div>
       </section>
       <aside className="voice-log">
-        <ButtonGroup variant="underline" className="ins-tabs">
-          {[tr('实时字幕'), tr('运行状态')].map((title, i) => (
-            <button
-              key={i}
-              aria-pressed={i === panel}
-              className={i === panel ? 'chosen' : ''}
-              onClick={() => tab(i)}
-            >
-              {tr(title)}
-            </button>
-          ))}
-          <span className="space" />
-          {key && (
-            <button title={tr('查看会话')} onClick={() => go('sessions', key)}>
-              <ArrowUpRight size={17} />
-            </button>
-          )}
-        </ButtonGroup>
-        {panel === 1 && session ? (
-          <div className="ins-scroll">
-            <IntentInfo state={state} session={session} go={go} />
-            <Timeline state={state} session={session} go={go} />
-          </div>
-        ) : (
-          <>
-            <div
-              className="captions"
-              ref={track}
-              onScroll={(e) => {
-                const el = e.currentTarget
-                if (!el.clientHeight) return
-                const away = el.scrollHeight - el.clientHeight - el.scrollTop > 20
-                captionTop.current = el.scrollTop
-                if (away !== (pausedAt !== undefined))
-                  pauseAt(away ? (session?.messages.length ?? 0) : undefined)
-              }}
-            >
-              <div ref={captionBody}>
-                {!session?.messages.length && !mic.interim && !simText && (
-                  <div className="no-caption">
-                    <AudioWaveform size={30} />
-                    <h3>{tr('等待对话开始')}</h3>
-                    <p>{tr('这里将同步展示双方的对话内容')}</p>
-                  </div>
-                )}
-                {session?.messages.map((m) => (
-                  <div
-                    className={'caption ' + m.role}
-                    data-live-item=""
-                    data-streaming={m.streaming || undefined}
-                    key={m.id}
-                  >
-                    <b>
-                      {m.role === 'user'
-                        ? tr('访客')
-                        : m.role === 'assistant'
-                          ? respondent?.name
-                          : m.role === 'operator'
-                            ? tr('人工客服')
-                            : tr('系统')}
-                    </b>
-                    <time>{stamp(m.createdAt, true)}</time> <InterruptedReply message={m} />
-                    {m.text && !m.streaming && (
-                      <button aria-label={tr('朗读')} onClick={() => void mic.speak(m.text, m.id, 'manual')}>
-                        <Volume2 size={14} />
-                      </button>
-                    )}
-                    <p>
-                      {m.streaming ? <StreamingText message={m} fallback="…" /> : m.text || '…'}
-                      {m.streaming && <i className="cursor" aria-hidden="true" />}
-                    </p>
-                    {m.card && (
-                      <ResultCard
-                        card={m.card}
-                        onSend={
-                          opened && !working && !generation && !draft && !human
-                            ? (value) => void send(value)
-                            : undefined
-                        }
-                      />
-                    )}
-                    {m.source && (
-                      <small className="knowledge-source">
-                        {tr('参考 ·')} {m.source.title}
-                      </small>
-                    )}
-                  </div>
-                ))}
-                {(mic.interim || simText) && <p className="muted">{mic.interim || simText} …</p>}
-              </div>
-            </div>
-            {pausedAt !== undefined && (
-              <div className="session-bottom">
-                <button type="button" className="btn sm" onClick={() => pauseAt(undefined)}>
-                  <ArrowDown size={13} />
-                  {tr('回到最新')}
-                  {unread > 0 && <b aria-hidden="true">{unread > 99 ? '99+' : unread}</b>}
-                </button>
-              </div>
-            )}
-          </>
-        )}
-        {session && opened ? (
-          <div className="voice-actions">
-            {!waitingForCall(session) && (
+        <DialogueScope session={session} user={props.user} state={state} live>
+          <ButtonGroup variant="underline" className="ins-tabs">
+            {[tr('实时字幕'), tr('运行状态')].map((title, i) => (
               <button
-                className="btn"
-                onClick={() =>
-                  void postWithDeadline(
-                    '/sessions/' + session.id + (human ? '/resume' : '/takeover'),
-                    {},
-                  ).catch(failed)
-                }
+                key={i}
+                aria-pressed={i === panel}
+                className={i === panel ? 'chosen' : ''}
+                onClick={() => tab(i)}
               >
-                <UserRoundCheck size={15} />
-                {human ? tr('恢复 AI') : tr('转人工')}
+                {tr(title)}
+              </button>
+            ))}
+            <span className="space" />
+            {key && (
+              <button title={tr('查看会话')} onClick={() => go('sessions', key)}>
+                <ArrowUpRight size={17} />
               </button>
             )}
-            <button className="btn" onClick={() => go('trace', session.id)}>
-              {tr('查看链路')}
-              <ArrowUpRight size={15} />
-            </button>
-          </div>
-        ) : (
-          <div className="voice-history">
-            <h3>
-              <History size={16} /> {tr('最近会话')}
-            </h3>
-            {state.sessions
-              .filter((s) => modes.includes(s.channel as Mode))
-              .slice(0, 3)
-              .map((s) => (
-                <button key={s.id} onClick={() => go('trace', s.id)}>
-                  <span>
-                    {s.simulation?.sandbox && <strong>{tr('沙盒')} · </strong>}
-                    {s.name}
-                  </span>
-                  <time>{stamp(s.createdAt)}</time>
-                  <ArrowUpRight size={14} />
+          </ButtonGroup>
+          {panel === 1 && session ? (
+            <div className="ins-scroll">
+              <IntentInfo state={state} session={session} go={go} />
+              <Timeline state={state} session={session} go={go} />
+            </div>
+          ) : (
+            <>
+              {session && (
+                <CurrentSignal key={session.id} state={state} session={session} inspect={() => tab(1)} />
+              )}
+              <div
+                className="captions"
+                ref={track}
+                onScroll={(e) => {
+                  const el = e.currentTarget
+                  if (!el.clientHeight) return
+                  const away = readingHistory(el)
+                  captionTop.current = el.scrollTop
+                  if (away !== (pausedAt !== undefined))
+                    pauseAt(away ? (session?.messages.length ?? 0) : undefined)
+                }}
+              >
+                <div ref={captionBody}>
+                  {!session?.messages.length && !mic.interim && !simText && (
+                    <div className="no-caption">
+                      <AudioWaveform size={30} />
+                      <h3>{tr('等待对话开始')}</h3>
+                      <p>{tr('这里将同步展示双方的对话内容')}</p>
+                    </div>
+                  )}
+                  {session?.messages.map((m) => (
+                    <div
+                      className={'caption ' + m.role}
+                      data-live-item=""
+                      data-streaming={m.streaming || undefined}
+                      key={m.id}
+                    >
+                      <b>
+                        {m.role === 'user'
+                          ? tr('访客')
+                          : m.role === 'assistant'
+                            ? respondent?.name
+                            : m.role === 'operator'
+                              ? tr('人工客服')
+                              : tr('系统')}
+                      </b>
+                      <time>{stamp(m.createdAt, true)}</time> <InterruptedReply message={m} />
+                      {m.text && !m.streaming && (
+                        <button
+                          aria-label={tr('朗读')}
+                          onClick={() => void mic.speak(m.text, m.id, 'manual')}
+                        >
+                          <Volume2 size={14} />
+                        </button>
+                      )}
+                      <p>
+                        {m.streaming ? (
+                          <StreamingText message={m} fallback="…" />
+                        ) : (
+                          <DialogueText message={m} fallback="…" />
+                        )}
+                        {m.streaming && <i className="cursor" aria-hidden="true" />}
+                      </p>
+                      {m.card && (
+                        <ResultCard
+                          card={m.card}
+                          onSend={
+                            opened && !working && !generation && !draft && !human
+                              ? (value) => void send(value)
+                              : undefined
+                          }
+                        />
+                      )}
+                      {m.source && (
+                        <small className="knowledge-source">
+                          {tr('参考 ·')} {m.source.title}
+                        </small>
+                      )}
+                    </div>
+                  ))}
+                  {(mic.interim || simText) && <p className="muted">{mic.interim || simText} …</p>}
+                </div>
+              </div>
+              {pausedAt !== undefined && (
+                <div className="session-bottom">
+                  <button type="button" className="btn sm" onClick={() => pauseAt(undefined)}>
+                    <ArrowDown size={13} />
+                    {tr('回到最新')}
+                    {unread > 0 && <b aria-hidden="true">{unread > 99 ? '99+' : unread}</b>}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+          {session && panel === 0 && <ReplayButton session={session} state={state} />}
+          {session && opened ? (
+            <div className="voice-actions">
+              {!waitingForCall(session) && (
+                <button
+                  className="btn"
+                  onClick={() =>
+                    void postWithDeadline(
+                      '/sessions/' + session.id + (human ? '/resume' : '/takeover'),
+                      {},
+                    ).catch(failed)
+                  }
+                >
+                  <UserRoundCheck size={15} />
+                  {human ? tr('恢复 AI') : tr('转人工')}
                 </button>
-              ))}
-          </div>
-        )}
+              )}
+              <button className="btn" onClick={() => go('trace', session.id)}>
+                {tr('查看链路')}
+                <ArrowUpRight size={15} />
+              </button>
+            </div>
+          ) : (
+            <div className="voice-history">
+              <h3>
+                <History size={16} /> {tr('最近会话')}
+              </h3>
+              {state.sessions
+                .filter((s) => modes.includes(s.channel as Mode))
+                .slice(0, 3)
+                .map((s) => (
+                  <button key={s.id} onClick={() => go('trace', s.id)}>
+                    <span>
+                      {s.simulation?.sandbox && <strong>{tr('沙盒')} · </strong>}
+                      {s.name}
+                    </span>
+                    <time>{stamp(s.createdAt)}</time>
+                    <ArrowUpRight size={14} />
+                  </button>
+                ))}
+            </div>
+          )}
+        </DialogueScope>
       </aside>
       {settings && (
         <Modal title={tr('交互设置')} onClose={() => edit(undefined)}>
@@ -1074,6 +1096,7 @@ export function Voice(props: PageProps) {
               {tr('自动朗读智能体回复')}
             </label>
             <div className="meteor-pref">
+              <SignalSwitch />
               <EffectSwitch {...effects} />
               <p>{tr('识别、修正或完成意图时显示短暂的流星标签，也适用于实时会话。')}</p>
             </div>

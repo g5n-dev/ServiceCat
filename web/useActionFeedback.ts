@@ -1,11 +1,12 @@
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { quietMotion } from './motion'
 
 // One delegated listener also covers controls rendered in native dialogs.
 // Only the glyph and a non-interactive pseudo-element move. The button keeps
 // its coordinates, outline, text selection and native submission behavior.
-export function useActionFeedback() {
-  useEffect(() => {
+export function useActionFeedback(enabled: boolean) {
+  useLayoutEffect(() => {
+    if (!enabled) return
     if (typeof KeyframeEffect === 'undefined' || typeof Animation === 'undefined') return
     const quiet = matchMedia(quietMotion)
     const running = new Map<Element, Animation>()
@@ -76,5 +77,5 @@ export function useActionFeedback() {
       quiet.removeEventListener('change', reset)
       reset()
     }
-  }, [])
+  }, [enabled])
 }

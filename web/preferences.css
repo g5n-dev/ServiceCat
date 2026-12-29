@@ -222,3 +222,87 @@
     display: none;
   }
 }
+
+.pref-effects {
+  display: grid;
+  gap: 4px;
+}
+button.signal-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  border-radius: 7px;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+button.signal-switch:hover {
+  color: var(--accent);
+}
+.signal-switch i {
+  display: block;
+  width: 29px;
+  height: 17px;
+  border-radius: 12px;
+  background: var(--muted);
+  padding: 3px;
+  flex: none;
+}
+.signal-switch i::after {
+  content: '';
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: white;
+}
+.signal-switch[aria-checked='true'] i {
+  background: var(--accent);
+}
+.signal-switch[aria-checked='true'] i::after {
+  transform: translateX(12px);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .signal-switch i::after {
+    transition: transform 155ms var(--ease-out);
+  }
+}
+@media (forced-colors: active) {
+  .signal-switch i {
+    outline: 1px solid ButtonText;
+  }
+  .signal-switch i::after {
+    background: ButtonText;
+  }
+}
+
+/* The same preference must also silence legacy receipt and control effects.
+   Leave actual progress indicators, focus rings and error messages intact. */
+:root[data-signal-motion='off'] {
+  button.btn:is(.primary, [aria-busy='true'], :has(> .spin, > .mg-spin))::after,
+  .voice-stage .mic-btn.on::after,
+  .notice[data-tone='success'] .notice-icon::before {
+    content: none;
+    animation: none;
+  }
+  .tool-call,
+  .rc-stop[aria-current] i,
+  .mini-trace > .stage,
+  .mini-trace > .stage::before,
+  .ins-scroll > section,
+  .flipped .inspector,
+  .composer .send-error:not(.unconfirmed) > span,
+  .transcript [data-match] .bubble,
+  .transcript .system-line[data-match],
+  .portal-turn[data-match] > div:last-child,
+  .portal-tools button[data-attention],
+  .portal-wave i,
+  .portal-latest button,
+  .guest-voice-choice button[aria-pressed='true'] > svg,
+  form:has(> [role='alert']) button.btn.primary:enabled > svg:not(.spin, .mg-spin) {
+    animation: none;
+  }
+}

@@ -273,3 +273,10 @@
     display: none;
   }
 }
+.meteor-switch:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.meteor-switch:disabled svg {
+  color: inherit;
+}

@@ -5,7 +5,7 @@ import { openMessage, latestSession, useVisibleSession } from './navigation'
 import { useT } from './i18n'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, ArrowUpRight, Download, History, ListFilter, X } from 'lucide-react'
-import type { EventRecord, Session } from '../shared'
+import type { EventRecord, Session, State } from '../shared'
 import { Empty, format, Json, type PageProps } from './ui'
 import {
   SearchBox,
@@ -93,7 +93,7 @@ export default function Trace(props: PageProps) {
       />
     )
   }
-  return <EventTimeline {...scope} />
+  return <EventTimeline {...scope} user={props.user} />
 }
 
 function EventTimeline({
@@ -110,10 +110,11 @@ function EventTimeline({
   active,
   round,
   route,
-}: ReturnType<typeof useTraceScope>) {
+  user,
+}: ReturnType<typeof useTraceScope> & Pick<PageProps, 'user'>) {
   const { id, params, q, change } = route
   const tr = useT()
-  const [replay, open] = useState<{ session: Session; events: EventRecord[]; focus?: string }>()
+  const [replay, open] = useState<{ session: Session; events: EventRecord[]; state: State; focus?: string }>()
   const [limit, more] = useState(150)
   const { timeline, rounds } = useMemo(() => {
     const first = new Map<string, number>()
@@ -130,7 +131,7 @@ function EventTimeline({
     replay && session?.id === replay.session.id ? session.messages.findLast((m) => m.outcome) : undefined
   const refreshPlayback =
     latestReceipt && session && !replay?.session.messages.some((m) => m.id === latestReceipt.id)
-      ? () => open({ session, events: timeline.map((t) => t.event), focus: latestReceipt.id })
+      ? () => open({ session, state, events: timeline.map((t) => t.event), focus: latestReceipt.id })
       : undefined
   const tabs = [
     { key: 'all', name: tr('全部事件') },
@@ -263,7 +264,7 @@ function EventTimeline({
             disabled={!session || (!timeline.length && !session?.messages.length)}
             onClick={() => {
               // A live trace can switch to another customer while playback is open.
-              if (session) open({ session, events: timeline.map((t) => t.event) })
+              if (session) open({ session, state, events: timeline.map((t) => t.event) })
             }}
           >
             <History size={16} />
@@ -556,7 +557,13 @@ function EventTimeline({
       </div>
       {replay && (
         <Suspense fallback={null}>
-          <Replay key={replay.focus} refresh={refreshPlayback} {...replay} close={() => open(undefined)} />
+          <Replay
+            user={user}
+            key={replay.focus}
+            refresh={refreshPlayback}
+            {...replay}
+            close={() => open(undefined)}
+          />
         </Suspense>
       )}
     </div>

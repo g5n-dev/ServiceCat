@@ -89,3 +89,7 @@
     translate: 0 5px;
   }
 }
+:root[data-signal-motion='off'] :is(.cursor, .session-bottom .btn),
+:root[data-signal-motion='off'] .reply-wait::before {
+  animation: none;
+}

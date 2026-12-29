@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { Message } from '../conversation'
+import { usePreferences } from './Preferences'
 import { motionAllowed } from './motion'
 
 // Follow real line wraps and card/image resizes. Token events that only
@@ -10,10 +11,20 @@ export function useLiveTail(
   following: boolean,
 ) {
   const body = useRef<HTMLDivElement>(null)
+  const { signalMotion } = usePreferences()
+  const lastPin = useRef<number | undefined>(undefined)
+  // A scroll event can be delivered *after* the next patch has resized
+  // the viewport but *before* ResizeObserver follows that new bottom.
+  // An unchanged programmatic position is not a move into history.
+  function readingHistory(el: HTMLElement, threshold = 20) {
+    if (following && el.scrollTop === lastPin.current) return false
+    return el.scrollHeight - el.clientHeight - el.scrollTop > threshold
+  }
   const count = messages?.length ?? 0
   const tail = messages?.at(-1)?.id
   const last = useRef<{ sessionId?: string; count: number; tail?: string }>(undefined)
   useLayoutEffect(() => {
+    lastPin.current = undefined
     const content = body.current
     const viewport = content?.parentElement
     if (!content || !viewport || !following) return
@@ -26,6 +37,7 @@ export function useLiveTail(
       if (top < lastTop && bottom - top >= 24) return
       viewport.scrollTop = bottom
       lastTop = viewport.scrollTop
+      lastPin.current = lastTop
     })
     observer.observe(content)
     observer.observe(viewport)
@@ -47,6 +59,7 @@ export function useLiveTail(
       added > 3 ||
       (before.count && messages?.[before.count - 1]?.id !== before.tail) ||
       !body.current ||
+      !signalMotion ||
       !motionAllowed()
     )
       return
@@ -62,8 +75,13 @@ export function useLiveTail(
       )
       node = node.previousElementSibling
     }
-  }, [sessionId, count, tail, following, messages])
-  return body
+  }, [sessionId, count, tail, following, messages, signalMotion])
+  useLayoutEffect(() => {
+    if (signalMotion) return
+    for (const animation of body.current?.getAnimations?.({ subtree: true }) ?? [])
+      if (animation.id === 'live-arrival') animation.cancel()
+  }, [signalMotion])
+  return { body, readingHistory, signalMotion }
 }
 
 // One bounded pulse per actual change, never on mount or context switches.

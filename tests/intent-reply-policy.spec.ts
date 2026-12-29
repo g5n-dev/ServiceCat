@@ -180,3 +180,43 @@ test('有订单操作时提示末步成功后才转接，批准后客户收到�
     (await state()).events.filter((e) => e.sessionId === id && e.type === 'session.handoff'),
   ).toHaveLength(1)
 })
+
+test('预览定位远端同名节点后旋转屏幕，画布仍对准所选节点，关闭动效直接到位', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const { panel, preview, state } = await fixture(page)
+  await preview(refund)
+  const edges = page.locator('.react-flow__edge.st-visited .react-flow__edge-path')
+  // Horizontal paths have zero bounding-box height. Verify their actual
+  // geometry, including the selected branch with a vertical offset.
+  await expect(edges).toHaveCount(3)
+  await expect(page.getByTestId('rf__edge-two').locator('.react-flow__edge-path')).toBeVisible()
+  expect(
+    await edges.evaluateAll((paths) => paths.every((path) => (path as SVGPathElement).getTotalLength() > 0)),
+  ).toBe(true)
+  await expect(edges.first()).toHaveCSS('animation-name', 'none')
+  await expect(page.locator('.react-flow__edge.st-visited.animated')).toHaveCount(0)
+  await panel.getByRole('button').press('Enter')
+  const node = page.locator('.react-flow__node[data-id="refund"]')
+  await expect(page.getByLabel('回复模板')).toHaveValue(promise)
+  const readable = async () => {
+    const box = await node.boundingBox()
+    const canvas = await page.locator('.st-canvas').boundingBox()
+    return (
+      !!box &&
+      !!canvas &&
+      box.width > 140 &&
+      Math.abs(box.x + box.width / 2 - canvas.x - canvas.width / 2) < 4 &&
+      Math.abs(box.y + box.height / 2 - canvas.y - canvas.height / 2) < 4
+    )
+  }
+  await expect.poll(readable).toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('.st-palette')).toHaveCount(0)
+  await expect(node.locator('.is-selected')).toHaveCount(1)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.locator('.st-palette')).toBeVisible()
+  await expect.poll(readable).toBe(true)
+  await expect(page.getByLabel('回复模板')).toHaveValue(promise)
+  await expect(button(page, '撤销')).toBeDisabled()
+  expect((await state()).tasks).toHaveLength(0)
+})

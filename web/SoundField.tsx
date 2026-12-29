@@ -49,7 +49,7 @@ export function SoundField({
 }) {
   const tr = useT()
 
-  const { skin, soundStyle } = usePreferences()
+  const { skin, soundStyle, signalMotion, dark } = usePreferences()
   const catColor = useContext(CatColorContext)
   const canvas = useRef<HTMLCanvasElement>(null)
   const mode = useRef({ speaking, active, avatar })
@@ -71,7 +71,10 @@ export function SoundField({
       element.width = element.height = size * scale
       ctx.setTransform(scale, 0, 0, scale, 0, 0)
     }
-    const observer = new ResizeObserver(resize)
+    const observer = new ResizeObserver(() => {
+      resize()
+      if (!running) draw(2, true)
+    })
     observer.observe(element)
     resize()
     const { sin, cos, PI } = Math
@@ -83,9 +86,8 @@ export function SoundField({
       if (!size) return
       if (!force && now - prev < 32) return
       prev = now
-      const dark = document.documentElement.dataset.theme === 'dark'
       const { speaking, active, avatar } = mode.current
-      const reduced = motion.matches
+      const reduced = motion.matches || !signalMotion
       const t = reduced ? 2 : now / 1700
       const amount = speaking ? 0.38 + 0.28 * sin(20 * t) + 0.18 * cos(33 * t) : active ? level.current : 0
       energy = reduced ? 0 : energy + (amount - energy) * 0.17
@@ -183,7 +185,7 @@ export function SoundField({
     // Reduced motion renders a single static frame and never keeps scheduling
     // RAF; the loop also pauses while the tab is hidden and resumes on return.
     function applyMotion() {
-      if (motion.matches) {
+      if (motion.matches || !signalMotion) {
         stop()
         draw(2, true)
       } else {
@@ -200,11 +202,12 @@ export function SoundField({
     applyMotion()
     return () => {
       stop()
+      logo.onload = null
       observer.disconnect()
       motion.removeEventListener('change', onMotion)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [level, skin, catColor, soundStyle])
+  }, [level, skin, catColor, soundStyle, signalMotion, dark])
   return (
     <canvas
       className="sound-field"

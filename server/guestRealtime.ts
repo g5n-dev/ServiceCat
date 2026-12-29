@@ -6,6 +6,8 @@ import { transcriptKey } from '../speech.ts'
 import type { VoiceEstimate, VoiceMethod } from '../workspaceContracts.ts'
 import type { createApp } from './app.ts'
 import { voiceIntentPreview } from './intentPreview.ts'
+import { voiceLabels } from './intentProbe.ts'
+import { previewHistory } from './previewHistory.ts'
 import { effectivePolicy } from './intent.ts'
 import { pcmWave } from './pcm.ts'
 import { realtimeTurn, type RealtimeProvider } from './realtime.ts'
@@ -14,6 +16,7 @@ import { createReplyGuard, detectInjection } from './turnSafety.ts'
 import { activeVoiceModel } from './voicePolicy.ts'
 
 type Workspace = Pick<Awaited<ReturnType<typeof createApp>>, 'guestVoice' | 'store'>
+const previewTypes = new Map(Object.entries(voiceLabels).map(([key, label]) => [label, key]))
 type Options = Workspace & {
   session: Session
   customerId: string
@@ -104,13 +107,45 @@ export function guestRealtime(options: Options) {
         })
       return result
     }
+    // Keep public categories, field names and version numbers. No partial text or provisional
+    // value goes to the staff journal, and the observer cannot enqueue work.
+    let signature = ''
+    let revision = 0
+    function observe(hint?: VoiceEstimate, slots?: Record<string, number>) {
+      const key = hint ? JSON.stringify([hint, slots]) : ''
+      if (key === signature || revision >= 25) return
+      // End observation explicitly at the cap. A recorder limit is
+      // not evidence that the user withdrew a request.
+      const limited = revision === 24 && !!hint
+      if (limited) hint = undefined
+      const labels = hint?.labels
+      try {
+        store.appendEvent('voice.intent', session.id, {
+          speechId,
+          turnId: receipt.id,
+          revision: revision + 1,
+          ...(limited && { limited: true }),
+          type: labels?.map((label) => previewTypes.get(label) ?? label).join(' / ') ?? '',
+          ...(hint && { labels, source: hint.source }),
+          ...(hint && slots && { slots }),
+          ...(hint?.missing && {
+            missing: hint.missing.map((s) => (s === '订单号' ? 'orderId' : 'address')),
+          }),
+        })
+        signature = hint ? key : ''
+        revision++
+      } catch {
+        // Optional telemetry cannot turn a valid voice input into a failure.
+      }
+    }
     const preview = voiceIntentPreview({
       state,
       session,
       generate: early && process.env.SERVICECAT_VOICE_INTENT_MODEL ? metered : undefined,
-      onEstimate(text, hint) {
+      onEstimate(text, hint, versions) {
         if (!valid()) return
         send('partial', text, speechId, { estimate: hint })
+        observe(hint, versions)
       },
     })
     function partial(text: string) {
@@ -127,6 +162,7 @@ export function guestRealtime(options: Options) {
       prepared = guestVoice.guideVoice(session, text, true)
       store.appendEvent('voice.prefetch', session.id, {
         speechId,
+        turnId: receipt.id,
         attempt: attempts,
         outcome: prepared?.takeRead ? 'prepared' : 'miss',
       })
@@ -238,6 +274,7 @@ export function guestRealtime(options: Options) {
           const createdAt = Date.now()
           session.updatedAt = createdAt
           session.latencyMs = durationMs
+          const previews = previewHistory(state.events, session.id, receipt.id)
           session.messages.push(
             {
               ...receipt,
@@ -245,7 +282,7 @@ export function guestRealtime(options: Options) {
               role: 'user',
               createdAt,
               text,
-              caseInfo: { voiceRouting, latency: durationMs },
+              caseInfo: { voiceRouting, latency: durationMs, ...(previews && { previews }) },
             },
             {
               id: messageId,
@@ -275,7 +312,10 @@ export function guestRealtime(options: Options) {
         if (!signal.aborted && (!current || current.speechId === speechId))
           fail('实时语音处理未完成，请检查会话记录后重新连接。')
       })
-      .finally(preview.close)
+      .finally(() => {
+        preview.close()
+        if (signature && !session.messages.some((m) => m.id === receipt.id)) observe()
+      })
     return {
       speechId,
       accept(wav: Buffer, final: boolean, received = performance.now()) {

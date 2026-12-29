@@ -22,12 +22,33 @@ const outcome = {
   dispatched: '已调度',
   miss: '未命中',
 }
-export function PreparationLog({ calls, dropped = 0 }: { calls: TurnCall[]; dropped?: number }) {
+export function PreparationLog({
+  calls,
+  dropped = 0,
+  compact = false,
+}: {
+  calls: TurnCall[]
+  dropped?: number
+  compact?: boolean
+}) {
   const tr = useT()
+  const [expanded, expand] = useState(false)
+  const offset = compact && !expanded ? Math.max(0, calls.length - 2) : 0
   return (
-    <div className="tt-reads">
-      {calls.map((c, i) => (
-        <div key={i} data-state={c.outcome}>
+    <div className="tt-reads" data-compact={compact || undefined}>
+      {compact && calls.length > 2 && (
+        <button
+          className="tt-earlier"
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => expand(!expanded)}
+        >
+          <ChevronDown size={12} aria-hidden />
+          {tr(expanded ? '收起早期预取' : '查看早期预取')} · {calls.length - 2}
+        </button>
+      )}
+      {calls.slice(offset).map((c, i) => (
+        <div key={i + offset} data-state={c.outcome}>
           <span>
             {tr(phase[c.phase])}
             {c.phase === 'partial' ? ' · v' + c.revision : ''}

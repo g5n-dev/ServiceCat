@@ -26,6 +26,7 @@ import { buildTurns, problemTurn, turnStatus, type Turn } from '../turns'
 import { useT } from './i18n'
 import { allTime, dateMatch, DateFields, PeriodFilter } from './DateFields'
 import { TurnDetail } from './TurnDetail'
+import { DialogueScope } from './DialogueScope'
 import { duration, intentName, ordered, phases, stage, messageText, unreviewed } from './turnView'
 import { channels, format, Modal, navigateHash, type PageProps } from './ui'
 import { seedVisitState, useVisitState, visit } from './navigation'
@@ -470,16 +471,18 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
       )}
       {id &&
         (chosen ? (
-          <TurnDetail
-            turn={chosen}
-            related={turns
-              .filter((t) => t.session.id === chosen.session.id)
-              .sort((a, b) => a.ordinal - b.ordinal)}
-            queue={fromList ? rows : undefined}
-            go={go}
-            state={state}
-            close={close}
-          />
+          <DialogueScope session={chosen.session} user={user} state={state}>
+            <TurnDetail
+              turn={chosen}
+              related={turns
+                .filter((t) => t.session.id === chosen.session.id)
+                .sort((a, b) => a.ordinal - b.ordinal)}
+              queue={fromList ? rows : undefined}
+              go={go}
+              state={state}
+              close={close}
+            />
+          </DialogueScope>
         ) : (
           <Modal title={tr('未找到轮次')} onClose={close}>
             <button className="btn" onClick={close}>

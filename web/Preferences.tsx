@@ -11,6 +11,7 @@ import {
 import { Check, Monitor, Moon, Palette, Sun } from 'lucide-react'
 import { CatColorContext, CatMark, catUrl, type CatColor } from './CatMark'
 import { Modal } from './ui'
+import { useActionFeedback } from './useActionFeedback'
 import './preferences.css'
 
 export const skins = [
@@ -30,6 +31,8 @@ type Preferences = {
   mode: (typeof modes)[number][0]
   language: 'zh-CN' | 'en'
   soundStyle: 'lines' | 'particles'
+  signalMotion: boolean
+  entityMarks: boolean
 }
 type PreferencesValue = Preferences & {
   dark: boolean
@@ -68,6 +71,8 @@ function readPreferences(account: string): Preferences {
           mode: value.mode,
           language: value.language,
           soundStyle: value.soundStyle === 'particles' ? 'particles' : 'lines',
+          signalMotion: value.signalMotion !== false,
+          entityMarks: value.entityMarks !== false,
         }
     } catch {
       /* Ignore obsolete or malformed settings. */
@@ -80,6 +85,8 @@ function readPreferences(account: string): Preferences {
     mode: old === 'dark' || old === 'light' ? old : 'system',
     language: 'zh-CN',
     soundStyle: 'lines',
+    signalMotion: true,
+    entityMarks: true,
   } satisfies Preferences
 }
 
@@ -97,6 +104,7 @@ export function PreferencesProvider({ account, children }: { account: string; ch
 }
 function AccountPreferences({ account, children }: { account: string; children: ReactNode }) {
   const [settings, set] = useState<Preferences>(() => readPreferences(account))
+  useActionFeedback(settings.signalMotion)
   const [saved, markSaved] = useState(true)
   const systemDark = useSyncExternalStore(subscribe, () => system.matches)
   const dark = settings.mode === 'system' ? systemDark : settings.mode === 'dark'
@@ -113,8 +121,9 @@ function AccountPreferences({ account, children }: { account: string; children: 
     root.dataset.theme = dark ? 'dark' : 'light'
     root.dataset.skin = settings.skin
     root.dataset.soundStyle = settings.soundStyle
+    root.dataset.signalMotion = settings.signalMotion ? 'on' : 'off'
     root.lang = language
-  }, [dark, settings.skin, settings.soundStyle, language])
+  }, [dark, settings.skin, settings.soundStyle, settings.signalMotion, language])
 
   useLayoutEffect(() => {
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
@@ -189,12 +198,45 @@ export function usePreferences() {
   return value
 }
 
+const motion = window.matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors: none)')
+function subscribeMotion(fn: () => void) {
+  motion.addEventListener('change', fn)
+  return () => motion.removeEventListener('change', fn)
+}
+export function useSignalMotion() {
+  const { signalMotion } = usePreferences()
+  const allowed = useSyncExternalStore(subscribeMotion, () => motion.matches)
+  return signalMotion && allowed
+}
+
+// Shared across the live inspector, transcript, recorded steps and knowledge map.
+// Reduced motion always wins. The saved preference survives a change of OS settings.
+export function SignalSwitch({ compact = false }: { compact?: boolean }) {
+  const { signalMotion: enabled, update, language } = usePreferences()
+  const en = language === 'en'
+  const name = en ? 'Conversation & map effects' : '对话与图谱动效'
+  return (
+    <button
+      type="button"
+      className="signal-switch"
+      aria-label={name}
+      title={name}
+      role="switch"
+      aria-checked={enabled}
+      onClick={() => update({ signalMotion: !enabled })}
+    >
+      {compact ? (en ? 'Effects' : '动效') : name}
+      <i aria-hidden />
+    </button>
+  )
+}
+
 export function PreferenceButton() {
   const [open, show] = useState(false)
   function close() {
     show(false)
   }
-  const { language, requested, unavailable, skin, catColor, mode, soundStyle, saved, update } =
+  const { language, requested, unavailable, skin, catColor, mode, soundStyle, saved, entityMarks, update } =
     usePreferences()
   const en = language === 'en'
   const title = en ? 'Appearance & language' : '外观与语言'
@@ -312,6 +354,24 @@ export function PreferenceButton() {
                 ))}
               </div>
             </fieldset>
+            <div className="pref-effects">
+              <SignalSwitch />
+              <button
+                className="signal-switch"
+                role="switch"
+                type="button"
+                aria-checked={entityMarks}
+                onClick={() => update({ entityMarks: !entityMarks })}
+              >
+                {en ? 'Highlight entities in messages' : '对话原文标记实体'}
+                <i aria-hidden />
+              </button>
+              <small>
+                {en
+                  ? 'Controls intent, text, voice, map and button effects. Respects reduced motion.'
+                  : '控制意图、文字、声场、星图和按钮特效，遵循系统的减少动态效果设置。'}
+              </small>
+            </div>
             <fieldset>
               <legend>{en ? 'Language' : '界面语言'}</legend>
               <div className="pref-languages">

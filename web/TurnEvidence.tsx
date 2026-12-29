@@ -1,3 +1,4 @@
+import { ReplayButton } from './IntentSignals'
 import { ButtonGroup } from './ButtonGroup'
 import { TurnOrchestration } from './TurnOrchestration'
 import { TurnDecisions } from './TurnDecisions'
@@ -127,6 +128,7 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
   }
   return (
     <>
+      <ReplayButton summary state={state} session={turn.session} focus={turn} />
       <TurnOrchestration turn={turn} />
       <TurnDecisions turn={turn} />
       <TurnTools turn={turn} state={state} go={go} />

@@ -1,3 +1,7 @@
+import { ReplayButton } from './IntentSignals'
+import { useIntentGroup } from './intentChoice'
+import { latestIntent } from './dialogueTimeline'
+import { IntentInspector } from './IntentInspector'
 import { ShareBar } from './ShareBar'
 import { PreparationLog } from './TurnTools'
 import { orderFlowOutcome } from '../execution'
@@ -5,7 +9,7 @@ import { OrderInquiry, InquiryStatus } from './OrderInquiry'
 import { OrderFlowOutcome } from './OrderFlowOutcome'
 import type { Turn } from '../turns'
 import { TopicDiagnosis } from './TopicControl'
-import { currentDraft, navigateHash } from './navigation'
+import { navigateHash } from './navigation'
 import { useT } from './i18n'
 import { useState } from 'react'
 import { eventLabels } from './eventLabels'
@@ -82,6 +86,19 @@ export function Timeline({ state, session, go, focus }: Inspection) {
     navigateHash(path + '?event=' + encodeURIComponent(event.id))
   }
   const start = current[0]?.time || 0
+  // Preserve the full log behind “查看全部”. Repeated queue internals
+  // shouldn't displace the estimate, decision and actual receipt here.
+  const notable = current.filter(
+    (e) =>
+      ![
+        'execution.created',
+        'execution.validated',
+        'execution.verifying',
+        'planning.prepared',
+        'planning.ready',
+      ].includes(e.type),
+  )
+  const stagesToShow = (notable.length ? notable : current).slice(-9)
   return (
     <section className="mini-trace">
       <div className="between">
@@ -106,19 +123,21 @@ export function Timeline({ state, session, go, focus }: Inspection) {
           {tr('查看全部')} <ArrowUpRight size={14} />
         </button>
       </div>
-      {current.slice(-9).map((e) => {
+      {stagesToShow.map((e) => {
         const [name, Icon, color] =
           stages[e.type] ||
           (e.type.startsWith('phone.') && eventLabels[e.type]
             ? ([eventLabels[e.type], Phone, 'accent'] as const)
-            : (['状态更新', Activity, 'muted'] as const))
+            : ([eventLabels[e.type] || '状态更新', Activity, 'muted'] as const))
         return (
-          <button className="stage" key={e.id} onClick={() => set(e)}>
+          <button className="stage" data-step={e.type} key={e.id} onClick={() => set(e)}>
             <span className="ico" style={{ color: 'var(--' + color + ')' }}>
               <Icon size={14} />
             </span>
             <span>
-              <strong>{tr(name)}</strong>
+              <strong>
+                {tr(session.channel === 'chat' && e.type === 'asr.partial.received' ? '临时输入' : name)}
+              </strong>
               <code className="ellipsis">{e.type}</code>
             </span>
             <time>{e.time - start} ms</time>
@@ -132,14 +151,8 @@ export function Timeline({ state, session, go, focus }: Inspection) {
 }
 export function IntentInfo({ session, state, go, focus }: Inspection) {
   const tr = useT()
-  const [selected, choose] = useState(() => (focus && currentDraft<string>('inspector.inquiry')) || '')
-  const last =
-    focus === undefined
-      ? session.intents.findLast((i) => i.status !== 'cancelled' || !!i.messageId)
-      : undefined
-  const group =
-    focus?.intents ?? (last?.messageId ? session.intents.filter((i) => i.messageId === last.messageId) : [])
-  const current = group.find((i) => i.id === selected) || group[0] || last
+  const last = focus === undefined ? latestIntent(session) : undefined
+  const { group, explicit, choose, current, reordered } = useIntentGroup(session, last, focus)
   const review = new Set(
     state.tasks.filter((t) => t.sessionId === session.id && t.status === 'uncertain').map((t) => t.intentId),
   )
@@ -156,21 +169,63 @@ export function IntentInfo({ session, state, go, focus }: Inspection) {
           <InquiryStatus intent={current} fallback={review.has(current.id) ? 'uncertain' : current.status} />
         )}
       </div>
-      {current?.preloads && <PreparationLog {...current.preloads} />}
+      <IntentInspector
+        key={session.id}
+        session={session}
+        state={state}
+        intent={current}
+        live={focus === undefined}
+        open={() => expand(true)}
+      />
       {current ? (
         <>
           {group.length > 1 && (
-            <div className="intent-list">
+            <div
+              className="intent-list"
+              role="group"
+              aria-label={tr('同轮意图')}
+              onKeyDown={(e) => {
+                if (!(e.target instanceof Element) || e.altKey || e.ctrlKey || e.metaKey) return
+                const item = e.target.closest<HTMLButtonElement>('button[aria-pressed]')
+                if (!item) return
+                const buttons = Array.from(
+                  e.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-pressed]'),
+                )
+                const n = buttons.indexOf(item)
+                let next: number
+                if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = n + 1
+                else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = n - 1
+                else if (e.key === 'Home') next = 0
+                else if (e.key === 'End') next = group.length - 1
+                else return
+                e.preventDefault()
+                const target = (next + group.length) % group.length
+                choose(group[target].id)
+                buttons[target].focus()
+              }}
+            >
               {group.map((intent, index) => (
                 <button
                   key={intent.id}
                   aria-pressed={intent.id === current.id}
                   onClick={() => choose(intent.id)}
                 >
-                  <b>{intent.rank || index + 1}</b>
+                  <b>{index + 1}</b>
                   <span className="ellipsis">
                     {intent.parentIntentId ? '↳ ' : ''}
-                    {state.rules.find((r) => r.type === intent.type)?.name || intent.type}
+                    {intent.inquiryFor
+                      ? tr('查询进度')
+                      : state.rules.find((r) =>
+                          intent.ruleId ? r.id === intent.ruleId : r.type === intent.type,
+                        )?.name || intent.type}
+                    {intent.entities.orderId && (
+                      <small>
+                        {intent.entities.orderId}
+                        {reordered && !!intent.rank && (
+                          <span> · {tr('规划第 {n} 项').replace('{n}', String(intent.rank))}</span>
+                        )}
+                      </small>
+                    )}
                   </span>
                   <InquiryStatus
                     intent={intent}
@@ -184,16 +239,15 @@ export function IntentInfo({ session, state, go, focus }: Inspection) {
               </button>
             </div>
           )}
-          <button className="intent-title" onClick={() => expand(true)}>
-            {state.rules.find((r) => r.type === current.type)?.name || tr('未知意图')}{' '}
-            <code>{current.type}</code>
-            <ChevronRight size={14} />
-          </button>
-          <div className="between metric">
-            <span title={tr('由匹配规则与订单信息计算')}>{tr('置信度')}</span>
-            <b>{rate}%</b>
-          </div>
-          <ShareBar className="confidence" value={rate} total={100} />
+          {current.type !== 'unknown' && Number.isFinite(current.confidence) && (
+            <>
+              <div className="between metric">
+                <span title={tr('由匹配规则与订单信息计算')}>{tr('置信度')}</span>
+                <b>{rate}%</b>
+              </div>
+              <ShareBar className="confidence" value={rate} total={100} />
+            </>
+          )}
           <OrderInquiry
             session={session}
             intent={current}
@@ -205,24 +259,7 @@ export function IntentInfo({ session, state, go, focus }: Inspection) {
             open={(id) => go('executions', id)}
           />
           <TopicDiagnosis live={focus === undefined} intent={current} rules={state.rules} />
-          {Object.entries(current.entities).length > 0 && (
-            <div className="parameters">
-              <p>{tr('识别参数')}</p>
-              {Object.entries(current.entities).map(([k, v]) => (
-                <span key={k}>
-                  <span>
-                    {{
-                      orderId: tr('订单号'),
-                      address: tr('地址'),
-                      order_time: tr('时间'),
-                      shipping_status: tr('发货状态'),
-                    }[k] || k}
-                  </span>
-                  <code>{v}</code>
-                </span>
-              ))}
-            </div>
-          )}
+          {current.preloads && <PreparationLog key={current.id} {...current.preloads} compact />}
           {current.reason && <p className="reason">{tr(current.reason)}</p>}
           {expanded && (
             <Modal title={tr('意图详情')} onClose={() => expand(false)}>
@@ -233,6 +270,7 @@ export function IntentInfo({ session, state, go, focus }: Inspection) {
       ) : (
         <Empty>{tr(focus === undefined ? '等待客户输入' : '没有关联的意图记录')}</Empty>
       )}
+      <ReplayButton session={session} state={state} focus={focus} recognition={explicit?.id} />
     </section>
   )
 }

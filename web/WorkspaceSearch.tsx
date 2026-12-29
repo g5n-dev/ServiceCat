@@ -19,16 +19,20 @@ export function WorkspaceSearch(props: SearchProps) {
   const placeholder = tr(scopes.find(([id]) => id === scope)![2])
   const list = useRef<HTMLDivElement>(null)
   const loading = useRef<HTMLParagraphElement>(null)
-  const pendingEnter = useRef(false)
-  const cancelEnter = () => {
-    pendingEnter.current = false
+  const pending = useRef<'Enter' | 'ArrowUp' | 'ArrowDown' | undefined>(undefined)
+  const cancelPending = () => {
+    pending.current = undefined
   }
-  // A fast typist can submit before the first results chunk arrives. Consume
-  // that request once, even if there are no matches or StrictMode remounts.
-  const flushEnter = useCallback(() => {
-    if (!pendingEnter.current) return
-    pendingEnter.current = false
-    list.current?.querySelector<HTMLButtonElement>('button.navlink:enabled')?.click()
+  // The first keystroke can beat the lazy results chunk. Only honor the
+  // latest action for the current query while the input retains focus.
+  const flushPending = useCallback(() => {
+    const action = pending.current
+    if (!action) return
+    pending.current = undefined
+    const rows = list.current?.querySelectorAll<HTMLButtonElement>('button.navlink:enabled')
+    if (!rows?.length) return
+    if (action === 'Enter') rows[0].click()
+    else rows[action === 'ArrowDown' ? 0 : rows.length - 1].focus()
   }, [])
   return (
     <div
@@ -48,14 +52,23 @@ export function WorkspaceSearch(props: SearchProps) {
         if (field && e.key === 'Enter') {
           e.preventDefault()
           if (!e.repeat) {
-            pendingEnter.current = true
-            if (!loading.current) flushEnter()
+            pending.current = 'Enter'
+            if (!loading.current) flushPending()
           }
           return
         }
         if (!['ArrowDown', 'ArrowUp'].includes(e.key) && (field || !['Home', 'End'].includes(e.key))) return
         e.preventDefault()
-        cancelEnter()
+        cancelPending()
+        if (
+          field &&
+          loading.current &&
+          !list.current?.querySelector('button:enabled') &&
+          (e.key === 'ArrowDown' || e.key === 'ArrowUp')
+        ) {
+          pending.current = e.key
+          return
+        }
         const entries = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('input,button:enabled'))
         const index = entries.indexOf(document.activeElement as HTMLElement)
         const next =
@@ -75,10 +88,10 @@ export function WorkspaceSearch(props: SearchProps) {
           aria-label={placeholder}
           placeholder={placeholder}
           value={q}
-          onBlur={cancelEnter}
-          onCompositionStart={cancelEnter}
+          onBlur={cancelPending}
+          onCompositionStart={cancelPending}
           onChange={(e) => {
-            cancelEnter()
+            cancelPending()
             if (list.current?.scrollTop) list.current.scrollTop = 0
             search(e.target.value)
           }}
@@ -87,7 +100,7 @@ export function WorkspaceSearch(props: SearchProps) {
           value={scope}
           aria-label={tr('搜索范围')}
           onChange={(e) => {
-            cancelEnter()
+            cancelPending()
             if (list.current) list.current.scrollTop = 0
             setScope(e.target.value as Scope)
           }}
@@ -113,7 +126,7 @@ export function WorkspaceSearch(props: SearchProps) {
             </p>
           }
         >
-          <WorkspaceResults {...props} q={q} scope={scope} onReady={flushEnter} />
+          <WorkspaceResults {...props} q={q} scope={scope} onReady={flushPending} />
         </Suspense>
       </div>
       <footer aria-hidden="true">

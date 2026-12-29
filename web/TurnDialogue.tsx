@@ -1,4 +1,5 @@
 import { StreamingText } from './streamingTokens'
+import { DialogueText } from './DialogueText'
 import { lazy, Suspense, useState } from 'react'
 import { settled } from '../turnSignals'
 import type { Intent } from '../shared'
@@ -123,7 +124,9 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
           <InterruptedReply message={t.input} />
           <time>{stamp(t.input.createdAt, true)}</time>
         </div>
-        <div className="tm-copy">{messageText(t.input)}</div>
+        <div className="tm-copy">
+          <DialogueText message={t.input} fallback={messageText(t.input)} />
+        </div>
         {(t.input.caseInfo?.feeClarification || t.input.caseInfo?.feeWithoutOrder) && (
           <FeeClarification
             input={t.input}
@@ -151,7 +154,7 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
               {m.streaming && !m.interrupted ? (
                 <StreamingText message={m} fallback={tr('生成中')} />
               ) : (
-                messageText(m) || tr('生成中')
+                <DialogueText message={m} fallback={messageText(m) || tr('生成中')} />
               )}
               {(m.source || lookup?.follow) && (
                 <KnowledgeCitation

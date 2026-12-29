@@ -1,4 +1,5 @@
 import { ButtonGroup } from './ButtonGroup'
+import { IdentifierText } from './IdentifierText'
 import { QuickReplies } from './QuickReplies'
 import { sendOnEnter } from './messageKeys'
 import { receiptTitles } from './OrderFlowOutcome'
@@ -503,7 +504,7 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
               return (
                 <p className="sc-system" key={m.id} data-outcome={m.outcome}>
                   {m.outcome && <strong>{tr(receiptTitles[m.outcome])}</strong>}
-                  {m.text}
+                  <IdentifierText text={m.text} />
                 </p>
               )
             const inbound = m.role === 'user'
@@ -536,7 +537,7 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
                           fallback={<ReplyWait>{tr('正在回复…')}</ReplyWait>}
                         />
                       ) : (
-                        m.text
+                        <IdentifierText text={m.text} />
                       )}
                     </div>
                   )}

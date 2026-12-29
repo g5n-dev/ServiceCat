@@ -63,12 +63,14 @@ measure turn-protection node --import tsx scripts/bench-turn-protection.mjs
 measure scoped-sse node --import tsx scripts/bench-scoped-sse.mjs 6f8336048758f94a4771d6a4f9256815da6f81c7 WORKTREE
 measure clarification node --import tsx scripts/bench-clarification.ts "$reference"
 measure ontology node scripts/bench-ontology.mjs
+measure dialogue node --import tsx scripts/bench-dialogue.ts
+measure dialogue-motion node --import tsx scripts/bench-dialogue.ts --motion
 measure interactions node --import tsx scripts/bench-interactions.ts "$reference/dist" 4
 measure live node --import tsx scripts/bench-live-ui.ts --baseline-dist "$reference/dist" --runs 3
 node scripts/check-iteration.mjs "$out" || failed=1
 
 # Functional tests run after measurements, never concurrently with the timers.
 node --import tsx --test --test-concurrency=3 tests/*.test.ts | tee "$out/tests.txt" || failed=1
-npm run e2e -- tests/{doc-diagrams,agent-assistance,knowledge-semantic,knowledge-rag,knowledge-answer,turn-orchestration,clarification-control,topic,topic-variants,ui-topic-chain,turn-clarification,turn-routing,voice-ui,voice-order,voice-overlap,voice-backchannel,voice-recovery,voice-replay,guest-voice-modes,prompt-studio,workspace-motion,ontology-motion,live-motion,feedback-motion,cat-mark,workbench,desk-continuity,range-input,workspace-efficiency,training-controls,training-links,ux-shell,workspace-lazy,streaming-tokens,copilot,dashboard,token-usage,workspace-menu,navigation,session-continuity,interaction-history-recovery,sim-ui,rule-cases,ontology,preferences,training,turn-ops,studio-navigation,directory-setup,performance,evidence-ontology,knowledge-hit-links,session-compare,session-tree,session-tree-edges,session-branches,turn-branches,turn-review,turn-tree,task-review,training-suggestions,tts-player,tts-review}.spec.ts | tee "$out/browser.txt" || failed=1
+npm run e2e -- tests/{doc-diagrams,agent-assistance,knowledge-semantic,knowledge-rag,knowledge-answer,turn-orchestration,clarification-control,topic,topic-variants,ui-topic-chain,turn-clarification,turn-routing,voice-ui,voice-order,voice-overlap,voice-backchannel,voice-recovery,voice-replay,guest-voice-modes,prompt-studio,workspace-motion,ontology-motion,knowledge-nebula,dialogue-replay,intent-dials,voice-intent-view,live-motion,feedback-motion,cat-mark,workbench,desk-continuity,range-input,workspace-efficiency,training-controls,training-links,ux-shell,workspace-lazy,streaming-tokens,copilot,dashboard,token-usage,workspace-menu,navigation,session-continuity,interaction-history-recovery,sim-ui,rule-cases,ontology,preferences,training,turn-ops,studio-navigation,directory-setup,performance,evidence-ontology,knowledge-hit-links,session-compare,session-tree,session-tree-edges,session-branches,turn-branches,turn-review,turn-tree,task-review,training-suggestions,tts-player,tts-review}.spec.ts | tee "$out/browser.txt" || failed=1
 echo "Iteration report: $out"
 exit "$failed"

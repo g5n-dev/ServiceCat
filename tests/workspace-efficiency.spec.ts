@@ -11,6 +11,7 @@ test('大盘读数 · 悬停扫光一次，保持点击区域，减少动效时�
   await page.goto('/studio#overview')
   const panel = page.locator('.dm-monitor')
   const metric = panel.locator('[data-metric]').first()
+  await expect(metric).toBeVisible()
   const sweep = () =>
     metric.evaluate((el) => {
       const style = getComputedStyle(el, '::after')

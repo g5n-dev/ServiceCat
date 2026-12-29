@@ -18,9 +18,11 @@ export type Plan = {
   replyNodeId?: string
   model?: string
   handoff?: string
+  flowName?: string
   nodeIds?: string[]
   edgeIds?: string[]
   conditions?: FlowTrace['conditions']
+  testedSlots?: { nodeId: string; field: string }[]
 }
 
 export function inactivePlan(reason: string, status: 'blocked' | 'unknown' = 'blocked'): Plan[] {

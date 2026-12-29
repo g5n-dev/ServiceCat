@@ -638,6 +638,13 @@
     text-align: center;
   }
 }
+.guest-call-action {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  margin-top: 12px;
+  min-height: 44px;
+}
 .guest-voice-choice {
   display: grid;
   justify-items: center;
@@ -792,5 +799,26 @@
   }
   .portal .voice-call:has(> .guest-voice-choice) > .sound-field ~ * {
     grid-column: 2;
+  }
+}
+
+:root[data-signal-motion='off'] .guest-voice-estimate {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root:not([data-signal-motion='off']) .guest-voice-estimate :is(strong, span:last-child) {
+    animation: guest-prediction 330ms var(--ease-out);
+  }
+}
+@keyframes guest-prediction {
+  from {
+    opacity: 0.3;
+    translate: 0 0.48em;
+  }
+  66% {
+    translate: 0 -0.05em;
+  }
+  to {
+    translate: 0 0;
   }
 }

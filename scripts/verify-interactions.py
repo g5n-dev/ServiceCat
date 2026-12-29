@@ -56,7 +56,7 @@ for prefix, title in [("", "员工"), ("client/", "客户")]:
     if prefix:
         actions += " speech"
     if not prefix:
-        actions += " read pause resume call"
+        actions += " read pause resume call fork candidates"
     add(
         title,
         "POST",
@@ -65,7 +65,17 @@ for prefix, title in [("", "员工"), ("client/", "客户")]:
             for path in routes + ["sessions/:id/" + a for a in actions.split()]
         ),
     )
-add("任务", "GET", "exploration exploration/:id")
+add("任务", "GET", "exploration exploration/:id tasks/:id/decisions tasks/:id/fee-quote")
+add("员工", "GET", "performance")
+add("配置", "GET", "sql/sources")
+add("模型与语音", "GET", "sim")
+add("调优", "POST", "quality/frequency")
+add("评测", "GET", "tau2/leaderboard race/reports race/reports/:id race/reports/:id/links")
+add(
+    "评测",
+    "POST",
+    "tau2/bindings race/gate race/run race/replay/:id race/reports/:id/outcomes/:id/regression",
+)
 add("任务", "POST", "exploration exploration/:id")
 add("运营助手", "POST", "copilot/pair copilot/status copilot/cancel copilot/suggest")
 add("管理", "GET", "tenants auth/users auth/dashboard auth/directory scim/v2/Users entry-settings usage/tokens")
@@ -75,7 +85,7 @@ add("管理", "PATCH", "tenants/:id")
 add(
     "任务",
     "POST",
-    " ".join("tasks/:id/" + a for a in "approve pause resume retry cancel receipt accept reject".split()),
+    " ".join("tasks/:id/" + a for a in "approve pause resume retry cancel receipt accept reject reconcile".split()),
 )
 add(
     "模型与语音",
@@ -96,10 +106,10 @@ add(
 )
 add("卡片", "POST", "cards cards/:id/publish cards/:id/unpublish")
 add("卡片", "DELETE", "cards/:id")
-add("知识", "GET", "knowledge knowledge/review-document")
+add("知识", "GET", "knowledge knowledge/review-document knowledge/index-version")
 add("知识", "POST", "knowledge/search knowledge/import knowledge/pull knowledge/token")
 add("知识", "DELETE", "knowledge/token")
-add("知识星图", "GET", "knowledge/ontology")
+add("知识星图", "GET", "knowledge/ontology knowledge/ontology/mentions")
 add("知识星图", "POST", "knowledge/ontology/tags")
 add("知识星图", "DELETE", "knowledge/ontology/tags/:id")
 for entity in ("nodes", "edges"):

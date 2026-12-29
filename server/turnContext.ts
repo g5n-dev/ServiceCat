@@ -112,6 +112,7 @@ export function registerIntent(
       resumesId: intent.resumesId,
       interruptedId: intent.interruptedId,
       ...(intent.inquiryFor && { inquiryFor: intent.inquiryFor }),
+      ...(intent.missingSlot && { missingSlot: intent.missingSlot }),
       ...(intent.disambiguation && { disambiguation: intent.disambiguation }),
       confidence: intent.confidence,
       entities: intent.entities,
@@ -120,6 +121,9 @@ export function registerIntent(
     undefined,
     intent.id,
   )
+  // A flow may be edited between the decision and the replay. Keep only
+  // the name of a tested slot, never the configured comparison literal.
+  const { testedSlots } = plan
   emit(
     'policy.evaluated',
     id,
@@ -130,7 +134,10 @@ export function registerIntent(
       steps,
       ...(plan.nodeIds && {
         flowId,
+        flowName: plan.flowName,
+        nodeOffset: steps.indexOf('识别 · ' + intent.type) + 1,
         nodeIds: plan.nodeIds,
+        ...(testedSlots?.length && { testedSlots }),
         edgeIds: plan.edgeIds ?? [],
         branches:
           plan.conditions?.map(({ nodeId, branch, evaluatedRisk }) => ({

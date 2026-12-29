@@ -1,3 +1,6 @@
+import { DialogueText } from './DialogueText'
+import { DialogueScope } from './DialogueScope'
+import { ReplayButton } from './IntentSignals'
 import { RangeInput } from './RangeInput'
 import { useT } from './i18n'
 import { useEffect, useRef, useState, useMemo } from 'react'
@@ -11,8 +14,8 @@ import {
   UserRound,
   ArrowUpRight,
 } from 'lucide-react'
-import { type EventRecord, type Session } from '../shared'
-import { Json, Modal, stamp } from './ui'
+import { type EventRecord, type Session, type State } from '../shared'
+import { Json, Modal, stamp, type PageProps } from './ui'
 import { clock, label } from './OperationControls'
 import { inquiryName } from './OrderInquiry'
 import { receiptTitles } from './OrderFlowOutcome'
@@ -21,11 +24,15 @@ import { phoneSummary } from './phoneView'
 export default function Replay({
   session,
   events,
+  state,
+  user,
   focus,
   refresh,
   close,
 }: {
   session: Session
+  state: State
+  user: PageProps['user']
   events: EventRecord[]
   focus?: string
   refresh?: () => void
@@ -44,6 +51,7 @@ export default function Replay({
     return [
       ...session.messages.map((m) => ({
         id: m.id,
+        message: m,
         at: m.createdAt,
         role: m.outcome
           ? tr(receiptTitles[m.outcome])
@@ -56,7 +64,14 @@ export default function Replay({
         name: m.text || tr('附件'),
         data: undefined,
       })),
-      ...events.map((e) => ({ id: e.id, at: e.time, role: label(e, tr), name: e.type, data: e.data })),
+      ...events.map((e) => ({
+        id: e.id,
+        at: e.time,
+        role: label(e, tr),
+        name: e.type,
+        data: e.data,
+        message: undefined,
+      })),
     ].sort((a, b) => a.at - b.at)
   }, [session, events, tr])
   const [index, jump] = useState(() =>
@@ -91,31 +106,46 @@ export default function Replay({
           </button>
         </div>
       )}
-      <div className="op-replay">
-        <div>
-          {sequence.map((step, n) => (
-            <button
-              key={step.id}
-              aria-pressed={index === n}
-              ref={index === n ? active : null}
-              onClick={() => {
-                jump(n)
-                play(false)
-              }}
-            >
-              {step.data ? <Activity size={14} /> : <UserRound size={14} />}
-              <span className="ellipsis">{step.role}</span>
-              <time>{stamp(step.at, true)}</time>
-            </button>
-          ))}
+      <DialogueScope session={session} state={state} user={user} onNavigate={close}>
+        <ReplayButton
+          session={session}
+          state={state}
+          source={current?.id}
+          beforeOpen={() => play(false)}
+          onNavigate={close}
+        />
+        <div className="op-replay">
+          <div>
+            {sequence.map((step, n) => (
+              <button
+                key={step.id}
+                aria-pressed={index === n}
+                ref={index === n ? active : null}
+                onClick={() => {
+                  jump(n)
+                  play(false)
+                }}
+              >
+                {step.data ? <Activity size={14} /> : <UserRound size={14} />}
+                <span className="ellipsis">{step.role}</span>
+                <time>{stamp(step.at, true)}</time>
+              </button>
+            ))}
+          </div>
+          <section onClickCapture={() => play(false)}>
+            <time>{clock(current.at)}</time>
+            <h2>{current.role}</h2>
+            <p>
+              {current.message ? (
+                <DialogueText message={current.message} fallback={current.name} />
+              ) : (
+                current.name
+              )}
+            </p>
+            {current.data && <Json value={current.data} />}
+          </section>
         </div>
-        <section>
-          <time>{clock(current.at)}</time>
-          <h2>{current.role}</h2>
-          <p>{current.name}</p>
-          {current.data && <Json value={current.data} />}
-        </section>
-      </div>
+      </DialogueScope>
       <RangeInput
         aria-label={tr('回放进度')}
         className="op-scrubber"

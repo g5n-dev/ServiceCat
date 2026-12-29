@@ -11,7 +11,6 @@ import { ChallengeProvider } from './challengeHub'
 import { endNavigation, startNavigation } from './navigation'
 import { clearSessionMemory } from './sessionMemory'
 import { streamingTokens } from './streamingDrafts'
-import { useActionFeedback } from './useActionFeedback'
 
 const Login = lazy(() => import('./Access').then((m) => ({ default: m.Login }), unavailable))
 const Desk = lazy(() => import('./Access').then((m) => ({ default: m.Desk }), unavailable))
@@ -180,7 +179,6 @@ function ConnectionNotice({
 }
 
 export function Workspace({ Studio, Loading }: { Studio: ComponentType<Identity>; Loading: ComponentType }) {
-  useActionFeedback()
   const [user, identify] = useState<User | null>()
   const [state, set] = useState<WorkspaceState>()
   const [online, connect] = useState(true)

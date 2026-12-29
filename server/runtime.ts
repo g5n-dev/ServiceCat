@@ -23,6 +23,8 @@ import { closeHistory, elapsed } from './turnTrace.ts'
 import { allowsPrefetch } from './turnPrefetch.ts'
 import { turnHarness } from './turnHarness.ts'
 import { registerIntent } from './turnContext.ts'
+import { flowEvidence } from '../flowEvidence.ts'
+import { previewHistory } from './previewHistory.ts'
 import type { IntentChange, InterruptCause } from '../conversation.ts'
 import { ModelError } from './modelError.ts'
 import { switchesTopic } from './topic.ts'
@@ -373,6 +375,9 @@ export function createRuntime(
           revision: intent.revision,
           confidence: intent.confidence,
           entities: intent.entities,
+          ...(intent.missingSlot && { missingSlot: intent.missingSlot }),
+          ...(intent.inquiryFor && { inquiryFor: intent.inquiryFor }),
+          ...(intent.resumesId && { resumesId: intent.resumesId }),
         },
         undefined,
         intent.id,
@@ -586,6 +591,11 @@ export function createRuntime(
         attachments: attachments.length,
         ...caseInfo,
       })
+      const draftId = lastDraft(session)?.id
+      if (draftId || (voiceRouting?.input === 'realtime' && receipt)) {
+        const history = previewHistory(state.events, id, messageId, draftId)
+        if (history) caseInfo.previews = history
+      }
       if (batch) {
         receiptDecision = decide()
         if (
@@ -973,6 +983,13 @@ export function createRuntime(
         )
           intent.orderAttemptAbsent = true
         registerIntent(session, messageId, intentChange, plan, emit, agent.flowId)
+        if (plan.nodeIds?.length) {
+          const policy = state.events.findLast(
+            (e) => e.type === 'policy.evaluated' && e.sessionId === id && e.intentId === intent.id,
+          )
+          const path = policy && flowEvidence(policy)
+          if (path) (caseInfo.paths ??= []).push(path)
+        }
         const { jobs } = step.create(plan)
         const grant =
           intent.inquiryFor && !jobs.length && (plans.length > 1 || plan.waitMs)

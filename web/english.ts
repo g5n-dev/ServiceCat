@@ -26,6 +26,7 @@ import delivery from './locales/delivery'
 import alignment from './locales/alignment'
 import topic from './locales/topic'
 import stars from './locales/stars'
+import dialogue from './locales/dialogue'
 import replyLabels from './locales/replyLabels'
 import replyChecks from './locales/replyChecks'
 import evidenceRules from './locales/evidenceRules'
@@ -98,6 +99,7 @@ const english: Record<string, string> = {
   ...evidenceOntology,
   ...replyChecks,
   ...replyLabels,
+  ...dialogue,
   ...stars,
   ...topic,
   ...alignment,

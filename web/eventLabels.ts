@@ -50,6 +50,8 @@ export const eventLabels: Record<string, string> = {
   'asr.partial.received': '语音片段',
   'interaction.backchannel': '短回应',
   'intent.hypothesis.updated': '更新意图预测',
+  'voice.intent': '实时意图预判',
+  'voice.prefetch': '语音预取',
   'intent.recognized': '识别意图',
   'intent.preloaded': '预取订单信息',
   'intent.corrected': '修正意图',

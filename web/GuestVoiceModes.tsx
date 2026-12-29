@@ -1,4 +1,4 @@
-import { AudioLines, ChevronRight, GitMerge, Workflow } from 'lucide-react'
+import { AudioLines, ChevronRight, GitMerge, Workflow, Mic } from 'lucide-react'
 import { useState } from 'react'
 import type { PublicVoice, VoiceEstimate, VoiceMethod } from '../workspaceContracts'
 import { useT } from './i18n'
@@ -19,6 +19,7 @@ type Props = {
   early: boolean
   onChange: (method: VoiceMethod) => void
   onEarly: (value: boolean) => void
+  onStart?: () => void
 }
 
 export function GuestVoiceModes({
@@ -30,6 +31,7 @@ export function GuestVoiceModes({
   early,
   onChange,
   onEarly,
+  onStart,
 }: Props) {
   const tr = useT('support')
   const [open, setOpen] = useState(false)
@@ -109,6 +111,20 @@ export function GuestVoiceModes({
       {open ? (
         <Modal title={tr('语音模式')} onClose={() => setOpen(false)} width={560}>
           {choices}
+          {onStart && (
+            <button
+              type="button"
+              className="btn primary guest-call-action"
+              disabled={locked || listening}
+              onClick={() => {
+                if (document.hidden) return
+                setOpen(false)
+                onStart()
+              }}
+            >
+              <Mic size={16} aria-hidden /> {tr('打开麦克风并通话')}
+            </button>
+          )}
         </Modal>
       ) : (
         choices
@@ -125,9 +141,9 @@ export function VoiceHint({ value, interim }: { value: VoiceEstimate; interim: b
       <span>
         {tr(interim ? '意图预判' : '意图识别')} · {tr(sources[value.source])}
       </span>
-      <strong>{value.labels.map(tr).join(' / ')}</strong>
+      <strong key={value.labels.join() + value.source}>{value.labels.map(tr).join(' / ')}</strong>
       {!!value.missing?.length && (
-        <span>
+        <span key={value.missing.join()}>
           {tr('待补充')} {value.missing.map(tr).join(' / ')}
         </span>
       )}

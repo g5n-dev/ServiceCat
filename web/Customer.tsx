@@ -6,6 +6,7 @@ import { CatMark } from './CatMark'
 import { useWaitingReply, postWithDeadline, useDelivery } from './delivery'
 import { useT } from './i18n'
 import { PreferenceButton } from './Preferences'
+import { IdentifierText } from './IdentifierText'
 import { ResultCard } from './ResultCard'
 import { AttachmentDraft, AttachmentPicker, MessageAttachments, encodeFiles } from './Attachments'
 import { streamingText } from './streamingDrafts'
@@ -70,7 +71,8 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   const [method, setMethod] = useState<VoiceMethod>('cascade')
   const [early, setEarly] = useState(false)
   const [history, show] = useState(false)
-  const [joining, start] = useState(false)
+  const [voiceRequest, start] = useState<false | { method: VoiceMethod; early: boolean }>(false)
+  const joining = !!voiceRequest
   // Drafts are local to this signed-in customer. The empty key holds the
   // composer before the first server conversation has been created.
   const [drafts, edit] = useState<Record<string, Draft>>({})
@@ -109,7 +111,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   function rememberPosition() {
     const el = view.current
     if (!el || voice) return
-    const reading = el.scrollHeight - el.clientHeight - el.scrollTop >= 24
+    const reading = readingHistory(el, 23)
     if (!reading) positions.current.delete(key)
     else rememberRecent(positions.current, key, { top: el.scrollTop })
     setAway(reading)
@@ -185,7 +187,9 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   }, [method, human, state.voice.realtime, state.voice.tts, state.voice.earlyVoice])
   const voiceModes = (
     <GuestVoiceModes
+      key={key}
       voice={state.voice}
+      onStart={voice || s?.status === 'paused' ? undefined : () => void run('voice')}
       method={method}
       early={early}
       human={human}
@@ -199,7 +203,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
         played.current = reply?.id
         setEarly(false)
         setMethod(next)
-        start(resume)
+        start(resume ? { method: next, early: false } : false)
       }}
     />
   )
@@ -260,8 +264,9 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
         if (!here && kind === 'voice') return
       }
       if (kind === 'voice') {
+        if (document.hidden) return
         call(true)
-        start(true)
+        start({ method, early })
       } else if (outgoing) {
         const attachments = await encodeFiles(outgoing.files, tr)
         if (!inflight.current.has(op)) return
@@ -342,11 +347,26 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
     logout()
   }
   useEffect(() => {
-    if (s && joining) {
-      start(false)
-      void mic.start()
+    if (!s || !voiceRequest) return
+    start(false)
+    // Creating a session can cross a change of available voice routes. A
+    // successful receipt does not authorise a different microphone mode.
+    if (
+      document.hidden ||
+      leaving ||
+      s.status === 'paused' ||
+      s.status === 'ended' ||
+      voiceRequest.method !== method ||
+      voiceRequest.early !== early ||
+      (method !== 'cascade' &&
+        (human || !state.voice.realtime || (method === 'hybrid' && !state.voice.tts))) ||
+      (early && !state.voice.earlyVoice)
+    ) {
+      call(false)
+      return
     }
-  }, [s?.id, joining])
+    void mic.start()
+  }, [s?.id, voiceRequest])
   // The stream can confirm the outgoing message well before the HTTP
   // response. Follow that receipt once, not every subsequent reply token.
   const receipt = working ? s?.messages.findLast((m) => m.role === 'user')?.clientMessageId : undefined
@@ -358,7 +378,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
       mark(undefined)
     }
   }, [key, echoed])
-  const body = useLiveTail(
+  const { body, readingHistory } = useLiveTail(
     voice ? undefined : key,
     s?.messages,
     !voice && !away && !matched && !positions.current.has(key),
@@ -596,7 +616,7 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
                             fallback={<ReplyWait>{waitingText || tr('正在输入…')}</ReplyWait>}
                           />
                         ) : (
-                          m.text
+                          <IdentifierText text={m.text} />
                         )}
                       </p>
                     )}

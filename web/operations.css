@@ -417,7 +417,7 @@
   font-variant-numeric: tabular-nums;
 }
 .op-progress time,
-.op-replay button time {
+.op-replay > div > button time {
   margin-left: auto;
 }
 .op-event {
@@ -495,7 +495,7 @@
   background: var(--nav);
   border-right: 1px solid var(--line);
 }
-.op-replay button {
+.op-replay > div > button {
   display: flex;
   align-items: center;
   text-align: left;
@@ -505,11 +505,11 @@
   font-size: 12px;
   border-radius: 6px;
 }
-.op-replay button[aria-pressed='true'] {
+.op-replay > div > button[aria-pressed='true'] {
   color: var(--accent);
   background: var(--active);
 }
-.op-replay button:hover {
+.op-replay > div > button:hover {
   color: var(--accent);
 }
 .op-replay > section {

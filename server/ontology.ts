@@ -330,6 +330,15 @@ export function ontology(
     return { nodes: all, edges: links, truncated: auto.truncated, ...(tags.length && { tags }) }
   }
   const router = Router()
+  // Transcript annotation is local to the operator's browser. No chat text is
+  // sent to the catalog, and this read never loads links, case tags or bodies.
+  router.get('/mentions', (_req, res) => {
+    const { nodes } = directory()
+    const entries = nodes
+      .filter((n) => n.source === 'manual' || (n.type === 'keyword' && n.name.length >= 2))
+      .map(({ id, type, name, identifier }) => ({ id, type, name, identifier }))
+    res.set('Cache-Control', 'private, no-store').json(entries)
+  })
   router.get('/', (_req, res) => res.json(graph(project(state, tenant, platform))))
   // Bind to the tenant's original user turn, never to supplied text or a
   // client-generated node. A fresh random binding ID prevents stale deletes.

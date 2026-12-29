@@ -1,0 +1,381 @@
+.is-fields {
+  margin-top: 16px;
+}
+.is-swap,
+.is-forecast,
+.is-current,
+.is-field,
+.is-predict,
+button.is-replay,
+.is-replay small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.is-swap {
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 9px;
+}
+.is-swap b,
+.is-current b,
+.is-predict {
+  color: var(--accent);
+}
+.is-forecast {
+  position: relative;
+  flex: none;
+  margin: 5px 20px 0;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 12px;
+  padding: 9px 12px;
+  background: color-mix(in srgb, var(--panel) 60%, var(--tint));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, var(--line));
+  border-radius: 10px;
+  max-height: 92px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  text-align: left;
+  line-height: 1.5;
+  color: var(--secondary);
+}
+.is-forecast::before {
+  content: '';
+  position: absolute;
+  width: 38%;
+  top: 0;
+  height: 2px;
+  left: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--accent),
+    var(--accent-bright, var(--accent)),
+    transparent
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+.voice-center .is-forecast {
+  justify-content: center;
+  max-width: min(92%, 620px);
+  margin-inline: auto;
+}
+.is-predict {
+  font-weight: 650;
+}
+.is-field {
+  padding-inline-start: 9px;
+  border-inline-start: 1px solid var(--line);
+}
+.is-field b {
+  color: var(--text);
+}
+.is-field :is(span, em, svg) {
+  flex: none;
+}
+.is-field em {
+  font-size: 11px;
+  font-weight: 650;
+  font-style: normal;
+  color: var(--accent);
+}
+.is-field s {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.is-field:has(s) {
+  flex-wrap: wrap;
+}
+.is-current s,
+.is-field span,
+.is-slots dt,
+.is-slots s,
+.is-slots span {
+  color: var(--muted);
+}
+.is-slots {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+.is-slots > div {
+  display: grid;
+  grid-template-columns: minmax(44px, max-content) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  border-radius: 7px;
+  background: var(--soft);
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.is-slots > [data-located] {
+  outline: 1.5px solid var(--accent);
+  outline-offset: -1px;
+  background: var(--tint);
+}
+.is-slots [data-located] dt {
+  font-weight: 650;
+  color: var(--accent);
+}
+.is-slots [data-located] dt svg {
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+.is-slots :is(dt, dd) {
+  margin: 0;
+  min-width: 0;
+}
+.is-slots dt {
+  max-width: 6.5em;
+}
+.is-slots dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  align-items: center;
+}
+.is-slots dd b {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.is-slots dd svg {
+  color: var(--muted);
+  flex: none;
+}
+.is-slots span {
+  font-size: 11px;
+  max-width: 7em;
+}
+.is-slots [data-change='待补充'] span,
+.is-field[data-change='待补充'] b,
+.is-slots [data-change='已移除'] span {
+  color: var(--orange);
+}
+.is-slots :is([data-change='已补齐'], [data-change='已更正']) span {
+  font-weight: 650;
+  color: var(--accent);
+}
+button.is-replay {
+  width: 100%;
+  color: var(--accent);
+  background: var(--tint);
+  padding: 9px 10px;
+  gap: 7px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 650;
+  margin-top: 14px;
+  text-align: left;
+  line-height: 1.5;
+}
+button.is-replay > svg {
+  flex: none;
+}
+.is-replay > svg:last-child,
+.is-replay small {
+  margin-left: auto;
+}
+.is-replay small {
+  font-weight: 500;
+  flex-wrap: wrap;
+}
+button.is-replay:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--accent) 15%, var(--panel));
+}
+.voice-log > .is-replay {
+  margin: 8px 16px;
+  width: auto;
+  flex: none;
+}
+.tm-detail button.is-replay {
+  margin: 0 0 18px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  padding: 12px 14px;
+}
+@media (max-width: 700px) {
+  .is-forecast {
+    margin-inline: 10px;
+    max-height: 68px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root:not([data-signal-motion='off']) {
+    .is-forecast {
+      animation: is-reveal 245ms var(--ease-out);
+    }
+    .is-forecast::before {
+      animation: is-glint 1000ms ease-in-out;
+    }
+    .is-current b,
+    .is-swap b,
+    .is-field b,
+    .is-slots [data-lit] dd {
+      animation: is-rise 330ms var(--ease-out);
+    }
+    .is-slots [data-lit][data-change='已更正'] b,
+    .is-field[data-change='已更正'] b {
+      animation: is-correct 385ms ease-out;
+    }
+    .is-replay:hover > svg:last-child {
+      transform: translateX(2px);
+    }
+    .is-replay > svg:last-child {
+      transition: transform 170ms var(--ease-out);
+    }
+    .stage[data-step='execution.completed'] .ico,
+    .stage[data-step='intent.recognized'] .ico {
+      animation: is-arrived 580ms var(--ease-out);
+    }
+  }
+}
+@keyframes is-reveal {
+  from {
+    opacity: 0.3;
+    transform: translateY(4px);
+  }
+}
+@keyframes is-glint {
+  0% {
+    transform: translateX(-95%);
+    opacity: 0;
+  }
+  28%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(260%);
+    opacity: 0;
+  }
+}
+@keyframes is-rise {
+  from {
+    opacity: 0.28;
+    translate: 0 0.5em;
+  }
+  65% {
+    opacity: 1;
+    translate: 0 -0.05em;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes is-correct {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  15% {
+    translate: -2px 0;
+  }
+  34% {
+    translate: 2px 0;
+    color: var(--accent);
+  }
+  50% {
+    translate: -1px 0;
+  }
+  72% {
+    translate: 0.5px 0;
+  }
+}
+@keyframes is-arrived {
+  from {
+    box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 27%, transparent);
+    scale: 0.85;
+  }
+  to {
+    box-shadow: 0 0 0 9px transparent;
+    scale: 1;
+  }
+}
+.is-signal-row {
+  display: flex;
+  flex: none;
+  min-width: 0;
+  gap: 5px;
+  margin: 6px 14px;
+}
+.is-sibling {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 8px;
+  min-width: 52px;
+  font: 12px var(--mono);
+  background: var(--soft);
+  color: var(--accent);
+}
+.is-sibling:hover {
+  background: var(--tint);
+}
+@media (pointer: coarse) {
+  .is-signal-row:has(.is-sibling) {
+    min-height: 44px;
+  }
+}
+.is-confirmed {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--panel) 55%, var(--tint));
+  color: var(--accent);
+  overflow: hidden;
+}
+.is-confirmed .ig-gear {
+  width: 29px;
+  height: 24px;
+}
+.is-confirmed > span:not(.ig-gear) {
+  color: var(--secondary);
+  margin-inline-start: auto;
+}
+.is-confirmed > svg {
+  flex: none;
+}
+.is-confirmed:hover {
+  background: var(--tint);
+}
+@media (min-width: 1111px) {
+  .sessions .is-signal-row {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  .sessions .is-signal-row {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root:not([data-signal-motion='off']) .is-confirmed[data-shift]:has([data-spin]) b.ellipsis,
+  :root:not([data-signal-motion='off']) .is-confirmed[data-advance]:has([data-spin]) span.ellipsis {
+    animation: ig-arrive 350ms var(--ease-out);
+  }
+}
+.is-loading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 10px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.is-loading button {
+  color: var(--accent);
+  padding: 4px;
+}
