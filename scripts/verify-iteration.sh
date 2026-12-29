@@ -65,6 +65,8 @@ measure clarification node --import tsx scripts/bench-clarification.ts "$referen
 measure ontology node scripts/bench-ontology.mjs
 measure dialogue node --import tsx scripts/bench-dialogue.ts
 measure dialogue-motion node --import tsx scripts/bench-dialogue.ts --motion
+measure dialogue-nested node --import tsx scripts/bench-dialogue.ts --nested
+measure dialogue-nested-motion node --import tsx scripts/bench-dialogue.ts --nested --motion
 measure interactions node --import tsx scripts/bench-interactions.ts "$reference/dist" 4
 measure live node --import tsx scripts/bench-live-ui.ts --baseline-dist "$reference/dist" --runs 3
 node scripts/check-iteration.mjs "$out" || failed=1

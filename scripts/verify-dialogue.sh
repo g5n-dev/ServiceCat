@@ -16,3 +16,4 @@ node --import tsx scripts/demo-dialogue.ts --nested --play --check
 npm run bench:dialogue
 npm run bench:dialogue -- --motion
 npm run bench:dialogue -- --nested
+npm run bench:dialogue -- --nested --motion

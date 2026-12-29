@@ -83,10 +83,21 @@ for (const c of cases) {
   assert.equal(c.after.sortedIndexReadsAcrossChecks, 0)
   assert.ok(c.after.medianMsPerLayout <= c.before.medianMsPerLayout * 1.25, 'layout drift')
 }
-for (const name of ['dialogue', 'dialogue-motion']) {
+for (const name of ['dialogue', 'dialogue-motion', 'dialogue-nested', 'dialogue-nested-motion']) {
   const replay = read(name)
-  assert.equal(replay.effects, name === 'dialogue-motion')
-  assert.equal(replay.steps, 4000)
+  const nested = name.includes('-nested')
+  assert.equal(replay.effects, name.endsWith('-motion'))
+  assert.equal(replay.turns, nested ? 200 : 500)
+  assert.equal(replay.events, 3000)
+  assert.equal(replay.steps, nested ? 4480 : 4000)
+  if (nested) {
+    const { tasks, archived, mounted, buttons, twoFramesAfterSelect } = replay.schedule
+    assert.equal(tasks, 800)
+    assert.equal(archived, 80)
+    assert.equal(mounted, 3)
+    assert.equal(buttons, 12)
+    assert.equal(twoFramesAfterSelect.n, 20)
+  }
   assert.ok(replay.mounted > 0 && replay.mounted <= 37, 'replay lost its visible window')
   assert.equal(replay.openingMs.length, 3)
   assert.equal(replay.twoFramesAfterStep.n, 36)
@@ -99,5 +110,5 @@ const entryBytes = (bundle) => bundle.assets.reduce((sum, asset) => sum + asset.
 assert.equal(bundles.after.english.length, 1, 'expected one separate English translation chunk')
 assert.ok(entryBytes(bundles.after) <= entryBytes(bundles.before), 'compressed default entry grew')
 console.log(
-  'Realtime, SIM, knowledge retrieval, retail, turn latency, tool payload, layout, replay and workspace entry checks passed',
+  'Realtime, SIM, knowledge retrieval, retail, turn latency, tool payload, layout, replay, nested schedules and workspace entry checks passed',
 )

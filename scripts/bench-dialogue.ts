@@ -134,8 +134,12 @@ let service: Awaited<ReturnType<typeof createApp>> | undefined
 try {
   service = await createApp({ dataDir: dir, detect: false })
   const { session, events, tasks } = nested ? scheduleHistory(count) : history(count)
-  const totalSteps = nested ? replaySequence()({ events, tasks }, session).length : 8 * count
-  if (nested) assert(totalSteps >= count * 20)
+  // Compute the expected count independently from the projector. 25 raw
+  // events per compound turn, including one invisible message.received.
+  // Older turns retain all but the four capability matches in their receipts.
+  const archived = nested ? Math.max(0, count - 3000 / 25) : 0
+  const totalSteps = nested ? 24 * count - 4 * archived : 8 * count
+  assert.equal(events.length, Math.min(3000, count * (nested ? 25 : 6)))
   service.store.startSession(session)
   if (tasks.length) service.store.state.tasks.unshift(...tasks)
   service.store.state.events.splice(0, service.store.state.events.length, ...events)
@@ -243,6 +247,28 @@ try {
     samples.push(...measurements)
     assert.equal(await page.locator('.dr-player output').textContent(), '13 / ' + totalSteps)
     if (totalSteps > 80) assert(mounted <= 37, 'Replay rendered too many offscreen rows')
+    // At step 13 the first raw turn has only just dispatched order.query.
+    // In a compacted turn we have already observed the independent answer
+    // and the approval wait, but neither address nor logistics has run.
+    if (nested) {
+      const rows = page.locator('.dr-detail .iq-row')
+      assert.deepEqual(
+        await rows.evaluateAll((xs) => xs.map((x) => [x.dataset.status, x.dataset.dispatched ?? null])),
+        archived
+          ? [
+              ['completed', '1'],
+              ['waiting_approval', null],
+              ['dependent', null],
+              ['completed', '2'],
+            ]
+          : [
+              ['running', '1'],
+              ['dependent', null],
+              ['dependent', null],
+              ['queued', null],
+            ],
+      )
+    }
     const slider = page.locator('.dr-player input[type=range]')
     await slider.press('End')
     assert.equal(await page.locator('.dr-player output').textContent(), totalSteps + ' / ' + totalSteps)
@@ -272,6 +298,7 @@ try {
         schedule: {
           entryMs: +entryMs.toFixed(2),
           tasks: tasks.length,
+          archived,
           mounted: schedules.mounted,
           buttons: schedules.buttons,
           elements: schedules.elements,
