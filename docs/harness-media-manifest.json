@@ -1,11 +1,11 @@
 {
-  "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+  "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
   "records": [
     {
       "path": "docs/screenshots/harness-round10/decision-timeline.png",
       "scenario": "approved write and immutable receipt",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "40d96d67862c5a4fbad3e3daeee32f43f3de463e99fb45a7029e4b6641f5fcf1",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "d6621cecfcb1b3c3dea0c18d2ec5287859cc705498e468e1c7d5eb3817002291",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -17,12 +17,12 @@
     {
       "path": "docs/showcase/.work/approval-round10.webm",
       "scenario": "video-source",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1"
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff"
     },
     {
       "path": "docs/screenshots/harness-round10/model-groups.png",
       "scenario": "provider groups",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
       "sha256": "7da4d227953f6959e76da4dde222b16179abd5a84d0099988934182ea54217d2",
       "viewport": {
         "width": 1440,
@@ -35,7 +35,7 @@
     {
       "path": "docs/screenshots/model-connect.png",
       "scenario": "current model connection page",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
       "sha256": "7da4d227953f6959e76da4dde222b16179abd5a84d0099988934182ea54217d2",
       "viewport": {
         "width": 1440,
@@ -48,7 +48,7 @@
     {
       "path": "docs/screenshots/harness-round10/model-vision.png",
       "scenario": "vision guard default off",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
       "sha256": "80bed020c5364ac86f25d4cd7a192e23da8e7a170ff99dd6f9074f4808ff89f8",
       "viewport": {
         "width": 1440,
@@ -61,8 +61,8 @@
     {
       "path": "docs/screenshots/harness-round10/approval-409-locked.png",
       "scenario": "withdrawn question keeps stale approval locked",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "019a05385737f099c83ceb475b12ade0393230bf867c45b45194cc069fb29caf",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "3ef84dd8589b2a23f69ee367949e5ebf72def3c6bbdf3b2d26d12263d1005752",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -74,8 +74,8 @@
     {
       "path": "docs/screenshots/intent-withdrawal-choice-after-conflict.png",
       "scenario": "current conflict state",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "019a05385737f099c83ceb475b12ade0393230bf867c45b45194cc069fb29caf",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "3ef84dd8589b2a23f69ee367949e5ebf72def3c6bbdf3b2d26d12263d1005752",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -87,8 +87,8 @@
     {
       "path": "docs/screenshots/harness-round10/flow-studio-delete.png",
       "scenario": "remote deletion fallback",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "9d27d89f85f0b04f690f603a9d4b807d8a04739839e0d6d0035383c4eb8cbf82",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "d554d021be5d94ce7851bec884a1d47184810ee6f2e409cb4d5e522302c76269",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -100,8 +100,8 @@
     {
       "path": "docs/screenshots/preferences.png",
       "scenario": "particle preference control",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "31199b25acee688a35ccd1c08675223043a0e4cfdf889c12da6705016bd6df30",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "f9869da08e3583d6f08f8db57192ee4bc36542d079b07f64f4eb10081d3fee02",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -113,8 +113,8 @@
     {
       "path": "docs/screenshots/harness-round10/voice-particles.png",
       "scenario": "real intent drives particle canvas",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "001138c9135de9e39d94ab424a3d8a11e04dca3dfc95fe92ccdecb6f4c7cd587",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "a067ba47fe7a13d8aae314d4e8e48d1fcd061d48050dcf87c7345a6586ea8b56",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -126,8 +126,8 @@
     {
       "path": "docs/screenshots/meteor.png",
       "scenario": "current meteor particle engine",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "622c33e10894e1bf6ca0340adc8a2926de4eb0523a43b2e5cbf4ab32e52c6d57",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "8d7c28db12910f0e97e1afd6645a0074002784f9be422ca7f584bfe59fb1b115",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -139,8 +139,8 @@
     {
       "path": "docs/screenshots/harness-round10/voice-particles-dark.png",
       "scenario": "dark particle field",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "21d9197ac278b08e2f12ccd76adee9ec22fb64b8f1dd056defdcfadeed7fe748",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "6ea4105ba4009b566628428ebcbe631b56e01c20e6644021500bdd789d28e89a",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -152,8 +152,8 @@
     {
       "path": "docs/screenshots/harness-round10/voice-particles-mobile-en.png",
       "scenario": "narrow English particle field",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "ea9f19c434d7433f2787a912410154012e39a3355df1ba4e3dfd68f7198e5308",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "577f42eb18f8de2192bcef064f49bb665598ef3d7fba5a6d253ce18a81da3725",
       "viewport": {
         "width": 390,
         "height": 700
@@ -165,8 +165,8 @@
     {
       "path": "docs/screenshots/harness-round10/voice-interim.png",
       "scenario": "interim transcript without empty-state flash",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "03c20d467a3d4bed3db5694e19b60ade755d51c962c55109c826980e22452d99",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "ffd61053e33d7f6b8663033013f7902f5a953f3e8f6207140f2c13655983a43c",
       "viewport": {
         "width": 390,
         "height": 700
@@ -178,13 +178,13 @@
     {
       "path": "docs/showcase/.work/voice-round10.webm",
       "scenario": "video-source",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1"
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff"
     },
     {
       "path": "docs/screenshots/harness-round10/tau2-standard-matrix.png",
       "scenario": "official reference columns",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "e0ad8d8ca1b460998a55ea2e4e3eb2ea2e8b08886ee3e0997f4297f17871c6ff",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "06fb1660a19e9ff790bf3bf8b9b51031c0c2ce1d60878178fba8598aa0e4066f",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -196,8 +196,8 @@
     {
       "path": "docs/screenshots/harness-round10/tau2-standard-adapter.png",
       "scenario": "ServiceCat adapter columns",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "5611ef1a4f8d3ba107853f37ea724df454f6ae2d90d583e4be890fc94690b9bc",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "86d5748e38b794fc712e7f36b790babd2519d4a3f68b1e8b2c0f3f1adf8fa050",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -209,8 +209,8 @@
     {
       "path": "docs/screenshots/harness-round10/tau2-binding.png",
       "scenario": "dynamic model ID and base URL",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "fa740356e90905a3a010d9bb779f3e4af0c1efcbb3389827e282e7bbb79fc22e",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "6804bbb76d82326f9ecf867d1702a884acfec349329def7f2f710a3fbaf5bcb7",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -222,7 +222,7 @@
     {
       "path": "docs/screenshots/harness-round10/tau2-standard-mobile-en.png",
       "scenario": "narrow English matrix",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
       "sha256": "3e6eab47d6b7aa49ec88248a21fc8f843bbf4083d6cd0be30bec66ae09b2c263",
       "viewport": {
         "width": 360,
@@ -235,8 +235,8 @@
     {
       "path": "docs/screenshots/harness-round10/race-live-contract.png",
       "scenario": "live race failure isolation transcript and regression",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "5c88be656bbb27d751a781d3f9653886f917e4501935160fd9291b2298879907",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "1017f731bf354240926f1f6a0ba5ac48bbb1559f17c08207e24f5d6d5cfa9ff0",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -248,8 +248,8 @@
     {
       "path": "docs/screenshots/dialogue-preview.png",
       "scenario": "changing an order lookup to tracking before sending",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "69da9479ee90a1dfe797c0f9d4a62be21ba0e3ebad1c917cee19bfdbaab0e575",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "c1ee5f7832db19c7f5656bf1677094230b854b8933865973f96dfe1d6ea64415",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -261,8 +261,8 @@
     {
       "path": "docs/screenshots/dialogue-flow.png",
       "scenario": "locked intent, matched condition and revised order field",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "a4be5433a37c6f268cdb0e7049af5a082aa81c1dbb794887afd0ee2fdb3edd7c",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "cecf2289165175062e926e64e0f02532981177055b9eabd6338c4957f1c6854f",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -274,8 +274,8 @@
     {
       "path": "docs/screenshots/dialogue-replay.png",
       "scenario": "read-only replay of the intent switch and order correction",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "8b8bef80cd8cafa0852fe06ada6b60b8b38d8e51eb6f89826fda41f434a97a32",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "d5b8c4a78337e0b59e8916c3fc09738b088d29886126046d8f355fb9bc8fc29f",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -287,8 +287,8 @@
     {
       "path": "docs/screenshots/dialogue-analysis.png",
       "scenario": "turn evidence with prediction lead, corrections and branch",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "4bb2a9ec045d2c1bc0df4b0cef033850b7009a3c1c586e41abf5456b8d9f0bee",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "99df3ea21c85ac743b0ff78dd8c40aeb9a7f7c7070c570b2e5a41fb41d70a803",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -300,8 +300,8 @@
     {
       "path": "docs/screenshots/dialogue-branch.png",
       "scenario": "selected condition and matching field in the recorded route",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "0f4559a09a95bd34e65ba9dc2619d0a45182497f62960ecbf93aedeb0992e0c0",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "3848ce509fff0517f13e96e099013145168c83557a8b47cdd3c5495ef8e53c58",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -313,8 +313,8 @@
     {
       "path": "docs/screenshots/dialogue-slot.png",
       "scenario": "jump from an exact value in the message to the selected slot",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "81f0e11b0bba095ab9299ee8e96b9999d353f1de9267a5619ce9217637458c84",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "99e056c7ccbd350916d3f62aea56513b8d86aace4a931c8c983859a4a384c763",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -326,7 +326,7 @@
     {
       "path": "docs/screenshots/knowledge-map.png",
       "scenario": "light nebula showing the selected intent and two levels of real links",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
       "sha256": "ffc07931a7e9d446f7c788c45c9515ac46aec04cd4769702ddd064f03754318f",
       "viewport": {
         "width": 1440,
@@ -339,10 +339,10 @@
     {
       "path": "docs/showcase/.work/dialogue.webm",
       "scenario": "video-source",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
       "closeUp": {
-        "start": 1.23,
-        "end": 20.77,
+        "start": 1.26,
+        "end": 20.74,
         "region": {
           "x": 1124,
           "y": 114,
@@ -354,8 +354,8 @@
     {
       "path": "docs/screenshots/dialogue-schedule-preview.png",
       "scenario": "preview of a nested request expanding from two to four intents",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "82cdbd2729d06c8dd1221f29ceb25da979152852cbc57ab5ed8c23bd6fea2a8d",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "64843b78afdd6ae94cb97dd026b78ca8c3c21386feeeebd125100e9c10b4d97b",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -367,8 +367,8 @@
     {
       "path": "docs/screenshots/dialogue-schedule.png",
       "scenario": "priority tree with one pending approval, a dependent child and an independent dispatch",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "632d755cbd9cc13f40e46da483a2002c124dbe2e8433d5134ca52593f4aa68e2",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "fbfb8cf4f2fb2f210269b35e377ca76c3c63d5b59b6d648587f79a74b09b788f",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -380,8 +380,8 @@
     {
       "path": "docs/screenshots/dialogue-schedule-replay.png",
       "scenario": "replay cursor at the address approval checkpoint with its dependent tracking request",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "fae0585cf6d78e8b2eabe26eb743d5ca705ecedb5fabcc93b61c0daf703af936",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "fa86c5b2fe27dbbe27ad835b3c3fb3f1a4ff237ad9bedeb55ab993ab11894685",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -393,14 +393,14 @@
     {
       "path": "docs/showcase/.work/intent-schedule.webm",
       "scenario": "video-source",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "start": 2.42
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "start": 2.34
     },
     {
       "path": "docs/screenshots/dialogue-mobile.png",
       "scenario": "second request in speech order",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "36ae212d602211c6611d0b20432584a7c2a752b8eb3042bd9646cc4b9278fa9a",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "3a74b507030c4255ce783f4d4a49421a2ef5a62930197a985a84f6290170b8ed",
       "viewport": {
         "width": 390,
         "height": 844
@@ -412,8 +412,8 @@
     {
       "path": "docs/screenshots/knowledge-menu.png",
       "scenario": "knowledge map filters",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "997e85c3982f4acea4bfee1a01ff6af82beedda56faa62aed206a6a1452d1e7a",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "19d15e54077ff6c19d66b1ceb96350af13f31f99d3d2096bcab22a5018dbbd5e",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -425,8 +425,8 @@
     {
       "path": "docs/screenshots/knowledge-map-dark.png",
       "scenario": "dark nebula",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "73e9253c21252c553662fb225bc5e38b144cdde87a0c047258ed085406fdbf7c",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "caa4ee2db4f81fec73f1880b4f48d8014eeaabd0eca57d7b386f4d9a3b25639a",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -438,8 +438,8 @@
     {
       "path": "docs/screenshots/knowledge-map-mobile.png",
       "scenario": "narrow knowledge map",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "cba7c1331e755b029c64c02e3f2367e33dd590ee29570e85416ea71e5655f854",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "08aa3a528b4440fd6ccdbc3d682bd6c2f70048840fb4ad98a3d2d688e5821183",
       "viewport": {
         "width": 390,
         "height": 844
@@ -451,43 +451,43 @@
     {
       "path": "docs/showcase/intent-schedule.mp4",
       "scenario": "nested intents, dependency and first dispatch in live chat and replay",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "7585955049ce7cf45f94ea74057c4af24a1126b7124f339776bc51c6ccf64d6e",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "ea5f5a68b5b5d7bf0658d9545a8cdb1fe54aff395e60d8078c924ee42e8ca157",
       "videoSource": "docs/showcase/.work/intent-schedule.webm",
-      "trimSeconds": 2.42
+      "trimSeconds": 2.34
     },
     {
       "path": "docs/showcase/approval.gif",
       "scenario": "optimized GIF from current-build video source",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "bbaf8d0b55c1a65834ba774c1944d25e7e2849f721c23098e7a0d4a0ca6e906e",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "bb4412b51125e888e6938622fca85b821005495c3a232a51a54095583d663bf0",
       "videoSource": "docs/showcase/.work/approval-round10.webm",
       "trimSeconds": 0.5
     },
     {
       "path": "docs/showcase/voice.gif",
       "scenario": "optimized GIF from current-build video source",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "0069a42d8c10caa6c8919cc6bfa66e0bdd8454912e5487001f68f4913b9a9dcb",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "06a1ad3b9af7b1a1a01da998d2eb27c6b18ee3a0d198e6f3bf4a5bae72f12da7",
       "videoSource": "docs/showcase/.work/voice-round10.webm",
       "trimSeconds": 0.4
     },
     {
       "path": "docs/showcase/dialogue.mp4",
       "scenario": "silent conversation, replay and knowledge map walkthrough",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "a5fa99d748ad50a4e7878d187a57839e7b55e01cdfbfbd7bcfeae9b540d789f2",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "86b355a0d09d29aa820c13f40f3f682d3750cfd5e202938e0b8e952d7602c833",
       "videoSource": "docs/showcase/.work/dialogue.webm",
-      "trimSeconds": 1.23
+      "trimSeconds": 1.26
     },
     {
       "path": "docs/showcase/intent-dials.mp4",
       "scenario": "intent lock, flow conditions and slot revisions in the live inspector",
-      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
-      "sha256": "1e55ac431a4728d38d390e1c95dd908dcae58a6b9dd0799558f7df87a1f1d2ab",
+      "buildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+      "sha256": "c247211cb1d5929f4dbe95ebdb47f1f8a837ce5ecab0f37c169d104233835cec",
       "videoSource": "docs/showcase/.work/dialogue.webm",
-      "trimSeconds": 1.23,
-      "durationSeconds": 19.54,
+      "trimSeconds": 1.26,
+      "durationSeconds": 19.48,
       "region": {
         "x": 1124,
         "y": 114,
