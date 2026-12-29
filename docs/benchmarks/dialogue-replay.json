@@ -1,0 +1,925 @@
+{
+  "localDate": "2026-12-29",
+  "platform": "macOS 26.3 arm64",
+  "node": "v25.8.0",
+  "appRevision": "c5a94e67d6092abab235172096b8e9ac30e60c10",
+  "serviceCatMain": "7ccd67f422f943c488654e3155bfefb41eeb2dd1",
+  "commands": [
+    "npm run build",
+    "npm run bench:dialogue",
+    "npm run bench:dialogue -- --motion",
+    "npm run bench:dialogue -- --nested",
+    "npm run bench:dialogue -- --nested --motion",
+    "npm run bench:workspace -- <baseline-dist>"
+  ],
+  "scope": "Disposable Chrome workspaces using synthetic input and generated event histories. Timing excludes physical presentation, speech recognition and customer networks. No live customer data or authorizations.",
+  "method": "Three opens. Opening uses DOM selection to the next animation frame after an active row is present. Each step measures a programmatic click through two requestAnimationFrame callbacks. 12 steps per open. Nearest-rank percentiles. The 22 Node samples compare projection from scratch to reuse after an unrelated session event. First three Node samples are discarded.",
+  "prototypes": "These experiments track the development of this feature. The upstream workbench did not have this player. Cold and warm openings are listed in order. The historical schedule entry wait used a different poll interval and is excluded from comparisons.",
+  "single": {
+    "firstImplementation": {
+      "browser": "159.0.8154.113",
+      "turns": 500,
+      "events": 3000,
+      "steps": 4000,
+      "mounted": 4000,
+      "openingMs": [
+        601.6,
+        353.9,
+        373.8
+      ],
+      "twoFramesAfterStep": {
+        "n": 36,
+        "p50Ms": 50,
+        "p95Ms": 62.6,
+        "maxMs": 82.2
+      }
+    },
+    "windowed": {
+      "browser": "159.0.8154.113",
+      "turns": 500,
+      "events": 3000,
+      "steps": 4000,
+      "mounted": 36,
+      "openingMs": [
+        354.6,
+        54.3,
+        52
+      ],
+      "twoFramesAfterStep": {
+        "n": 36,
+        "p50Ms": 33.3,
+        "p95Ms": 34.8,
+        "maxMs": 35.1
+      }
+    },
+    "onDemand": {
+      "browser": "159.0.8154.113",
+      "turns": 500,
+      "events": 3000,
+      "steps": 4000,
+      "mounted": 36,
+      "openingMs": [
+        70.3,
+        55.3,
+        55.5
+      ],
+      "twoFramesAfterStep": {
+        "n": 36,
+        "p50Ms": 33.2,
+        "p95Ms": 34.9,
+        "maxMs": 35
+      }
+    },
+    "thresholdChecks": [
+      {
+        "steps": 16,
+        "mounted": 16
+      },
+      {
+        "steps": 80,
+        "mounted": 80
+      },
+      {
+        "steps": 88,
+        "mounted": 36
+      },
+      {
+        "steps": 4000,
+        "mounted": 36
+      }
+    ],
+    "currentReduced": {
+      "browser": "159.0.8154.113",
+      "effects": false,
+      "turns": 500,
+      "events": 3000,
+      "steps": 4000,
+      "mounted": 36,
+      "openingMs": [
+        65.8,
+        53.6,
+        51.2
+      ],
+      "twoFramesAfterStep": {
+        "n": 36,
+        "p50Ms": 33.4,
+        "p95Ms": 34.2,
+        "maxMs": 34.4
+      },
+      "nodeBackgroundUpdates": {
+        "freshMs": {
+          "n": 22,
+          "p50Ms": 4.28,
+          "p95Ms": 7.7,
+          "maxMs": 7.75
+        },
+        "openMs": {
+          "n": 22,
+          "p50Ms": 0.06,
+          "p95Ms": 0.08,
+          "maxMs": 0.12
+        }
+      }
+    },
+    "currentMotion": {
+      "browser": "159.0.8154.113",
+      "effects": true,
+      "turns": 500,
+      "events": 3000,
+      "steps": 4000,
+      "mounted": 36,
+      "openingMs": [
+        64.7,
+        49.7,
+        47.4
+      ],
+      "twoFramesAfterStep": {
+        "n": 36,
+        "p50Ms": 33.2,
+        "p95Ms": 35.1,
+        "maxMs": 35.4
+      },
+      "nodeBackgroundUpdates": {
+        "freshMs": {
+          "n": 22,
+          "p50Ms": 4.42,
+          "p95Ms": 7.65,
+          "maxMs": 7.83
+        },
+        "openMs": {
+          "n": 22,
+          "p50Ms": 0.05,
+          "p95Ms": 0.08,
+          "maxMs": 0.09
+        }
+      }
+    }
+  },
+  "compound": {
+    "method": "Four intents per turn. 20 clicks on the latest schedule. The first 80 turns use the compacted event history when there are 200 turns. 3 recent completed schedules stay expanded. Only the number of materialized intent rows is counted as buttons. Entry includes navigating to the page, font readiness and the first usable schedule, so it is reported as a single observation.",
+    "firstImplementation": {
+      "browser": "159.0.8154.113",
+      "effects": false,
+      "turns": 200,
+      "events": 3000,
+      "steps": 4480,
+      "schedule": {
+        "tasks": 800,
+        "mounted": 200,
+        "buttons": 800,
+        "elements": 25803,
+        "twoFramesAfterSelect": {
+          "n": 20,
+          "p50Ms": 50,
+          "p95Ms": 52.7,
+          "maxMs": 55.8
+        }
+      },
+      "mounted": 36,
+      "openingMs": [
+        130.6,
+        133.2,
+        141.1
+      ],
+      "twoFramesAfterStep": {
+        "n": 36,
+        "p50Ms": 33.3,
+        "p95Ms": 34.7,
+        "maxMs": 35.3
+      },
+      "nodeBackgroundUpdates": {
+        "freshMs": {
+          "n": 22,
+          "p50Ms": 5.37,
+          "p95Ms": 8.24,
+          "maxMs": 8.39
+        },
+        "openMs": {
+          "n": 22,
+          "p50Ms": 0.08,
+          "p95Ms": 0.11,
+          "maxMs": 0.11
+        }
+      }
+    },
+    "olderCompletedSummaries": {
+      "browser": "159.0.8154.113",
+      "effects": false,
+      "turns": 200,
+      "events": 3000,
+      "steps": 4480,
+      "schedule": {
+        "tasks": 800,
+        "mounted": 3,
+        "buttons": 12,
+        "elements": 13786,
+        "twoFramesAfterSelect": {
+          "n": 20,
+          "p50Ms": 33.6,
+          "p95Ms": 51.1,
+          "maxMs": 51.6
+        }
+      },
+      "mounted": 36,
+      "openingMs": [
+        88.1,
+        88,
+        83
+      ],
+      "twoFramesAfterStep": {
+        "n": 36,
+        "p50Ms": 33.1,
+        "p95Ms": 35.2,
+        "maxMs": 35.3
+      },
+      "nodeBackgroundUpdates": {
+        "freshMs": {
+          "n": 22,
+          "p50Ms": 5.38,
+          "p95Ms": 8.4,
+          "maxMs": 9.03
+        },
+        "openMs": {
+          "n": 22,
+          "p50Ms": 0.08,
+          "p95Ms": 0.12,
+          "maxMs": 0.12
+        }
+      }
+    },
+    "scopedSelection": {
+      "browser": "159.0.8154.113",
+      "effects": false,
+      "turns": 200,
+      "events": 3000,
+      "steps": 4480,
+      "schedule": {
+        "tasks": 800,
+        "mounted": 3,
+        "buttons": 12,
+        "elements": 13786,
+        "twoFramesAfterSelect": {
+          "n": 20,
+          "p50Ms": 33.1,
+          "p95Ms": 35.1,
+          "maxMs": 35.3
+        }
+      },
+      "mounted": 36,
+      "openingMs": [
+        87.3,
+        82.5,
+        79.9
+      ],
+      "twoFramesAfterStep": {
+        "n": 36,
+        "p50Ms": 33.2,
+        "p95Ms": 35.1,
+        "maxMs": 35.2
+      },
+      "nodeBackgroundUpdates": {
+        "freshMs": {
+          "n": 22,
+          "p50Ms": 5.38,
+          "p95Ms": 8.32,
+          "maxMs": 16.46
+        },
+        "openMs": {
+          "n": 22,
+          "p50Ms": 0.07,
+          "p95Ms": 0.12,
+          "maxMs": 0.12
+        }
+      }
+    },
+    "rotationChecks": [
+      {
+        "turns": 120,
+        "events": 3000,
+        "steps": 2880,
+        "archived": 0
+      },
+      {
+        "turns": 121,
+        "events": 3000,
+        "steps": 2900,
+        "archived": 1
+      }
+    ],
+    "current": [
+      {
+        "browser": "159.0.8154.113",
+        "effects": false,
+        "turns": 200,
+        "events": 3000,
+        "steps": 4480,
+        "schedule": {
+          "entryMs": 591.11,
+          "tasks": 800,
+          "archived": 80,
+          "mounted": 3,
+          "buttons": 12,
+          "elements": 13786,
+          "twoFramesAfterSelect": {
+            "n": 20,
+            "p50Ms": 33.2,
+            "p95Ms": 35,
+            "maxMs": 35.3
+          },
+          "selectionAndLayout": {
+            "n": 40,
+            "p50Ms": 4.8,
+            "p95Ms": 5.6,
+            "maxMs": 6.1
+          }
+        },
+        "mounted": 36,
+        "openingMs": [
+          87.7,
+          83.1,
+          79.6
+        ],
+        "twoFramesAfterStep": {
+          "n": 36,
+          "p50Ms": 33.3,
+          "p95Ms": 34.8,
+          "maxMs": 35.1
+        },
+        "nodeBackgroundUpdates": {
+          "freshMs": {
+            "n": 22,
+            "p50Ms": 4.97,
+            "p95Ms": 8.07,
+            "maxMs": 8.25
+          },
+          "openMs": {
+            "n": 22,
+            "p50Ms": 0.06,
+            "p95Ms": 0.1,
+            "maxMs": 0.11
+          }
+        }
+      },
+      {
+        "browser": "159.0.8154.113",
+        "effects": true,
+        "turns": 200,
+        "events": 3000,
+        "steps": 4480,
+        "schedule": {
+          "entryMs": 702.07,
+          "tasks": 800,
+          "archived": 80,
+          "mounted": 3,
+          "buttons": 12,
+          "elements": 13786,
+          "twoFramesAfterSelect": {
+            "n": 20,
+            "p50Ms": 33.4,
+            "p95Ms": 46.5,
+            "maxMs": 54.5
+          },
+          "selectionAndLayout": {
+            "n": 40,
+            "p50Ms": 5.8,
+            "p95Ms": 6.3,
+            "maxMs": 8.8
+          }
+        },
+        "mounted": 36,
+        "openingMs": [
+          96.7,
+          88.4,
+          88.1
+        ],
+        "twoFramesAfterStep": {
+          "n": 36,
+          "p50Ms": 33.4,
+          "p95Ms": 34.6,
+          "maxMs": 35.1
+        },
+        "nodeBackgroundUpdates": {
+          "freshMs": {
+            "n": 22,
+            "p50Ms": 5.28,
+            "p95Ms": 7.9,
+            "maxMs": 8.63
+          },
+          "openMs": {
+            "n": 22,
+            "p50Ms": 0.07,
+            "p95Ms": 0.1,
+            "maxMs": 0.12
+          }
+        }
+      }
+    ]
+  },
+  "pairedSelection": {
+    "beforeRevision": "f1b828e55df52aa852f1db86d9ece98eba9d47c1",
+    "beforeBuildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+    "afterBuildHash": "0bc75360a8970c197f3e28af3c016b614c711e25cdaa651438693783936048ff",
+    "method": "Both production bundles were tested with the final harness and identical synthetic data. Four pairs per motion setting, alternating order, fresh page and browser per run. 200 turns, 4,480 replay steps and 4 intents per turn. For each run 20 clicks to double requestAnimationFrame, then 8 warmup and 40 measured changes. The latter measure programmatic click through a microtask and getBoundingClientRect, excluding the check for selected row, highlighted term and task. Summaries are medians of the four nearest-rank per-run percentiles. Neither timer includes physical screen presentation.",
+    "reduced": {
+      "rounds": [
+        {
+          "order": [
+            "before",
+            "after"
+          ],
+          "before": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 9.8,
+              "p95Ms": 10.8,
+              "maxMs": 11.2
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.2,
+              "p95Ms": 34.9,
+              "maxMs": 35.2
+            }
+          },
+          "after": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 4.8,
+              "p95Ms": 5.4,
+              "maxMs": 5.6
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33,
+              "p95Ms": 34.7,
+              "maxMs": 34.8
+            }
+          }
+        },
+        {
+          "order": [
+            "after",
+            "before"
+          ],
+          "after": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 4.9,
+              "p95Ms": 5.6,
+              "maxMs": 5.7
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.2,
+              "p95Ms": 35,
+              "maxMs": 35
+            }
+          },
+          "before": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 10,
+              "p95Ms": 10.9,
+              "maxMs": 11.1
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.3,
+              "p95Ms": 49.4,
+              "maxMs": 49.9
+            }
+          }
+        },
+        {
+          "order": [
+            "before",
+            "after"
+          ],
+          "before": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 9.8,
+              "p95Ms": 10.7,
+              "maxMs": 11
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.3,
+              "p95Ms": 35.1,
+              "maxMs": 49.5
+            }
+          },
+          "after": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 4.9,
+              "p95Ms": 5.5,
+              "maxMs": 5.6
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.3,
+              "p95Ms": 34.2,
+              "maxMs": 34.8
+            }
+          }
+        },
+        {
+          "order": [
+            "after",
+            "before"
+          ],
+          "after": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 5,
+              "p95Ms": 5.5,
+              "maxMs": 5.6
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.3,
+              "p95Ms": 35,
+              "maxMs": 35.2
+            }
+          },
+          "before": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 9.8,
+              "p95Ms": 10.5,
+              "maxMs": 10.9
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.3,
+              "p95Ms": 49.6,
+              "maxMs": 50.2
+            }
+          }
+        }
+      ],
+      "medianOfRounds": {
+        "before": {
+          "selectionAndLayout": {
+            "p50Ms": 9.8,
+            "p95Ms": 10.75
+          },
+          "twoFramesAfterSelect": {
+            "p50Ms": 33.3,
+            "p95Ms": 42.25
+          }
+        },
+        "after": {
+          "selectionAndLayout": {
+            "p50Ms": 4.9,
+            "p95Ms": 5.5
+          },
+          "twoFramesAfterSelect": {
+            "p50Ms": 33.25,
+            "p95Ms": 34.85
+          }
+        }
+      }
+    },
+    "motion": {
+      "rounds": [
+        {
+          "order": [
+            "before",
+            "after"
+          ],
+          "before": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 12.1,
+              "p95Ms": 15.9,
+              "maxMs": 19.3
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.4,
+              "p95Ms": 51.5,
+              "maxMs": 57.8
+            }
+          },
+          "after": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 6.2,
+              "p95Ms": 7,
+              "maxMs": 8.8
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.3,
+              "p95Ms": 46.7,
+              "maxMs": 62.8
+            }
+          }
+        },
+        {
+          "order": [
+            "after",
+            "before"
+          ],
+          "after": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 6.8,
+              "p95Ms": 7.2,
+              "maxMs": 8.9
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.4,
+              "p95Ms": 48.4,
+              "maxMs": 48.6
+            }
+          },
+          "before": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 12.3,
+              "p95Ms": 14,
+              "maxMs": 14.3
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.7,
+              "p95Ms": 56.2,
+              "maxMs": 59.7
+            }
+          }
+        },
+        {
+          "order": [
+            "before",
+            "after"
+          ],
+          "before": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 11.8,
+              "p95Ms": 18,
+              "maxMs": 20.1
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.8,
+              "p95Ms": 51,
+              "maxMs": 55.8
+            }
+          },
+          "after": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 6.2,
+              "p95Ms": 7.2,
+              "maxMs": 9.7
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.5,
+              "p95Ms": 49,
+              "maxMs": 53.1
+            }
+          }
+        },
+        {
+          "order": [
+            "after",
+            "before"
+          ],
+          "after": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 6,
+              "p95Ms": 7.2,
+              "maxMs": 7.5
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.3,
+              "p95Ms": 49.3,
+              "maxMs": 49.7
+            }
+          },
+          "before": {
+            "selectionAndLayout": {
+              "n": 40,
+              "p50Ms": 11.5,
+              "p95Ms": 13.7,
+              "maxMs": 21.9
+            },
+            "twoFramesAfterSelect": {
+              "n": 20,
+              "p50Ms": 33.4,
+              "p95Ms": 53,
+              "maxMs": 59.3
+            }
+          }
+        }
+      ],
+      "medianOfRounds": {
+        "before": {
+          "selectionAndLayout": {
+            "p50Ms": 11.95,
+            "p95Ms": 14.95
+          },
+          "twoFramesAfterSelect": {
+            "p50Ms": 33.55,
+            "p95Ms": 52.25
+          }
+        },
+        "after": {
+          "selectionAndLayout": {
+            "p50Ms": 6.2,
+            "p95Ms": 7.2
+          },
+          "twoFramesAfterSelect": {
+            "p50Ms": 33.35,
+            "p95Ms": 48.7
+          }
+        }
+      }
+    }
+  },
+  "transitions": {
+    "method": "Freeze the actual CSS animations every 10 ms, inclusive from 0 through 420 ms. Count samples where the two clipped layer rectangles overlap vertically by more than 0.5 px and both have opacity of at least 0.08. Tests animation geometry, not glyph contours or paint cadence. See tests/intent-dials.spec.ts.",
+    "samplesPerPath": 43,
+    "paths": [
+      "title",
+      "slot",
+      "flow up",
+      "flow down"
+    ],
+    "beforeRevision": "1e5eb602dcbdecc9295ad99d44f57970b8b576f5",
+    "before": [
+      18,
+      23,
+      20,
+      23
+    ],
+    "after": [
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ]
+    ]
+  },
+  "alignment": {
+    "method": "320 x 620 viewport, open from the waiting child to the approval receipt (step 15 of 18). For each attempt wait at least 430 ms, then measure pixels of the active timeline button outside the scroll container. Three opens per motion setting. Before used transformed coordinates during dialog entry. After uses layout offsets. No clipping for any target is the goal.",
+    "before": {
+      "motion": [
+        108.86,
+        108.86,
+        108.86
+      ],
+      "reduced": [
+        0,
+        0,
+        0
+      ]
+    },
+    "after": {
+      "motion": [
+        0,
+        0,
+        0
+      ],
+      "reduced": [
+        0,
+        0,
+        0
+      ]
+    },
+    "orientation": {
+      "method": "A temporary Chrome check opened the wait reason in the four-intent example and kept the same step through 12 window sizes in sequence. After 480 ms, verify full index button containment, the centre hit targets for all six playback controls, and no excess scroll width above 2 CSS px in the player, schedule or detail. Repeated with reduced motion, then forced colors. No physical rotation was measured.",
+      "checks": 36,
+      "viewports": [
+        [
+          1440,
+          900
+        ],
+        [
+          320,
+          620
+        ],
+        [
+          620,
+          320
+        ],
+        [
+          390,
+          700
+        ],
+        [
+          700,
+          390
+        ],
+        [
+          900,
+          540
+        ],
+        [
+          1024,
+          540
+        ],
+        [
+          1024,
+          768
+        ],
+        [
+          768,
+          1024
+        ],
+        [
+          360,
+          640
+        ],
+        [
+          1366,
+          640
+        ],
+        [
+          320,
+          568
+        ]
+      ],
+      "modes": [
+        [
+          "no-preference",
+          "none"
+        ],
+        [
+          "reduce",
+          "none"
+        ],
+        [
+          "no-preference",
+          "active"
+        ]
+      ],
+      "maxRowClipPx": 0,
+      "hiddenControls": 0,
+      "overflowPanels": 0
+    }
+  },
+  "workspace": {
+    "method": "300 sessions with 60 messages per session. 10 warmups and 60 edits per round. The measured input event includes the synchronous update and forced layout. It excludes the first edit and paint. The compressed route bytes are the sum of gzip-encoded JS and CSS visited by this test. Only this workload compares to the upstream workspace.",
+    "previousRouteBytes": 260286,
+    "paired": {
+      "chrome": "159.0.8154.113",
+      "sessions": 300,
+      "messages": 60,
+      "warmup": 10,
+      "samples": 60,
+      "rounds": 3,
+      "results": [
+        {
+          "label": "current",
+          "input": {
+            "n": 180,
+            "p50Ms": 0.4,
+            "p95Ms": 0.7,
+            "p99Ms": 0.8,
+            "maxMs": 0.8
+          },
+          "routeJsCssGzipBytes": 258134
+        },
+        {
+          "label": "baseline",
+          "input": {
+            "n": 180,
+            "p50Ms": 0.3,
+            "p95Ms": 0.7,
+            "p99Ms": 0.7,
+            "maxMs": 0.8
+          },
+          "routeJsCssGzipBytes": 232276
+        }
+      ]
+    }
+  }
+}

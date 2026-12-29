@@ -37,6 +37,20 @@
 
 [会话工作台](docs/showcase/workspace-inbox.png) · [图表与筛选范围](docs/dashboard.md#会话趋势和渠道) · [滑杆示例](docs/showcase/slider-tooltip.png) · [组件、快捷键和验证方法](docs/workspace-ui.md)
 
+### 客户改口后，系统查了哪一单？
+
+在实时会话里输入「查订单 SC20260518」，先别发送。把内容改成「查物流 SC20260519」，预判栏会标出意图变化和更正的单号。发送后，锁定的意图留在原位。下方齿轮随流程推进，走到条件节点时，槽位轨迹会对准实际核对的字段。
+
+[![回放中从订单查询切换到物流查询，订单号从 SC20260518 更正为 SC20260519](docs/screenshots/dialogue-replay.png)](docs/showcase/dialogue.mp4)
+
+[播放无声演示](docs/showcase/dialogue.mp4) · [齿轮与槽位特写](docs/showcase/intent-dials.mp4) · [逐步操作与验收](docs/dialogue-replay.md) · [本轮分析](docs/screenshots/dialogue-analysis.png) · [浅色知识星图](docs/screenshots/knowledge-map.png)
+
+运行 `npm run demo:dialogue -- --play`，在本机 Chrome 自动回放独立样例。去掉 `-- --play` 可直接进入工作台。关闭示例窗口后自动清理临时数据。
+
+运行 `npm run demo:dialogue -- --nested --play`，看[同一句话里的四项请求](docs/showcase/intent-schedule.mp4)。客户先问了营业时间，系统先查订单。改址等待审批时，独立的营业时间查询可以先完成，物流查询继续等改址。点[调度下方的等待原因](docs/screenshots/dialogue-schedule.png)，可以直接回到改址等待审批的那一步。在[本轮调度](docs/screenshots/dialogue-schedule-replay.png)里，还能分别核对原话、规划和实际分派顺序。
+
+点「分析本轮」核对首次预判、补槽、分支和实际回执。点原话里的订单号能[定位对应槽位](docs/screenshots/dialogue-slot.png)，也能在[手机上切换同轮诉求](docs/screenshots/dialogue-mobile.png)。点产品名可以查看关联知识。回放只读，动效和原文标记可分别关闭。
+
 ### 看清改了哪里，确认操作结果
 
 发布提示词前，先对照两行文字。**琥珀色虚线**标出原文，**主题色实线**标出改后内容。下面的实录里，「进度」改成「物流」，「当前」改成「运输」。会话和分支对比也沿用这套标记。

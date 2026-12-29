@@ -35,6 +35,20 @@
 
 [ダッシュボードの絞り込み](docs/dashboard.md) · [キー操作とコンポーネントの検証](docs/workspace-ui.md)（中国語）
 
+### 言い直した後、どの注文を調べたのか
+
+注文 SC20260518 の照会を入力し、送信前に SC20260519 の配送状況の確認に変更します。プレビューで意図と注文番号の変化が分かります。意図が確定すると名前はその場に残り、歯車の動きに合わせて処理の各段階と条件の判定に使った項目が表示されます。
+
+[![注文照会から配送状況の確認への変更と、訂正した注文番号を再生画面で確認](docs/screenshots/dialogue-replay.png)](docs/showcase/dialogue.mp4)
+
+[無音のデモ動画](docs/showcase/dialogue.mp4) · [意図とスロットの拡大映像](docs/showcase/intent-dials.mp4) · [操作ガイド（中国語）](docs/dialogue-replay.md) · [ターン分析](docs/screenshots/dialogue-analysis.png) · [ナレッジグラフ](docs/screenshots/knowledge-map.png)
+
+`npm run demo:dialogue -- --play` を実行すると、Chrome の一時ワークスペースで会話の再生が始まります。`-- --play` を省くと会話画面が開きます。デモのウィンドウを閉じるとサンプルデータは自動で削除されます。
+
+複数の意図を確認するには `npm run demo:dialogue -- --nested --play` を実行します。[一度の発話に含まれる四つの依頼](docs/showcase/intent-schedule.mp4)では、最初に話題に出たのは営業時間ですが、先に始まるのは注文照会です。住所変更の承認待ちの間に営業時間を回答でき、配送状況の照会は住所変更の完了を待ちます。[待機理由](docs/screenshots/dialogue-schedule.png)を選ぶと、住所変更が承認待ちになった時点に移動します。[再生画面](docs/screenshots/dialogue-schedule-replay.png)で発話順、計画順、実際の開始順を確認できます。
+
+原文の注文番号から[対応するスロット](docs/screenshots/dialogue-slot.png)に移動できます。[スマートフォン](docs/screenshots/dialogue-mobile.png)でも同じ発話内の注文を切り替えられます。会話内の製品名から関連知識も確認できます。再生中に業務処理が実行されることはありません。動きと原文の強調表示は個別にオフにできます。
+
 ### 公開前に変更箇所を確認する
 
 変更前の文言には琥珀色の破線、変更後の文言にはテーマ色の実線が付きます。会話や分岐の比較でも同じ表示を使います。公開ボタンを押すと光の粒が広がります。公開が完了したかどうかは、完了通知で確認してください。

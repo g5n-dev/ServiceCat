@@ -2,6 +2,10 @@
 
 [简体中文](../../README.md#性能实测) · [English](../../README.en.md) · [日本語](../../README.ja.md) · [原始结果](local.json) · [重新计算汇总](summarize.mjs)
 
+[意图、槽位与流程回放](../dialogue-replay.md)的[本机读数](dialogue-replay.json)包括 500 轮回放、只更新其他会话时的开销，以及与主线构建对照的实时输入耗时和页面资源体积。构建后可用 `npm run bench:dialogue` 单独复测回放。
+
+多意图回放用 `npm run bench:dialogue -- --nested`，合成 200 轮、800 个任务，并把事件窗口限制在 3,000 条。脚本独立计算步数，还会核对早期审批状态、末轮分派序号、旧轮展开状态、回放末尾和每次选择。每轮先测 20 次选择到第二次帧回调的耗时，再预热 8 次、记录 40 次选择和同步布局耗时。查看[对照方法与数据](../interaction-performance.md#切换多意图)。加上 `--motion` 可启用动效。复查事件边界时分别运行 `npm run bench:dialogue -- --nested 120` 和 `npm run bench:dialogue -- --nested 121`，第一轮从 24 步变为 20 步，仍保留全部分派回执。另见[浅色星图布局对照](knowledge-nebula.json)，可用 `node scripts/bench-nebula.mjs` 单独检查几何结果。
+
 [订单写入与评测报告](../intent-mixed.md)附有[正式评测分段计时与 Chrome 传输对照](intent-mixed.json)，包含并发运行和其他验收结束后的两组结果。
 
 第 10 轮新增[批量共享指代真实规划基准](../intent-batch.md)与[三轮原始/中位数结果](intent-batch.json)，覆盖展开、歧义、在途竞争和 5/50/200 条历史，并带正确性哨兵。

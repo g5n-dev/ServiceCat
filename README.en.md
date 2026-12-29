@@ -35,6 +35,20 @@ Use `⌘ K` or `Ctrl K` to search the workspace. In the [inbox](docs/showcase/wo
 
 [Dashboard filters](docs/dashboard.md) · [Keyboard controls, components and checks](docs/workspace-ui.md) (Chinese)
 
+### Which order did the agent actually check?
+
+Start typing an order lookup for SC20260518. Before sending, change it to a shipping request for SC20260519. The preview shows both changes. Once the intent locks, its name stays put while the gears move through the recorded flow. A condition brings the field it checked into view.
+
+[![The replay shows the change from order lookup to shipment tracking and the corrected order number](docs/screenshots/dialogue-replay.png)](docs/showcase/dialogue.mp4)
+
+[Watch the silent demo](docs/showcase/dialogue.mp4) · [Intent and slot close-up](docs/showcase/intent-dials.mp4) · [Walkthrough in Chinese](docs/dialogue-replay.md) · [Turn analysis](docs/screenshots/dialogue-analysis.png) · [Knowledge map](docs/screenshots/knowledge-map.png)
+
+Run `npm run demo:dialogue -- --play` to start the replay in a temporary Chrome workspace. Omit `-- --play` to open the conversation. Close its window to clear the sample data.
+
+Run `npm run demo:dialogue -- --nested --play` to [follow four requests in one turn](docs/showcase/intent-schedule.mp4). The customer mentions opening hours first, but the order lookup starts first. The hours lookup can finish while the address change awaits approval. Shipment tracking depends on the address change. Select the [reason for the wait](docs/screenshots/dialogue-schedule.png) to open the exact approval step. [Compare](docs/screenshots/dialogue-schedule-replay.png) the order of requests in the message, the plan and the first dispatch of each task.
+
+Select an order number to [find the recorded slot](docs/screenshots/dialogue-slot.png) or a product to explore its links. On a phone, [switch between orders](docs/screenshots/dialogue-mobile.png) in the same turn. Replay is read-only. You can turn off visual effects and text annotations separately.
+
 ### Review changes before publishing
 
 Dashed amber underlines mark the original wording. Solid accent lines mark the replacement. The same cues appear in conversation and branch comparisons. A brief burst marks the button press. Wait for the confirmation before treating the change as published.

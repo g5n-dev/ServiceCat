@@ -1,0 +1,536 @@
+{
+  "localDate": "2026-12-29",
+  "platform": "macOS 26.3 arm64",
+  "node": "v25.8.0",
+  "appRevision": "c5a94e67d6092abab235172096b8e9ac30e60c10",
+  "serviceCatMain": "7ccd67f422f943c488654e3155bfefb41eeb2dd1",
+  "commands": [
+    "node scripts/bench-ontology.mjs",
+    "node scripts/bench-nebula.mjs"
+  ],
+  "scope": "Local layout arithmetic on generated networks. Excludes indexing, network, DOM, SVG and canvas drawing. No browser frame rate was measured here.",
+  "historicalComparison": "before and previous use the former rules. Only these two have identical output. The current implementation skips unrelated filler nodes and places labels away from other markers and bends paths to avoid unrelated markers. It is checked against direct and two-hop neighbours from the raw graph. CPU and wall time per layout are in milliseconds.",
+  "historical": {
+    "baseline": "299adafb926845f8b7ed97fad8984610cd68f37d",
+    "previous": "7ccd67f422f943c488654e3155bfefb41eeb2dd1",
+    "current": "web/knowledgeLayout.ts",
+    "matchingLayouts": "Exact geometry of the two historical versions. Current edges use the raw BFS oracle.",
+    "node": "v25.8.0",
+    "checkWidths": [
+      320,
+      510,
+      880
+    ],
+    "timedWidth": 880,
+    "height": 540,
+    "warmups": 3,
+    "rounds": 13,
+    "layoutsPerRound": 500,
+    "cases": [
+      {
+        "nodes": 51,
+        "edges": 96,
+        "matchingLayouts": 153,
+        "checkedTwoHop": 153,
+        "checkedDirect": 153,
+        "before": {
+          "medianMsPerLayout": 0.018678,
+          "medianCpuMsPerLayout": 0.02105,
+          "sortedIndexReadsAcrossChecks": 7803,
+          "samplesPerLayout": [
+            {
+              "wallMs": 0.025332,
+              "cpuMs": 0.041558
+            },
+            {
+              "wallMs": 0.020181,
+              "cpuMs": 0.02105
+            },
+            {
+              "wallMs": 0.020911,
+              "cpuMs": 0.044712
+            },
+            {
+              "wallMs": 0.02735,
+              "cpuMs": 0.037516
+            },
+            {
+              "wallMs": 0.020868,
+              "cpuMs": 0.028546
+            },
+            {
+              "wallMs": 0.020274,
+              "cpuMs": 0.03959
+            },
+            {
+              "wallMs": 0.017849,
+              "cpuMs": 0.017826
+            },
+            {
+              "wallMs": 0.018198,
+              "cpuMs": 0.027052
+            },
+            {
+              "wallMs": 0.018603,
+              "cpuMs": 0.018682
+            },
+            {
+              "wallMs": 0.018678,
+              "cpuMs": 0.018658
+            },
+            {
+              "wallMs": 0.018358,
+              "cpuMs": 0.018326
+            },
+            {
+              "wallMs": 0.017837,
+              "cpuMs": 0.01783
+            },
+            {
+              "wallMs": 0.018482,
+              "cpuMs": 0.018448
+            }
+          ]
+        },
+        "previous": {
+          "medianMsPerLayout": 0.014903,
+          "medianCpuMsPerLayout": 0.015406,
+          "sortedIndexReadsAcrossChecks": 607,
+          "samplesPerLayout": [
+            {
+              "wallMs": 0.015917,
+              "cpuMs": 0.016648
+            },
+            {
+              "wallMs": 0.014457,
+              "cpuMs": 0.014438
+            },
+            {
+              "wallMs": 0.015317,
+              "cpuMs": 0.023876
+            },
+            {
+              "wallMs": 0.0146,
+              "cpuMs": 0.014568
+            },
+            {
+              "wallMs": 0.014845,
+              "cpuMs": 0.014842
+            },
+            {
+              "wallMs": 0.015439,
+              "cpuMs": 0.020986
+            },
+            {
+              "wallMs": 0.014562,
+              "cpuMs": 0.014542
+            },
+            {
+              "wallMs": 0.014903,
+              "cpuMs": 0.02993
+            },
+            {
+              "wallMs": 0.015865,
+              "cpuMs": 0.015842
+            },
+            {
+              "wallMs": 0.015449,
+              "cpuMs": 0.015406
+            },
+            {
+              "wallMs": 0.015429,
+              "cpuMs": 0.015658
+            },
+            {
+              "wallMs": 0.014885,
+              "cpuMs": 0.014878
+            },
+            {
+              "wallMs": 0.01485,
+              "cpuMs": 0.014848
+            }
+          ]
+        },
+        "after": {
+          "medianMsPerLayout": 0.009445,
+          "medianCpuMsPerLayout": 0.00971,
+          "sortedIndexReadsAcrossChecks": 0,
+          "samplesPerLayout": [
+            {
+              "wallMs": 0.009015,
+              "cpuMs": 0.009026
+            },
+            {
+              "wallMs": 0.009027,
+              "cpuMs": 0.00968
+            },
+            {
+              "wallMs": 0.009445,
+              "cpuMs": 0.01763
+            },
+            {
+              "wallMs": 0.009549,
+              "cpuMs": 0.009526
+            },
+            {
+              "wallMs": 0.010442,
+              "cpuMs": 0.010426
+            },
+            {
+              "wallMs": 0.009379,
+              "cpuMs": 0.01846
+            },
+            {
+              "wallMs": 0.00992,
+              "cpuMs": 0.016742
+            },
+            {
+              "wallMs": 0.009257,
+              "cpuMs": 0.014176
+            },
+            {
+              "wallMs": 0.012766,
+              "cpuMs": 0.01628
+            },
+            {
+              "wallMs": 0.009716,
+              "cpuMs": 0.00971
+            },
+            {
+              "wallMs": 0.009571,
+              "cpuMs": 0.009566
+            },
+            {
+              "wallMs": 0.009336,
+              "cpuMs": 0.009342
+            },
+            {
+              "wallMs": 0.0092,
+              "cpuMs": 0.009212
+            }
+          ]
+        }
+      },
+      {
+        "nodes": 2000,
+        "edges": 5000,
+        "matchingLayouts": 180,
+        "checkedTwoHop": 180,
+        "checkedDirect": 180,
+        "before": {
+          "medianMsPerLayout": 0.101786,
+          "medianCpuMsPerLayout": 0.101576,
+          "sortedIndexReadsAcrossChecks": 360000,
+          "samplesPerLayout": [
+            {
+              "wallMs": 0.100874,
+              "cpuMs": 0.100744
+            },
+            {
+              "wallMs": 0.101278,
+              "cpuMs": 0.101128
+            },
+            {
+              "wallMs": 0.104268,
+              "cpuMs": 0.10692
+            },
+            {
+              "wallMs": 0.102428,
+              "cpuMs": 0.10227
+            },
+            {
+              "wallMs": 0.102281,
+              "cpuMs": 0.102142
+            },
+            {
+              "wallMs": 0.100333,
+              "cpuMs": 0.100242
+            },
+            {
+              "wallMs": 0.101044,
+              "cpuMs": 0.100858
+            },
+            {
+              "wallMs": 0.102646,
+              "cpuMs": 0.123948
+            },
+            {
+              "wallMs": 0.102387,
+              "cpuMs": 0.103684
+            },
+            {
+              "wallMs": 0.101109,
+              "cpuMs": 0.100944
+            },
+            {
+              "wallMs": 0.103675,
+              "cpuMs": 0.103468
+            },
+            {
+              "wallMs": 0.101786,
+              "cpuMs": 0.101576
+            },
+            {
+              "wallMs": 0.101657,
+              "cpuMs": 0.10152
+            }
+          ]
+        },
+        "previous": {
+          "medianMsPerLayout": 0.018113,
+          "medianCpuMsPerLayout": 0.018286,
+          "sortedIndexReadsAcrossChecks": 180,
+          "samplesPerLayout": [
+            {
+              "wallMs": 0.018708,
+              "cpuMs": 0.018698
+            },
+            {
+              "wallMs": 0.01749,
+              "cpuMs": 0.017584
+            },
+            {
+              "wallMs": 0.018633,
+              "cpuMs": 0.018604
+            },
+            {
+              "wallMs": 0.018087,
+              "cpuMs": 0.018074
+            },
+            {
+              "wallMs": 0.017424,
+              "cpuMs": 0.017402
+            },
+            {
+              "wallMs": 0.017115,
+              "cpuMs": 0.017084
+            },
+            {
+              "wallMs": 0.017381,
+              "cpuMs": 0.017364
+            },
+            {
+              "wallMs": 0.018548,
+              "cpuMs": 0.018532
+            },
+            {
+              "wallMs": 0.018576,
+              "cpuMs": 0.018534
+            },
+            {
+              "wallMs": 0.017612,
+              "cpuMs": 0.018704
+            },
+            {
+              "wallMs": 0.018113,
+              "cpuMs": 0.01806
+            },
+            {
+              "wallMs": 0.018508,
+              "cpuMs": 0.018484
+            },
+            {
+              "wallMs": 0.018299,
+              "cpuMs": 0.018286
+            }
+          ]
+        },
+        "after": {
+          "medianMsPerLayout": 0.017204,
+          "medianCpuMsPerLayout": 0.017292,
+          "sortedIndexReadsAcrossChecks": 0,
+          "samplesPerLayout": [
+            {
+              "wallMs": 0.019736,
+              "cpuMs": 0.023446
+            },
+            {
+              "wallMs": 0.017391,
+              "cpuMs": 0.01738
+            },
+            {
+              "wallMs": 0.017843,
+              "cpuMs": 0.017786
+            },
+            {
+              "wallMs": 0.018,
+              "cpuMs": 0.017976
+            },
+            {
+              "wallMs": 0.01684,
+              "cpuMs": 0.016826
+            },
+            {
+              "wallMs": 0.017293,
+              "cpuMs": 0.017292
+            },
+            {
+              "wallMs": 0.01682,
+              "cpuMs": 0.016828
+            },
+            {
+              "wallMs": 0.01674,
+              "cpuMs": 0.024194
+            },
+            {
+              "wallMs": 0.02209,
+              "cpuMs": 0.036946
+            },
+            {
+              "wallMs": 0.016182,
+              "cpuMs": 0.01632
+            },
+            {
+              "wallMs": 0.016101,
+              "cpuMs": 0.016092
+            },
+            {
+              "wallMs": 0.01682,
+              "cpuMs": 0.01681
+            },
+            {
+              "wallMs": 0.017204,
+              "cpuMs": 0.017156
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "geometryComparison": "Paired run for the same graph rules and geometry, before and after removing duplicate label and edge work. Each wall-clock sample is a 500-layout batch average in microseconds. Equality checked independently at 14 viewport sizes, including one- and two-hop mode.",
+  "geometryRevision": "c5a94e67d6092abab235172096b8e9ac30e60c10",
+  "geometry": {
+    "reference": "cafb5f24eeed2aeb194e3e9d544454d7a0e3c9e2",
+    "node": "v25.8.0",
+    "checks": 3908,
+    "warmups": 3,
+    "rounds": 13,
+    "batchSize": 500,
+    "viewport": [
+      880,
+      540
+    ],
+    "cases": [
+      {
+        "nodes": 51,
+        "edges": 96,
+        "before": {
+          "medianUs": 23.922,
+          "samplesUs": [
+            23.922,
+            23.632,
+            24.634,
+            26.234,
+            23.524,
+            23.372,
+            23.349,
+            24.456,
+            24.098,
+            24.019,
+            23.507,
+            23.743,
+            24.213
+          ]
+        },
+        "after": {
+          "medianUs": 9.514,
+          "samplesUs": [
+            9.42,
+            9.343,
+            12.52,
+            9.711,
+            9.514,
+            9.353,
+            9.325,
+            9.049,
+            9.877,
+            9.79,
+            9.347,
+            10.002,
+            12.032
+          ]
+        }
+      },
+      {
+        "nodes": 2000,
+        "edges": 5000,
+        "before": {
+          "medianUs": 52.049,
+          "samplesUs": [
+            52.345,
+            53.962,
+            51.964,
+            51.64,
+            51.255,
+            60.268,
+            59.154,
+            53.479,
+            51.116,
+            50.314,
+            52.049,
+            51.99,
+            52.586
+          ]
+        },
+        "after": {
+          "medianUs": 17.012,
+          "samplesUs": [
+            17.079,
+            16.974,
+            17.012,
+            16.971,
+            23.135,
+            16.843,
+            16.46,
+            17.03,
+            17.587,
+            17.127,
+            17.77,
+            16.742,
+            16.68
+          ]
+        }
+      },
+      {
+        "nodes": 345,
+        "edges": 3488,
+        "before": {
+          "medianUs": 83.201,
+          "samplesUs": [
+            82.931,
+            82.365,
+            83.461,
+            83.697,
+            82.593,
+            83.787,
+            82.809,
+            83.201,
+            83,
+            86.729,
+            82.01,
+            83.299,
+            84.435
+          ]
+        },
+        "after": {
+          "medianUs": 24.97,
+          "samplesUs": [
+            24.363,
+            24.179,
+            24.105,
+            24.286,
+            24.97,
+            25.982,
+            26.166,
+            25.517,
+            25.518,
+            26.208,
+            25.125,
+            24.476,
+            24.902
+          ]
+        }
+      }
+    ]
+  }
+}
