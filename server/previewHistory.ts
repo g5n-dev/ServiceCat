@@ -1,7 +1,29 @@
-import type { PreviewHistory, PreviewStep } from '../conversation.ts'
-import type { EventRecord } from '../shared.ts'
+import { readPreviewPlan, type PreviewHistory, type PreviewStep, type PreviewPlan } from '../conversation.ts'
+import type { EventRecord, Intent } from '../shared.ts'
 
 const fields = ['orderId', 'address', 'order_time', 'shipping_status'] as const
+
+// Keep a compact view of the planning result *before* the primary
+// provisional ID is reused. Siblings and children never become live intents.
+export function previewPlan(
+  plans: { intent: Intent; calls?: { approval: boolean }[] }[],
+): PreviewPlan | undefined {
+  if (plans.length < 2) return
+  const items: PreviewPlan['items'] = []
+  const preceding = new Map<string, number>()
+  for (const { intent: i, calls } of plans.slice(0, 8)) {
+    const parent = i.parentIntentId && preceding.get(i.parentIntentId)
+    items.push({
+      type: i.inquiryFor ? '查询进度' : i.type,
+      ...(Number.isSafeInteger(i.priority) && { priority: i.priority }),
+      ...(parent && { parent }),
+      ...(calls?.some((c) => c.approval) && { approval: true as const }),
+      ...((i.missingSlot === 'address' || i.missingSlot === 'orderId') && { missing: i.missingSlot }),
+    })
+    preceding.set(i.id, items.length)
+  }
+  return { count: plans.length, items }
+}
 
 // A new tracker is scoped to a single draft or speech segment. Values never
 // leave that scope. Only per-field revision numbers enter the archive.
@@ -63,6 +85,8 @@ export function previewHistory(
     )
       continue
     const step: PreviewStep = { id, at: time, revision: data.revision, type: data.type }
+    const plan = readPreviewPlan(data.plan)
+    if (plan) step.plan = plan
     if (!prior && missingPrefix) step.gapBefore = true
     if (type === 'voice.intent') {
       if (data.limited === true) {
@@ -92,6 +116,7 @@ export function previewHistory(
       step.labels,
       step.inquiry,
       step.limited,
+      step.plan,
     ])
     if (key === last) continue
     last = key

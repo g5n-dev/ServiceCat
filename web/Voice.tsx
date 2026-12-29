@@ -2,6 +2,7 @@ import { RangeInput } from './RangeInput'
 import { ButtonGroup } from './ButtonGroup'
 import { StreamingText } from './streamingTokens'
 import { DialogueText } from './DialogueText'
+import { MessageSchedule } from './MessageSchedule'
 import { DialogueScope } from './DialogueScope'
 import { LivePrediction, ReplayButton, CurrentSignal } from './IntentSignals'
 import { SignalSwitch } from './Preferences'
@@ -1007,6 +1008,7 @@ export function Voice(props: PageProps) {
                           {tr('参考 ·')} {m.source.title}
                         </small>
                       )}
+                      <MessageSchedule message={m.id} />
                     </div>
                   ))}
                   {(mic.interim || simText) && <p className="muted">{mic.interim || simText} …</p>}

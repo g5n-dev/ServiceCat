@@ -1,14 +1,8 @@
-import { continuationIntents, type PreviewStep } from '../conversation.ts'
+import { jobReceipts, type ReceiptEvent } from '../jobReceipts.ts'
+import { continuationIntents, readPreviewPlan, type PreviewStep } from '../conversation.ts'
 import type { EventRecord, Intent, Session, Task } from '../shared.ts'
 import type { Turn } from '../turns.ts'
-import {
-  expandPath,
-  recordedPath,
-  receiptPoint,
-  receipts,
-  snapshotPoint,
-  type PathPoint,
-} from './intentPath.ts'
+import { expandPath, recordedPath, receiptPoint, snapshotPoint, type PathPoint } from './intentPath.ts'
 import { eventLabels } from './eventLabels.ts'
 
 type SlotValue = string | number // numeric versions never represent actual user values
@@ -17,6 +11,7 @@ export type Reading = {
   limited?: true
   ruleId?: string
   labels?: string[]
+  plan?: PreviewStep['plan']
   source?: PreviewStep['source']
   revision: number
   slots: Record<string, SlotValue>
@@ -45,10 +40,11 @@ export type Step = {
   locked?: boolean
   gap?: boolean
   origin?: number
-  event?: EventRecord
+  event?: EventRecord | ReceiptEvent
   actor?: string
   point?: PathPoint
   job?: Task
+  decision?: string
   detail?: string
   partial?: boolean
 }
@@ -67,11 +63,13 @@ export function reading(i: Intent): Reading {
 export function hypothesis(e: EventRecord): Reading | undefined {
   const { type, revision, entities, missingSlot, missing, labels, source, inquiryFor } = e.data
   if (typeof type !== 'string' || typeof revision !== 'number') return
+  const plan = readPreviewPlan(e.data.plan)
   if (e.type === 'voice.intent') {
     const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === 'string')
     return {
       type,
       revision,
+      ...(plan && { plan }),
       limited: e.data.limited === true ? true : undefined,
       slots: Object.fromEntries(
         Object.entries(e.data.slots ?? {}).filter(
@@ -87,6 +85,7 @@ export function hypothesis(e: EventRecord): Reading | undefined {
     return {
       type,
       revision,
+      ...(plan && { plan }),
       slots: Object.fromEntries(Object.entries(entities ?? {}).filter(([, v]) => typeof v === 'string')),
       missing: typeof missingSlot === 'string' ? [missingSlot] : [],
       inquiry: typeof inquiryFor === 'string' ? inquiryFor : undefined,
@@ -159,6 +158,10 @@ function predictionChanged(preview: Reading | undefined, current: Reading, all: 
   const actual = new Set(all.map((i) => (i.inquiryFor ? '查询进度' : i.type)))
   return actual.size !== predicted.size || [...actual].some((type) => !predicted.has(type))
 }
+export function changedPlan(a: Reading | undefined, b: Reading) {
+  return !!a?.type && !!b.type && !!(a.plan || b.plan) && JSON.stringify(a.plan) !== JSON.stringify(b.plan)
+}
+
 function same(a: Reading | undefined, b: Reading) {
   return (
     !!a &&
@@ -166,6 +169,7 @@ function same(a: Reading | undefined, b: Reading) {
     a.inquiry === b.inquiry &&
     a.limited === b.limited &&
     a.source === b.source &&
+    !changedPlan(a, b) &&
     a.missing.join('/') === b.missing.join('/') &&
     Object.keys(a.slots).length === Object.keys(b.slots).length &&
     Object.keys(a.slots).every((k) => a.slots[k] === b.slots[k])
@@ -174,7 +178,8 @@ function same(a: Reading | undefined, b: Reading) {
 
 function compactReading(s: PreviewStep): Reading {
   const { type, revision, source, labels, slots = {}, missing = [], inquiry, limited } = s
-  return { type, revision, source, labels, slots, missing, inquiry, limited }
+  const plan = readPreviewPlan(s.plan)
+  return { type, revision, source, labels, slots, missing, inquiry, limited, ...(plan && { plan }) }
 }
 
 function gapBefore(step: PreviewStep | undefined, events: EventRecord[]) {
@@ -358,13 +363,14 @@ export function dialogueTimeline(turns: Turn[], sessionId: string): Step[] {
     const recognition = new Map(
       ownEvents.filter((e) => e.type === 'intent.recognized').map((e) => [e.intentId, e]),
     )
+    const registered = new Map(input.caseInfo?.registrations?.map((r) => [r.intentId, r]))
     const policies = new Map(
       ownEvents.filter((e) => e.type === 'policy.evaluated').map((e) => [e.intentId, e.data]),
     )
     for (const intent of intents) {
       // Answering a clarification changes the old intent to cancelled.
       // Old workspaces preserve wasMissing even after event rotation.
-      const initial = policies.get(intent.id)?.status
+      const initial = policies.get(intent.id)?.status ?? registered.get(intent.id)?.decision
       const status = typeof initial === 'string' ? initial : intent.wasMissing ? 'missing' : intent.status
       origins.set(intent.id, { intent, turn, locked: locksIntent(intent, status) })
     }
@@ -377,7 +383,8 @@ export function dialogueTimeline(turns: Turn[], sessionId: string): Step[] {
       const owner = step.actor ? origins.get(step.actor) : undefined
       if (
         owner &&
-        (step.event?.type === 'execution.cancelled' || (step.partial && step.job?.status === 'cancelled'))
+        (step.event?.type === 'execution.cancelled' ||
+          (!step.event && step.partial && step.job?.status === 'cancelled'))
       )
         owner.released = step.at
       result.push({
@@ -402,7 +409,13 @@ export function dialogueTimeline(turns: Turn[], sessionId: string): Step[] {
         ...rev,
         reading: now,
         stage: 'preview',
-        label: now.limited ? '预判记录已截断' : now.type ? '意图预判' : '预判已撤回',
+        label: now.limited
+          ? '预判记录已截断'
+          : changedPlan(preview, now)
+            ? '候选变化'
+            : now.type
+              ? '意图预判'
+              : '预判已撤回',
         switched: changed(preview, now) ? '预判变化' : undefined,
         previous: preview,
         changes: now.limited ? [] : differences(preview, now, true),
@@ -470,14 +483,16 @@ export function dialogueTimeline(turns: Turn[], sessionId: string): Step[] {
           : undefined
       const previous = switched === '意图切换' ? context : (draft ?? source)
       const reason = policies.get(i.id)?.reason
+      const registration = registered.get(i.id)
+      const status = policies.get(i.id)?.status ?? registration?.decision
       const changes = differences(draft?.labels && intents.length > 1 ? source : (draft ?? source), current)
       // A preview can already contain the answer to an earlier clarification.
       // Retain the link to that requested field on confirmation as well.
       for (const item of changes)
         if (item.kind === '沿用' && source?.missing.includes(item.name)) item.kind = '已补齐'
       append({
-        key: e?.id ?? i.id,
-        at: e?.time ?? Math.max(i.createdAt, input.createdAt),
+        key: e?.id ?? registration?.eventId ?? i.id,
+        at: e?.time ?? registration?.at ?? Math.max(i.createdAt, input.createdAt),
         order: e ? positions.get(e.id)! : -1 + index / intents.length,
         stage: 'intent',
         event: e,
@@ -503,6 +518,7 @@ export function dialogueTimeline(turns: Turn[], sessionId: string): Step[] {
                       ? '终稿确认'
                       : '意图识别',
         text: input.text,
+        decision: typeof status === 'string' ? status : undefined,
         detail: typeof reason === 'string' ? reason : undefined,
         partial: !e,
       })
@@ -517,7 +533,7 @@ export function dialogueTimeline(turns: Turn[], sessionId: string): Step[] {
       const points = expandPath(record)
       // Different intents often share a millisecond. Each archived route
       // follows its own intent in registration order, before live receipts.
-      const start = -1 + (intents.indexOf(actor) + 0.5) / intents.length
+      const start = -1 + (intents.indexOf(actor) + 0.25) / intents.length
       for (const [index, point] of points.entries())
         append({
           key: point.key,
@@ -532,9 +548,37 @@ export function dialogueTimeline(turns: Turn[], sessionId: string): Step[] {
         })
     }
     const observed = new Map<string, string>()
+    const proofs = jobReceipts(tasks, ownEvents)
+    for (const [n, { event: e, job, saved, gap, after, initial }] of proofs.entries()) {
+      const point = receiptPoint(e, job)
+      if (!point) continue
+      observed.set(job.id, e.type)
+      // An archived receipt falls after the saved route, but before the
+      // next surviving event even when the clock did not advance.
+      const anchor = after ? (positions.get(after) ?? -1) + 1 : 0
+      // Creating a task records its queue / approval before registration
+      // of the next sibling. Restore this relationship on coarse clocks.
+      const offset = (n + 1) / (proofs.length + 1)
+      const order =
+        initial && registered.has(job.intentId)
+          ? -1 + (intents.indexOf(here.get(job.intentId)!) + 0.75 + offset / 4) / intents.length
+          : anchor - 1e-6 * (1 - offset)
+      append({
+        key: e.id,
+        at: e.time,
+        event: e,
+        stage: 'tool',
+        label: labels[e.type],
+        job,
+        point,
+        actor: job.intentId,
+        reading: reading(here.get(job.intentId)!),
+        gap,
+        ...(saved && { partial: true, order }),
+      })
+    }
     const answers = new Map(turn.responses.map((m) => [m.id, m]))
     for (const e of ownEvents) {
-      const job = e.taskId ? tasks.get(e.taskId) : undefined
       const label = labels[e.type]
       if (e.type === 'policy.evaluated' || e.type === 'capability.matched') {
         const actor = e.intentId && here.get(e.intentId)
@@ -552,22 +596,6 @@ export function dialogueTimeline(turns: Turn[], sessionId: string): Step[] {
             label: point.label,
             reading: reading(actor),
           })
-      } else if (receipts.has(e.type)) {
-        if (!job) continue
-        const point = receiptPoint(e, job)
-        if (!point) continue
-        observed.set(job.id, e.type)
-        append({
-          key: e.id,
-          at: e.time,
-          event: e,
-          stage: 'tool',
-          label,
-          job,
-          point,
-          actor: job.intentId,
-          reading: reading(here.get(job.intentId)!),
-        })
       } else if (e.type === 'intent.preloaded' || e.type === 'voice.prefetch') {
         if (e.type === 'voice.prefetch' && e.data.turnId && e.data.turnId !== input.id) continue
         if (e.type === 'intent.preloaded' && !here.has(e.intentId ?? '')) continue

@@ -36,11 +36,17 @@ button.dt-entity:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--mention) 22%, transparent);
   text-decoration-color: var(--mention);
 }
+mark.dt-source,
 button.dt-entity[data-related] {
   background: color-mix(in srgb, var(--accent) 18%, var(--panel));
   box-shadow: 0 0 0 1.5px var(--accent);
   color: var(--text);
   text-decoration: none;
+}
+mark.dt-source {
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 .tool-call button[data-related] {
   background: color-mix(in srgb, var(--tint) 85%, var(--panel));
@@ -49,6 +55,7 @@ button.dt-entity[data-related] {
 }
 @media (forced-colors: active) {
   .tool-call button[data-related],
+  mark.dt-source,
   button.dt-entity[data-related] {
     outline: 2px solid Highlight;
   }
@@ -121,7 +128,7 @@ button.dt-entity[data-related] {
   :root:not([data-signal-motion='off']) .dt-entity[data-arrival] {
     animation: dt-light 760ms var(--ease-out);
   }
-  :root:not([data-signal-motion='off']) :is(.dt-entity, .tool-call button)[data-related] {
+  :root:not([data-signal-motion='off']) :is(.dt-entity, mark.dt-source, .tool-call button)[data-related] {
     animation: dt-follow 480ms var(--ease-out);
   }
   :root:not([data-signal-motion='off']) .dt-entity:active {

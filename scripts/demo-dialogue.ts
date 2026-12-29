@@ -9,10 +9,11 @@ import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createApp } from '../server/app.ts'
-import { prepareDialogue } from './dialogue-sample.ts'
+import { prepareDialogue, prepareSchedule, partialRequest, speechFirst } from './dialogue-sample.ts'
 
 const checking = process.argv.includes('--check')
 const autoplay = process.argv.includes('--play')
+const nested = process.argv.includes('--nested')
 const dir = mkdtempSync(join(tmpdir(), 'servicecat-dialogue-demo-'))
 const password = randomUUID()
 process.env.SERVICECAT_ADMIN_PASSWORD = password
@@ -51,24 +52,47 @@ try {
   browser.once('disconnected', stop)
   const login = await page.request.post('/api/auth/login', { data: { name: 'admin', password } })
   expect(login.ok()).toBeTruthy()
-  const { id, say, state, product } = await prepareDialogue(page.request, '')
-  await say('SC20260518')
-  await say('改到杭州市西湖区文三路 88 号')
-  await say('查订单 SC20260518', true)
-  await delay(650)
-  const final = '帮我查一下' + product + ' SC20260519 的物流'
-  await say(final, true)
-  await delay(450)
-  await say(final)
-  await say('嗯')
-  await page.goto('/studio#sessions/' + id)
-  await expect(page.locator('.composer textarea')).toBeVisible()
-  const before = (await state()).tasks
-  expect(before.map((task) => task.status).sort()).toEqual(['completed', 'waiting_approval'])
+  async function ordinary() {
+    const { id, say, state, product } = await prepareDialogue(page.request, '')
+    await say('SC20260518')
+    await say('改到杭州市西湖区文三路 88 号')
+    await say('查订单 SC20260518', true)
+    await delay(650)
+    const final = '帮我查一下' + product + ' SC20260519 的物流'
+    await say(final, true)
+    await delay(450)
+    await say(final)
+    await say('嗯')
+    await page.goto('/studio#sessions/' + id)
+    await expect(page.locator('.composer textarea')).toBeVisible()
+    const before = (await state()).tasks
+    expect(before.map((task) => task.status).sort()).toEqual(['completed', 'waiting_approval'])
+    return { state, product, before }
+  }
+  async function compound() {
+    // Everything here, including the review, runs against a fresh local seed.
+    const { say, state, url, post } = await prepareSchedule(page.request, '')
+    await say(partialRequest, true)
+    await delay(540)
+    await say(speechFirst, true)
+    await delay(500)
+    await say(speechFirst)
+    await page.goto(url)
+    const plan = page.locator('.transcript .iq-plan')
+    await expect(plan.locator('[data-rank="3"]')).toHaveAttribute('data-status', 'dependent')
+    if (autoplay || checking) {
+      const job = (await state()).tasks.find((j) => j.capabilityId === 'order.address')!
+      expect(job.status).toEqual('waiting_approval')
+      await post('/tasks/' + job.id + '/approve', {})
+      await expect(plan.locator('[data-rank="3"]')).toHaveAttribute('data-dispatched', '4')
+    }
+    return { state, product: '', before: (await state()).tasks }
+  }
+  const { state, product, before } = await (nested ? compound() : ordinary())
   const replay = page.locator('.dr-dialog')
   if (autoplay || checking) {
-    const opener = page.locator('.inspector .is-replay')
-    if (!(await opener.isVisible())) await page.locator('.ins-toggle').click()
+    const opener = page.locator(nested ? '.transcript .iq-replay' : '.inspector .is-replay')
+    if (!nested && !(await opener.isVisible())) await page.locator('.ins-toggle').click()
     await opener.click()
     if (autoplay) {
       const position = replay.locator('.dr-player output')
@@ -81,7 +105,29 @@ try {
       }
     }
   }
-  if (checking) {
+  if (checking && nested) {
+    const plan = replay.locator('.iq-plan')
+    await replay.getByLabel('从头开始').click()
+    await expect(replay.locator('.is-candidate')).toHaveCount(2)
+    const index = replay.locator('.dr-index button')
+    await index.filter({ hasText: '候选变化' }).first().click()
+    await expect(replay.locator('.is-candidate')).toHaveCount(4)
+    await index.filter({ hasText: '等待审批' }).first().click()
+    await expect(plan.locator('[data-rank="3"]')).toHaveAttribute('data-status', 'dependent')
+    await expect(plan.locator('[data-rank="2"]')).not.toHaveAttribute('data-dispatched', /.+/)
+    await index.last().click()
+    const ranks = () =>
+      plan.locator('.iq-row').evaluateAll((rows) => rows.map((r) => Number(r.getAttribute('data-rank'))))
+    await expect.poll(ranks).toEqual([1, 2, 3, 4])
+    await plan.getByRole('button', { name: '按原话' }).click()
+    await expect.poll(ranks).toEqual([4, 1, 2, 3])
+    await plan.getByRole('button', { name: '按分派' }).click()
+    await expect.poll(ranks).toEqual([1, 4, 2, 3])
+    await expect(plan.locator('[data-dispatched]')).toHaveCount(4)
+    expect((await state()).tasks).toEqual(before)
+    expect(errors).toEqual([])
+    console.log('多意图示例通过 · 两项预判扩展为四项，三级依赖，审批和分派按记录回放')
+  } else if (checking) {
     await replay.getByRole('button', { name: '在回放中查找' }).click()
     await replay.getByRole('searchbox').fill('预判变化')
     await expect(replay.locator('.dr-find output')).toHaveText('1 / 1')
@@ -100,7 +146,9 @@ try {
     console.log(
       (autoplay
         ? '正在回放示例。可暂停或选择任意步骤。'
-        : '已打开独立示例工作区。点「意图与槽位回放」，或直接模拟客户输入。') +
+        : nested
+          ? '已打开独立示例。可选择意图、切换顺序，或在「查看任务」中审批改址。'
+          : '已打开独立示例工作区。点「意图与槽位回放」，或直接模拟客户输入。') +
         '关闭示例窗口或按 Ctrl+C 后清理临时数据。',
     )
     await stopped

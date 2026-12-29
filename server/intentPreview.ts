@@ -1,5 +1,6 @@
 import type { Generate } from '../models.ts'
-import { slotTracker } from './previewHistory.ts'
+import type { PreviewPlan } from '../conversation.ts'
+import { previewPlan, slotTracker } from './previewHistory.ts'
 import type { Session, State } from '../shared.ts'
 import type { VoiceEstimate } from '../workspaceContracts.ts'
 import { effectivePolicy, planTurn } from './intent.ts'
@@ -9,6 +10,7 @@ import { fragmentQuestion, parseSpeech } from './refusal.ts'
 import { turnContext } from './turnResume.ts'
 
 type Preview = {
+  plan?: PreviewPlan
   fields?: Record<string, string>
   estimate?: VoiceEstimate
   accepts: (type: Category) => boolean
@@ -56,11 +58,13 @@ function inspect(state: State, session: Session, text: string, proposal?: Catego
     !agent.flowId &&
     !agent.topic?.enabled &&
     !session.brief
+  let visible = 0
   const labels = new Set<string>()
   const missing = new Set<string>()
   for (const { intent } of plans) {
     if (intent.disambiguation || (intent.status === 'missing' && !intent.missingSlot)) return clarify()
     if ((intent.status !== 'matched' && intent.status !== 'missing') || !allowed(intent.type)) continue
+    visible++
     labels.add(intent.inquiryFor ? '查询进度' : voiceLabels[intent.type])
     if (intent.missingSlot) missing.add(intent.missingSlot === 'orderId' ? '订单号' : '地址')
   }
@@ -74,6 +78,7 @@ function inspect(state: State, session: Session, text: string, proposal?: Catego
   return {
     accepts,
     // Never assign the fields of a compound utterance to its first intent.
+    plan: visible === plans.length ? previewPlan(plans) : undefined,
     fields: plans.length === 1 ? plan.intent.entities : undefined,
     estimate: {
       labels: [...labels],
@@ -100,7 +105,12 @@ type Options = {
   state: State
   session: Session
   generate?: Generate
-  onEstimate: (text: string, estimate?: VoiceEstimate, versions?: Record<string, number>) => void
+  onEstimate: (
+    text: string,
+    estimate?: VoiceEstimate,
+    versions?: Record<string, number>,
+    plan?: PreviewPlan,
+  ) => void
 }
 
 const sameWords = (a: string, b: string) => a === b || a + '。' === b || b + '。' === a
@@ -158,7 +168,7 @@ export function voiceIntentPreview({ state, session, generate, onEstimate }: Opt
     proposed = { type: candidate, text }
     const result = estimate()
     if (result?.estimate && result.estimate.source !== 'rules')
-      onEstimate(draft, result.estimate, versions(result.fields))
+      onEstimate(draft, result.estimate, versions(result.fields), result.plan)
   }
   function close() {
     closed = true
@@ -173,7 +183,7 @@ export function voiceIntentPreview({ state, session, generate, onEstimate }: Opt
       if (value === draft) return
       revise(value)
       const result = estimate()
-      onEstimate(draft, result?.estimate, versions(result?.fields))
+      onEstimate(draft, result?.estimate, versions(result?.fields), result?.plan)
       if (!closed && !ended && !requested && draft && model && !timer) {
         timer = setTimeout(() => void predict().catch(() => {}), 250).unref()
       }

@@ -23,8 +23,9 @@ import { closeHistory, elapsed } from './turnTrace.ts'
 import { allowsPrefetch } from './turnPrefetch.ts'
 import { turnHarness } from './turnHarness.ts'
 import { registerIntent } from './turnContext.ts'
+import { turnMentions } from './turnMentions.ts'
 import { flowEvidence } from '../flowEvidence.ts'
-import { previewHistory } from './previewHistory.ts'
+import { previewHistory, previewPlan } from './previewHistory.ts'
 import type { IntentChange, InterruptCause } from '../conversation.ts'
 import { ModelError } from './modelError.ts'
 import { switchesTopic } from './topic.ts'
@@ -356,6 +357,7 @@ export function createRuntime(
     }
     const plans = planTurn(state, session.agentId, text, context.planning)
     const [{ intent, calls }] = plans
+    const plan = previewPlan(plans)
     if (draft) {
       intent.id = draft.id
       intent.revision = draft.revision + 1
@@ -374,6 +376,7 @@ export function createRuntime(
           type: intent.type,
           revision: intent.revision,
           confidence: intent.confidence,
+          ...(plan && { plan }),
           entities: intent.entities,
           ...(intent.missingSlot && { missingSlot: intent.missingSlot }),
           ...(intent.inquiryFor && { inquiryFor: intent.inquiryFor }),
@@ -969,6 +972,14 @@ export function createRuntime(
         prepared: step.initial.prepared,
         candidates: step.candidates,
       })
+      const mentions =
+        plans.length > 1
+          ? turnMentions(
+              text,
+              plans.filter((p) => !p.reused).map((p) => p.intent),
+              state.rules,
+            )
+          : undefined
       const groups = plans.map((plan) => {
         const { intent } = plan
         if (plan.reused) return { plan, jobs: [] }
@@ -983,6 +994,19 @@ export function createRuntime(
         )
           intent.orderAttemptAbsent = true
         registerIntent(session, messageId, intentChange, plan, emit, agent.flowId)
+        if (mentions) {
+          const event = state.events.findLast(
+            (e) => e.type === 'intent.recognized' && e.sessionId === id && e.intentId === intent.id,
+          )
+          if (event)
+            (caseInfo.registrations ??= []).push({
+              eventId: event.id,
+              intentId: intent.id,
+              at: event.time,
+              decision: intent.status,
+              range: mentions.get(intent.id),
+            })
+        }
         if (plan.nodeIds?.length) {
           const policy = state.events.findLast(
             (e) => e.type === 'policy.evaluated' && e.sessionId === id && e.intentId === intent.id,

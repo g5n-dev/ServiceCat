@@ -1,3 +1,4 @@
+import { receipts as observedReceipts, recordedFor } from '../jobReceipts.ts'
 import { isReadTransport, needsApproval } from '../capabilityRules.ts'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
@@ -288,9 +289,12 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     requestPump()
   }
 
+  let progressSequence = 0
   function event(job: Job, name: string, extras: Record<string, unknown> = {}) {
+    const type = 'execution.' + name
+    const before = job.receiptLog && state.events.at(-1)
     emit(
-      'execution.' + name,
+      type,
       job.sessionId,
       {
         capabilityId: job.capabilityId,
@@ -301,6 +305,32 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
       job.id,
       job.intentId,
     )
+    if (!job.receiptLog || !observedReceipts.has(type)) return
+    const log = recordedFor(job)
+    const e = state.events.at(-1)
+    if (
+      !log ||
+      !e ||
+      before === e ||
+      e.type !== type ||
+      e.taskId !== job.id ||
+      e.intentId !== job.intentId ||
+      e.sessionId !== job.sessionId
+    )
+      return
+    // Append inside the same staged write as the task. A failed transaction
+    // restores the old log by reference, leaving no phantom dispatch.
+    const items: NonNullable<Job['receiptLog']>['items'] = [
+      ...log.items,
+      { id: e.id, type, time: e.time, attempts: job.attempts, seq: ++progressSequence },
+    ]
+    if (items.length > 16) {
+      // Keep the first start even after a long pause/retry sequence.
+      const split = items.findIndex((i) => i.type === 'execution.dispatched') === 8 ? 9 : 8
+      const [removed] = items.splice(split, 1)
+      items[split] = { ...items[split], gap: removed.gap ?? removed.id }
+    }
+    job.receiptLog = { ...log, items }
   }
 
   function historyText(session: Session, message: Message, prompt: KnowledgePrompt) {
@@ -566,7 +596,13 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     observers.get(job)?.()
   }
 
-  function create(session: Session, plan: Plan, text: string, reads?: Map<Plan, Preparation>): Job[] {
+  function create(
+    session: Session,
+    plan: Plan,
+    text: string,
+    reads?: Map<Plan, Preparation>,
+    grouped = false,
+  ): Job[] {
     const jobs: Job[] = []
     if (!plan.calls.length) return jobs
     intents.set(plan.intent.id, plan.intent)
@@ -599,6 +635,8 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
         }),
         safe: cap.kind === 'builtin' || isReadTransport(cap) || !!cap.idempotent,
       }
+      if (grouped)
+        job.receiptLog = { taskId: job.id, sessionId: job.sessionId, intentId: job.intentId, items: [] }
       jobs.push(job)
     }
     jobs[plan.replyStep ?? jobs.length - 1].template = plan.reply
@@ -1458,6 +1496,8 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
   for (const s of sessions.values()) for (const i of s.intents) intents.set(i.id, i)
   for (let i = state.tasks.length - 1; i >= 0; i--) {
     const job = state.tasks[i]
+    const last = job.receiptLog && recordedFor(job)?.items.at(-1)?.seq
+    if (last && Number.isSafeInteger(last)) progressSequence = Math.max(progressSequence, last)
     const siblings = group.get(job.intentId) || []
     siblings.push(job)
     group.set(job.intentId, siblings)

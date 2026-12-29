@@ -22,6 +22,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { useSlotTrail } from './useSlotTrail'
+import { ReplaySchedule } from './IntentSchedule'
 import { ReplayFind } from './ReplayFind'
 import { replaySequence } from './replaySequence'
 import type { Session, State } from '../shared'
@@ -29,9 +30,9 @@ import { IntentGear, SignalWheel, pathTitle, pathItem, slotItem } from './Intent
 import { RangeInput } from './RangeInput'
 import { slotHistory, locksIntent, type Step } from './dialogueTimeline'
 import { turnFindings, type Finding } from './dialogueAnalysis'
-import { slotLabel } from './dialogueEntities'
+import { primaryOrderField, slotLabel } from './dialogueEntities'
 import { DialogueText, ParallelIntent, SlotReplay } from './DialogueText'
-import { displayReading, slotValue, SlotList, sourceNames } from './SignalValues'
+import { displayReading, slotValue, SlotList, sourceNames, CandidatePlan } from './SignalValues'
 import { useT } from './i18n'
 import { Modal, navigateHash, stamp } from './ui'
 import { SignalSwitch } from './Preferences'
@@ -41,6 +42,7 @@ type Props = {
   state: State
   session: Session
   focus?: string
+  atEnd?: boolean
   anchor?: string
   recognition?: string
   field?: string
@@ -80,7 +82,7 @@ type Translate = (s: string) => string
 const match: Record<Filter, (step: Step) => boolean> = {
   all: () => true,
   preview: (s) => s.stage === 'preview',
-  switch: (s) => !!s.switched,
+  switch: (s) => !!s.switched || s.label === '候选变化',
   slots: (s) => s.changes.some((c) => c.kind !== '沿用' && c.kind !== '已识别'),
   prefetch: (s) => s.stage === 'prefetch',
   flow: (s) => s.stage === 'flow',
@@ -220,6 +222,8 @@ function describe(s: Step, tr: Translate) {
     if (s.gap) return tr('此前的预判记录有缺失，无法比较相邻两次的变化。')
     if (s.reading?.limited) return tr('本段语音的预判记录已达上限。后续以终稿为准。')
     if (!s.reading?.type) return tr('这次预判已撤回，等待新的识别结果。')
+    if (s.reading.source && s.reading.plan)
+      return tr('这是当时的语音预判。顺序、前置关系和审批要求以正式提交为准，记录中没有临时转写或槽位值。')
     if (s.reading.source) return tr('语音预判仅保留类别、待补项和槽位版本。临时转写与具体值不写入这条记录。')
     if (s.partial) return tr('临时记录已轮换，版本号只表示值发生过变化。')
     return tr('这是临时判断。提交后会按最终输入重新核对。')
@@ -237,9 +241,12 @@ function describe(s: Step, tr: Translate) {
     return tr(s.point.requiresApproval ? '已匹配能力，办理前需要审批。' : '已匹配能力，尚未收到执行回执。')
   if (event === 'intent.preloaded' || event === 'voice.prefetch')
     return tr('只读预取不会创建任务。最终是否复用由正式规划决定。')
+  if (event === 'execution.queued') return tr('任务已进入队列，尚未分派。')
   if (event === 'execution.waiting_approval') return tr('这一步需要人工审批，尚未执行。')
   if (event === 'execution.approved') return tr('审批已通过，仍需等待执行回执。')
   if (event === 'execution.dispatched') return tr('任务已分派，尚不能确认结果。')
+  if (event === 'execution.receipt_withdrawal_requested') return tr('客户提出了撤回请求，尚未确认撤回结果。')
+  if (event === 'execution.dependency_ready') return tr('前置任务已完成，当前任务仍需核对审批和分派记录。')
   if (event === 'execution.uncertain') return tr('执行结果待核实，请先检查回执。')
   if (event === 'execution.completed') return tr('已收到这一步的完成记录。')
   if (s.stage === 'reply' && event === 'response.generated')
@@ -390,199 +397,214 @@ function Detail({
           </button>
         )}
       </div>
-      {inspecting ? (
-        <div className="dr-facts" role="group" aria-label={tr('本轮分析')}>
-          <p>{tr('选择一项可定位到对应步骤。耗时按同一任务的回执计算。')}</p>
-          {facts.map((f) => (
-            <button
-              type="button"
-              key={f.step.key + '/' + f.label + '/' + (f.field?.name ?? '')}
-              data-stage={f.step.stage}
-              onClick={() => {
-                analyze(undefined)
-                seekPoint(f.step.key)
-                reviewButton.current?.focus()
-              }}
-            >
-              <span>{tr(f.label)}</span>
-              <b>{findingText(f, state, tr)}</b>
-              {f.span && (
-                <small title={f.span.ms + ' ms'}>
-                  {tr(f.span.label)} {elapsed(f.span.ms)}
-                </small>
-              )}
-              <ChevronRight size={14} aria-hidden />
-            </button>
-          ))}
-        </div>
-      ) : (
-        <>
-          <div
-            className="dr-surface"
-            key={s.key}
-            data-keep-title={
-              !s.switched && !!value?.type && (s.point || s.held || s.previous) ? true : undefined
-            }
-          >
-            <div className="dr-line">
-              <div className="dr-time">
-                {delta < 0 ? tr('提交前') : tr('提交后')} <b>{Math.abs(delta)} ms</b>
-              </div>
-              {value?.source && <span>{tr(sourceNames[value.source])}</span>}
-              {s.stage === 'preview' && value && <span>v{value.revision}</span>}
-              {s.partial && <span>{tr('保留摘要')}</span>}
-            </div>
-            <div className="dr-decision" data-change={s.switched || undefined}>
-              {value?.type && (
-                <IntentGear
-                  locked={locked}
-                  pending={s.stage === 'preview'}
-                  run={manual?.step === s.key ? s.key + '/' + manual.item : s.key}
-                  phase={s.held ? 'hold' : s.switched ? 'shift' : s.stage === 'intent' ? 'lock' : 'advance'}
-                />
-              )}
-              {s.switched && s.previous && (
-                <>
-                  <span>{displayReading(s.previous, state, tr)}</span>
-                  <ArrowRight size={20} aria-hidden />
-                </>
-              )}
-              <strong>
-                {s.point && value
-                  ? displayReading(value, state, tr)
-                  : s.stage === 'prefetch' || value?.type
-                    ? caption(s, state, tr)
-                    : tr(s.label)}
-              </strong>
-              {event?.type === 'execution.completed' && <Check size={18} aria-hidden />}
-            </div>
-            {s.held && <b className="dr-kind">{tr('上次识别')}</b>}
-            {s.switched && <b className="dr-kind">{tr(s.switched)}</b>}
-            {s.origin !== undefined && (
-              <button className="dr-source" onClick={() => seekTurn(s.origin!)}>
-                {tr('回看第 {n} 轮').replace('{n}', String(s.origin))}
-                <ArrowUpRight size={13} />
-              </button>
-            )}
-            {s.text && (
-              <div className="dr-words">
-                <small>
-                  {tr(s.stage === 'preview' ? '临时输入' : s.stage === 'reply' ? '本轮回复' : '客户原话')}
-                </small>
-                <p>
-                  {words && s.text === words.text && s.stage !== 'preview' ? (
-                    <DialogueText message={words} />
-                  ) : s.stage === 'preview' ? (
-                    <DialogueText temporary={s.text} />
-                  ) : (
-                    s.text
-                  )}
-                </p>
-              </div>
-            )}
-            {job && (
-              <div className="dr-task">
-                <small>{tr('关联能力')}</small>
-                <b>{caption(s, state, tr)}</b>
-                {typeof job.input.orderId === 'string' && job.input.orderId !== value?.slots.orderId && (
-                  <code>{job.input.orderId}</code>
-                )}
-                {job.sandbox && <span>{tr('沙盒')}</span>}
-              </div>
-            )}
-            {s.changes.length > 0 && (
-              <div className="dr-fields">
-                <small>{tr('槽位变化')}</small>
-                <SlotList changes={s.changes} located={located} animate />
-              </div>
-            )}
-            {note && !s.point && <p className="dr-note">{note}</p>}
-            {!!prefetch?.length && (
-              <div className="dr-read">
-                {tr('临时预取')} · {prefetch.length} {tr('次')}
-                <span>
-                  {tr('本轮复用')} {input.caseInfo?.dispatch?.partial}
-                </span>
-              </div>
-            )}
-          </div>
-          {s.point && (
-            <div className="ig-stack">
-              <SignalWheel
-                kind="flow"
-                flowName={path.find((p) => p.point?.flowName)?.point?.flowName}
-                items={path.map((p) => pathItem(p.point!, state, tr))}
-                active={path.findIndex((p) => p.key === s.key)}
-                onPick={(item) => seekPoint(item.key)}
-              />
-              <SignalWheel
-                kind="slots"
-                tested={tested}
-                fields={actor?.entities}
-                cursor={s.key}
-                items={slots}
-                onManual={(item) => {
-                  seekPoint(s.key)
-                  markManual({ step: s.key, item: item.key })
+      {s.turn.intents.length > 1 && (
+        <ReplaySchedule
+          key={s.turn.input.id}
+          selected={s}
+          steps={steps}
+          state={state}
+          seek={seekPoint}
+          full={inspecting}
+        />
+      )}
+      <div className="dr-body">
+        {inspecting ? (
+          <div className="dr-facts" role="group" aria-label={tr('本轮分析')}>
+            <p>{tr('选择一项可定位到对应步骤。耗时按同一任务的回执计算。')}</p>
+            {facts.map((f) => (
+              <button
+                type="button"
+                key={f.step.key + '/' + f.label + '/' + (f.field?.name ?? '')}
+                data-stage={f.step.stage}
+                onClick={() => {
+                  analyze(undefined)
+                  seekPoint(f.step.key)
+                  reviewButton.current?.focus()
                 }}
-              />
-            </div>
-          )}
-          {s.point && (
-            <>
-              {note && <p className="dr-note">{note}</p>}
-              {input.text && (
+              >
+                <span>{tr(f.label)}</span>
+                <b>{findingText(f, state, tr)}</b>
+                {f.span && (
+                  <small title={f.span.ms + ' ms'}>
+                    {tr(f.span.label)} {elapsed(f.span.ms)}
+                  </small>
+                )}
+                <ChevronRight size={14} aria-hidden />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <>
+            <div
+              className="dr-surface"
+              key={s.key}
+              data-keep-title={
+                !s.switched && !!value?.type && (s.point || s.held || s.previous) ? true : undefined
+              }
+            >
+              <div className="dr-line">
+                <div className="dr-time">
+                  {delta < 0 ? tr('提交前') : tr('提交后')} <b>{Math.abs(delta)} ms</b>
+                </div>
+                {value?.source && <span>{tr(sourceNames[value.source])}</span>}
+                {s.stage === 'preview' && value && <span>v{value.revision}</span>}
+                {s.partial && <span>{tr('保留摘要')}</span>}
+                {s.gap && s.stage === 'tool' && <span>{tr('部分回执已省略')}</span>}
+              </div>
+              <div className="dr-decision" data-change={s.switched || undefined}>
+                {value?.type && (
+                  <IntentGear
+                    locked={locked}
+                    pending={s.stage === 'preview'}
+                    run={manual?.step === s.key ? s.key + '/' + manual.item : s.key}
+                    phase={s.held ? 'hold' : s.switched ? 'shift' : s.stage === 'intent' ? 'lock' : 'advance'}
+                  />
+                )}
+                {s.switched && s.previous && (
+                  <>
+                    <span>{displayReading(s.previous, state, tr)}</span>
+                    <ArrowRight size={20} aria-hidden />
+                  </>
+                )}
+                <strong>
+                  {s.point && value
+                    ? displayReading(value, state, tr)
+                    : s.stage === 'prefetch' || value?.type
+                      ? caption(s, state, tr)
+                      : tr(s.label)}
+                </strong>
+                {event?.type === 'execution.completed' && <Check size={18} aria-hidden />}
+              </div>
+              {s.held && <b className="dr-kind">{tr('上次识别')}</b>}
+              {s.switched && <b className="dr-kind">{tr(s.switched)}</b>}
+              {s.origin !== undefined && (
+                <button className="dr-source" onClick={() => seekTurn(s.origin!)}>
+                  {tr('回看第 {n} 轮').replace('{n}', String(s.origin))}
+                  <ArrowUpRight size={13} />
+                </button>
+              )}
+              {s.text && (
                 <div className="dr-words">
-                  <small>{tr('客户原话')}</small>
+                  <small>
+                    {tr(s.stage === 'preview' ? '临时输入' : s.stage === 'reply' ? '本轮回复' : '客户原话')}
+                  </small>
                   <p>
-                    <DialogueText message={input} />
+                    {words && s.text === words.text && s.stage !== 'preview' ? (
+                      <DialogueText message={words} />
+                    ) : s.stage === 'preview' ? (
+                      <DialogueText temporary={s.text} />
+                    ) : (
+                      s.text
+                    )}
                   </p>
                 </div>
               )}
-            </>
-          )}
-          <div className="dr-links">
-            {event && (
-              <button
-                type="button"
-                onClick={() =>
-                  open(
-                    'trace/' +
-                      encodeURIComponent(s.turn.session.id) +
-                      '?event=' +
-                      encodeURIComponent(event.id),
-                  )
-                }
-              >
-                {tr('查看原始事件')}
-                <ArrowUpRight size={14} />
-              </button>
+              {job && (
+                <div className="dr-task">
+                  <small>{tr('关联能力')}</small>
+                  <b>{caption(s, state, tr)}</b>
+                  {typeof job.input.orderId === 'string' && job.input.orderId !== value?.slots.orderId && (
+                    <code>{job.input.orderId}</code>
+                  )}
+                  {job.sandbox && <span>{tr('沙盒')}</span>}
+                </div>
+              )}
+              {value?.plan && <CandidatePlan plan={value.plan} state={state} />}
+              {s.changes.length > 0 && (
+                <div className="dr-fields">
+                  <small>{tr('槽位变化')}</small>
+                  <SlotList changes={s.changes} located={located} animate />
+                </div>
+              )}
+              {note && !s.point && <p className="dr-note">{note}</p>}
+              {!!prefetch?.length && (
+                <div className="dr-read">
+                  {tr('临时预取')} · {prefetch.length} {tr('次')}
+                  <span>
+                    {tr('本轮复用')} {input.caseInfo?.dispatch?.partial}
+                  </span>
+                </div>
+              )}
+            </div>
+            {s.point && (
+              <div className="ig-stack">
+                <SignalWheel
+                  kind="flow"
+                  flowName={path.find((p) => p.point?.flowName)?.point?.flowName}
+                  items={path.map((p) => pathItem(p.point!, state, tr))}
+                  active={path.findIndex((p) => p.key === s.key)}
+                  onPick={(item) => seekPoint(item.key)}
+                />
+                <SignalWheel
+                  kind="slots"
+                  tested={tested}
+                  preferred={primaryOrderField(actor, s.point.capabilityId)}
+                  fields={actor?.entities}
+                  cursor={s.key}
+                  items={slots}
+                  onManual={(item) => {
+                    seekPoint(s.key)
+                    markManual({ step: s.key, item: item.key })
+                  }}
+                />
+              </div>
             )}
-            {job && (
-              <button type="button" onClick={() => open('executions/' + encodeURIComponent(job.id))}>
-                {tr('查看任务')}
-                <ArrowUpRight size={14} />
-              </button>
+            {s.point && (
+              <>
+                {note && <p className="dr-note">{note}</p>}
+                {input.text && (
+                  <div className="dr-words">
+                    <small>{tr('客户原话')}</small>
+                    <p>
+                      <DialogueText message={input} />
+                    </p>
+                  </div>
+                )}
+              </>
             )}
-            {s.stage !== 'preview' && s.stage !== 'prefetch' && (
-              <button
-                type="button"
-                onClick={() =>
-                  open(
-                    'sessions/' +
-                      encodeURIComponent(s.turn.session.id) +
-                      '?message=' +
-                      encodeURIComponent(input.id),
-                  )
-                }
-              >
-                {tr('定位原话')}
-                <ArrowUpRight size={14} />
-              </button>
-            )}
-          </div>
-        </>
-      )}
+            <div className="dr-links">
+              {event && !s.partial && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    open(
+                      'trace/' +
+                        encodeURIComponent(s.turn.session.id) +
+                        '?event=' +
+                        encodeURIComponent(event.id),
+                    )
+                  }
+                >
+                  {tr('查看原始事件')}
+                  <ArrowUpRight size={14} />
+                </button>
+              )}
+              {job && (
+                <button type="button" onClick={() => open('executions/' + encodeURIComponent(job.id))}>
+                  {tr('查看任务')}
+                  <ArrowUpRight size={14} />
+                </button>
+              )}
+              {s.stage !== 'preview' && s.stage !== 'prefetch' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    open(
+                      'sessions/' +
+                        encodeURIComponent(s.turn.session.id) +
+                        '?message=' +
+                        encodeURIComponent(input.id),
+                    )
+                  }
+                >
+                  {tr('定位原话')}
+                  <ArrowUpRight size={14} />
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   )
 }
@@ -591,6 +613,7 @@ export default function DialogueReplay({
   session,
   state,
   focus,
+  atEnd,
   anchor,
   recognition,
   field,
@@ -610,6 +633,7 @@ export default function DialogueReplay({
   const latest = useMemo(() => sequence(state, session), [sequence, session, state.tasks, state.events])
   const [frames, pin] = useState(latest)
   const [picked, pick] = useState(() => {
+    if (atEnd && focus) return frames.findLast((s) => s.turn.input.id === focus)?.key
     if (recognition)
       return frames.find(
         (s) => s.stage === 'intent' && s.actor === recognition && (!focus || s.turn.input.id === focus),
@@ -641,6 +665,7 @@ export default function DialogueReplay({
       Object.fromEntries((Object.keys(filters) as Filter[]).map((k) => [k, scope.filter(match[k]).length])),
     [scope],
   )
+  const grouped = useMemo(() => scope.some((s) => s.turn.intents.length > 1), [scope])
   const rows = useMemo(() => scope.filter(match[filter]), [scope, filter])
   const index = Math.max(
     0,
@@ -697,9 +722,10 @@ export default function DialogueReplay({
       )
   }, [current?.key, filter, whole, located])
   return (
-    <Modal title={tr('意图与槽位回放')} onClose={close} width={1000} className="dr-dialog">
+    <Modal title={tr('意图与槽位回放')} onClose={close} width={grouped ? 1280 : 1000} className="dr-dialog">
       <div
         className="dr-shell"
+        data-schedules={grouped || undefined}
         onKeyDown={(e) => {
           if (e.target instanceof Element && e.target.closest('dialog') !== e.currentTarget.closest('dialog'))
             return

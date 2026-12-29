@@ -1,4 +1,5 @@
 import type { OntologyNode } from '../ontology'
+import type { Message } from '../conversation'
 import type { Intent } from '../routing'
 import { fold, tokens, publicCode } from './dialogueCodes.ts'
 
@@ -20,6 +21,16 @@ export const slotLabels: Record<string, string> = {
   product: '产品',
 }
 export const slotLabel = (key: string) => (Object.hasOwn(slotLabels, key) ? slotLabels[key] : key)
+
+// Some built-in order plans share the full utterance, including both
+// fields. Keep the whole trace, but focus the relevant field by default.
+// A real condition or outstanding clarification always wins.
+export function primaryOrderField(intent?: Intent, capability = intent?.capabilityId) {
+  if (!intent || intent.missingSlot || !intent.entities.orderId || !intent.entities.address) return
+  const kind = capability ?? intent.type
+  if (kind === 'order.address') return 'address'
+  if (['order.query', 'logistics.query', 'order.cancel', 'order.refund'].includes(kind)) return 'orderId'
+}
 
 // Match literal mentions only. Never compile a tenant string as a regex.
 type Branch = { next: Map<string, Branch>; hits?: Mention[] }
@@ -62,6 +73,23 @@ export function spokenOrders(intents: Intent[], text?: string) {
     if (orders.length) rows.push(orders[0].intent)
   }
   return rows.length === intents.length && new Set(rows).size === rows.length ? rows : intents
+}
+
+// The range is a recorded clue, not a new classification. Never rescan
+// old messages against a rule dictionary that may have changed.
+export function mentionRange(message: Message, actor: string) {
+  const found = message.role === 'user' && message.caseInfo?.registrations?.find((r) => r.intentId === actor)
+  const range = found && found.range
+  if (!range || !Array.isArray(range) || range.length !== 2) return
+  const [from, to] = range
+  if (
+    Number.isSafeInteger(from) &&
+    Number.isSafeInteger(to) &&
+    from >= 0 &&
+    to > from &&
+    to <= message.text.length
+  )
+    return range
 }
 
 const empty = mentionIndex([])

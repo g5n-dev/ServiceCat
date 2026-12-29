@@ -55,10 +55,43 @@ export type InterruptCause =
   | 'recovered'
   | 'realtime_cancelled'
 
+// Positions in a possible plan are local to the current hypothesis. They
+// carry no executable IDs, slot values or tool arguments.
+export type PreviewPlan = {
+  count: number
+  items: { type: string; priority?: number; parent?: number; missing?: string; approval?: true }[]
+}
+
+// Keep only the presentation fields. A malformed or legacy projection
+// cannot inject a parent from another turn, IDs or provisional values.
+export function readPreviewPlan(raw: unknown): PreviewPlan | undefined {
+  if (!raw || typeof raw !== 'object') return
+  const { count, items } = raw as PreviewPlan
+  if (
+    !Number.isSafeInteger(count) ||
+    count < 2 ||
+    !Array.isArray(items) ||
+    items.length !== Math.min(8, count) ||
+    !items.every((r) => typeof r?.type === 'string')
+  )
+    return
+  return {
+    count,
+    items: items.map((r, n) => ({
+      type: r.type,
+      ...(Number.isSafeInteger(r.priority) && { priority: r.priority }),
+      ...(r.approval === true && { approval: true as const }),
+      ...(Number.isInteger(r.parent) && r.parent! > 0 && r.parent! <= n && { parent: r.parent }),
+      ...((r.missing === 'address' || r.missing === 'orderId') && { missing: r.missing }),
+    })),
+  }
+}
+
 // Staff-only changes that survive rotation of the short event window. Slot
 // versions distinguish corrections without retaining unsubmitted values.
 export type PreviewStep = {
   id: string
+  plan?: PreviewPlan
   limited?: true
   // True for a missing prefix, otherwise the immediately preceding omitted
   // event ID. Live history may still contain that event until it rotates out.
@@ -74,7 +107,18 @@ export type PreviewStep = {
 }
 export type PreviewHistory = { steps: PreviewStep[]; truncated?: true }
 
+// Staff-only receipt for a participant in a compound utterance. The range
+// is a UTF-16 slice of the committed user message, never of a draft.
+export type IntentRegistration = {
+  intentId: string
+  eventId: string
+  at: number
+  decision: string
+  range?: [number, number]
+}
+
 export type TurnCaseInfo = {
+  registrations?: IntentRegistration[]
   paths?: import('./flowEvidence.ts').FlowPath[]
   previews?: PreviewHistory
   // Persist only decisions that cannot be reconstructed from the committed

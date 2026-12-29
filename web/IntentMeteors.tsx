@@ -109,6 +109,14 @@ type Signal = {
   expires: number
   emergedAt?: number
 }
+function phaseInSession(i: Intent, session: Session) {
+  if (i.parentIntentId && (i.status === 'executing' || i.status === 'missing')) {
+    const parent = session.intents.findLast((p) => p.id === i.parentIntentId && p.messageId === i.messageId)
+    if (parent && parent.status !== 'completed')
+      return ['failed', 'blocked', 'cancelled'].includes(parent.status) ? '前置未通过' : '等待前置'
+  }
+  return phase(i)
+}
 const phase = (i: Intent) =>
   i.status === 'partial'
     ? '部分完成'
@@ -131,13 +139,13 @@ const phase = (i: Intent) =>
                     : i.status === 'executing'
                       ? '执行中'
                       : '已识别'
-function mark(i: Intent) {
-  return i.type + '~' + phase(i)
+function mark(i: Intent, session: Session) {
+  return i.type + '~' + phaseInSession(i, session)
 }
 // Only diff the recent intent window. Historical turns loaded from a snapshot
 // must not be replayed when navigating to another conversation or enabling effects.
 function snapshot(s?: Session) {
-  return { id: s?.id, seen: new Map(s?.intents.slice(-12).map((i) => [i.id, mark(i)])) }
+  return { id: s?.id, seen: new Map(s?.intents.slice(-12).map((i) => [i.id, mark(i, s)])) }
 }
 export function IntentMeteors({
   session,
@@ -166,7 +174,7 @@ export function IntentMeteors({
     }
     const updates = session.intents
       .slice(-12)
-      .filter((i) => i.type !== 'unknown' && before.seen.get(i.id) !== mark(i))
+      .filter((i) => i.type !== 'unknown' && before.seen.get(i.id) !== mark(i, session))
     if (!updates.length) return
     const now = Date.now()
     const next = updates.map((i) => ({
@@ -177,7 +185,7 @@ export function IntentMeteors({
         i.status === 'failed' &&
         state.tasks.some((t) => t.intentId === i.id && t.sessionId === session.id && t.status === 'uncertain')
           ? '待核实'
-          : phase(i),
+          : phaseInSession(i, session),
       key: i.id + '-' + ++serial.current,
       lane: (serial.current - 1) % (compact ? 2 : 3),
       expires: now + (i.status === 'cancelled' ? 1450 : 3350),
@@ -240,9 +248,9 @@ function Meteor({ item, particles, reduced }: { item: Signal; particles: boolean
     ? ScanLine
     : item.phase === '已撤回'
       ? X
-      : ['待审批', '待补充', '执行中', '部分完成', '待核实'].includes(item.phase)
+      : ['待审批', '待补充', '执行中', '部分完成', '待核实', '等待前置'].includes(item.phase)
         ? Clock3
-        : ['已拦截', '失败'].includes(item.phase)
+        : ['已拦截', '失败', '前置未通过'].includes(item.phase)
           ? TriangleAlert
           : Check
   return (

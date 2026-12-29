@@ -144,7 +144,9 @@ export type WheelItem = {
   change?: Change['kind']
   nodeId?: string
   field?: string
+  capabilityId?: string
   raw?: string
+  dispatchId?: string
 }
 export function pathItem(p: PathPoint, state: State, tr: Translate): WheelItem {
   const tag = p.branch
@@ -158,6 +160,8 @@ export function pathItem(p: PathPoint, state: State, tr: Translate): WheelItem {
     value: pathTitle(p, state, tr),
     tag,
     nodeId: p.nodeId,
+    capabilityId: p.capabilityId,
+    dispatchId: p.dispatchId,
     field: p.field,
   }
 }
@@ -188,6 +192,7 @@ type WheelProps = {
   onMove?: (key: string) => void
   onDisplay?: (key: string | undefined) => void
   tested?: string
+  preferred?: string
   fields?: Record<string, string>
   flowName?: string
 }
@@ -202,6 +207,7 @@ export function SignalWheel({
   onMove,
   onDisplay,
   tested,
+  preferred,
   fields,
   flowName,
 }: WheelProps) {
@@ -217,9 +223,21 @@ export function SignalWheel({
       ? [...source, slotItem({ name: tested, kind: '未提供' }, 'missing/' + tested, tr)]
       : source
   const end = items.length - 1
-  const target = tested ? items.findLastIndex((item) => item.field === tested) : end
+  const focus =
+    tested ||
+    (preferred &&
+    source.at(-1)?.field !== preferred &&
+    source.some((row) => row.field === preferred && row.raw)
+      ? preferred
+      : undefined)
+  const target = focus ? items.findLastIndex((item) => item.field === focus) : end
+  const returnLabel = tr(tested ? '回到当前条件' : '回到关联槽位')
   const batch =
-    items.length + '#' + (items[end]?.key ?? '') + (tested ? '@' + tested : '') + (cursor ? '/' + cursor : '')
+    items.length +
+    '#' +
+    (items[end]?.key ?? '') +
+    (tested ? '@' + tested : focus ? '~' + focus : '') +
+    (cursor ? '/' + cursor : '')
   const old = useRef<{ key: string; value: string; index: number } | undefined>(undefined)
   const [position, setPosition] = useState<Position>(() => ({
     batch,
@@ -239,7 +257,7 @@ export function SignalWheel({
     const at = prior ? items.findIndex((row) => row.key === prior) : -1
     const paused = position.hold && at >= 0 && !tested
     const start = at < 0 ? 0 : position.play ? at : at + 1
-    const follow = enabled && live && !paused && !tested && !document.hidden
+    const follow = enabled && live && !paused && !focus && !document.hidden
     const from = paused ? at : follow ? Math.min(end, Math.max(start, end - 7)) : target
     saved = { batch, index: from, direction: at > from ? -1 : 1, play: !!follow && from < end, hold: paused }
   }
@@ -310,6 +328,7 @@ export function SignalWheel({
       data-index={index + 1}
       data-node={current.nodeId}
       data-tested={tested && index === target ? tested : undefined}
+      data-preferred={!tested && index === target ? focus : undefined}
       onKeyDown={(e) => {
         if (e.altKey || e.metaKey || e.ctrlKey) return
         const target =
@@ -347,17 +366,12 @@ export function SignalWheel({
                 <i style={{ flexBasis: ((index + 1) * 100) / items.length + '%' }} data-lit />
               )}
             </div>
-            {tested && index !== target && (
-              <button
-                type="button"
-                title={tr('回到当前条件')}
-                aria-label={tr('回到当前条件')}
-                onClick={() => go(target)}
-              >
+            {focus && index !== target && (
+              <button type="button" title={returnLabel} aria-label={returnLabel} onClick={() => go(target)}>
                 <StepForward size={14} />
               </button>
             )}
-            {live && !playing && index < end && !tested && (
+            {live && !playing && index < end && !focus && (
               <button
                 type="button"
                 title={tr('回到最新')}
@@ -367,7 +381,7 @@ export function SignalWheel({
                 <StepForward size={14} />
               </button>
             )}
-            {live && !playing && index === end && !tested && enabled && (
+            {live && !playing && index === end && !focus && enabled && (
               <button
                 type="button"
                 title={tr('重新演示')}

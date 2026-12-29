@@ -99,7 +99,7 @@ export function turnHarness(state: State, executor: Executor) {
       initial: { ...empty, ...trace },
       candidates: plans.filter(directStep).length,
       create(plan: Plan): Group {
-        const jobs = executor.create(session, plan, plan.inputText || text, reads)
+        const jobs = executor.create(session, plan, plan.inputText || text, reads, plans.length > 1)
         const read = reads.get(plan)
         if (read) {
           if (read.value.kind === 'binding') record(trace, read.call)

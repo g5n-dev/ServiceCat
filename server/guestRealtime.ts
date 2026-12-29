@@ -7,6 +7,7 @@ import type { VoiceEstimate, VoiceMethod } from '../workspaceContracts.ts'
 import type { createApp } from './app.ts'
 import { voiceIntentPreview } from './intentPreview.ts'
 import { voiceLabels } from './intentProbe.ts'
+import type { PreviewPlan } from '../conversation.ts'
 import { previewHistory } from './previewHistory.ts'
 import { effectivePolicy } from './intent.ts'
 import { pcmWave } from './pcm.ts'
@@ -111,8 +112,8 @@ export function guestRealtime(options: Options) {
     // value goes to the staff journal, and the observer cannot enqueue work.
     let signature = ''
     let revision = 0
-    function observe(hint?: VoiceEstimate, slots?: Record<string, number>) {
-      const key = hint ? JSON.stringify([hint, slots]) : ''
+    function observe(hint?: VoiceEstimate, slots?: Record<string, number>, plan?: PreviewPlan) {
+      const key = hint ? JSON.stringify([hint, slots, plan]) : ''
       if (key === signature || revision >= 25) return
       // End observation explicitly at the cap. A recorder limit is
       // not evidence that the user withdrew a request.
@@ -128,6 +129,7 @@ export function guestRealtime(options: Options) {
           type: labels?.map((label) => previewTypes.get(label) ?? label).join(' / ') ?? '',
           ...(hint && { labels, source: hint.source }),
           ...(hint && slots && { slots }),
+          ...(hint && plan && { plan }),
           ...(hint?.missing && {
             missing: hint.missing.map((s) => (s === '订单号' ? 'orderId' : 'address')),
           }),
@@ -142,10 +144,10 @@ export function guestRealtime(options: Options) {
       state,
       session,
       generate: early && process.env.SERVICECAT_VOICE_INTENT_MODEL ? metered : undefined,
-      onEstimate(text, hint, versions) {
+      onEstimate(text, hint, versions, plan) {
         if (!valid()) return
         send('partial', text, speechId, { estimate: hint })
-        observe(hint, versions)
+        observe(hint, versions, plan)
       },
     })
     function partial(text: string) {

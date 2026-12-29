@@ -11,7 +11,8 @@ import type { Turn } from '../turns'
 import { TopicDiagnosis } from './TopicControl'
 import { navigateHash } from './navigation'
 import { useT } from './i18n'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { RecordedSchedules } from './MessageSchedule'
 import { eventLabels } from './eventLabels'
 import {
   Activity,
@@ -156,6 +157,22 @@ export function IntentInfo({ session, state, go, focus }: Inspection) {
   const review = new Set(
     state.tasks.filter((t) => t.sessionId === session.id && t.status === 'uncertain').map((t) => t.intentId),
   )
+  const schedules = useContext(RecordedSchedules)
+  const schedule = current?.messageId && schedules?.get(current.messageId)
+  function activity(intent: NonNullable<typeof current>) {
+    const row = schedule && schedule.rows.find((r) => r.intent.id === intent.id)
+    if (row) {
+      if (row.status === 'dependent') return <span className="tag orange">{tr('等待前置')}</span>
+      if (row.status === 'unavailable') return <span className="tag red">{tr('前置未通过')}</span>
+      if (row.status === 'withdrawal') return <span className="tag orange">{tr('撤回待核实')}</span>
+    }
+    return (
+      <InquiryStatus
+        intent={intent}
+        fallback={review.has(intent.id) ? 'uncertain' : (row && row.status) || intent.status}
+      />
+    )
+  }
   const rate = Math.round((current?.confidence || 0) * 100)
   const [expanded, expand] = useState(false)
   return (
@@ -165,9 +182,7 @@ export function IntentInfo({ session, state, go, focus }: Inspection) {
           <Target size={17} />{' '}
           {focus ? tr('第 {n} 轮意图').replace('{n}', String(focus.ordinal)) : tr('当前意图')}
         </h3>
-        {current && (
-          <InquiryStatus intent={current} fallback={review.has(current.id) ? 'uncertain' : current.status} />
-        )}
+        {current && activity(current)}
       </div>
       <IntentInspector
         key={session.id}
@@ -218,19 +233,22 @@ export function IntentInfo({ session, state, go, focus }: Inspection) {
                       : state.rules.find((r) =>
                           intent.ruleId ? r.id === intent.ruleId : r.type === intent.type,
                         )?.name || intent.type}
-                    {intent.entities.orderId && (
+                    {(intent.entities.orderId || intent.priority !== undefined) && (
                       <small>
                         {intent.entities.orderId}
+                        {intent.priority !== undefined && (
+                          <span>
+                            {intent.entities.orderId && ' · '}
+                            {tr('优先级')} {intent.priority}
+                          </span>
+                        )}
                         {reordered && !!intent.rank && (
                           <span> · {tr('规划第 {n} 项').replace('{n}', String(intent.rank))}</span>
                         )}
                       </small>
                     )}
                   </span>
-                  <InquiryStatus
-                    intent={intent}
-                    fallback={review.has(intent.id) ? 'uncertain' : intent.status}
-                  />
+                  {activity(intent)}
                 </button>
               ))}
               <button onClick={() => go('quality', current.messageId, 'metrics')}>

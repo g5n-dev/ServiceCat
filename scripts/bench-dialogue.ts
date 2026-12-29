@@ -9,7 +9,8 @@ import type { AddressInfo } from 'node:net'
 import { chromium } from '@playwright/test'
 import express from 'express'
 import { createApp } from '../server/app.ts'
-import type { Session, EventRecord } from '../shared.ts'
+import { scheduleHistory } from './schedule-history.ts'
+import type { Session, EventRecord, Task } from '../shared.ts'
 import { latency } from './bench-stats.ts'
 import { replaySequence } from '../web/replaySequence.ts'
 
@@ -88,20 +89,20 @@ function history(n: number) {
     add('capability.matched', at + 12, { capabilityId: type })
     add('response.generated', at + 220, { messageId: reply })
   }
-  return { session, events }
+  return { session, events, tasks: [] as Task[] }
 }
 
 // Compare fresh projection with an already open view receiving background
 // activity. Both branches see the very same immutable records at each step.
-function backgroundUpdates(session: Session, events: EventRecord[]) {
+function backgroundUpdates(session: Session, events: EventRecord[], tasks: Task[]) {
   const select = replaySequence()
   const relevant = events.slice(-2999)
-  const original = select({ tasks: [], events: relevant }, session)
+  const original = select({ tasks, events: relevant }, session)
   const full: number[] = [],
     incremental: number[] = []
   for (let n = 0; n < 25; n++) {
     const rows = {
-      tasks: [],
+      tasks,
       events: [...relevant, { ...events[0], id: 'extra-' + n, sessionId: 'another-session' }],
     }
     const fresh = replaySequence()
@@ -122,7 +123,8 @@ function backgroundUpdates(session: Session, events: EventRecord[]) {
 
 const args = process.argv.slice(2)
 const motion = args.includes('--motion')
-const count = Number(args.find((value) => value !== '--motion') ?? 500)
+const nested = args.includes('--nested')
+const count = Number(args.find((value) => !value.startsWith('--')) ?? (nested ? 200 : 500))
 assert(Number.isSafeInteger(count) && count >= 2 && count <= 500)
 const dir = mkdtempSync(join(tmpdir(), 'servicecat-dialogue-bench-'))
 delete process.env.SERVICECAT_ADMIN_PASSWORD
@@ -131,8 +133,11 @@ let server: import('node:http').Server | undefined
 let service: Awaited<ReturnType<typeof createApp>> | undefined
 try {
   service = await createApp({ dataDir: dir, detect: false })
-  const { session, events } = history(count)
+  const { session, events, tasks } = nested ? scheduleHistory(count) : history(count)
+  const totalSteps = nested ? replaySequence()({ events, tasks }, session).length : 8 * count
+  if (nested) assert(totalSteps >= count * 20)
   service.store.startSession(session)
+  if (tasks.length) service.store.state.tasks.unshift(...tasks)
   service.store.state.events.splice(0, service.store.state.events.length, ...events)
   service.app.use(express.static('dist'))
   service.app.get('/{*path}', (_, r) => r.sendFile('index.html', { root: 'dist' }))
@@ -154,10 +159,46 @@ try {
     data: { name: 'admin', password: readFileSync(join(dir, 'admin-password'), 'utf8').trim() },
   })
   assert(login.ok())
+  const enter = performance.now()
   await page.goto('/studio#sessions/' + session.id)
   const opener = page.locator('.inspector .is-replay')
-  await opener.waitFor()
+  if (nested)
+    await page.waitForFunction(
+      () =>
+        document.querySelector('.inspector .is-replay') &&
+        document.querySelector('.transcript .iq-row[data-dispatched="4"]'),
+    )
+  else await opener.waitFor()
   await page.evaluate(() => document.fonts.ready)
+  const entryMs = performance.now() - enter
+  const schedules = nested
+    ? await page.evaluate(async () => {
+        const clicked: number[] = []
+        const last = document.querySelectorAll('.transcript .iq-plan')
+        const buttons = last[last.length - 1].querySelectorAll<HTMLButtonElement>('.iq-row')
+        if (buttons.length !== 4 || buttons[2].dataset.dispatched !== '4') throw Error('Incorrect last turn')
+        for (let i = 0; i < 20; i++) {
+          const button = buttons[(i + 1) % 4]
+          const t = performance.now()
+          button.click()
+          await new Promise(requestAnimationFrame)
+          await new Promise(requestAnimationFrame)
+          if (button.getAttribute('aria-pressed') !== 'true') throw Error('Wrong selection')
+          clicked.push(performance.now() - t)
+        }
+        return {
+          mounted: last.length,
+          buttons: document.querySelectorAll('.transcript .iq-row').length,
+          elements: document.querySelectorAll('.transcript *').length,
+          clicked,
+        }
+      })
+    : undefined
+  if (schedules) {
+    assert.equal(schedules.mounted, Math.min(count, 3))
+    assert.equal(schedules.buttons, 4 * schedules.mounted)
+    assert.equal(await page.locator('.transcript .iq-history').count(), count - schedules.mounted)
+  }
   const effects = await page.evaluate(
     () =>
       document.documentElement.dataset.signalMotion === 'on' &&
@@ -177,8 +218,15 @@ try {
       return performance.now() - before
     })
     open.push(duration)
+    if (nested) {
+      assert.match(
+        await page.locator('.dr-index [aria-current]').innerText(),
+        new RegExp('第 ' + count + ' 轮'),
+      )
+      await page.getByLabel('从头开始').click()
+    }
     const total = await page.locator('.dr-player output').textContent()
-    assert.equal(total, '1 / ' + 8 * count)
+    assert.equal(total, '1 / ' + totalSteps)
     mounted = Math.max(mounted, await page.locator('.dr-index button').count())
     const measurements = await page.evaluate(async () => {
       const result: number[] = []
@@ -193,11 +241,18 @@ try {
       return result
     })
     samples.push(...measurements)
-    assert.equal(await page.locator('.dr-player output').textContent(), '13 / ' + 8 * count)
-    if (8 * count > 80) assert(mounted <= 37, 'Replay rendered too many offscreen rows')
+    assert.equal(await page.locator('.dr-player output').textContent(), '13 / ' + totalSteps)
+    if (totalSteps > 80) assert(mounted <= 37, 'Replay rendered too many offscreen rows')
     const slider = page.locator('.dr-player input[type=range]')
     await slider.press('End')
-    assert.equal(await page.locator('.dr-player output').textContent(), 8 * count + ' / ' + 8 * count)
+    assert.equal(await page.locator('.dr-player output').textContent(), totalSteps + ' / ' + totalSteps)
+    if (nested)
+      assert.deepEqual(
+        await page
+          .locator('.dr-detail .iq-row')
+          .evaluateAll((rows) => rows.map((r) => r.getAttribute('data-dispatched'))),
+        ['1', '3', '4', '2'],
+      )
     assert.match(
       await page.locator('.dr-index [aria-current]').innerText(),
       new RegExp('第 ' + count + ' 轮'),
@@ -212,11 +267,21 @@ try {
       effects,
       turns: count,
       events: events.length,
-      steps: 8 * count,
+      steps: totalSteps,
+      ...(schedules && {
+        schedule: {
+          entryMs: +entryMs.toFixed(2),
+          tasks: tasks.length,
+          mounted: schedules.mounted,
+          buttons: schedules.buttons,
+          elements: schedules.elements,
+          twoFramesAfterSelect: latency(schedules.clicked),
+        },
+      }),
       mounted,
       openingMs: open.map((v) => +v.toFixed(2)),
       twoFramesAfterStep: latency(samples),
-      nodeBackgroundUpdates: backgroundUpdates(session, events),
+      nodeBackgroundUpdates: backgroundUpdates(session, events, tasks),
     }),
   )
 } finally {

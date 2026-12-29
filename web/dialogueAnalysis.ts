@@ -36,7 +36,12 @@ export function turnFindings(steps: Step[], selected: Step): Finding[] {
       const label = input.caseInfo?.previews?.truncated ? '保留的预判' : '首次预判'
       result.push({ step, label, span: lead > 0 ? { label: '提前', ms: lead } : undefined })
       first = false
-    } else if (stage === 'intent' || switched || (stage === 'preview' && !reading?.type)) {
+    } else if (
+      stage === 'intent' ||
+      switched ||
+      step.label === '候选变化' ||
+      (stage === 'preview' && !reading?.type)
+    ) {
       result.push({ step, label: switched || step.label })
     }
     for (const field of step.changes) {
@@ -56,6 +61,10 @@ export function turnFindings(steps: Step[], selected: Step): Finding[] {
     if (stage === 'control') result.push({ step, label: step.label })
     if (stage !== 'tool' || !job) continue
     const id = job.id
+    if (step.gap) {
+      waiting.delete(id)
+      sent.delete(id)
+    }
     if (!type) {
       result.push({ step, label: step.label })
       continue

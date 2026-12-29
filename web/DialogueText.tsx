@@ -2,7 +2,14 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { ArrowUpRight, Orbit } from 'lucide-react'
 import type { Message } from '../shared'
 import type { Intent } from '../routing'
-import { entitySpans, type mentionIndex, slotLabel, type Span } from './dialogueEntities'
+import {
+  entitySpans,
+  mentionRange,
+  primaryOrderField,
+  type mentionIndex,
+  slotLabel,
+  type Span,
+} from './dialogueEntities'
 import { ontologyLabels } from './ontologyLabels'
 import { Modal } from './ui'
 import { useT } from './i18n'
@@ -123,15 +130,40 @@ export function DialogueText(props: { message: Message; fallback?: string } | { 
     () => (text && context?.enabled ? entitySpans(text, intents, context.index) : []),
     [text, intents, context?.index, context?.enabled],
   )
-  if (!spans.length) return text || fallback
+  const clue =
+    message && context?.enabled && active && intents?.some((i) => i.id === active)
+      ? mentionRange(message, active)
+      : undefined
+  if (!spans.length && !clue) return text || fallback
   const parts: ReactNode[] = []
+  function plain(start: number, stop: number) {
+    if (!clue || clue[0] >= stop || clue[1] <= start) return text.slice(start, stop)
+    const a = Math.max(clue[0], start),
+      b = Math.min(clue[1], stop)
+    return (
+      <span key={'word/' + start}>
+        {text.slice(start, a)}
+        <mark className="dt-source" data-related>
+          {text.slice(a, b)}
+        </mark>
+        {text.slice(b, stop)}
+      </span>
+    )
+  }
   let end = 0
   let detail: Span | undefined
   for (const span of spans) {
     const { start, fields, mentions, code } = span
     const value = text.slice(start, span.end)
-    parts.push(text.slice(end, start))
-    const related = !!active && fields.some(({ intent }) => intent.id === active)
+    parts.push(plain(end, start))
+    const cited = !!clue && start < clue[1] && span.end > clue[0]
+    const related =
+      cited ||
+      (!!active &&
+        fields.some(
+          ({ intent, name }) =>
+            intent.id === active && !(name === 'address' && primaryOrderField(intent) === 'orderId'),
+        ))
     const label = fields.length
       ? slotLabel(fields[0].name)
       : mentions.length
@@ -147,6 +179,7 @@ export function DialogueText(props: { message: Message; fallback?: string } | { 
           fields.length ? 'slot' : code ? 'code' : mentions[0]?.type === 'keyword' ? 'term' : 'entity'
         }
         data-related={related || undefined}
+        data-clue={cited || undefined}
         aria-description={related ? tr('当前意图') : undefined}
         data-arrival={context?.fresh.has(id) || undefined}
         data-slot-ref={
@@ -164,7 +197,7 @@ export function DialogueText(props: { message: Message; fallback?: string } | { 
     )
     end = span.end
   }
-  parts.push(text.slice(end))
+  parts.push(plain(end, text.length))
   return (
     <>
       {parts}

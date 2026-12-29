@@ -6,9 +6,16 @@ import { useIntentGroup } from './intentChoice'
 import { slotLabel } from './dialogueEntities'
 import { IntentGear } from './IntentDials'
 import { livePath, savedPath } from './intentPath'
-import { activeVoicePreview, differences, hypothesis, reading, locksIntent } from './dialogueTimeline'
+import {
+  activeVoicePreview,
+  differences,
+  hypothesis,
+  reading,
+  locksIntent,
+  changedPlan,
+} from './dialogueTimeline'
 import { useT } from './i18n'
-import { displayReading, slotValue, sourceNames } from './SignalValues'
+import { displayReading, slotValue, sourceNames, CandidatePlan } from './SignalValues'
 import './intent-signals.css'
 
 type ReplayView = typeof import('./DialogueReplay').default
@@ -74,7 +81,20 @@ export function LivePrediction({ state, session }: Props) {
     const timer = setTimeout(() => expire(voice.id), Math.max(0, voice.time + 65000 - Date.now()))
     return () => clearTimeout(timer)
   }, [voice?.id])
-  const current = draft ? reading(draft) : voice && voice.id !== expired ? hypothesis(voice) : undefined
+  const active =
+    draft &&
+    state.events.findLast(
+      (e) =>
+        e.sessionId === session.id &&
+        e.type === 'intent.hypothesis.updated' &&
+        e.intentId === draft.id &&
+        e.data.revision === draft.revision,
+    )
+  const current = draft
+    ? (active && hypothesis(active)) || reading(draft)
+    : voice && voice.id !== expired
+      ? hypothesis(voice)
+      : undefined
   if (session.status !== 'active' || !current?.type || current.type === 'unknown') return null
   const prev =
     voice &&
@@ -120,6 +140,15 @@ export function LivePrediction({ state, session }: Props) {
         </span>
       ))}
       {current.source && <small>{tr(sourceNames[current.source])}</small>}
+      {current.plan && (
+        <CandidatePlan
+          key={(active || voice)?.id}
+          plan={current.plan}
+          changed={changedPlan(previous, current)}
+          state={state}
+        />
+      )}
+      {!current.plan && previous?.plan && <small>{tr('已调整为单一意图')}</small>}
     </div>
   )
 }

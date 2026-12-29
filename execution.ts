@@ -44,6 +44,14 @@ export type TaskDecision = {
 }
 
 export type Task = {
+  // Staff playback only. Stored with the task, with no tool payload, text,
+  // operator, approval grant or other authorization material.
+  receiptLog?: {
+    sessionId: string
+    intentId: string
+    taskId: string
+    items: { id: string; type: string; time: number; seq: number; attempts: number; gap?: string }[]
+  }
   knowledgeRank?: import('./knowledge.ts').RecallRank
   // Derived staff view only. Never trust a client verdict at dispatch.
   withdrawalChoice?: {

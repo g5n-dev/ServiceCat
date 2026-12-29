@@ -1,3 +1,4 @@
+import { jobReceipts, receipts, type ReceiptEvent } from '../jobReceipts.ts'
 import { flowEvidence, type FlowPath } from '../flowEvidence.ts'
 import type { EventRecord, Task, Intent, Session } from '../shared.ts'
 import { eventLabels } from './eventLabels.ts'
@@ -13,27 +14,11 @@ export type PathPoint = {
   flowId?: string
   flowName?: string
   capabilityId?: string
+  dispatchId?: string
   branch?: 'yes' | 'no'
   field?: string
   requiresApproval?: boolean
 }
-export const receipts = new Set([
-  'execution.dispatched',
-  'execution.completed',
-  'execution.failed',
-  'execution.waiting_approval',
-  'execution.approved',
-  'execution.approval_invalidated',
-  'execution.uncertain',
-  'execution.reconciled',
-  'execution.cancelled',
-  'execution.paused',
-  'execution.retrying',
-  'execution.receipt_reported',
-  'execution.receipt_accepted',
-  'execution.receipt_rejected',
-  'execution.cancellation_unavailable',
-])
 export const statusLabels: Record<string, string> = {
   completed: '任务完成',
   waiting_approval: '等待审批',
@@ -81,7 +66,7 @@ export function savedPath(session: Session, intent: Intent) {
     ?.caseInfo?.paths?.find((p) => p.sessionId === session.id && p.intentId === intent.id)
 }
 
-export function receiptPoint(e: EventRecord, job: Task): PathPoint | undefined {
+export function receiptPoint(e: ReceiptEvent, job: Task): PathPoint | undefined {
   if (
     !receipts.has(e.type) ||
     e.sessionId !== job.sessionId ||
@@ -89,7 +74,13 @@ export function receiptPoint(e: EventRecord, job: Task): PathPoint | undefined {
     (e.intentId && e.intentId !== job.intentId)
   )
     return
-  return { key: e.id, kind: 'receipt', label: eventLabels[e.type], capabilityId: job.capabilityId }
+  return {
+    key: e.id,
+    kind: 'receipt',
+    label: eventLabels[e.type],
+    capabilityId: job.capabilityId,
+    ...(e.type === 'execution.dispatched' && { dispatchId: job.id }),
+  }
 }
 // Use the same fallback for live and historical views. A retained receipt
 // can be newer and more specific than the current task status.
@@ -127,16 +118,14 @@ export function livePath(
   )
   const track: PathPoint[] = []
   const seen = new Map<string, string>()
-  for (const e of events) {
-    if (e.sessionId !== sessionId) continue
-    const job = e.taskId && owned.get(e.taskId)
-    if (job) {
-      const point = receiptPoint(e, job)
-      if (point) {
-        seen.set(job.id, e.type)
-        track.push(point)
-      }
-    } else if (e.intentId === intentId) track.push(...recordedPath(e))
+  for (const e of events)
+    if (e.sessionId === sessionId && e.intentId === intentId && !e.taskId) track.push(...recordedPath(e))
+  for (const { event: e, job } of jobReceipts(owned, events)) {
+    const point = receiptPoint(e, job)
+    if (point) {
+      seen.set(job.id, e.type)
+      track.push(point)
+    }
   }
   if (
     archived &&

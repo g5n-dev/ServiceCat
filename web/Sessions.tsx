@@ -1,5 +1,6 @@
 import { ReplyWait, StreamingText } from './streamingTokens'
 import { DialogueText, ParallelIntent } from './DialogueText'
+import { MessageSchedule } from './MessageSchedule'
 import { DialogueScope } from './DialogueScope'
 import { LivePrediction, CurrentSignal } from './IntentSignals'
 import { SignalSwitch } from './Preferences'
@@ -40,6 +41,7 @@ import {
   lazy,
   Suspense,
   useSyncExternalStore,
+  type ReactNode,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -70,7 +72,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
-import type { Session } from '../shared'
+import type { Session, Task } from '../shared'
 import {
   action,
   Avatar,
@@ -94,6 +96,22 @@ const SessionPicker = lazy(() =>
 )
 const NewSession = lazy(() => import('./NewSession').then(({ NewSession }) => ({ default: NewSession })))
 
+// A selection changes the active task, not the messages or their ordering.
+// Subscribe in the button to avoid rebuilding an entire long conversation.
+function TaskLink({ actor, show, children }: { actor: string; show: () => void; children: ReactNode }) {
+  const tr = useT()
+  const linked = useContext(ParallelIntent) === actor
+  return (
+    <button
+      data-related={linked || undefined}
+      aria-description={linked ? tr('当前意图') : undefined}
+      onClick={show}
+    >
+      {children}
+    </button>
+  )
+}
+
 function Conversation({
   s,
   focus,
@@ -113,7 +131,6 @@ function Conversation({
 }) {
   const tr = useT()
   const { state, go } = props
-  const parallel = useContext(ParallelIntent)
   const effects = useIntentEffect(props.user?.id)
   const [menu, show] = useState('')
   const deliver = useDelivery(state.sessions)
@@ -181,11 +198,27 @@ function Conversation({
   const turnId = s.pendingReply?.turnId ?? null
   const generating = !!entry?.pending || !!turnId || list.some((m) => m.streaming)
   const waitingText = useWaitingReply(s)
-  const jobs = state.tasks.filter((t) => t.sessionId === s.id)
+  const jobs = useMemo(() => state.tasks.filter((t) => t.sessionId === s.id), [state.tasks, s.id])
   const dialog = viewId && jobs.find((t) => t.id === viewId)
   // Several replies can share the same millisecond, and an approval may
   // finish mid-turn. Never attach a sibling request to the closest timestamp.
-  const intentTurn = new Map(s.intents.map((i) => [i.id, i.messageId]))
+  const { intentTurn, byMessage, legacy } = useMemo(() => {
+    const intentTurn = new Map(s.intents.map((i) => [i.id, i.messageId]))
+    const byMessage = new Map<string, Task[]>()
+    let legacy = false
+    for (let i = jobs.length - 1; i >= 0; i--) {
+      const task = jobs[i]
+      const owner = intentTurn.get(task.intentId)
+      if (!owner) {
+        legacy = true
+        continue
+      }
+      const group = byMessage.get(owner) ?? []
+      group.push(task)
+      byMessage.set(owner, group)
+    }
+    return { intentTurn, byMessage, legacy }
+  }, [s.intents, jobs])
   const lookups = useLookupHistory(s, state.tasks)
   const quotes = useChatQuotes(s, state.tasks, lookups)
   const feeLinks = useFeeLinks(s, state.tasks)
@@ -454,13 +487,17 @@ function Conversation({
             const prev = list[n - 1]
             const related = user
               ? []
-              : jobs
-                  .filter((t) => {
-                    const owner = intentTurn.get(t.intentId)
-                    if (m.turnId && owner) return m.role === 'assistant' && owner === m.turnId
-                    return prev && prev.createdAt <= t.createdAt && t.createdAt <= m.createdAt
-                  })
-                  .reverse()
+              : m.turnId && !legacy
+                ? m.role === 'assistant'
+                  ? (byMessage.get(m.turnId) ?? [])
+                  : []
+                : jobs
+                    .filter((t) => {
+                      const owner = intentTurn.get(t.intentId)
+                      if (m.turnId && owner) return m.role === 'assistant' && owner === m.turnId
+                      return prev && prev.createdAt <= t.createdAt && t.createdAt <= m.createdAt
+                    })
+                    .reverse()
             const completed = related.filter((t) => t.status === 'completed' && t.updatedAt <= m.createdAt)
             const task = completed.length === 1 ? completed[0] : undefined
             const design = task && state.cards?.find((c) => c.published?.capabilityId === task.capabilityId)
@@ -482,14 +519,9 @@ function Conversation({
               >
                 {related.map((job) => {
                   const withdrawal = withdrawalSummary(job, s)
-                  const linked = !!parallel && job.intentId === parallel
                   return (
                     <div key={job.id} className="tool-call">
-                      <button
-                        data-related={linked || undefined}
-                        aria-description={linked ? tr('当前意图') : undefined}
-                        onClick={() => view(job.id)}
-                      >
+                      <TaskLink actor={job.intentId} show={() => view(job.id)}>
                         <Wrench size={13} />{' '}
                         {inquiryTaskLabel(job, s, tr) ||
                           state.capabilities.find((c) => c.id === job.capabilityId)?.name ||
@@ -515,7 +547,7 @@ function Conversation({
                         )}
                         {job.status === 'completed' && ' ' + (job.updatedAt - job.createdAt) + ' ms'}
                         <ChevronRight size={13} />
-                      </button>
+                      </TaskLink>
                     </div>
                   )
                 })}
@@ -611,6 +643,7 @@ function Conversation({
                     )}
                   </div>
                 </div>
+                <MessageSchedule message={m.id} />
               </div>
             )
           })}

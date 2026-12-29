@@ -322,8 +322,8 @@
 .caption.assistant b {
   color: var(--accent);
 }
-.caption time,
-.caption button {
+.caption > time,
+.caption > button {
   margin-left: 10px;
   color: var(--muted);
   font-size: 11px;

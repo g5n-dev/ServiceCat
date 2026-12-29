@@ -379,3 +379,76 @@ button.is-replay:is(:hover, :focus-visible) {
   color: var(--accent);
   padding: 4px;
 }
+
+.is-forecast:has(.is-candidates) {
+  max-height: min(165px, 24dvh);
+}
+.is-candidates,
+.is-candidate {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  min-width: 0;
+}
+.is-candidates {
+  flex-basis: 100%;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding-block: 3px;
+}
+.dr-surface .is-candidates {
+  margin-top: 10px;
+}
+.is-candidate {
+  color: var(--text);
+  font-size: inherit;
+  line-height: 1.45;
+  text-align: left;
+  min-height: 26px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--violet) 6%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--violet) 16%, var(--line));
+  overflow-wrap: anywhere;
+}
+.is-candidate:hover,
+.is-candidate[data-path] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--violet) 55%, var(--line));
+}
+.is-candidate[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--violet) 14%, var(--panel));
+}
+.is-candidate svg {
+  color: var(--orange);
+}
+.is-lineage {
+  flex: 1 0 100%;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--secondary);
+}
+.is-lineage strong {
+  color: var(--violet);
+  margin-right: 8px;
+}
+@media (forced-colors: active) {
+  .is-candidate[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+  }
+}
+.is-candidate b {
+  color: var(--violet);
+}
+.is-candidate span {
+  color: var(--secondary);
+  font-size: 11px;
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root:not([data-signal-motion='off']) :is(.is-candidate, .is-lineage) {
+    animation: is-rise 280ms var(--ease-out);
+  }
+}

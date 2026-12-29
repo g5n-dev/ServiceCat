@@ -3,6 +3,7 @@ import type { Session, State, Intent } from '../shared'
 import { latestIntent } from './dialogueTimeline'
 import { mentionIndex, spokenOrders, type Mention } from './dialogueEntities'
 import { SlotReplay, ParallelIntent, Annotations } from './DialogueText'
+import { MessageSchedules } from './MessageSchedule'
 import { IntentChoice } from './intentChoice'
 import { DeferredReplay } from './IntentSignals'
 import { api, type PageProps } from './ui'
@@ -27,7 +28,13 @@ export function DialogueScope({
 }) {
   const { rules } = state
   const [picked, choose] = useState<{ session?: string; id: string }>()
-  const [target, review] = useState<{ session: string; message: string; intent: string; field: string }>()
+  const [target, review] = useState<{
+    session: string
+    message: string
+    intent?: string
+    field?: string
+    source?: string
+  }>()
   const choice = useMemo(
     () => ({
       id: picked && picked.session === session?.id ? picked.id : '',
@@ -117,7 +124,18 @@ export function DialogueScope({
             return () => review({ session: session.id, message, intent: i.id, field })
           }}
         >
-          <ParallelIntent.Provider value={parallel}>{children}</ParallelIntent.Provider>
+          <ParallelIntent.Provider value={parallel}>
+            <MessageSchedules
+              session={session}
+              state={state}
+              byTurn={byTurn}
+              replay={(message, source) => {
+                if (session) review({ session: session.id, message, source })
+              }}
+            >
+              {children}
+            </MessageSchedules>
+          </ParallelIntent.Provider>
         </SlotReplay.Provider>
         {session && target?.session === session.id && (
           <DeferredReplay
@@ -125,6 +143,8 @@ export function DialogueScope({
             state={state}
             focus={target.message}
             recognition={target.intent}
+            source={target.source}
+            atEnd={!target.source && !target.intent}
             field={target.field}
             onNavigate={onNavigate}
             close={() => review(undefined)}

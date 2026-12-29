@@ -59,3 +59,33 @@ export async function prepareDialogue(request: APIRequestContext, prefix: string
   await say('我想修改收货地址')
   return { id, say, state, product }
 }
+
+// Use only with a new, disposable workspace. The child has a higher
+// priority than its parent and independent work can overtake the approval.
+export const nestedRequest = '我要查订单 SC20260518，然后修改地址到杭州市文三路88号，再查物流，另外营业时间'
+export const partialRequest = '我要查订单 SC20260518，然后修改地址到杭州市文三路88号'
+export const speechFirst = '营业时间，另外' + partialRequest + '，再查物流'
+export async function prepareSchedule(request: APIRequestContext, prefix: string) {
+  const api = prefix + '/api'
+  const state = async (): Promise<State> => (await request.get(api + '/state')).json()
+  const post = async (path: string, data: unknown) => {
+    const res = await request.post(api + path, { data })
+    expect(res.ok(), path + ' ' + res.status()).toBeTruthy()
+    return res.json()
+  }
+  const base = (await state()).rules
+  await post('/rules/priority/apply', {
+    base,
+    rules: base.map(({ id, priority }) => ({
+      id,
+      priority: id === 'order.query' ? 50 : priority,
+      parentId:
+        id === 'order.address' ? 'order.query' : id === 'logistics.query' ? 'order.address' : undefined,
+    })),
+  })
+  const { id } = await post('/sessions', { name: '叶女士', agentId: 'mia', channel: 'chat' })
+  const say = (text: string, draft = false) =>
+    post('/sessions/' + id + (draft ? '/partial' : '/messages'), { text })
+  const url = prefix + '/studio#sessions/' + id
+  return { id, post, say, url, state }
+}

@@ -4,7 +4,7 @@ import type { Step } from './dialogueTimeline'
 import type { State } from '../shared'
 import { useT } from './i18n'
 import { slotLabel } from './dialogueEntities'
-import { displayReading, slotValue } from './SignalValues'
+import { displayReading, slotValue, candidateName } from './SignalValues'
 import { pathTitle } from './IntentDials'
 
 const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
@@ -22,6 +22,21 @@ function terms(step: Step, state: State, tr: Translate) {
     if (step.previous?.type) words.push(displayReading(step.previous, state, tr))
   }
   if (value?.type) words.push(displayReading(value, state, tr))
+  if (value?.plan) {
+    for (const item of value.plan.items) {
+      words.push(candidateName(item, state, tr))
+      if (item.priority !== undefined) words.push(tr('优先级') + ' ' + item.priority)
+      if (item.approval) words.push(tr('预计需审批'))
+      if (item.parent) words.push(tr('前置') + ' #' + item.parent)
+      if (item.missing) words.push(tr('待补充') + ' ' + tr(slotLabel(item.missing)))
+    }
+  }
+  if (step.stage === 'intent' && step.turn.intents.length > 1) {
+    const actor = step.turn.intents.find((i) => i.id === step.actor && i.messageId === step.turn.input.id)
+    if (actor?.priority !== undefined) words.push(tr('优先级') + ' ' + actor.priority)
+    const parent = actor?.parentIntentId && step.turn.intents.find((i) => i.id === actor.parentIntentId)
+    if (parent && parent.rank) words.push(tr('前置') + ' #' + parent.rank)
+  }
   if (point) {
     words.push(pathTitle(point, state, tr))
     if (point.flowName) words.push(point.flowName)
