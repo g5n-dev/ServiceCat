@@ -1,10 +1,11 @@
 {
-  "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+  "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
   "records": [
     {
       "path": "docs/screenshots/harness-round10/decision-timeline.png",
       "scenario": "approved write and immutable receipt",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "40d96d67862c5a4fbad3e3daeee32f43f3de463e99fb45a7029e4b6641f5fcf1",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -16,12 +17,13 @@
     {
       "path": "docs/showcase/.work/approval-round10.webm",
       "scenario": "video-source",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d"
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1"
     },
     {
       "path": "docs/screenshots/harness-round10/model-groups.png",
       "scenario": "provider groups",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "7da4d227953f6959e76da4dde222b16179abd5a84d0099988934182ea54217d2",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -33,7 +35,8 @@
     {
       "path": "docs/screenshots/model-connect.png",
       "scenario": "current model connection page",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "7da4d227953f6959e76da4dde222b16179abd5a84d0099988934182ea54217d2",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -45,7 +48,8 @@
     {
       "path": "docs/screenshots/harness-round10/model-vision.png",
       "scenario": "vision guard default off",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "80bed020c5364ac86f25d4cd7a192e23da8e7a170ff99dd6f9074f4808ff89f8",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -57,7 +61,8 @@
     {
       "path": "docs/screenshots/harness-round10/approval-409-locked.png",
       "scenario": "withdrawn question keeps stale approval locked",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "019a05385737f099c83ceb475b12ade0393230bf867c45b45194cc069fb29caf",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -69,7 +74,8 @@
     {
       "path": "docs/screenshots/intent-withdrawal-choice-after-conflict.png",
       "scenario": "current conflict state",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "019a05385737f099c83ceb475b12ade0393230bf867c45b45194cc069fb29caf",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -81,7 +87,8 @@
     {
       "path": "docs/screenshots/harness-round10/flow-studio-delete.png",
       "scenario": "remote deletion fallback",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "9d27d89f85f0b04f690f603a9d4b807d8a04739839e0d6d0035383c4eb8cbf82",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -93,7 +100,8 @@
     {
       "path": "docs/screenshots/preferences.png",
       "scenario": "particle preference control",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "31199b25acee688a35ccd1c08675223043a0e4cfdf889c12da6705016bd6df30",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -105,7 +113,8 @@
     {
       "path": "docs/screenshots/harness-round10/voice-particles.png",
       "scenario": "real intent drives particle canvas",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "001138c9135de9e39d94ab424a3d8a11e04dca3dfc95fe92ccdecb6f4c7cd587",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -117,7 +126,8 @@
     {
       "path": "docs/screenshots/meteor.png",
       "scenario": "current meteor particle engine",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "622c33e10894e1bf6ca0340adc8a2926de4eb0523a43b2e5cbf4ab32e52c6d57",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -129,7 +139,8 @@
     {
       "path": "docs/screenshots/harness-round10/voice-particles-dark.png",
       "scenario": "dark particle field",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "21d9197ac278b08e2f12ccd76adee9ec22fb64b8f1dd056defdcfadeed7fe748",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -141,7 +152,8 @@
     {
       "path": "docs/screenshots/harness-round10/voice-particles-mobile-en.png",
       "scenario": "narrow English particle field",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "ea9f19c434d7433f2787a912410154012e39a3355df1ba4e3dfd68f7198e5308",
       "viewport": {
         "width": 390,
         "height": 700
@@ -153,7 +165,8 @@
     {
       "path": "docs/screenshots/harness-round10/voice-interim.png",
       "scenario": "interim transcript without empty-state flash",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "03c20d467a3d4bed3db5694e19b60ade755d51c962c55109c826980e22452d99",
       "viewport": {
         "width": 390,
         "height": 700
@@ -165,12 +178,13 @@
     {
       "path": "docs/showcase/.work/voice-round10.webm",
       "scenario": "video-source",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d"
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1"
     },
     {
       "path": "docs/screenshots/harness-round10/tau2-standard-matrix.png",
       "scenario": "official reference columns",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "e0ad8d8ca1b460998a55ea2e4e3eb2ea2e8b08886ee3e0997f4297f17871c6ff",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -182,7 +196,8 @@
     {
       "path": "docs/screenshots/harness-round10/tau2-standard-adapter.png",
       "scenario": "ServiceCat adapter columns",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "5611ef1a4f8d3ba107853f37ea724df454f6ae2d90d583e4be890fc94690b9bc",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -194,7 +209,8 @@
     {
       "path": "docs/screenshots/harness-round10/tau2-binding.png",
       "scenario": "dynamic model ID and base URL",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "fa740356e90905a3a010d9bb779f3e4af0c1efcbb3389827e282e7bbb79fc22e",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -206,7 +222,8 @@
     {
       "path": "docs/screenshots/harness-round10/tau2-standard-mobile-en.png",
       "scenario": "narrow English matrix",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "3e6eab47d6b7aa49ec88248a21fc8f843bbf4083d6cd0be30bec66ae09b2c263",
       "viewport": {
         "width": 360,
         "height": 720
@@ -218,7 +235,8 @@
     {
       "path": "docs/screenshots/harness-round10/race-live-contract.png",
       "scenario": "live race failure isolation transcript and regression",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "5c88be656bbb27d751a781d3f9653886f917e4501935160fd9291b2298879907",
       "viewport": {
         "width": 1440,
         "height": 900
@@ -228,48 +246,254 @@
       "soundStyle": "lines"
     },
     {
-      "path": "docs/showcase/.work/voice-readme.mkv",
-      "scenario": "lossless screen capture sequence",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d"
+      "path": "docs/screenshots/dialogue-preview.png",
+      "scenario": "changing an order lookup to tracking before sending",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "69da9479ee90a1dfe797c0f9d4a62be21ba0e3ebad1c917cee19bfdbaab0e575",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "zh-CN",
+      "theme": "light",
+      "soundStyle": "lines"
     },
     {
-      "path": "docs/showcase/voice.gif",
-      "scenario": "Chrome and a synthetic Mandarin microphone sample, local Whisper ASR, order lookup and result card",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
-      "videoSource": "docs/showcase/.work/voice-readme.mkv"
+      "path": "docs/screenshots/dialogue-flow.png",
+      "scenario": "locked intent, matched condition and revised order field",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "a4be5433a37c6f268cdb0e7049af5a082aa81c1dbb794887afd0ee2fdb3edd7c",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "zh-CN",
+      "theme": "light",
+      "soundStyle": "lines"
     },
     {
-      "path": "docs/showcase/.work/approval-readme.mkv",
-      "scenario": "lossless screen capture sequence",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d"
+      "path": "docs/screenshots/dialogue-replay.png",
+      "scenario": "read-only replay of the intent switch and order correction",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "8b8bef80cd8cafa0852fe06ada6b60b8b38d8e51eb6f89826fda41f434a97a32",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "zh-CN",
+      "theme": "light",
+      "soundStyle": "lines"
+    },
+    {
+      "path": "docs/screenshots/dialogue-analysis.png",
+      "scenario": "turn evidence with prediction lead, corrections and branch",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "4bb2a9ec045d2c1bc0df4b0cef033850b7009a3c1c586e41abf5456b8d9f0bee",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "zh-CN",
+      "theme": "light",
+      "soundStyle": "lines"
+    },
+    {
+      "path": "docs/screenshots/dialogue-branch.png",
+      "scenario": "selected condition and matching field in the recorded route",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "0f4559a09a95bd34e65ba9dc2619d0a45182497f62960ecbf93aedeb0992e0c0",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "zh-CN",
+      "theme": "light",
+      "soundStyle": "lines"
+    },
+    {
+      "path": "docs/screenshots/dialogue-slot.png",
+      "scenario": "jump from an exact value in the message to the selected slot",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "81f0e11b0bba095ab9299ee8e96b9999d353f1de9267a5619ce9217637458c84",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "zh-CN",
+      "theme": "light",
+      "soundStyle": "lines"
+    },
+    {
+      "path": "docs/screenshots/knowledge-map.png",
+      "scenario": "light nebula showing the selected intent and two levels of real links",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "ffc07931a7e9d446f7c788c45c9515ac46aec04cd4769702ddd064f03754318f",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "zh-CN",
+      "theme": "light",
+      "soundStyle": "lines"
+    },
+    {
+      "path": "docs/showcase/.work/dialogue.webm",
+      "scenario": "video-source",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "closeUp": {
+        "start": 1.23,
+        "end": 20.77,
+        "region": {
+          "x": 1124,
+          "y": 114,
+          "width": 312,
+          "height": 366
+        }
+      }
+    },
+    {
+      "path": "docs/screenshots/dialogue-schedule-preview.png",
+      "scenario": "preview of a nested request expanding from two to four intents",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "82cdbd2729d06c8dd1221f29ceb25da979152852cbc57ab5ed8c23bd6fea2a8d",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "zh-CN",
+      "theme": "light",
+      "soundStyle": "lines"
+    },
+    {
+      "path": "docs/screenshots/dialogue-schedule.png",
+      "scenario": "priority tree with one pending approval, a dependent child and an independent dispatch",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "632d755cbd9cc13f40e46da483a2002c124dbe2e8433d5134ca52593f4aa68e2",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "zh-CN",
+      "theme": "light",
+      "soundStyle": "lines"
+    },
+    {
+      "path": "docs/screenshots/dialogue-schedule-replay.png",
+      "scenario": "replay cursor at the address approval checkpoint with its dependent tracking request",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "fae0585cf6d78e8b2eabe26eb743d5ca705ecedb5fabcc93b61c0daf703af936",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "zh-CN",
+      "theme": "light",
+      "soundStyle": "lines"
+    },
+    {
+      "path": "docs/showcase/.work/intent-schedule.webm",
+      "scenario": "video-source",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "start": 2.42
+    },
+    {
+      "path": "docs/screenshots/dialogue-mobile.png",
+      "scenario": "second request in speech order",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "36ae212d602211c6611d0b20432584a7c2a752b8eb3042bd9646cc4b9278fa9a",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "zh-CN",
+      "theme": "light",
+      "soundStyle": "lines"
+    },
+    {
+      "path": "docs/screenshots/knowledge-menu.png",
+      "scenario": "knowledge map filters",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "997e85c3982f4acea4bfee1a01ff6af82beedda56faa62aed206a6a1452d1e7a",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "zh-CN",
+      "theme": "light",
+      "soundStyle": "lines"
+    },
+    {
+      "path": "docs/screenshots/knowledge-map-dark.png",
+      "scenario": "dark nebula",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "73e9253c21252c553662fb225bc5e38b144cdde87a0c047258ed085406fdbf7c",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "zh-CN",
+      "theme": "dark",
+      "soundStyle": "lines"
+    },
+    {
+      "path": "docs/screenshots/knowledge-map-mobile.png",
+      "scenario": "narrow knowledge map",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "cba7c1331e755b029c64c02e3f2367e33dd590ee29570e85416ea71e5655f854",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "zh-CN",
+      "theme": "light",
+      "soundStyle": "lines"
+    },
+    {
+      "path": "docs/showcase/intent-schedule.mp4",
+      "scenario": "nested intents, dependency and first dispatch in live chat and replay",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "7585955049ce7cf45f94ea74057c4af24a1126b7124f339776bc51c6ccf64d6e",
+      "videoSource": "docs/showcase/.work/intent-schedule.webm",
+      "trimSeconds": 2.42
     },
     {
       "path": "docs/showcase/approval.gif",
-      "scenario": "Step-by-step capture of guest chat, sandbox cancellation approval and the final system receipt",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
-      "videoSource": "docs/showcase/.work/approval-readme.mkv"
+      "scenario": "optimized GIF from current-build video source",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "bbaf8d0b55c1a65834ba774c1944d25e7e2849f721c23098e7a0d4a0ca6e906e",
+      "videoSource": "docs/showcase/.work/approval-round10.webm",
+      "trimSeconds": 0.5
     },
     {
-      "path": "docs/showcase/.work/prompt-feedback-readme.mkv",
-      "scenario": "lossless screen capture sequence",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d"
+      "path": "docs/showcase/voice.gif",
+      "scenario": "optimized GIF from current-build video source",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "0069a42d8c10caa6c8919cc6bfa66e0bdd8454912e5487001f68f4913b9a9dcb",
+      "videoSource": "docs/showcase/.work/voice-round10.webm",
+      "trimSeconds": 0.4
     },
     {
-      "path": "docs/showcase/prompt-feedback.gif",
-      "scenario": "Prompt release, text changes, pending state and confirmed success",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
-      "videoSource": "docs/showcase/.work/prompt-feedback-readme.mkv"
+      "path": "docs/showcase/dialogue.mp4",
+      "scenario": "silent conversation, replay and knowledge map walkthrough",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "a5fa99d748ad50a4e7878d187a57839e7b55e01cdfbfbd7bcfeae9b540d789f2",
+      "videoSource": "docs/showcase/.work/dialogue.webm",
+      "trimSeconds": 1.23
     },
     {
-      "path": "docs/showcase/.work/profile-accessory-readme.mkv",
-      "scenario": "lossless screen capture sequence",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d"
-    },
-    {
-      "path": "docs/showcase/profile-accessory.gif",
-      "scenario": "Assistant and account hover feedback from the workspace header",
-      "buildHash": "d66f5a7ed1288193953ea8652ffba020377b69cdcd481bbbd316560fc440598d",
-      "videoSource": "docs/showcase/.work/profile-accessory-readme.mkv"
+      "path": "docs/showcase/intent-dials.mp4",
+      "scenario": "intent lock, flow conditions and slot revisions in the live inspector",
+      "buildHash": "62a6dcfa860dbcf2e43a4ad6e8a08b93626ba88f4d25da0eb8ca03586e6347c1",
+      "sha256": "1e55ac431a4728d38d390e1c95dd908dcae58a6b9dd0799558f7df87a1f1d2ab",
+      "videoSource": "docs/showcase/.work/dialogue.webm",
+      "trimSeconds": 1.23,
+      "durationSeconds": 19.54,
+      "region": {
+        "x": 1124,
+        "y": 114,
+        "width": 312,
+        "height": 366
+      }
     }
   ]
 }

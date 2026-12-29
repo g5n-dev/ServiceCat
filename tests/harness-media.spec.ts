@@ -5,6 +5,9 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import type { Flow, State } from '../shared'
+import { recordDialogue, recordSchedule } from './dialogueMedia'
+
+test.use({ video: { mode: 'on', size: { width: 1440, height: 900 } } })
 
 const rootDir = resolve(import.meta.dirname, '..')
 const output = join(rootDir, 'docs/screenshots/harness-round10')
@@ -36,22 +39,23 @@ const buildHash = distHash()
 
 async function capture(page: Page, path: string, scenario: string) {
   await page.evaluate(() => document.fonts.ready)
-  await page.screenshot({ path, fullPage: true, animations: 'disabled' })
+  const bytes = await page.screenshot({ path, fullPage: true, animations: 'disabled' })
   records.push({
     path: relative(rootDir, path), scenario, buildHash,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
     viewport: page.viewportSize(),
     locale: await page.locator('html').getAttribute('lang'),
     theme: await page.locator('html').getAttribute('data-theme'),
     soundStyle: await page.locator('html').getAttribute('data-sound-style'),
   })
 }
-async function saveVideo(page: Page, name: string) {
+async function saveVideo(page: Page, name: string, closeUp?: Awaited<ReturnType<typeof recordDialogue>>, start?: number) {
   const video = page.video()
   await page.close()
   if (!video) throw new Error('video recording missing')
   const path = join(work, name)
   await video.saveAs(path)
-  records.push({ path: relative(rootDir, path), scenario: 'video-source', buildHash })
+  records.push({ path: relative(rootDir, path), scenario: 'video-source', buildHash, closeUp, start })
 }
 async function workspace(page: Page, label: string) {
   const password = randomUUID()
@@ -279,6 +283,74 @@ test('live race, transcript and failure regression', async ({ page }) => {
   } finally {
     server.close()
   }
+})
+
+test.describe('dialogue replay and knowledge map', () => {
+  test('intent and slot changes from live conversation to recorded evidence', async ({ page }) => {
+    test.setTimeout(90_000)
+    const recordingStart = performance.now()
+    const { prefix } = await workspace(page, '银杉服务中心')
+    const shot = (name: string, scenario: string) =>
+      capture(page, join(rootDir, 'docs/screenshots', name + '.png'), scenario)
+    const closeUp = await recordDialogue(page, prefix, recordingStart, shot)
+    await saveVideo(page, 'dialogue.webm', closeUp)
+  })
+
+  test('nested priorities, dependency and actual dispatch in a single turn', async ({ page }) => {
+    test.setTimeout(90_000)
+    const recordingStart = performance.now()
+    const { prefix } = await workspace(page, '银杉服务中心')
+    const shot = (name: string, scenario: string) =>
+      capture(page, join(rootDir, 'docs/screenshots', name + '.png'), scenario)
+    const start = await recordSchedule(page, prefix, recordingStart, shot)
+    await saveVideo(page, 'intent-schedule.webm', undefined, start)
+  })
+
+  test('two orders in the same turn, on a phone', async ({ page }) => {
+    const { prefix, api } = await workspace(page, '银杉服务中心')
+    const session = await page.request.post(api + '/sessions', {
+      data: { agentId: 'mia', channel: 'chat', name: '赵女士' },
+    })
+    expect(session.ok()).toBeTruthy()
+    const { id } = await session.json()
+    const turn = await page.request.post(api + '/sessions/' + id + '/messages', {
+      data: { text: '查订单 SC20260518，再查物流 SC20260519' },
+    })
+    expect(turn.ok()).toBeTruthy()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(prefix + '/studio#sessions/' + id)
+    await page.getByRole('button', { name: /切换同轮意图/ }).click()
+    await expect(page.locator('.conversation .is-confirmed')).toContainText('SC20260519')
+    await expect(page.locator('.transcript .dt-entity[data-related]')).toHaveText(['SC20260519', 'SC20260519'])
+    await expect(page.locator('.transcript .tool-call [data-related]')).toContainText('SC20260519')
+    await page.mouse.move(10, 50)
+    await page.waitForTimeout(800)
+    await capture(page, join(rootDir, 'docs/screenshots/dialogue-mobile.png'), 'second request in speech order')
+  })
+
+  test('knowledge map in dark and mobile views', async ({ page }) => {
+    await page.goto('/studio#knowledge?tab=ontology')
+    await expect(page.locator('.ks-nebula')).toBeVisible()
+    const types = page.locator('.ks-head select')
+    await expect(types).toHaveCSS('appearance', 'base-select')
+    await types.click()
+    await expect(page.locator('.ks-head select:open')).toBeVisible()
+    // Playwright cannot fast-forward the native picker pseudo-element on every Chrome version.
+    await types.evaluate(async (el) => {
+      await new Promise(requestAnimationFrame)
+      await Promise.all(el.getAnimations({ subtree: true }).map((item) => item.finished))
+    })
+    await capture(page, join(rootDir, 'docs/screenshots/knowledge-menu.png'), 'knowledge map filters')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.ks-head select:open')).toHaveCount(0)
+    await page.locator('.theme-quick').first().click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await capture(page, join(rootDir, 'docs/screenshots/knowledge-map-dark.png'), 'dark nebula')
+    await page.locator('.theme-quick').first().click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.locator('.ks-star').first()).toBeVisible()
+    await capture(page, join(rootDir, 'docs/screenshots/knowledge-map-mobile.png'), 'narrow knowledge map')
+  })
 })
 
 test.afterAll(() => {
