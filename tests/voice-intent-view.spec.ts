@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import express from 'express'
 import { resolve } from 'node:path'
+import { partialRequest, speechFirst } from '../scripts/dialogue-sample'
 import { realtimeFixture } from './guestRealtimeFixture'
 
 // Use a dedicated HTTP/SSE and guest speech runtime. Only transcription and
@@ -77,3 +78,79 @@ for (const finish of [true, false]) {
     },
   )
 }
+
+test('访客语音一轮四项，工作台收到两次候选，字幕和回放共用优先级与前置，访客不收到内部调度', async ({
+  page,
+}) => {
+  const cleanup: Array<() => void> = []
+  try {
+    const f = await realtimeFixture({ after: (fn) => cleanup.push(fn) })
+    f.service.app.use(express.static('dist'))
+    f.service.app.get('/studio', (_req, res) => res.sendFile(resolve('dist/index.html')))
+    const base = f.state.rules
+    await f.admin.call('/rules/priority/apply', {
+      base,
+      rules: base.map(({ id, priority }) => ({
+        id,
+        priority: id === 'order.query' ? 50 : priority,
+        parentId:
+          id === 'order.address' ? 'order.query' : id === 'logistics.query' ? 'order.address' : undefined,
+      })),
+    })
+    const login = await page.request.post(f.origin + '/api/auth/login', {
+      data: { name: 'admin', password: f.password },
+    })
+    expect(login.ok()).toBeTruthy()
+    const street = /SC20260518|文三路/
+    await page.goto(f.origin + '/studio#sessions/' + f.id)
+    await expect(page.locator('.composer textarea')).toBeVisible()
+    const mic = await f.open('hybrid', true)
+    f.turns.push({ draft: partialRequest, revisions: [speechFirst], text: speechFirst })
+    mic.send(1)
+    await mic.next('start')
+    mic.send(2)
+    for (let n = 0; n < 2; n++) {
+      const partial = await mic.next('partial')
+      expect(JSON.stringify(partial.estimate)).not.toMatch(
+        /priority|approval|parent|plan|entities|orderId|文三路/,
+      )
+    }
+    const chips = page.locator('.is-forecast .is-candidate')
+    await expect(chips).toHaveCount(4)
+    await expect(chips.nth(1)).toContainText('优先级 70')
+    await chips.nth(2).click()
+    await expect(page.locator('.is-lineage')).toContainText('修改地址 (预计需审批) → 物流查询')
+    await expect(page.locator('body')).not.toContainText(street)
+    expect(f.state.tasks).toHaveLength(0)
+    await page.goto(f.origin + '/studio#voice/' + f.id)
+    await expect(chips).toHaveCount(4)
+    mic.send(3)
+    await mic.next('final')
+    await expect(chips).toHaveCount(0)
+    const schedule = page.locator('.captions .iq-plan')
+    await expect(schedule.locator('[data-rank="2"]')).toHaveAttribute('data-status', 'waiting_approval')
+    await expect(schedule.locator('[data-rank="3"]')).toHaveAttribute('data-status', 'dependent')
+    await expect(schedule.locator('[data-rank="4"]')).toHaveAttribute('data-dispatched', '2')
+    const snapshot = structuredClone(f.state.tasks.map((j) => [j.id, j.status, j.attempts]))
+    await schedule.locator('.iq-replay').click()
+    const replay = page.locator('.dr-dialog')
+    await replay.locator('.dr-filters').getByText('意图预判').click()
+    await expect(replay.locator('.dr-index button')).toHaveCount(2)
+    await replay.getByLabel('从头开始').click()
+    const detail = replay.locator('.dr-detail')
+    await expect(detail.locator('.is-candidate')).toHaveCount(2)
+    await expect(detail).not.toContainText(street)
+    await replay.getByLabel('下一步').click()
+    await expect(detail.locator('.is-candidate')).toHaveCount(4)
+    await expect(detail).not.toContainText(street)
+    await replay.locator('.dr-filters').getByText('全部步骤').click()
+    await replay.locator('.dr-index button').filter({ hasText: '等待审批' }).first().click()
+    await expect(detail.locator('[data-rank="3"]')).toHaveAttribute('data-status', 'dependent')
+    expect(f.state.tasks.map((j) => [j.id, j.status, j.attempts])).toEqual(snapshot)
+    expect(JSON.stringify(await f.guest.call('/state'))).not.toMatch(
+      /receiptLog|registrations|parentIntentId|priority|previewPlan/,
+    )
+  } finally {
+    for (const close of cleanup.reverse()) close()
+  }
+})
