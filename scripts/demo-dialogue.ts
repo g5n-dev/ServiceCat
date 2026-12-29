@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
+import { checkDialoguePriority } from './check-dialogue-priority.ts'
 import { createApp } from '../server/app.ts'
 import { prepareDialogue, prepareSchedule, partialRequest, speechFirst } from './dialogue-sample.ts'
 
@@ -125,8 +126,9 @@ try {
     await expect.poll(ranks).toEqual([1, 4, 2, 3])
     await expect(plan.locator('[data-dispatched]')).toHaveCount(4)
     expect((await state()).tasks).toEqual(before)
+    await checkDialoguePriority(page, state)
     expect(errors).toEqual([])
-    console.log('多意图示例通过 · 两项预判扩展为四项，三级依赖，审批和分派按记录回放')
+    console.log('多意图示例通过 · 两项预判扩展为四项，三级依赖，调序后仅新会话改变分派，历史回放保持原顺序')
   } else if (checking) {
     await replay.getByRole('button', { name: '在回放中查找' }).click()
     await replay.getByRole('searchbox').fill('预判变化')
