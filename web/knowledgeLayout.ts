@@ -56,39 +56,40 @@ function neighbours(network: Network, focus: Node, limit: number, oneHop: boolea
 // away from the centre. The full name remains in the title and accessible name.
 function labelFor(p: Point, w: number, h: number, boxes: Box[]) {
   const size = p.level === 0 ? 15 : w < 470 ? 11 : 12
-  const chars = Array.from(p.node.name)
+  const name = p.node.name
   const limit = Math.min(w * (p.level === 0 ? 0.44 : 0.29), p.level === 0 ? 225 : 133)
   let width = 0,
     length = 0
-  const widths = chars.map((c) => size * (c.charCodeAt(0) < 128 ? 0.66 : 1))
-  for (const value of widths) {
+  const widths: number[] = []
+  for (const c of name) {
+    const value = size * (c.charCodeAt(0) < 128 ? 0.66 : 1)
     if (width + value > limit) break
-    length++
+    length += c.length
+    widths.push(value)
     width += value
   }
   const dir = p.level && p.y < h * 0.42 ? -1 : 1
-  for (; length > 0; length--) {
-    const half = (width + (length < chars.length ? size : 0)) / 2 + 3
-    const step = p.r + (p.level ? 15 : 19)
-    for (const [dx, dy] of [
-      [0, dir * step],
-      [0, -dir * step],
-      [p.r + half + 5, 0],
-      [-p.r - half - 5, 0],
-    ]) {
+  const step = dir * (p.r + (p.level ? 15 : 19))
+  while (length > 0) {
+    const half = (width + (length < name.length ? size : 0)) / 2 + 3
+    position: for (let side = 0; side < 4; side++) {
+      const dx = side === 2 ? p.r + half + 5 : side === 3 ? -p.r - half - 5 : 0
       const x = Math.max(half + 5, Math.min(w - half - 5, p.x + dx)),
-        y = p.y + dy
+        y = p.y + (side === 0 ? step : side === 1 ? -step : 0)
       if (y < 62 || y > h - 45) continue
-      if (boxes.some((b) => Math.abs(x - b.x) < b.w + half && Math.abs(y - b.y) < b.h + size * 0.64)) continue
+      for (const b of boxes)
+        if (Math.abs(x - b.x) < b.w + half && Math.abs(y - b.y) < b.h + size * 0.64) continue position
       boxes.push({ x, y, w: half, h: size * 0.64 })
       return {
-        text: chars.slice(0, length).join('') + (length < chars.length ? '…' : ''),
+        text: length < name.length ? name.slice(0, length) + '…' : name,
         x: x - p.x,
         y: y - p.y,
         size,
       }
     }
-    width -= widths[length - 1]
+    width -= widths.pop()!
+    // Remove a whole code point, keeping paired surrogates intact.
+    length -= length > 1 && name.codePointAt(length - 2)! > 0xffff ? 2 : 1
   }
 }
 
@@ -99,6 +100,7 @@ function connection(a: Point, b: Point, all: Point[], w: number, h: number) {
     dy = b.y - a.y,
     d = Math.hypot(dx, dy) || 1
   const samples = Math.ceil(d / 8)
+  const nearby: Point[] = []
   let best = Infinity,
     path = ''
   for (const bend of [0.11, -0.11, 0.24, -0.24, 0.4, -0.4, 0.57, -0.57, 0]) {
@@ -109,15 +111,27 @@ function connection(a: Point, b: Point, all: Point[], w: number, h: number) {
       sy = a.y + ((cy - a.y) / distance) * (a.r + 5)
     const ex = b.x + ((cx - b.x) / distance) * (b.r + 7),
       ey = b.y + ((cy - b.y) / distance) * (b.r + 7)
+    // A quadratic path stays inside the box of its endpoints and control point.
+    // Exclude distant markers once per bend and reuse the short list.
+    const left = Math.min(sx, cx, ex),
+      right = Math.max(sx, cx, ex)
+    const top = Math.min(sy, cy, ey),
+      bottom = Math.max(sy, cy, ey)
+    nearby.length = 0
+    for (const p of all) {
+      if (p === a || p === b) continue
+      const gap = p.r + 7
+      if (p.x + gap >= left && p.x - gap <= right && p.y + gap >= top && p.y - gap <= bottom) nearby.push(p)
+    }
     let cost = 0
-    for (let i = 1; i < samples && cost < best; i++) {
+    const check = nearby.length > 0 || left < 6 || right > w - 6 || top < 50 || bottom > h - 36
+    for (let i = 1; check && i < samples && cost < best; i++) {
       const t = i / samples,
         u = 1 - t
       const x = sx * u * u + cx * 2 * t * u + ex * t * t,
         y = sy * u * u + cy * 2 * t * u + ey * t * t
       if (x < 6 || x > w - 6 || y < 50 || y > h - 36) cost += 50
-      for (const p of all) {
-        if (p === a || p === b) continue
+      for (const p of nearby) {
         const clearance = (p.r + 7) ** 2 - ((p.x - x) ** 2 + (p.y - y) ** 2)
         if (clearance > 0) cost += clearance
       }
@@ -156,8 +170,11 @@ export function sky(network: Network, focus: Node, w: number, h: number, oneHop 
               ? -0.7
               : -0.24
     const angles = nodes.map((_, i) => phase + (Math.PI * 2 * i) / nodes.length)
+    // Siblings use the same ordering of the remaining free angles.
+    let previousParent: string | undefined
     for (const item of nodes) {
-      if (item.level === 2) {
+      if (item.level === 2 && item.parent !== previousParent) {
+        previousParent = item.parent
         const theta = points.get(item.parent!)!.angle
         angles.sort((a, b) => Math.cos(b - theta) - Math.cos(a - theta))
       }

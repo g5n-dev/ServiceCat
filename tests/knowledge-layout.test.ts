@@ -128,3 +128,21 @@ test('星图所有可见实体可追溯到中心，密集图有上限，窄屏�
     }
   }
 })
+
+test('紧凑布局里反复缩短中英文混合标签时始终保留完整码点', () => {
+  const map = network(6, 4)
+  for (const n of map.byId.values()) n.name = ('🎧' + n.id + '🌟银杉耳机').repeat(12)
+  const focus = map.byId.get('focus')!
+  let shortened = 0
+  for (const w of [238, 276, 390, 469, 470, 649, 650, 800]) {
+    const scene = sky(map, focus, w, 435)
+    for (const [id, label] of scene.labels) {
+      if (!label?.text) continue
+      const text = label.text.replace(/…$/u, '')
+      assert.ok(map.byId.get(id)!.name.startsWith(text))
+      assert.ok(!/[\ud800-\udfff]/u.test(text))
+      if (label.text.endsWith('…')) shortened++
+    }
+  }
+  assert.ok(shortened >= 8)
+})
