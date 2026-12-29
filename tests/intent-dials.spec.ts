@@ -471,3 +471,55 @@ test('更改地址等待审批、手动翻旧槽和重新进入会话都不会�
   await page.waitForTimeout(250)
   expect(await trails()).toBe('')
 })
+
+test('换挡的标题、流程和槽位在上下两个方向都不会盖住前一行文字', async ({ page }) => {
+  const { url, panel } = await fixture(page, true)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto(url)
+  await page.addStyleTag({
+    content:
+      '.ig-paper[data-spin],.ig-title b[data-rise],.ig-leaving { animation-play-state: paused !important }',
+  })
+  const draft = page.locator('.composer textarea')
+  await draft.fill('查订单 SC20260518')
+  await expect(panel.locator('.ig-title')).toContainText('订单查询')
+  await draft.fill('查物流 SC20260519')
+  const flow = wheel(panel, 'flow')
+  const inspect = async (selector: string) =>
+    panel.locator(selector).evaluate((box) => {
+      const prior = box.querySelector<HTMLElement>('.ig-leaving')!
+      const current = box.querySelector<HTMLElement>('.ig-paper, b[data-rise]')!
+      const pair = [prior, current].map((item) =>
+        item
+          .getAnimations()
+          .find((a) => a instanceof CSSAnimation && ['ig-arrive', 'ig-depart'].includes(a.animationName))!,
+      )
+      const frames = []
+      const visible = box.getBoundingClientRect()
+      for (let ms = 0; ms <= 420; ms += 10) {
+        for (const animation of pair) animation.currentTime = ms
+        if ([prior, current].some((item) => Number(getComputedStyle(item).opacity) < 0.08)) continue
+        const a = prior.getBoundingClientRect(),
+          b = current.getBoundingClientRect()
+        const overlap = Math.min(a.bottom, b.bottom, visible.bottom) - Math.max(a.top, b.top, visible.top)
+        if (overlap > 0.5) frames.push(ms)
+      }
+      return frames
+    })
+  await expect(panel.locator('.ig-wheel[data-kind="slots"] .ig-leaving')).toHaveAttribute(
+    'data-value',
+    'SC20260518',
+  )
+  const title = await inspect('.ig-name')
+  const slot = await inspect('.ig-wheel[data-kind="slots"] .ig-window')
+  await draft.press('Enter')
+  await expect(flow).toHaveAttribute('data-playing', 'true')
+  await action(flow, '暂停').click()
+  const view = flow.locator('.ig-window')
+  await view.press('End')
+  await view.press('ArrowUp')
+  const up = await inspect('.ig-wheel[data-kind="flow"] .ig-window')
+  await view.press('ArrowDown')
+  const down = await inspect('.ig-wheel[data-kind="flow"] .ig-window')
+  expect({ title, slot, up, down }).toEqual({ title: [], slot: [], up: [], down: [] })
+})
