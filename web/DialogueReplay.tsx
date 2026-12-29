@@ -125,9 +125,12 @@ function ReplayIndex({
     if (!virtual) return
     const row = box.querySelector('button')
     if (!row) return
-    const size = row.getBoundingClientRect()
+    // The dialog scales during entry. Use untransformed layout sizes.
+    // Keep the tile's subpixel width for long horizontal histories.
     const position =
-      box.scrollWidth > box.clientWidth ? box.scrollLeft / (size.width + 4) : box.scrollTop / size.height
+      box.scrollWidth > box.clientWidth
+        ? box.scrollLeft / (parseFloat(getComputedStyle(row).width) + 4)
+        : box.scrollTop / row.offsetHeight
     if (Number.isFinite(position)) start(Math.max(0, Math.floor(position / 8) * 8 - 8))
   }
   useLayoutEffect(() => {
@@ -135,12 +138,11 @@ function ReplayIndex({
     const active = box?.querySelector<HTMLButtonElement>('[aria-current="step"]')
     if (!box || !active) return
     const align = () => {
-      const target = active.getBoundingClientRect()
-      const outer = box.getBoundingClientRect()
-      if (target.top < outer.top || target.bottom > outer.bottom)
-        box.scrollTop += target.top - outer.top - box.clientHeight / 2 + target.height / 2
-      if (target.left < outer.left || target.right > outer.right)
-        box.scrollLeft += target.left - outer.left - box.clientWidth / 2 + target.width / 2
+      const { offsetTop: y, offsetLeft: x, offsetWidth: w, offsetHeight: h } = active
+      if (y < box.scrollTop || y + h > box.scrollTop + box.clientHeight)
+        box.scrollTop = y - (box.clientHeight - h) / 2
+      if (x < box.scrollLeft || x + w > box.scrollLeft + box.clientWidth)
+        box.scrollLeft = x - (box.clientWidth - w) / 2
       measure(box)
     }
     align()
@@ -403,7 +405,10 @@ function Detail({
           selected={s}
           steps={steps}
           state={state}
-          seek={seekPoint}
+          seek={(key) => {
+            analyze(undefined)
+            seekPoint(key)
+          }}
           full={inspecting}
         />
       )}

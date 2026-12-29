@@ -100,6 +100,7 @@ export function MessageSchedules({
             )
         }}
         replay={() => replay(message)}
+        locate={(key) => replay(message, key)}
       />
     )
     // Keep unresolved work expanded, even far back in a long history.

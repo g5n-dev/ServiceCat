@@ -12,6 +12,9 @@ export type Scheduled = {
   // First actual dispatch of this intent, even for a multi-step flow or retry.
   dispatch?: { order: number; key: string }
   recognition?: string
+  // Only a matching receipt or the original missing/blocked decision can
+  // explain a wait. Never point at a later event just because it is newer.
+  checkpoint?: string
 }
 
 type Source = {
@@ -34,7 +37,15 @@ const statusByReceipt: Record<string, string> = {
   receipt_accepted: 'verified',
   reconciled: 'verified',
 }
-const stopping = new Set(['blocked', 'cancelled', 'failed', 'uncertain', 'withdrawal', 'interrupted'])
+const stopping = new Set([
+  'blocked',
+  'cancelled',
+  'failed',
+  'uncertain',
+  'withdrawal',
+  'interrupted',
+  'unavailable',
+])
 function summary(statuses: string[], fallback: string) {
   if (!statuses.length) return fallback
   if (statuses.every((s) => s === 'completed')) return 'completed'
@@ -73,6 +84,7 @@ export function intentSchedule(source: Source, cursor?: Cursor) {
   }
   const recognition = new Map<string, string>()
   const statuses = new Map<string, string>()
+  const latest = new Map<string, { status: string; key: string }>()
   const policies = new Map<string, string>()
   const dispatched = new Map<string, NonNullable<Scheduled['dispatch']>>()
   const started = new Set<string>()
@@ -92,7 +104,9 @@ export function intentSchedule(source: Source, cursor?: Cursor) {
       if (!dispatched.has(job.intentId))
         dispatched.set(job.intentId, { order: dispatched.size + 1, key: e.id })
     } else if (Number(e.data.attempts) > 0 && !started.has(job.id)) incomplete = true
-    statuses.set(job.id, statusByReceipt[key] ?? key)
+    const status = statusByReceipt[key] ?? key
+    statuses.set(job.id, status)
+    latest.set(job.id, { status, key: e.id })
   }
   if (cursor) {
     let found = false
@@ -156,6 +170,11 @@ export function intentSchedule(source: Source, cursor?: Cursor) {
     ) {
       status = stopping.has(parent.status) ? 'unavailable' : 'dependent'
     }
+    const origin = recognition.get(id)
+    const checkpoint =
+      status === 'blocked' || status === 'missing'
+        ? origin
+        : records.map((job) => latest.get(job.id)).find((item) => item?.status === status)?.key
     const row: Scheduled = {
       intent,
       status,
@@ -164,7 +183,8 @@ export function intentSchedule(source: Source, cursor?: Cursor) {
       rank: ranked ? intent.rank : undefined,
       priority: Number.isSafeInteger(intent.priority) ? intent.priority : undefined,
       dispatch: dispatched.get(id),
-      recognition: recognition.get(id),
+      recognition: origin,
+      checkpoint,
     }
     placed.set(id, row)
     rows.push(row)
@@ -172,6 +192,23 @@ export function intentSchedule(source: Source, cursor?: Cursor) {
   return { rows, ranked, incomplete }
 }
 export type Schedule = ReturnType<typeof intentSchedule>
+
+// Follow real parent links only. Never present a sibling's approval as
+// the reason for a wait. Prefer the selected branch when several are open.
+export function waitReason(rows: Scheduled[], selected?: string) {
+  const waiting = (row: Scheduled) => row.status === 'dependent' || row.status === 'unavailable'
+  const blocked = rows.filter(waiting)
+  const child =
+    blocked.find((row) => row.intent.id === selected) ??
+    blocked.find((row) => row.parent?.intent.id === selected) ??
+    (blocked.length === 1 ? blocked[0] : undefined)
+  if (!child) return
+  let cause = child.parent
+  // Parents were placed before all their children, so the walk always ends.
+  while (cause && waiting(cause)) cause = cause.parent
+  if (!cause?.checkpoint || cause.status === 'completed') return
+  return { child, cause, key: cause.checkpoint }
+}
 
 // Index once per session. Single-intent messages do not get a second
 // inspector, and large histories never scan all tasks once per bubble.

@@ -38,6 +38,9 @@ export default {
   前置未通过: 'Parent blocked',
   撤回待核实: 'Withdrawal pending',
   前置记录缺失: 'Missing parent record',
+  定位前置记录: 'Show prerequisite step',
+  当前前置记录: 'Current prerequisite step',
+  规则匹配分: 'Rule match score',
   '分派顺序 {n}': 'Dispatch #{n}',
   '同级按优先级启动，子意图等待前置完成。':
     'Peers start by priority. Children wait for their parent to finish.',

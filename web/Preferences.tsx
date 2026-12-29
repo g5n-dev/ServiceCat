@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { Check, Monitor, Moon, Palette, Sun } from 'lucide-react'
-import { CatColorContext, CatMark, catUrl, type CatColor } from './CatMark'
+import { CatColorContext, CatMotionContext, CatMark, catUrl, type CatColor } from './CatMark'
 import { Modal } from './ui'
 import { useActionFeedback } from './useActionFeedback'
 import './preferences.css'
@@ -184,9 +184,11 @@ function AccountPreferences({ account, children }: { account: string; children: 
   return (
     <PreferencesContext.Provider value={value}>
       <CatColorContext.Provider value={color}>
-        <Language.Provider value={language}>
-          <Translation.Provider value={dictionary}>{children}</Translation.Provider>
-        </Language.Provider>
+        <CatMotionContext.Provider value={settings.signalMotion}>
+          <Language.Provider value={language}>
+            <Translation.Provider value={dictionary}>{children}</Translation.Provider>
+          </Language.Provider>
+        </CatMotionContext.Provider>
       </CatColorContext.Provider>
     </PreferencesContext.Provider>
   )

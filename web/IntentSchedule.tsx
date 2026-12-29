@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   CirclePlay,
+  ArrowRight,
   ChevronRight,
   ChevronsUpDown,
   ChevronsDownUp,
@@ -18,7 +19,7 @@ import { statuses } from './ui'
 import { useSignalMotion } from './Preferences'
 import { displayReading } from './SignalValues'
 import { reading, type Step } from './dialogueTimeline'
-import { intentSchedule, type Schedule, type Scheduled } from './scheduleEvidence'
+import { intentSchedule, waitReason, type Schedule, type Scheduled } from './scheduleEvidence'
 import './intent-schedule.css'
 
 export { liveSchedules } from './scheduleEvidence'
@@ -139,6 +140,8 @@ export function IntentSchedule({
   state,
   inspect,
   replay,
+  locate,
+  here,
   full,
 }: {
   schedule: Schedule
@@ -147,6 +150,8 @@ export function IntentSchedule({
   state: State
   inspect: (row: Scheduled, dispatch: boolean) => void
   replay?: () => void
+  locate: (key: string) => void
+  here?: string
   full?: boolean
 }) {
   const tr = useT()
@@ -182,6 +187,17 @@ export function IntentSchedule({
   if (!rows.length) return null
   const nested = rows.some((r) => r.intent.parentIntentId)
   const label = (row: Scheduled) => displayReading(reading(row.intent), state, tr)
+  const ancestors = new Set<Scheduled>()
+  for (let p = rows.find((r) => r.intent.id === selected)?.parent; p; p = p.parent) ancestors.add(p)
+  const reason = (incomplete && actual) || !ranked ? undefined : waitReason(rows, selected)
+  const description =
+    reason &&
+    [
+      label(reason.child),
+      tr(progress[reason.child.status]),
+      label(reason.cause),
+      tr(progress[reason.cause.status] ?? statuses[reason.cause.status]),
+    ].join(' · ')
   const note = mention
     ? '按原话中的提及位置排列，右侧保留规划顺序。'
     : actual
@@ -299,6 +315,7 @@ export function IntentSchedule({
               data-parent={parent?.rank}
               data-depth={row.depth}
               data-released={ready || undefined}
+              data-ancestor={ancestors.has(row) || undefined}
               data-dispatched={dispatch && !incomplete ? dispatch.order : undefined}
               aria-label={description}
               title={description}
@@ -332,7 +349,27 @@ export function IntentSchedule({
           )
         })}
       </div>
-      <span className="iq-note">{tr(note)}</span>
+      {reason && description ? (
+        <button
+          type="button"
+          className="iq-reason"
+          title={tr('定位前置记录') + ' · ' + description}
+          aria-label={tr(reason.key === here ? '当前前置记录' : '定位前置记录') + ' · ' + description}
+          aria-disabled={reason.key === here || undefined}
+          onClick={() => {
+            if (reason.key !== here) locate(reason.key)
+          }}
+        >
+          <bdi>{label(reason.child)}</bdi>
+          <span>{tr(progress[reason.child.status])}</span>
+          <ArrowRight size={12} aria-hidden />
+          <bdi>{label(reason.cause)}</bdi>
+          <strong>{tr(progress[reason.cause.status] ?? statuses[reason.cause.status])}</strong>
+          {reason.key === here ? <Check size={14} aria-hidden /> : <CirclePlay size={15} aria-hidden />}
+        </button>
+      ) : (
+        <span className="iq-note">{tr(note)}</span>
+      )}
     </section>
   )
 }
@@ -376,6 +413,8 @@ export function ReplaySchedule({
       state={state}
       selected={selected.actor}
       full={full}
+      locate={seek}
+      here={full ? undefined : selected.key}
       inspect={(row, dispatch) => {
         const key = dispatch ? row.dispatch?.key : row.recognition
         if (key) seek(key)

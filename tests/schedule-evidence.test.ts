@@ -10,7 +10,7 @@ import type { State } from '../shared.ts'
 import { jobReceipts } from '../jobReceipts.ts'
 import { readPreviewPlan } from '../conversation.ts'
 import { dialogueTimeline } from '../web/dialogueTimeline.ts'
-import { intentSchedule, liveSchedules } from '../web/scheduleEvidence.ts'
+import { intentSchedule, liveSchedules, waitReason } from '../web/scheduleEvidence.ts'
 import { previewPlan } from '../server/previewHistory.ts'
 import { environment } from './httpFixture.ts'
 import { realtimeFixture } from './guestRealtimeFixture.ts'
@@ -107,6 +107,17 @@ test('同句三级意图和独立查询按当时优先级展示，审批不占�
   const waiting = done.steps.find((s) => s.event?.type === 'execution.waiting_approval')!
   const approved = done.steps.find((s) => s.event?.type === 'execution.approved')!
   const earlier = done.schedule(waiting)
+  const third = visible.rows[2].intent.id
+  assert.equal(waitReason(visible.rows, third)?.key, waiting.key)
+  assert.equal(waitReason(earlier.rows, third)?.cause.rank, 2)
+  assert.equal(waitReason(earlier.rows)?.key, waiting.key)
+  assert.equal(waitReason(done.schedule(approved).rows, third)?.key, approved.key)
+  assert.equal(waitReason(done.schedule(done.steps.at(-1)!).rows, third), undefined)
+  const firstDispatch = done.steps.find((s) => s.event?.type === 'execution.dispatched')!
+  const atStart = done.schedule(firstDispatch)
+  assert.equal(waitReason(atStart.rows, third)?.cause.rank, 1)
+  assert.equal(waitReason(atStart.rows, third)?.key, firstDispatch.key)
+  assert.equal(waitReason(atStart.rows, atStart.rows[3].intent.id), undefined)
   assert.equal(earlier.rows[2].status, 'dependent')
   assert.equal(earlier.rows[1].dispatch, undefined)
   assert.equal(done.schedule(approved).rows[1].status, 'approved')
@@ -198,6 +209,15 @@ test('同句三级意图和独立查询按当时优先级展示，审批不占�
   }
   const wait = archived.find((s) => s.event?.type === 'execution.waiting_approval')!
   assert.equal(compact.schedule(wait).rows[2].status, 'dependent')
+  assert.equal(waitReason(compact.schedule(wait).rows, third)?.key, waiting.key)
+  // If the state survives without its receipt, the old queued state must
+  // not be offered as proof of the later approval wait.
+  const lost = {
+    ...source,
+    events: source.events.filter((e) => e.id !== waiting.key),
+    jobs: source.jobs.map((j) => ({ ...j, receiptLog: undefined })),
+  }
+  assert.equal(waitReason(intentSchedule(lost).rows, third), undefined)
   assert.equal(compact.schedule(wait).rows[1].dispatch, undefined)
   for (const sessionId of ['foreign', undefined]) {
     const legacy = evidence({

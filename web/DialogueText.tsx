@@ -46,7 +46,7 @@ function EntityDetails({
   const context = useContext(Annotations)
   const replay = useContext(SlotReplay)
   return (
-    <Modal title={tr('实体详情')} onClose={close} width={440}>
+    <Modal className="signal-dialog" title={tr('实体详情')} onClose={close} width={440}>
       <div className="dt-details">
         <strong>{value}</strong>
         {span.fields.map(({ name, intent }) => {

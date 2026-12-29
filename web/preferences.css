@@ -288,6 +288,38 @@ button.signal-switch:hover {
     content: none;
     animation: none;
   }
+  /* Keep overlays, status changes and linked controls stationary too. */
+  .cat-peek > :is(img, svg),
+  .cat-peek svg * {
+    transition: none;
+  }
+  .cat-peek > svg {
+    visibility: hidden;
+  }
+  .cat-peek > img {
+    visibility: visible;
+  }
+  :is(button, a):not(:disabled):hover
+    > svg:is(.lucide-arrow-right, .lucide-arrow-up-right, .lucide-chevron-right, .lucide-external-link),
+  .composer .send:enabled:hover svg {
+    translate: none;
+  }
+  :is(.btn, .icon-btn, .cmd, .navlink, .workflow-jumps button):enabled:active > svg,
+  .voice-stage :is(.round, .call-now, .send-text):enabled:active,
+  .session-item:hover .avatar {
+    scale: none;
+  }
+  .dialog:is(.dr-dialog, .signal-dialog)[open],
+  .dialog:is(.dr-dialog, .signal-dialog)[open]::backdrop,
+  .navlink small,
+  .alert-icon i,
+  .alert-icon i::after,
+  .connection .dot,
+  .connection .dot::after,
+  .cat-peek *,
+  .session-draft,
+  .inbox-queues button[aria-pressed='true'] b,
+  .kb > .ks,
   .tool-call,
   .rc-stop[aria-current] i,
   .mini-trace > .stage,

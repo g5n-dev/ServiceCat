@@ -9,6 +9,7 @@ export function agentCatColor(value?: string): CatColor | undefined {
   if (color === 'emerald' || color === 'blue' || color === 'violet' || color === 'amber') return color
 }
 export const CatColorContext = createContext<CatColor>('emerald')
+export const CatMotionContext = createContext(true)
 
 // Bookmarks, the voice canvas and the animated mark share the same vector paths.
 const artwork = '/cat.svg?v=peek#'
@@ -27,7 +28,13 @@ export function CatMark({ size, color, motion }: Props) {
 
 function PeekingCat({ size, color, greet }: { size?: number; color: CatColor; greet: boolean }) {
   const ref = useRef<HTMLSpanElement>(null)
+  const enabled = useContext(CatMotionContext)
+  const allowGreeting = useRef(true)
   useEffect(() => {
+    if (!enabled) {
+      allowGreeting.current = false
+      return
+    }
     const mark = ref.current!
     // The hit target stays put while the artwork leans beyond its bounds.
     const host = mark.closest<HTMLElement>('button, .sc-core, .sc-wordmark') ?? mark
@@ -91,12 +98,12 @@ function PeekingCat({ size, color, greet }: { size?: number; color: CatColor; gr
     reduced.addEventListener('change', rest, { signal })
     document.addEventListener('visibilitychange', rest, { signal })
     window.addEventListener('blur', rest, { signal })
-    if (greet && !reduced.matches) timer = window.setTimeout(hello, 780)
+    if (allowGreeting.current && greet && !reduced.matches) timer = window.setTimeout(hello, 780)
     return () => {
-      clearTimeout(timer)
+      rest()
       controller.abort()
     }
-  }, [greet])
+  }, [greet, enabled])
 
   return (
     <span

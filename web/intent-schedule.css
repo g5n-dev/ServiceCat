@@ -101,7 +101,6 @@
   border-radius: 8px;
   position: relative;
   cursor: pointer;
-  transition: background-color 180ms;
 }
 .iq-number {
   display: grid;
@@ -128,6 +127,11 @@
 }
 .iq-row[data-released] .iq-number::before {
   --iq-line: var(--accent);
+}
+.iq-row[data-ancestor] .iq-number {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--tint);
 }
 .iq-plan .iq-row:hover {
   background: var(--soft);
@@ -213,6 +217,40 @@
 .iq-row[data-status='dependent'] .iq-status {
   color: var(--muted);
 }
+.iq-plan .iq-reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 3px;
+  column-gap: 6px;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--line);
+  color: var(--secondary);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.iq-reason bdi {
+  font-weight: 550;
+  max-width: 100%;
+}
+.iq-reason > span {
+  color: var(--muted);
+}
+.iq-reason strong,
+.iq-reason svg {
+  color: var(--accent);
+}
+.iq-reason > svg:last-child {
+  margin-left: auto;
+}
+.iq-plan .iq-reason:not([aria-disabled]):hover {
+  background: var(--tint);
+}
+.iq-plan .iq-reason[aria-disabled] {
+  cursor: default;
+}
 .iq-note {
   display: block;
   border-top: 1px solid var(--line);
@@ -249,7 +287,8 @@
   .iq-lower > span {
     max-width: 100%;
   }
-  .iq-note {
+  .iq-note,
+  .iq-plan .iq-reason {
     padding-inline: 9px;
   }
   .iq-row .iq-status {
@@ -269,7 +308,10 @@
     white-space: normal;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root:not([data-signal-motion='off']) .iq-plan .iq-row {
+    transition: background-color 180ms;
+  }
   :root:not([data-signal-motion='off'])
     .iq-plan[data-order='plan']
     .iq-row[data-released]
@@ -319,7 +361,7 @@
     top: 14px;
   }
   .dr-detail .iq-rows {
-    max-height: min(340px, max(145px, calc(86dvh - 410px)));
+    max-height: clamp(145px, calc(86dvh - 370px), 340px);
   }
   .dr-detail:has(.iq-plan) .ig-stack {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
@@ -350,9 +392,21 @@
     clip-path: inset(50%);
   }
 }
+@media (max-width: 1079px) and (max-height: 650px) {
+  .dr-detail .iq-plan:has(.iq-expand):not([data-expanded]) .iq-rows {
+    max-height: 94px;
+  }
+  .dr-detail .iq-plan:has(.iq-expand):not([data-expanded]) .iq-row {
+    min-height: 37px;
+    padding-block: 4px;
+  }
+  .dr-detail .iq-top {
+    padding-block: 4px;
+  }
+}
 @container (max-width:295px) {
   .dr-detail .iq-top:has(.iq-order button:nth-child(3)) strong {
-    flex-basis: 100%;
+    display: none;
   }
   .dr-detail .iq-order:has(button:nth-child(3)) {
     margin-right: auto;

@@ -136,6 +136,7 @@
   scrollbar-width: thin;
 }
 .dr-index {
+  position: relative;
   border-right: 1px solid var(--line);
   padding: 8px;
   background: var(--dr-panel);
@@ -636,7 +637,6 @@
 }
 .dr-index[data-windowed] {
   --row: 62px;
-  position: relative;
   overflow-anchor: none;
   padding: 0;
   overflow-x: hidden;

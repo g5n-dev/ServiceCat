@@ -2,7 +2,6 @@ import { ReplayButton } from './IntentSignals'
 import { useIntentGroup } from './intentChoice'
 import { latestIntent } from './dialogueTimeline'
 import { IntentInspector } from './IntentInspector'
-import { ShareBar } from './ShareBar'
 import { PreparationLog } from './TurnTools'
 import { orderFlowOutcome } from '../execution'
 import { OrderInquiry, InquiryStatus } from './OrderInquiry'
@@ -40,7 +39,7 @@ import './session-inspection.css'
 function EventDetails({ event, onClose }: { event: EventRecord; onClose: () => void }) {
   const tr = useT()
   return (
-    <Modal title={tr('事件详情')} onClose={onClose} width={570}>
+    <Modal className="signal-dialog" title={tr('事件详情')} onClose={onClose} width={570}>
       <div className="form">
         <div className="between">
           <code>{event.type}</code>
@@ -257,15 +256,6 @@ export function IntentInfo({ session, state, go, focus }: Inspection) {
               </button>
             </div>
           )}
-          {current.type !== 'unknown' && Number.isFinite(current.confidence) && (
-            <>
-              <div className="between metric">
-                <span title={tr('由匹配规则与订单信息计算')}>{tr('置信度')}</span>
-                <b>{rate}%</b>
-              </div>
-              <ShareBar className="confidence" value={rate} total={100} />
-            </>
-          )}
           <OrderInquiry
             session={session}
             intent={current}
@@ -280,7 +270,15 @@ export function IntentInfo({ session, state, go, focus }: Inspection) {
           {current.preloads && <PreparationLog key={current.id} {...current.preloads} compact />}
           {current.reason && <p className="reason">{tr(current.reason)}</p>}
           {expanded && (
-            <Modal title={tr('意图详情')} onClose={() => expand(false)}>
+            <Modal className="signal-dialog" title={tr('意图详情')} onClose={() => expand(false)}>
+              {current.type !== 'unknown' && Number.isFinite(current.confidence) && (
+                <div className="between intent-score">
+                  <span>
+                    {tr('规则匹配分')} · {tr('由匹配规则与订单信息计算')}
+                  </span>
+                  <b>{rate} / 100</b>
+                </div>
+              )}
               <Json value={current} />
             </Modal>
           )}

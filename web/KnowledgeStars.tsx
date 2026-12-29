@@ -128,6 +128,7 @@ function Edit({
   )
   return (
     <Modal
+      className="signal-dialog"
       title={tr(
         remove
           ? edge
@@ -606,7 +607,7 @@ export function KnowledgeStars({ library }: { library: LibraryView | undefined }
         />
       )}
       {draft && draftId && draftId === draft.entityId && (
-        <Modal title={tr('草稿') + ' · ' + draft.title} onClose={() => read('')}>
+        <Modal className="signal-dialog" title={tr('草稿') + ' · ' + draft.title} onClose={() => read('')}>
           <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{draft.content}</div>
         </Modal>
       )}
