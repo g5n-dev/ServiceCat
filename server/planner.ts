@@ -32,9 +32,9 @@ type Request = {
   signal: AbortSignal
   accept: () => void
   checkpoint: () => void
-  execute: (plan: Plan, signal: AbortSignal, dispatched: (id: string) => void) => Promise<Task>
+  execute: (plan: Plan, signal: AbortSignal, dispatched: (id: string) => void) => Promise<Task | undefined>
 }
-type RecordOfRead = { read: PlannedRead; job: Task; verdict: PlannerReason }
+type RecordOfRead = { read: PlannedRead; job?: Task; verdict: PlannerReason }
 
 export function stoppedTrace(
   trace: PlanningTrace,
@@ -252,32 +252,38 @@ export async function runPlanner(ctx: Context, req: Request) {
         return { read, plan: planFor(read), step: begin('execute', 'dispatched', { reads: [read] }) }
       })
       const results = await Promise.all(
-        batch.map(async ({ read, plan, step }) => {
+        batch.map(async ({ read, plan, step }): Promise<RecordOfRead> => {
           current()
           const job = await req.execute(plan, work, (id) => {
             step.taskId = id
           })
           work.throwIfAborted()
+          if (!job) {
+            end(step, 'taskRejected', 'blocked')
+            return { read, verdict: 'taskRejected' }
+          }
           end(
             step,
             job.status === 'completed' ? 'completed' : 'failed',
             job.status === 'completed' ? 'done' : 'warning',
           )
           const { verdict } = receipt(ctx, job, read, profile)
-          return { job, read, verdict } as RecordOfRead
+          return { job, read, verdict }
         }),
       )
       current()
       records.push(...results)
       const evaluation = begin('evaluate', 'verified', { reads: selected })
-      const veto = profile.reviewerId
-        ? await ask(
-            evaluation,
-            profile.reviewerId,
-            selected,
-            results.map((r) => r.verdict),
-          )
-        : undefined
+      const observed = results.filter((r) => r.job)
+      const veto =
+        profile.reviewerId && observed.length
+          ? await ask(
+              evaluation,
+              profile.reviewerId,
+              observed.map((r) => r.read),
+              observed.map((r) => r.verdict),
+            )
+          : undefined
       for (const item of results)
         if (veto?.includes(item.read) && item.verdict === 'verified') item.verdict = 'review'
       evaluation.verdicts = results.map((item) => item.verdict)
@@ -306,8 +312,8 @@ export async function runPlanner(ctx: Context, req: Request) {
         continue
       }
       const extra: PlannedRead[] = []
-      for (const { read } of needs) {
-        if (read.tool !== 'logistics.query' || !profile.tools.includes('order.query')) continue
+      for (const { read, job } of needs) {
+        if (!job || read.tool !== 'logistics.query' || !profile.tools.includes('order.query')) continue
         const alternative: PlannedRead = { tool: 'order.query', subject: read.subject }
         if (tried.has(readKey(alternative)) || queue.some((r) => readKey(r) === readKey(alternative)))
           continue
@@ -338,7 +344,7 @@ export async function runPlanner(ctx: Context, req: Request) {
     // Only the executor's verified text is eligible. No model writes this answer.
     for (const item of records) {
       planFor(item.read)
-      if (item.verdict !== 'verified') continue
+      if (!item.job || item.verdict !== 'verified') continue
       const check = receipt(ctx, item.job, item.read, profile)
       if (check.verdict !== 'verified' || !check.text) continue
       included.push(item.read)
@@ -369,7 +375,7 @@ export async function runPlanner(ctx: Context, req: Request) {
     trace.duration = elapsed()
     event('planner.completed', {
       status: trace.status,
-      reads: tried.size,
+      reads: trace.steps.filter((s) => s.taskId).length,
       replans,
       durationMs: trace.duration,
     })
@@ -382,7 +388,12 @@ export async function runPlanner(ctx: Context, req: Request) {
       deadline.aborted || error === deadline ? 'timeout' : error === changed ? 'changed' : 'failed'
     info.planning = stoppedTrace(trace, reason)
     if (reason === 'failed') throw error
-    event('planner.completed', { status: 'failed', reason, reads: tried.size, replans })
+    event('planner.completed', {
+      status: 'failed',
+      reason,
+      reads: trace.steps.filter((s) => s.taskId).length,
+      replans,
+    })
     return { text: reason === 'timeout' ? '本次查询超时，请稍后重试。' : '查询配置已变化，请重新发起请求。' }
   }
 }

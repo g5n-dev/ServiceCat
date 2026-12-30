@@ -28,6 +28,7 @@ const plannerReasons = {
   dispatched: '已提交只读任务',
   completed: '已取得任务回执',
   failed: '未取得有效任务回执',
+  taskRejected: '任务未保存，本次查询未派发',
   empty: '缺少可验证的查询结果',
   verified: '结果已核实',
   review: '评估模型建议复核',

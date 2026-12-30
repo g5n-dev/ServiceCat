@@ -733,8 +733,11 @@ export function createRuntime(
         async execute(plan, work, dispatched) {
           registerIntent(session, messageId, intentChange, plan, emit)
           const jobs = tasks.create(session, plan, text)
+          if (!jobs.length) return
           dispatched(jobs[0].id)
-          await tasks.wait(jobs, work)
+          // Planner reads belong to this turn. An interrupt must not cancel
+          // a different turn's approval or an independently running workflow.
+          await tasks.wait(jobs, work, () => tasks.revoke(session, false, new Set([plan.intent.id])))
           return jobs[0]
         },
       })

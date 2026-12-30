@@ -646,3 +646,58 @@ test('规划诊断技能离线复现重规划与时序，拒绝无效结构，�
     assert.doesNotMatch(failed.stderr, /private_customer_text|summary.json/)
   }
 })
+
+test('任务创建被存储拒绝时如实记录未派发，不产生回执、不调用评估模型，也不把异常返回给客户', async (t) => {
+  let models = 0
+  const f = exercise(
+    t,
+    async () => {
+      models++
+      return answer('{"checks":["ok"]}')
+    },
+    { modelId: '' },
+  )
+  const db = new DatabaseSync(join(f.dir, 'studio.sqlite'))
+  try {
+    db.exec(`CREATE TRIGGER reject_task BEFORE INSERT ON events
+      WHEN json_extract(NEW.body, '$.type')='execution.created'
+      BEGIN SELECT RAISE(ABORT, 'fixture_rejected'); END`)
+    await f.send('查询订单 SC20260519')
+    const trace = f.trace()
+    assert.equal(trace.status, 'failed')
+    assert.equal(trace.steps.find((s) => s.node === 'execute')?.reason, 'taskRejected')
+    assert.ok(trace.steps.every((s) => !s.taskId && s.status !== 'running'))
+    assert.equal(models, 0)
+    assert.equal(f.state.tasks.length, 0)
+    assert.equal(f.session.pendingReply, undefined)
+    assert.equal(f.state.events.find((e) => e.type === 'planner.completed')?.data.reads, 0)
+    assert.match(f.session.messages.at(-1)!.text, /无法核实/)
+    assert.doesNotMatch(f.session.messages.at(-1)!.text, /已发货|fixture_rejected|undefined/)
+    const saved: Session = JSON.parse(
+      String(db.prepare("SELECT body FROM sessions WHERE id='s'").get()!.body),
+    )
+    assert.deepEqual(JSON.parse(JSON.stringify(f.session)), saved)
+  } finally {
+    db.close()
+  }
+})
+
+test('中断时仅取消该规划的排队查询，保留别的话轮正在等待的审批', async (t) => {
+  const f = exercise(t, async () => assert.fail('本地查询不调用模型'), { modelId: '', reviewerId: '' })
+  await f.send('取消订单 SC20260518')
+  const waiting = f.state.tasks.find((t) => t.status === 'waiting_approval')
+  assert.ok(waiting)
+  const sending = f.send('查订单 SC20260519')
+  const read = f.state.tasks.find((t) => t.capabilityId === 'order.query' && t.input.orderId === 'SC20260519')
+  assert.equal(read?.status, 'queued')
+  f.runtime.interrupt('s')
+  await sending
+  await tick()
+  assert.equal(waiting.status, 'waiting_approval')
+  assert.equal(read.status, 'cancelled')
+  assert.equal(read.attempts, 0)
+  assert.ok(!read.result)
+  const trace = f.session.messages.findLast((m) => m.role === 'user')!.caseInfo!.planning!
+  assert.equal(trace.status, 'cancelled')
+  assert.equal(trace.steps.find((s) => s.node === 'execute')?.taskId, read.id)
+})

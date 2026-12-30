@@ -183,6 +183,7 @@ export default {
   已提交只读任务: 'Read task submitted',
   已取得任务回执: 'Task receipt received',
   未取得有效任务回执: 'No valid task receipt',
+  '任务未保存，本次查询未派发': 'The task could not be saved. No query was dispatched.',
   缺少可验证的查询结果: 'No verifiable result',
   结果已核实: 'Results verified',
   评估模型建议复核: 'Review model requested a follow-up',

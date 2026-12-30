@@ -973,7 +973,7 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
     })
   }
 
-  function wait(jobs: Job[], signal: AbortSignal) {
+  function wait(jobs: Job[], signal: AbortSignal, onAbort?: () => void) {
     // A position in an approval or paused chain must not block the chat
     // response. Independent jobs still finish before we report their results.
     return new Promise<void>((resolve, reject) => {
@@ -998,8 +998,18 @@ export function createTasks(ctx: RuntimeContext, sessions: Map<string, Session>)
         if (failure) reject(failure)
         else resolve()
       }
-      const abort = () => wake()
+      const abort = () => {
+        // Cancel a turn-owned observation synchronously before a queued
+        // scheduler microtask can start it. Other callers retain their jobs.
+        try {
+          if (!closed) onAbort?.()
+        } catch (error) {
+          return wake(error instanceof Error ? error : new Error('任务中断失败'))
+        }
+        wake()
+      }
       for (const job of jobs) observers.set(job, wake)
+      if (signal.aborted) return abort()
       signal.addEventListener('abort', abort, { once: true })
       wake()
     })
