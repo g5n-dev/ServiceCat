@@ -71,7 +71,11 @@ export function SoundField({
       element.width = element.height = size * scale
       ctx.setTransform(scale, 0, 0, scale, 0, 0)
     }
-    const observer = new ResizeObserver(resize)
+    const observer = new ResizeObserver(() => {
+      resize()
+      // Resetting the canvas backing store clears the static frame as well.
+      if (motion.matches) draw(2, true)
+    })
     observer.observe(element)
     resize()
     const { sin, cos, PI } = Math
