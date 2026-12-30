@@ -1,4 +1,9 @@
 export const eventLabels: Record<string, string> = {
+  'planner.completed': '规划执行结束',
+  'planner.started': '规划执行开始',
+  'planner.replanned': '重新规划',
+  'config.planner.saved': '已保存规划 Agent',
+  'config.planner.deleted': '已删除规划 Agent',
   'planning.ready': '轮次规划完成',
   'voice.arbitrated': '语音仲裁',
   'voice.merged': '双路汇合',

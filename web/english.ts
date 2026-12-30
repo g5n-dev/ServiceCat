@@ -1,5 +1,6 @@
 import sessionSignals from './locales/sessionSignals'
 import voiceOrchestration from './locales/voiceOrchestration'
+import planning from './locales/planning'
 import callSignals from './locales/callSignals'
 import sessionBrief from './locales/sessionBrief'
 import frequency from './locales/frequency'
@@ -67,6 +68,7 @@ import agentAssistance from './locales/agentAssistance'
 // knowledge content are never submitted to a translator or rewritten.
 const english: Record<string, string> = {
   ...voiceOrchestration,
+  ...planning,
   ...sessionSignals,
   ...callSignals,
   ...admin,

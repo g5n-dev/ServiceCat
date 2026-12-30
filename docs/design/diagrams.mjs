@@ -5,7 +5,7 @@ import { box, mid, muted, teal, blue, svg, txt } from './art.mjs'
 import { runtime } from './runtime.mjs'
 import { pipeline } from './voice.mjs'
 import { browserVoice, guided } from './sequences.mjs'
-import { approval, topology, loop } from './flows.mjs'
+import { approval, topology, loop, planning } from './flows.mjs'
 
 const folder = new URL('./', import.meta.url)
 const check = process.argv.includes('--check')
@@ -116,3 +116,4 @@ save('browser-voice', browserVoice())
 save('approval', approval())
 save('topology', topology())
 save('turn-loop', loop())
+save('planning-agent', planning())

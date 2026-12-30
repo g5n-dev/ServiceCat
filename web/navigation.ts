@@ -180,6 +180,24 @@ export function openVoicePath(sessionId: string, turnId?: string) {
   if (turnId) query.set('turn', turnId)
   navigateHash('trace/' + encodeURIComponent(sessionId) + '?' + query)
 }
+export function openPlanner(state: Pick<State, 'planners'>, agentId: string, voice = false) {
+  const candidates = state.planners?.filter((p) => p.agentId === agentId) ?? []
+  const bound =
+    candidates.find((p) => p.channel === 'both' || p.channel === (voice ? 'voice' : 'chat')) ?? candidates[0]
+  const query = new URLSearchParams({ tab: 'config', agent: agentId })
+  navigateHash('planners/' + (bound?.id ?? 'new') + '?' + query)
+}
+export function openPlannerTrace(
+  sessionId: string,
+  turnId: string,
+  id: string,
+  step?: number,
+  replace = false,
+) {
+  const query = new URLSearchParams({ tab: 'runs', session: sessionId, turn: turnId })
+  if (step !== undefined) query.set('step', String(step))
+  navigateHash('planners/' + encodeURIComponent(id) + '?' + query, replace)
+}
 
 export function useRestorePosition(key: string) {
   useLayoutEffect(() => {

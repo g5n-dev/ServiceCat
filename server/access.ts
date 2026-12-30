@@ -12,6 +12,7 @@ import { guestVoiceOptions } from './guestVoiceConfig.ts'
 import { guestProgress } from './guestSignals.ts'
 
 export function mayUse(user: User, s?: Session) {
+  if (s?.plannerTest && user.role !== 'admin' && user.role !== 'operator') return false
   return !!s && (user.role !== 'customer' || s.ownerId === user.id)
 }
 // Restrict by HTTP verb as well as resource, and project every response before delivery.
@@ -196,15 +197,17 @@ export function project(
   if (user.role === 'agent') {
     return {
       sessions,
-      tasks: rows.tasks.map(({ id, sessionId, status, createdAt, updatedAt, capabilityId, sandbox }) => ({
-        id,
-        sessionId,
-        status,
-        createdAt,
-        updatedAt,
-        capabilityId,
-        ...(sandbox && { sandbox: true }),
-      })),
+      tasks: rows.tasks
+        .filter((t) => !t.sessionId.startsWith('PLAN-'))
+        .map(({ id, sessionId, status, createdAt, updatedAt, capabilityId, sandbox }) => ({
+          id,
+          sessionId,
+          status,
+          createdAt,
+          updatedAt,
+          capabilityId,
+          ...(sandbox && { sandbox: true }),
+        })),
     }
   }
   const visible = staffTasks(state, changes)

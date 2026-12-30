@@ -1,6 +1,6 @@
 import { ButtonGroup } from './ButtonGroup'
 import { useT } from './i18n'
-import { useVisitState, visit } from './navigation'
+import { openPlanner, useVisitState, visit } from './navigation'
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import {
@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   BookOpen,
   Bot,
+  BrainCircuit,
   Braces,
   Copy,
   FlaskConical,
@@ -198,6 +199,15 @@ export default function Agents(props: StudioProps) {
                 <Waypoints size={15} />
                 {tr('语音编排')}
                 <span>{tr(a.voiceOrchestration ? '双路协作' : '常规路径')}</span>
+                <ArrowUpRight size={14} />
+              </button>
+              <button className="st-agent-voice" onClick={() => openPlanner(state, a.id)}>
+                <BrainCircuit size={15} />
+                {tr('规划 Agent')}
+                <span>
+                  {state.planners?.find((p) => p.agentId === a.id && p.channel !== 'manual')?.name ??
+                    tr('配置编排')}
+                </span>
                 <ArrowUpRight size={14} />
               </button>
               <footer className="st-line">

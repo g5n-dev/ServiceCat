@@ -46,6 +46,15 @@ import { estimateNote, formatCount } from './tokenText'
 import { Empty, format, stamp, statuses, type PageProps } from './ui'
 import './session-apm.css'
 
+const modelNodeLabel = (e: ApmNode['events'][number], fallback: string) =>
+  reflexReceipt(e)
+    ? '反射层判断'
+    : e?.data.stage === 'planner_decomposition'
+      ? '任务拆解'
+      : e?.data.stage === 'planner_evaluation'
+        ? '结果评估'
+        : fallback
+
 const kinds = {
   asr: ['语音识别', Mic],
   input: ['用户输入', MessageCircle],
@@ -218,7 +227,7 @@ function Canvas({
                 >
                   <span>
                     <Icon size={16} />
-                    <b>{tr(reflexReceipt(n.events[0]) ? '反射层判断' : label)}</b>
+                    <b>{tr(modelNodeLabel(n.events[0], label))}</b>
                     {status === 'error' ? (
                       <CircleAlert size={14} />
                     ) : status === 'pending' ? (
@@ -277,7 +286,7 @@ function NodeDetail({ node, group, go }: { node: ApmNode; group: ApmTurn; go: Pa
       <div className="between">
         <h2>
           <Icon size={17} />
-          {tr(reflexReceipt(node.events[0]) ? '反射层判断' : title)}
+          {tr(modelNodeLabel(node.events[0], title))}
         </h2>
         <small className={'apm-state ' + status}>{tr(nodeLabel(node))}</small>
       </div>

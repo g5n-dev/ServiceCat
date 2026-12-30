@@ -121,6 +121,27 @@ const runtimeImports = new Map([
   ['turnSignals.ts', ['turns.ts', 'turnOrchestration.ts']],
   ['turnOrchestration.ts', []],
   ['voiceOrchestration.ts', []],
+  ['planning.ts', []],
+  ['plannerSearch.ts', ['planning.ts']],
+  [
+    'server/plannerGoals.ts',
+    ['planning.ts', 'server/intent.ts', 'server/readFeedback.ts', 'server/turnSafety.ts'],
+  ],
+  ['server/plannerModel.ts', ['models.ts', 'planning.ts', 'server/turnSafety.ts']],
+  [
+    'server/planner.ts',
+    [
+      'node:util',
+      'plannerSearch.ts',
+      'planning.ts',
+      'server/intent.ts',
+      'server/taskReply.ts',
+      'server/knowledgeQuery.ts',
+      'server/turnSafety.ts',
+      'server/plannerModel.ts',
+      'server/plannerGoals.ts',
+    ],
+  ],
   ['server/voicePair.ts', ['node:util', 'voiceOrchestration.ts', 'server/modelError.ts']],
   ['server/knowledgeEndpoint.ts', ['zod', 'server/connections.ts']],
   [

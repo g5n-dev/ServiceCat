@@ -3,7 +3,7 @@ import type { Turn } from '../turns'
 import { orchestration, controlCodes, controlLabels } from '../turnOrchestration'
 import { useT } from './i18n'
 import { stamp } from './ui'
-import { openVoicePath } from './navigation'
+import { openPlannerTrace, openVoicePath } from './navigation'
 import { mergeLabel } from '../voiceOrchestration'
 
 // Only the selected turn needs the secondary evidence. Acknowledgements of
@@ -55,6 +55,15 @@ export function TurnOrchestration({ turn }: { turn: Turn }) {
         <Waypoints size={14} />
         {tr('运行链路图')}
       </button>
+      {input.caseInfo?.planning && (
+        <button
+          className="btn sm"
+          onClick={() => openPlannerTrace(turn.session.id, input.id, input.caseInfo!.planning!.profile.id)}
+        >
+          <Waypoints size={14} />
+          {tr('规划执行链路')}
+        </button>
+      )}
       {fallback && <small>{tr('本地规则已提交兜底回复')}</small>}
       {automated && (
         <small>

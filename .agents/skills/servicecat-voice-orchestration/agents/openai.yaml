@@ -1,4 +1,4 @@
 interface:
-  display_name: "ServiceCat 语音编排与链路诊断"
-  short_description: "在 ServiceCat 配置双路语音、预演方案并排查逐轮延迟、打断和回退"
-  default_prompt: "使用 $servicecat-voice-orchestration 检查 ServiceCat 语音编排，按实际话轮诊断接话、回答、合成和播放链路。"
+  display_name: "ServiceCat 规划与语音编排"
+  short_description: "配置规划 Agent 与双路语音，回放任务、核验、重规划和播放链路"
+  default_prompt: "使用 $servicecat-voice-orchestration 核对 ServiceCat 规划 Agent 和语音编排，依据运行时配置和实际回执诊断执行链路。"

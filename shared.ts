@@ -11,6 +11,7 @@ export type Page =
   | 'overview'
   | 'sessions'
   | 'agents'
+  | 'planners'
   | 'models'
   | 'intents'
   | 'flow'
@@ -109,6 +110,7 @@ export type Version = {
 }
 export type { Interruption } from './speech.ts'
 export type State = {
+  planners?: import('./planning.ts').PlanningAgent[]
   exploration?: import('./exploration.ts').ExplorationState
   workspaceHistory?: import('./workspaceVersions.ts').WorkspaceVersion[]
   policyRevision?: number

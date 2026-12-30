@@ -285,6 +285,8 @@ export function createGateway({
   }
   router.delete('/:id', (req, res) => {
     const target = find(req.params.id)
+    if (state.planners?.some((p) => p.modelId === target.id || p.reviewerId === target.id))
+      throw new ModelError('仍有规划 Agent 绑定此模型，请先更改规划配置', 409)
     if (
       state.agents.some(
         (agent) =>

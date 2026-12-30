@@ -13,6 +13,8 @@ import { raceModels, modelRoute } from './modelRace.ts'
 import { bridgeFilter, prepareVoicePair } from './voicePair.ts'
 import { answerPreferences } from './answerPreference.ts'
 import { eligibleForReads, withAgentReads } from './agentReads.ts'
+import { runPlanner, stoppedTrace } from './planner.ts'
+import { plannerFor } from './plannerGoals.ts'
 import { detectInjection } from './turnSafety.ts'
 import { protectGeneration } from './turnProtection.ts'
 import { inputRisk, turnModelInput } from './turnModelInput.ts'
@@ -72,6 +74,8 @@ function markInterrupted(input: Message | undefined, reason: InterruptCause) {
   const info = (input.caseInfo ??= {})
   info.interrupted = true
   info.orchestration = { reason, at: Date.now() }
+  if (info.planning?.status === 'running')
+    info.planning = stoppedTrace(info.planning, reason === 'recovered' ? 'recovered' : 'cancelled')
   if (info.voicePair?.merge === 'waiting')
     info.voicePair = {
       ...info.voicePair,
@@ -438,6 +442,9 @@ export function createRuntime(
   ) {
     const session = active(id)
     if (phoneReply(session, raw.trim(), attachments, receipt)) return
+    const planner = plannerFor(state, session)
+    if (session.plannerTest && (!planner || session.messages.length))
+      throw Error('规划试跑已结束或配置已变化，请重新试跑。')
     const sandbox = session.simulation?.sandbox
     const liveAgent = state.agents.find((a) => a.id === session.agentId)
     const agent = liveAgent && { ...liveAgent }
@@ -510,6 +517,7 @@ export function createRuntime(
         agent.clarification,
         ...(agent.assistance ? [agent.assistance] : []),
         ...(agent.voiceOrchestration ? [agent.voiceOrchestration, agent.modelId, agent.modelRoute] : []),
+        ...(planner ? [planner] : []),
       ]).slice(0, 12),
     }
     let caseInfo: NonNullable<Message['caseInfo']> = control
@@ -648,6 +656,7 @@ export function createRuntime(
       try {
         if (!ctx.saveReply) return save()
         const pairing = caseInfo.voicePair
+        const planning = caseInfo.planning
         ctx.saveReply(session, messageId, () => {
           // The final input consumed this hypothesis. Leave a newer partial
           // from the next utterance intact if it arrived while we streamed.
@@ -685,6 +694,8 @@ export function createRuntime(
           if (failedInput) {
             const info = (failedInput.caseInfo ??= {})
             info.orchestration = { reason: 'save_failed', at: Date.now() }
+            if (planning && planning.status !== 'bypassed')
+              info.planning = stoppedTrace(planning, 'saveFailed')
             if (pairing) {
               const abandoned =
                 pairing.merge === 'waiting' ||
@@ -701,6 +712,47 @@ export function createRuntime(
         // A failed reply can commit an independent withdrawal in recovery.
         releaseWithdrawn(provisional)
       }
+    }
+    async function plannedReply(restricted: boolean) {
+      if (!planner || !agent) return false
+      const reply = await runPlanner(ctx, {
+        profile: planner,
+        agent,
+        session,
+        text,
+        turnId: messageId,
+        plans,
+        info: caseInfo,
+        signal,
+        restricted,
+        // Retire the consumed ASR draft before a new intent hides it.
+        accept: () => {
+          if (provisional && lastDraft(session) === provisional) stopDraft(session)
+        },
+        checkpoint: saveReply,
+        async execute(plan, work, dispatched) {
+          registerIntent(session, messageId, intentChange, plan, emit)
+          const jobs = tasks.create(session, plan, text)
+          dispatched(jobs[0].id)
+          await tasks.wait(jobs, work)
+          return jobs[0]
+        },
+      })
+      signal.throwIfAborted()
+      if (!reply) return false
+      if (pairedChannel) caseInfo.voiceBypass = 'business'
+      const message = append(session, 'assistant', reply.text, {
+        turnId: messageId,
+        model: '规划 Agent',
+        ...(reply.job && { source: knowledgeSource(reply.job), card: cardForTask(state, reply.job) }),
+      })
+      session.latencyMs = caseInfo.latency = Date.now() - started
+      emit('response.generated', id, {
+        messageId: message.id,
+        turnId: messageId,
+        durationMs: caseInfo.latency,
+      })
+      return true
     }
     try {
       const planTime = Date.now()
@@ -757,6 +809,13 @@ export function createRuntime(
           turnId: messageId,
           durationMs: caseInfo.latency,
         })
+        return
+      }
+      // A studio run can only use the read-only planner. Never fall through
+      // into withdrawal, flow execution, a write or a customer handoff.
+      if (session.plannerTest) {
+        plans = planTurn(state, agent.id, text, context.planning, ctx.search)
+        await plannedReply(!!attachments.length)
         return
       }
       const change = resolveChange()
@@ -967,6 +1026,19 @@ export function createRuntime(
         },
         tasks.writeStatus,
       )
+      if (
+        planner &&
+        (await plannedReply(
+          !!(
+            attachments.length ||
+            withdrawals.length ||
+            change ||
+            nativeVoice(voiceRouting) ||
+            caseInfo.continuedFrom
+          ),
+        ))
+      )
+        return
       const learned = plans[0].intent.reviewSupport
       if (typeof learned === 'number') caseInfo.safety = { learned }
       if (provisional) session.intents.pop()
@@ -1508,6 +1580,7 @@ export function createRuntime(
       delete session.pendingReply
       const input = session.messages.findLast((m) => m.id === interrupted.turnId)
       markInterrupted(input, 'recovered')
+      if (session.plannerTest) session.status = 'ended'
       const info = input?.caseInfo
       const stats = info?.dispatch
       if (stats?.calls)

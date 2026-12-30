@@ -1,19 +1,32 @@
 ---
 name: servicecat-voice-orchestration
-description: 配置、迭代或排查 ServiceCat 的语音编排和逐轮运行链路。用户提到 ServiceCat 双路模型、反射层接话、规划层回答、上下文窗口、28 项文本信号、播报延迟、重复播报、转写与打断、链路图或 servicecat-voice-path.json 时使用。支持在工作台预演、按轮取证、离线诊断导出摘要、生成可视化 HTML 报告及本地回归测试。
+description: 配置、迭代或排查 ServiceCat 规划 Agent、双路语音和逐轮执行链路。涉及任务拆解、策略选择、MCTS、并行查询、核验与动态重规划、反射层接话、上下文窗口、28 项文本信号、播报延迟、重复播报、转写与打断，或分析 servicecat-planner-run.json 和 servicecat-voice-path.json 时使用。支持试跑、回放、离线可视化诊断与本地回归。
 ---
 
-# ServiceCat 语音编排与链路诊断
+# ServiceCat 规划 Agent、语音编排与链路诊断
 
 先区分配置草稿、路径预演和真实话轮，说明证据来自哪一处。用户只要求查因时保持只读。处理已有记录时，先保留原始轮次、当时的模型和策略版本，再讨论调参。用中文回答。
 
 ## 从工作台进入
 
+- 独立规划入口为「智能体与策略 → 规划 Agent」。从 `/studio#planners?tab=config` 进入配置，试跑和执行链路分别使用 `tab=trial` 和 `tab=runs`。从语音运行图或轮次详情进入时保留会话与输入消息 ID。
 - 配置入口为「智能体 → 语音编排」。可直接打开当前租户的 `/studio#agents/<agentId>?tab=orchestration`。
 - 回看入口为「链路追踪 → 运行链路图」。可从对话看板、会话 APM、事件列表或轮次详情定位同一轮，链接形如 `/studio#trace/<sessionId>?view=path&turn=<inputMessageId>`。保留已有租户前缀，轮次键用用户输入消息 ID。
 - 在源码工作区执行命令时，先确认根目录有 `voiceOrchestration.ts`、`server/voicePair.ts` 和 `package.json`。需要实现细节时读仓库的 `docs/voice-orchestration.md`。只有导出摘要时直接离线诊断。
 
-## 配置与预演
+## 独立规划 Agent
+
+1. 阅读仓库的 `docs/planning-agent.md`。区分语音的规划主模型与独立规划 Agent。语音主模型负责普通对话。独立规划有自己的配置版本、拆解模型、评估模型、读取与重规划预算，接管明确的只读业务查询。
+2. 核对当前租户、管理员权限、服务智能体授权、已占用渠道和目标配置版本。选中七个节点查看设置。新建或从历史版本复制时，保留「仅独立试跑」，直到用户明确要求接入渠道。遇到并发修改先核对差异。
+3. 试跑会访问已授权的真实只读工具，启用模型还会产生用量。使用授权测试数据。示例工作区可对比「查 SC20260518 的物流」在交叉核验且重规划上限为 1 和 0 时的路径。确认同一订单只追加一次状态核验。写入类目标在试跑中应被阻止。
+4. 按话轮检查运行时配置、有效预算、工具派发、结果判定、重规划原因与汇合。点击时间线检查同一节点的多次执行。树搜索的访问次数表示模拟次数，工具执行数以实际任务为准。同批任务可能重叠。遇到部分完成、打断或超时，确认是否还有未核实目标，勿凭动画判断任务已完成。
+5. 在「执行链路」导出单轮脱敏摘要 `servicecat.planner-run.v1`。用下方脚本离线查看。省略 `--html` 及输出路径时只打印文本。摘要不含原始工具回执，核对业务结论需回到授权工作台。
+
+```sh
+node "<本技能目录>/scripts/planner.mjs" --html "规划链路.html" "/path/servicecat-planner-run.json"
+```
+
+## 语音配置与预演
 
 1. 找到目标智能体，核对管理员权限、启用状态、现有主模型、候选模型、审批规则和流程绑定。修改前记录可恢复的版本。仅在用户要求保存配置且目标明确时写入。
 2. 选中「规划层」显式绑定对话主模型。「反射层」默认选择本地判断。选外部模型会产生额外请求和可能的费用，需使用与规划层主模型及候选不同的模型配置。分类器只应接收本轮脱敏文本，不能操作工具。
@@ -56,10 +69,10 @@ node "<本技能目录>/scripts/diagnose.mjs" --html "语音链路.html" "/path/
 在仓库根目录使用项目依赖运行以下命令。浏览器测试创建临时租户，在回环地址启动本地模型替身，端口冲突可另设 `SERVICECAT_E2E_PORT`。
 
 ```sh
-node --import tsx --test tests/voice-pair.test.ts tests/voice-orchestration.test.ts tests/voice-path.test.ts
+node --import tsx --test tests/planner.test.ts tests/voice-pair.test.ts tests/voice-orchestration.test.ts tests/voice-path.test.ts
 npm run verify:architecture
 npm run build
-npm run e2e -- tests/voice-orchestration.spec.ts
+npm run e2e -- tests/planner.spec.ts tests/voice-orchestration.spec.ts
 ```
 
 修改运行时需同时核对打断取消、持久化失败、重复前缀、超时和业务隔离。修改视图需检查窄屏、英文、只读账号、过期链接和没有事件的旧轮次。

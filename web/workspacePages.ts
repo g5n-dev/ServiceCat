@@ -37,6 +37,7 @@ const VoiceStudio = lazy(() => import('./VoiceStudio'))
 // entry, with no fallback to an entire editor or operations bundle.
 const pages = {
   agents: lazy(() => import('./Agents')),
+  planners: lazy(() => import('./PlannerStudio')),
   intents: lazy(() => import('./Intents')),
   policies: lazy(() => import('./Policies')),
   deployment: lazy(() => import('./Deployment')),

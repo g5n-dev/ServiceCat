@@ -241,6 +241,8 @@ function checkRuleChange(state: State, removed?: string, added?: string) {
 }
 
 function references(state: State) {
+  for (const profile of state.planners ?? [])
+    check(known(state, 'agents', profile.agentId), '仍有规划 Agent 绑定此智能体，请先调整规划配置')
   const chats = new Set(state.models.filter((model) => model.kind === 'chat').map((model) => model.id))
   for (const a of state.agents) {
     // Restored versions bypass form parsing. Validate the merged group so
@@ -378,6 +380,17 @@ export function configuration(
       }
     }
     if (res.locals.user.role !== 'admin') {
+      const hosts = new Set(state.planners?.map((p) => p.agentId))
+      const scopes = (items: State['agents']) =>
+        new Map(
+          items
+            .filter((a) => hosts.has(a.id))
+            .map((a) => [a.id, [a.enabled, a.flowId, a.topic?.enabled, a.capabilityIds]]),
+        )
+      if (!isDeepStrictEqual(scopes(agents), scopes(state.agents))) {
+        res.status(403).json({ error: '仅管理员可更改规划 Agent 使用的智能体授权。' })
+        return false
+      }
       const protectedAgents = (items: State['agents']) =>
         new Map(
           items

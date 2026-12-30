@@ -1,5 +1,12 @@
 import type { EventRecord, Session, State } from './shared.ts'
-import { discardedModel, modelAudit, modelIdentity, modelResult, reflexReceipt } from './modelEvents.ts'
+import {
+  discardedModel,
+  modelAudit,
+  modelIdentity,
+  modelResult,
+  reflexReceipt,
+  auxiliaryReceipt,
+} from './modelEvents.ts'
 import { buildTurns, type Turn } from './turns.ts'
 import { tokenCounts, type TokenField } from './usage.ts'
 
@@ -71,7 +78,7 @@ export function durationOf(node: ApmNode) {
 }
 
 export function modelDetails(node: ApmNode) {
-  const result = node.events.findLast((e) => modelResult(e) || reflexReceipt(e))
+  const result = node.events.findLast((e) => modelResult(e) || auxiliaryReceipt(e))
   const start = node.events.find((e) => !modelAudit(e) && (e.data.model || e.data.modelId))
   const decision = node.events.findLast((e) => e.type === 'model.arbitrated')
   return {
@@ -108,7 +115,7 @@ export function nodeState(node: ApmNode) {
   )
     return 'interrupted'
   if (last.type.endsWith('.simulated')) return 'simulated'
-  if (node.kind === 'model' && !modelResult(last) && !reflexReceipt(last)) return 'pending'
+  if (node.kind === 'model' && !modelResult(last) && !auxiliaryReceipt(last)) return 'pending'
   if (node.kind === 'tool' && !['execution.completed', 'execution.recovered'].includes(last.type))
     return 'pending'
   if (node.kind === 'asr' && !node.events.some((e) => e.type === 'asr.completed')) return 'pending'

@@ -1,4 +1,5 @@
 import { modelIdentity, modelResult, reflexReceipt } from '../modelEvents.ts'
+import { plannerStates } from '../planning.ts'
 import { ms, type ApmTurn } from '../sessionApm.ts'
 import type { EventRecord } from '../shared.ts'
 import { nativeVoice } from '../sim.ts'
@@ -24,7 +25,7 @@ const timed = (event?: EventRecord) => ms(event?.data.latencyMs) ?? ms(event?.da
 export function eventNode(e: EventRecord): VoiceNode {
   if (/^(?:audio\.|asr\.|message\.|interaction\.)/.test(e.type)) return 'input'
   if (reflexReceipt(e)) return 'reflex'
-  if (e.type.startsWith('model.')) return 'planner'
+  if (e.type.startsWith('model.') || e.type.startsWith('planner.')) return 'planner'
   if (/^(?:task\.|execution\.|capability\.|approval\.)/.test(e.type) || e.taskId) return 'business'
   if (/^(?:response\.|runtime\.|voice\.merged|safety\.withheld)/.test(e.type)) return 'merge'
   if (/^(?:voice\.|sim\.|tts\.)/.test(e.type)) return 'output'
@@ -265,7 +266,27 @@ export function voicePath(group: ApmTurn, tr = (s: string) => s) {
   const local = answer?.model === '本地规则'
   const first = ms(info?.firstToken) ?? timed(byNode.planner.find((e) => e.type === 'model.first_token'))
   const plannerMs = ms(pair?.plannerMs) ?? timed(result)
-  if (model || start || result || failed || simulation || info?.modelDecision) {
+  const independent = info?.planning
+  if (independent && independent.status !== 'bypassed') {
+    const status: PathStatus =
+      independent.status === 'completed'
+        ? 'active'
+        : independent.status === 'partial'
+          ? 'warn'
+          : independent.status === 'running'
+            ? 'pending'
+            : independent.status === 'cancelled'
+              ? 'stopped'
+              : 'failed'
+    put(
+      'planner',
+      status,
+      tr('规划 Agent'),
+      join(tr(plannerStates[independent.status]), duration(independent.duration)),
+    )
+    fact('planner', '规划配置', independent.profile.name + ' · v' + independent.profile.version)
+    fact('planner', '工具执行', String(independent.steps.filter((s) => s.taskId).length))
+  } else if (model || start || result || failed || simulation || info?.modelDecision) {
     const status: PathStatus = failed
       ? 'failed'
       : stopped && !result && !info?.model

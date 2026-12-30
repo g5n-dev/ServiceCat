@@ -784,7 +784,7 @@ function loadStore(db: DatabaseSync, dir: string, demos: boolean, tenantId: stri
       intentId,
       taskId,
       type,
-      data: session?.simulation?.sandbox ? { ...data, sandbox: true } : data,
+      data: session?.simulation?.sandbox || session?.sandbox ? { ...data, sandbox: true } : data,
       traceId,
     }
     pending.push(event)

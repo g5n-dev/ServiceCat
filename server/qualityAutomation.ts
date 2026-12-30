@@ -141,6 +141,7 @@ function inspect(state: State, config: AutomationConfig, at: number, operator?: 
   const sessions = state.sessions.filter(
     (s) =>
       !s.demo &&
+      !s.sandbox &&
       !s.simulation?.sandbox &&
       s.messages.some((m) => m.role === 'user' && m.createdAt >= since && m.createdAt <= at),
   )

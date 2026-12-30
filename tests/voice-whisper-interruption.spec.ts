@@ -6,6 +6,7 @@ import type { State } from '../shared'
 import { buildTurns, turnStatus } from '../turns'
 import { newWorkspace } from './commitFixture'
 import { defaultOrchestration } from '../voiceOrchestration'
+import { defaultPlanner } from '../planning'
 
 // Repeated real-audio runs launch a fresh browser for each worker. Include
 // context creation in the same time budget as the rest of the voice fixture.
@@ -294,4 +295,69 @@ test('本机语音编排从合成输入到转写、Ollama 与两段真实播放�
     await page.locator('.vt-page').evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }))
     await page.screenshot({ path: dir + 'live-voice' + suffix + '.png', animations: 'disabled' })
   }
+})
+
+test('本机语音从 Whisper 进入独立规划 Agent，工具核实后播报一次，两张图能定位同一轮', async ({ page }) => {
+  test.skip(process.env.SERVICECAT_TEST_OLLAMA !== '1', '需要本机 Ollama 服务')
+  test.setTimeout(120000)
+  const { prefix, state, post, play } = await setupVoice(page)
+  const agent = (await state()).agents[0]
+  const { id: modelId } = await (
+    await post('/models', {
+      kind: 'chat',
+      provider: 'ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+      model: process.env.SERVICECAT_TEST_MODEL || 'qwen2.5:0.5b',
+      name: '本机独立规划',
+      temperature: 0,
+      stream: true,
+      maxTokens: 128,
+    })
+  ).json()
+  await post('/agents', {
+    ...agent,
+    modelId,
+    voiceOrchestration: { ...defaultOrchestration, trigger: 'all', delayMs: 0 },
+  })
+  const p = await (
+    await post('/planners', { ...defaultPlanner(agent.id), modelId, channel: 'voice', format: 'concise' })
+  ).json()
+  await page.goto(prefix + '/chat')
+  await page.getByRole('button', { name: '以访客身份咨询' }).click()
+  await page.getByRole('button', { name: '语音咨询' }).click()
+  await expect(page.getByRole('button', { name: '静音', exact: true })).toBeVisible()
+  await play('请问你们的营业时间？')
+  await expect
+    .poll(
+      async () =>
+        (await state()).events.filter((e) => e.type === 'voice.playback' && e.data.phase === 'ended').length,
+      { timeout: 70000, intervals: [400, 800, 1200] },
+    )
+    .toBe(1)
+  const snapshot = await state()
+  const [turn] = buildTurns(snapshot)
+  expect(turn.input.text).toMatch(/营业时间|工作时间/)
+  expect(turn.input.caseInfo?.planning).toMatchObject({
+    source: 'conversation',
+    status: 'completed',
+    profile: { id: p.id },
+  })
+  expect(turn.input.caseInfo?.voiceBypass).toBe('business')
+  expect(turn.input.caseInfo?.voicePair).toBeUndefined()
+  expect(turn.responses.filter((m) => m.role === 'assistant')).toHaveLength(1)
+  expect(turn.responses.find((m) => m.role === 'assistant')?.text).toContain('9:00')
+  expect(turn.jobs.map((j) => j.capabilityId)).toEqual(['knowledge.query'])
+  expect(turn.events.some((e) => e.type === 'asr.completed')).toBe(true)
+  expect(turn.events.filter((e) => e.type === 'model.completed').map((e) => e.data.stage)).toEqual([
+    'planner_decomposition',
+  ])
+  expect(turn.events.filter((e) => e.type === 'tts.completed')).toHaveLength(1)
+  await page.goto(prefix + '/studio#trace/' + turn.session.id + '?view=path&turn=' + turn.input.id)
+  await expect(page.locator('.vg-node[data-node=planner]')).toContainText('规划 Agent')
+  await page.locator('.vt-page').getByRole('button', { name: '规划执行链路' }).click()
+  await expect(page.locator('.pl-result')).toContainText('真实对话')
+  await expect(page.locator('.pl-result')).toContainText('9:00')
+  await expect(page.locator('.pl-node[data-node=execute]')).toHaveAttribute('data-status', 'done')
+  if (process.env.SERVICECAT_PLANNER_SHOTS)
+    await page.screenshot({ path: 'artifacts/planner/voice.png', animations: 'disabled' })
 })

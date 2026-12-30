@@ -155,6 +155,11 @@ export function workspaceMenu(data: Data, access: Access) {
             keywords: '双路 多模型 反射层 规划层 接话 配置 voice orchestration',
           },
         ]),
+        section(
+          'planners',
+          tabs('planners', { config: '配置编排', trial: '独立试跑', runs: '执行链路' }),
+          '规划智能体 任务拆解 规划层 MCTS 树搜索 工具派发 重规划 planner planning agent',
+        ),
         section('intents', [
           ...tabs('intents', { all: '全部意图' }),
           ...topics.map((sub) => ({

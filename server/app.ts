@@ -32,6 +32,7 @@ import { z } from 'zod'
 import { createAuth, type User } from './auth.ts'
 import { mayUse, permit, project, projectSession } from './access.ts'
 import { guestPlayback } from './guestSignals.ts'
+import { planningRoutes } from './planningRoutes.ts'
 import { workspaceEvents } from './workspaceEvents.ts'
 import { openStore } from './store.ts'
 import { createRuntime } from './runtime.ts'
@@ -404,6 +405,24 @@ function startWorkspace(
   api.get('/events', streams.subscribe)
   api.use('/knowledge', knowledge.router)
   api.use('/models', gateway.router)
+  api.use(
+    '/planners',
+    planningRoutes(store, {
+      key: (user, request) => 'PLAN-' + deliveryId(tenantId, user, request),
+      start: (profile, id, requestId) =>
+        startSession(
+          {
+            channel: 'chat',
+            name: '规划试跑 · ' + profile.name,
+            agentId: profile.agentId,
+            plannerTest: { id: profile.id, version: profile.version, requestId },
+          },
+          undefined,
+          id,
+        ),
+      send: (id, text) => runtime.send(id, text),
+    }),
+  )
   api.use('/cards', cardRoutes(store))
   api.use('/challenges', challenges.router)
   api.post('/training/sample', sampling)
@@ -437,7 +456,7 @@ function startWorkspace(
   // Only the authenticated device bridge can create a SIM session.
   function startSession(
     spec:
-      | z.infer<typeof create>
+      | (z.infer<typeof create> & { plannerTest?: Session['plannerTest'] })
       | {
           channel: 'sim'
           phone?: never
@@ -465,6 +484,9 @@ function startWorkspace(
     const now = Date.now()
     const s: Session = {
       ...args,
+      // A planner trial reads the live, authorized sources. Mark it as
+      // non-production for reporting without substituting simulated results.
+      ...('plannerTest' in args && args.plannerTest && { sandbox: true }),
       ...(args.channel === 'phone' && { phone: startPhone(state.sessions, phone, now) }),
       ...(args.simulation?.sandbox && { sandboxOrders: structuredClone(state.orders ?? []) }),
       id,
@@ -520,6 +542,16 @@ function startWorkspace(
     }
     const s = newSession(args, customer ? user.id : undefined, reservedId)
     res.status(201).json(projectSession(user, s))
+  })
+  api.post('/sessions/:id/:action', (req, res, next) => {
+    const { id, action } = req.params
+    if (
+      store.getSession(id)?.plannerTest &&
+      action !== 'read' &&
+      (action !== 'interrupt' || res.locals.user.role !== 'admin')
+    )
+      return res.status(403).json({ error: '独立试跑只允许查看或由管理员中断。' })
+    next()
   })
   api.post('/sessions/:id/candidates', (req, res) => {
     res

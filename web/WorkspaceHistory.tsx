@@ -21,6 +21,7 @@ import './workspace-history.css'
 
 const labels: Record<Area, string> = {
   agents: '智能体',
+  planners: '规划 Agent',
   prompts: '提示词与话术',
   flows: '业务流程',
   rules: '意图规则',

@@ -74,6 +74,7 @@ export type TurnCaseInfo = {
   safety?: import('./agentPolicy.ts').TurnSafety
   recognition?: SpeechAssessment
   modelDecision?: ModelDecision
+  planning?: import('./planning.ts').PlanningTrace
   voicePair?: import('./voiceOrchestration.ts').VoicePairTrace
   voiceBypass?: keyof typeof import('./voiceOrchestration.ts').bypassReasons
   voiceRouting?: import('./sim.ts').VoiceDecision
@@ -199,6 +200,8 @@ export type Message = {
 }
 export type TurnReview = { at: number; by: string }
 export type Session = {
+  /** One admin-initiated read-only trial, never accepted from a session request. */
+  plannerTest?: { id: string; version: number; requestId: string }
   answerPreference?: import('./agentPolicy.ts').AnswerPreference
   brief?: import('./sessionBrief.ts').SessionBrief
   fork?: { sessionId: string; messageId: string; context?: string }

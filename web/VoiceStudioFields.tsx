@@ -1,3 +1,4 @@
+import { openPlanner } from './navigation'
 import { ArrowUpRight, ChevronDown, ListFilter } from 'lucide-react'
 import { defaultClarification } from '../clarification'
 import {
@@ -299,6 +300,10 @@ export function VoiceStudioFields({
           <div className="vs-links">
             {link('接入对话模型', 'models', undefined, 'chat')}
             {link('多模型路由', 'agents', agent.id)}
+            <button className="vs-link" onClick={() => openPlanner(state, agent.id, true)}>
+              {tr('规划 Agent 编排')}
+              <ArrowUpRight size={14} />
+            </button>
           </div>
         </>
       )}

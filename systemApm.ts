@@ -1,5 +1,5 @@
 import type { EventRecord } from './shared.ts'
-import { discardedModel, modelIdentity, reflexReceipt } from './modelEvents.ts'
+import { discardedModel, modelIdentity, auxiliaryReceipt } from './modelEvents.ts'
 import { modelStats, ms } from './sessionApm.ts'
 import { tokenCounts, tokenScene, type TokenScene, type TokenCounts } from './usage.ts'
 
@@ -64,7 +64,7 @@ export function recentCalls(events: EventRecord[]) {
       )
     )
       continue
-    if (reflexReceipt(event)) {
+    if (auxiliaryReceipt(event)) {
       add('success', undefined, event)
       continue
     }

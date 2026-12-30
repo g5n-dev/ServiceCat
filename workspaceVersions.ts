@@ -1,5 +1,6 @@
 export const areas = [
   'agents',
+  'planners',
   'prompts',
   'flows',
   'rules',

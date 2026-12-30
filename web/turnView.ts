@@ -1,5 +1,5 @@
 import { downlink } from '../turnSignals.ts'
-import { discardedModel, reflexReceipt } from '../modelEvents.ts'
+import { discardedModel, auxiliaryReceipt } from '../modelEvents.ts'
 import { manualSynthesis, type Turn } from '../turns.ts'
 import type { Intent, State } from '../shared'
 import { navigateHash } from './navigation.ts'
@@ -46,7 +46,7 @@ export function turnTimings(t: Turn) {
       (e) =>
         e.type === type &&
         !discardedModel(e) &&
-        !reflexReceipt(e) &&
+        !auxiliaryReceipt(e) &&
         !manualSynthesis(e) &&
         typeof e.data[field] === 'number',
     )

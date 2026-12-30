@@ -180,7 +180,7 @@ test('运营内容、策略、开发和质检在各角色下有独立归属，�
     const groups = workspaceMenu(data, access)
     for (const [name, pages] of [
       ['运营配置', ['knowledge', 'quality', 'cards']],
-      ['智能体与策略', ['agents', 'intents', 'policies']],
+      ['智能体与策略', ['agents', 'planners', 'intents', 'policies']],
       ['开发与接入', ['flow', 'models', 'capabilities']],
       ['评测与观测', ['simulator', 'evaluations', 'reviews', 'trace']],
     ] as const) {
@@ -199,6 +199,11 @@ test('运营内容、策略、开发和质检在各角色下有独立归属，�
     ]
     for (const sub of ['cases', 'automation', 'challenges', 'annotations', 'training'])
       cases.push([{ page: 'quality', sub, id: 'historical' }, '评测与观测', 'reviews'])
+    for (const sub of ['config', 'trial', 'runs']) {
+      const route = { page: 'planners', sub, id: 'saved-planner' } as const
+      assert.equal(locateMenu(groups, route)?.link?.sub, sub)
+      cases.push([route, '智能体与策略', 'planners'])
+    }
     for (const [route, group, page] of cases) {
       const found = locateMenu(groups, route)
       assert.equal(found?.group.label, group, destination(route))

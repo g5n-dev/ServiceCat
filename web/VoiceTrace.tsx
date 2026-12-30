@@ -17,7 +17,7 @@ import { controlLabels } from '../turnOrchestration'
 import { useT } from './i18n'
 import { clock, label, download } from './OperationControls'
 import { channels, Empty, stamp, statuses, type PageProps } from './ui'
-import { openMessage, useVisitState } from './navigation'
+import { openMessage, openPlannerTrace, useVisitState } from './navigation'
 import { messageText } from './turnView'
 import { playbackLabel } from './turnFollowUp'
 import type { useOpRoute } from './operationRoute'
@@ -247,6 +247,17 @@ export default function VoiceTrace({
               <span className="ellipsis" title={turn && messageText(turn.input)}>
                 {turn ? messageText(turn.input) : tr('独立链路，未关联用户消息')}
               </span>
+              {turn?.input.caseInfo?.planning && (
+                <button
+                  className="vs-link"
+                  onClick={() =>
+                    openPlannerTrace(session.id, turn.input.id, turn.input.caseInfo!.planning!.profile.id)
+                  }
+                >
+                  {tr('规划执行链路')}
+                  <ArrowUpRight size={13} />
+                </button>
+              )}
               {turn && (
                 <button className="vs-link" onClick={() => openMessage(session.id, turn.input.id)}>
                   {tr('查看会话')}

@@ -23,6 +23,8 @@ function part(state: State, key: Area) {
   switch (key) {
     case 'agents':
       return state.agents.map(({ prompt, phrases, ...rest }) => rest)
+    case 'planners':
+      return state.planners ?? []
     case 'prompts':
       return state.agents.map((a) => [a.id, content(a)])
     case 'cards':
@@ -46,7 +48,7 @@ function manifest(state: State, before?: State, cached?: WorkspaceVersion['manif
   const result = {} as WorkspaceVersion['manifest']
   for (const key of areas) {
     const ref = key === 'prompts' ? 'agents' : key
-    result[key] = cached && before?.[ref] === state[ref] ? cached[key] : stamp(part(state, key))
+    result[key] = cached?.[key] && before?.[ref] === state[ref] ? cached[key] : stamp(part(state, key))
   }
   return result
 }
@@ -74,7 +76,9 @@ export function recordWorkspaceVersion(
   )
     return
   const history = before.workspaceHistory ?? []
-  const prev = history[0]?.manifest ?? manifest(before)
+  // Backfill a digest for an area introduced after the previous checkpoint.
+  // Unrelated edits must not be recorded as a change to that area.
+  const prev = manifest(before, before, history[0]?.manifest)
   const next = manifest(state, before, prev)
   const changed = areas.filter((k) => next[k] !== prev[k])
   if (!checkpoint && !rollback && !experiment && !changed.length) return
