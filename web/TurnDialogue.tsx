@@ -23,7 +23,7 @@ import {
   Tags,
 } from 'lucide-react'
 import { turnKey } from '../ruleCases'
-import { interruptedTurn, type Turn } from '../turns'
+import { interruptedTurn, turnFailure, type Turn } from '../turns'
 import { InterruptedReply } from './InterruptedReply'
 import { caseCauses, caseStatuses } from '../badcases'
 import { turnTimings, duration, messageText, ordered } from './turnView'
@@ -70,7 +70,7 @@ export function TurnDialogue({ turn: t, go, state, mark, editing, retest, busy }
         ? 'missing'
         : t.jobs.some((j) => j.status === 'waiting_approval')
           ? 'approval'
-          : t.events.some((e) => e.type.endsWith('.failed'))
+          : t.events.some(turnFailure)
             ? 'failure'
             : t.intents.some((i) => i.type === 'unknown')
               ? 'fallback'

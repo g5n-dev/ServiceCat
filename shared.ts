@@ -41,6 +41,8 @@ export type Agent = {
   modelId: string
   /** Opt-in chat candidates alongside modelId. The grace period starts at first usable output. */
   modelRoute?: { alternatives: string[]; preferMs: number }
+  /** Opt-in, voice only. A classifier can choose a fixed bridge, never an answer or a tool. */
+  voiceOrchestration?: import('./voiceOrchestration.ts').VoiceOrchestration
   capabilityIds: string[]
   enabled: boolean
   flowId?: string

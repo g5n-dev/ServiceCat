@@ -3,13 +3,14 @@ import { voiceGuidance } from './voiceGuidance.ts'
 import { responseText, digest, content } from './phrases.ts'
 import { uncertainRecognition, type RecognitionEvidence } from '../recognition.ts'
 import { defaultClarification } from '../clarification.ts'
-import { assessSpeech } from './recognitionDecision.ts'
+import { assessTurnRecognition } from './turnRecognition.ts'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Attachment, Intent, Message, Session } from '../shared.ts'
 import { generationFields, type Generate } from '../models.ts'
 import { refreshReplies, decideReply } from './turnReply.ts'
 import { raceModels, modelRoute } from './modelRace.ts'
+import { bridgeFilter, prepareVoicePair } from './voicePair.ts'
 import { answerPreferences } from './answerPreference.ts'
 import { eligibleForReads, withAgentReads } from './agentReads.ts'
 import { detectInjection } from './turnSafety.ts'
@@ -25,7 +26,6 @@ import { turnHarness } from './turnHarness.ts'
 import { registerIntent } from './turnContext.ts'
 import type { IntentChange, InterruptCause } from '../conversation.ts'
 import { ModelError } from './modelError.ts'
-import { switchesTopic } from './topic.ts'
 import type { openStore } from './store.ts'
 import { staleQuote, replacedQuote } from './feeQuote.ts'
 import {
@@ -72,6 +72,12 @@ function markInterrupted(input: Message | undefined, reason: InterruptCause) {
   const info = (input.caseInfo ??= {})
   info.interrupted = true
   info.orchestration = { reason, at: Date.now() }
+  if (info.voicePair?.merge === 'waiting')
+    info.voicePair = {
+      ...info.voicePair,
+      merge: 'interrupted',
+      outcome: info.voicePair.outcome ?? 'cancelled',
+    }
 }
 
 export function createRuntime(
@@ -445,14 +451,7 @@ export function createRuntime(
     const assessment =
       injection || !recognition
         ? undefined
-        : assessSpeech(text, recognition, clarification, (candidate) =>
-            dialogueAct(candidate, speech) === 'normal' &&
-            !agent.flowId &&
-            !agent.topic?.enabled &&
-            !switchesTopic(candidate)
-              ? planTurn(state, agent.id, candidate, session)
-              : [],
-          )
+        : assessTurnRecognition(state, session, agent, speech, text, recognition)
     const uncertain = assessment?.decision === 'low' || assessment?.decision === 'conflict'
     const input = classifyInput(
       agent,
@@ -510,6 +509,7 @@ export function createRuntime(
         agent.topic,
         agent.clarification,
         ...(agent.assistance ? [agent.assistance] : []),
+        ...(agent.voiceOrchestration ? [agent.voiceOrchestration, agent.modelId, agent.modelRoute] : []),
       ]).slice(0, 12),
     }
     let caseInfo: NonNullable<Message['caseInfo']> = control
@@ -523,6 +523,20 @@ export function createRuntime(
     if (injection) caseInfo.safety = { injection }
     if (voiceRouting) caseInfo.voiceRouting = voiceRouting
     if (assessment) caseInfo.recognition = assessment
+    const pairedChannel =
+      !!agent.voiceOrchestration && ['voice', 'sim', 'phone', 'avatar'].includes(session.channel)
+    if (pairedChannel) {
+      caseInfo.voiceBypass =
+        control || session.status === 'human'
+          ? 'control'
+          : injection || uncertain
+            ? 'safety'
+            : nativeVoice(voiceRouting)
+              ? 'native'
+              : session.fork || session.simulation?.sandbox || session.sandbox
+                ? 'sandbox'
+                : 'restricted'
+    }
     const decide = (): ReturnType<typeof contextChange> =>
       contextChange(
         session,
@@ -629,14 +643,27 @@ export function createRuntime(
     let rejected = false
     let memory: ReturnType<typeof preferences.command>
     const provisional = lastDraft(session)
+    let billPendingReflex: (() => void) | undefined
     const saveReply = () => {
       try {
         if (!ctx.saveReply) return save()
+        const pairing = caseInfo.voicePair
         ctx.saveReply(session, messageId, () => {
           // The final input consumed this hypothesis. Leave a newer partial
           // from the next utterance intact if it arrived while we streamed.
           if (provisional && lastDraft(session)?.id === provisional.id) stopDraft(session)
           const interrupted = interruptedVoice()
+          // The store restored the durable checkpoint. Keep only the prefix
+          // that was authorized for playback, never an uncommitted token tail.
+          const prefix = session.messages.findLast(
+            (m) => m.turnId === messageId && m.streaming && m.voiceLead,
+          )
+          if (prefix) {
+            prefix.text = prefix.text.slice(0, prefix.voiceLead)
+            prefix.streaming = false
+            prefix.interrupted = true
+          }
+          billPendingReflex?.()
           session.messages = session.messages.filter((m) => m.turnId !== messageId || !m.streaming)
           for (const intent of session.intents)
             if (intent.messageId === messageId && intent.status === 'matched') intent.status = 'cancelled'
@@ -655,8 +682,16 @@ export function createRuntime(
               },
             )
           const failedInput = session.messages.findLast((m) => m.id === messageId)
-          if (failedInput)
-            (failedInput.caseInfo ??= {}).orchestration = { reason: 'save_failed', at: Date.now() }
+          if (failedInput) {
+            const info = (failedInput.caseInfo ??= {})
+            info.orchestration = { reason: 'save_failed', at: Date.now() }
+            if (pairing) {
+              const abandoned =
+                pairing.merge === 'waiting' ||
+                (pairing.merge === 'bridged' && info.voicePair?.merge !== 'bridged')
+              info.voicePair = abandoned ? { ...pairing, merge: 'save_failed' } : pairing
+            }
+          }
           emit('response.failed', id, { messageId: message.id, turnId: messageId })
         })
       } catch (error) {
@@ -1044,6 +1079,11 @@ export function createRuntime(
         overrides,
         approvalDetail,
       })
+      if (
+        caseInfo.voiceBypass === 'restricted' &&
+        (controlled || plans.length > 1 || plans.some((p) => p.calls.length) || handoffs.length)
+      )
+        caseInfo.voiceBypass = 'business'
       if (handoffs.length) caseInfo.orchestration = { reason: 'handoff', at: Date.now() }
       for (const id of handoffs) {
         session.status = 'human'
@@ -1097,7 +1137,7 @@ export function createRuntime(
         const guarded = node.replyPolicy === 'guard'
         const plain =
           !guarded && !nativeVoice(voiceRouting) && !controlled && !card && !source && !responses.length
-        const eligible = () => {
+        const eligible = (mode: 'standard' | 'pair' = 'standard') => {
           const live = state.agents.find((a) => a.id === session.agentId)
           return (
             plain &&
@@ -1107,7 +1147,7 @@ export function createRuntime(
             !live.topic?.enabled &&
             policy.approval !== 'all' &&
             effectivePolicy(state, agent.id, session.brief).approval !== 'all' &&
-            plainVoiceTurn(session, plans)
+            plainVoiceTurn(session, plans, mode)
           )
         }
         const route =
@@ -1118,6 +1158,14 @@ export function createRuntime(
                 state.models,
               )
             : undefined
+        const reads = plain && !attachments.length && eligibleForReads(agent, session, plans, text)
+        const cooperate = pairedChannel && !session.fork && !reads && eligible('pair')
+        const pair = cooperate ? prepareVoicePair(state, agent, messages) : undefined
+        if (pair) {
+          delete caseInfo.voiceBypass
+          caseInfo.voicePair = pair.initial
+        } else if (cooperate) caseInfo.voiceBypass = 'unavailable'
+        else if (pairedChannel && reads) caseInfo.voiceBypass = 'reads'
         emit(
           'model.started',
           id,
@@ -1143,7 +1191,7 @@ export function createRuntime(
         const refreshCase = () => {
           if (voice) caseInfo = session.messages.findLast((m) => m.id === messageId)?.caseInfo ?? caseInfo
         }
-        if (voicePhrase && session.channel === 'sim' && plain) {
+        if (voicePhrase && session.channel === 'sim' && plain && pair?.initial.delivery !== 'final') {
           const answer = draft
           voice = turnVoice({
             answer,
@@ -1169,11 +1217,79 @@ export function createRuntime(
             },
           })
         }
+        let lead = ''
+        let filter: ReturnType<typeof bridgeFilter> | undefined
+        const work = voice || pair ? AbortSignal.any([signal, background.signal]) : signal
+        const collaboration = pair?.start({
+          signal: work,
+          generate: ctx.generate,
+          startedAt,
+          valid: () =>
+            !!draft?.streaming &&
+            !rejected &&
+            eligible('pair') &&
+            session.pendingReply?.turnId === messageId &&
+            (ctx.promptFilter?.().canStream ?? true),
+          record(trace) {
+            refreshCase()
+            const before = caseInfo.voicePair?.merge
+            caseInfo.voicePair = trace
+            if (before !== trace.merge)
+              emit(
+                'voice.merged',
+                id,
+                {
+                  turnId: messageId,
+                  reason: trace.merge,
+                  durationMs: trace.mergeMs,
+                  outcome: trace.outcome,
+                },
+                undefined,
+                node.intent.id,
+              )
+          },
+          bill(candidate, result, durationMs) {
+            emit(
+              'model.completed',
+              id,
+              {
+                turnId: messageId,
+                modelId: candidate.id,
+                model: candidate.model,
+                stage: 'voice_reflex',
+                ...generationFields(candidate.provider, result),
+                durationMs: result.modelDurationMs ?? durationMs,
+              },
+              undefined,
+              node.intent.id,
+            )
+          },
+          offer(phrase, billPending) {
+            billPendingReflex = billPending
+            lead = phrase
+            filter = bridgeFilter(lead)
+            if (!draft || pair.initial.delivery === 'final') return
+            if (voice) return voice.token(lead, 'stream')
+            if (session.channel === 'sim') return
+            // Only this durably saved prefix may be read before the final
+            // reply. A token delta alone never authorizes browser TTS.
+            draft.text = lead
+            draft.voiceLead = lead.length
+            saveReply()
+          },
+          failed: (error) => background.abort(error),
+        })
+        if (collaboration) pendingModels.set(controller, collaboration.capture)
         try {
+          work.throwIfAborted()
           const generate = route
             ? raceModels(route, ctx.generate, {
                 voice: voice ? (voicePhrase?.progressive?.windows ?? 'fixed') : undefined,
-                onPending: (capture) => pendingModels.set(controller, capture),
+                onPending: (capture) =>
+                  pendingModels.set(controller, () => {
+                    collaboration?.capture()
+                    capture()
+                  }),
                 report(decision, winner) {
                   refreshCase()
                   caseInfo.modelDecision = decision
@@ -1199,7 +1315,7 @@ export function createRuntime(
                   )
                 },
               })
-            : plain && !attachments.length && eligibleForReads(agent, session, plans, text)
+            : reads
               ? withAgentReads(ctx.generate, {
                   state,
                   session,
@@ -1239,24 +1355,31 @@ export function createRuntime(
           const output = await generate({
             modelId: model.id,
             startedAt,
-            messages,
-            signal: voice ? AbortSignal.any([signal, background.signal]) : signal,
+            messages: pair?.messages ?? messages,
+            signal: work,
             images,
-            onGenerationEnd: voice?.dispose,
+            onGenerationEnd: collaboration
+              ? (result) => {
+                  if (result?.text.trim()) collaboration.ready()
+                  voice?.dispose()
+                }
+              : voice?.dispose,
             onToken(token, mode) {
-              if (guarded || signal.aborted || !draft?.streaming || rejected) return
+              if (guarded || work.aborted || !draft?.streaming || rejected) return
+              if (token.trim()) collaboration?.ready()
               if (
                 mode === 'stream' &&
-                draft.text.length === prefix.length &&
+                (collaboration || draft.text.length === prefix.length) &&
                 token &&
                 caseInfo.firstToken === undefined
               ) {
                 caseInfo.firstToken = elapsed()
                 emit('model.first_token', id, { durationMs: caseInfo.firstToken }, undefined, node.intent.id)
               }
-              token = guard.token(token)
+              token = guard.token(filter ? filter(token) : token)
               if (!token) return
               if (voice) return voice.token(token, mode)
+              if (lead && !draft.text) draft.text = lead
               draft.text += token
               if (ctx.stream) ctx.stream(id, draft.id, draft.text)
               else save()
@@ -1266,7 +1389,12 @@ export function createRuntime(
           background.signal.throwIfAborted()
           if (rejected) throw Error('回复保存失败')
           refreshCase()
-          const { withheld, text: replyText } = guard.finish(output.text, voice ? draft.text : '')
+          if (output.text.trim()) collaboration?.ready()
+          collaboration?.finish(!output.text.trim())
+          if (collaboration && !output.text.trim()) throw new ModelError('模型返回为空', 502, 'empty')
+          const answer = lead && output.text.startsWith(lead) ? output.text.slice(lead.length) : output.text
+          const { withheld, text: core } = guard.finish(answer, voice ? draft.text.slice(lead.length) : '')
+          const replyText = lead + core
           if (withheld)
             emit(
               'safety.withheld',
@@ -1295,6 +1423,7 @@ export function createRuntime(
         } catch (error) {
           signal.throwIfAborted()
           if (rejected) throw error
+          collaboration?.finish(true)
           refreshCase()
           caseInfo.model = { id: selected.id, name: selected.model, failed: true }
           caseInfo.orchestration = {
@@ -1322,9 +1451,11 @@ export function createRuntime(
             }
           if (interruptedVoice()) return
           draft.streaming = false
-          draft.text = local
+          draft.text = lead + local
           draft.model = '本地规则'
           append(session, 'system', '模型调用失败，已使用本地规则回复。' + message, { turnId: messageId })
+        } finally {
+          collaboration?.dispose()
         }
       } else {
         for (const p of modelNodes)

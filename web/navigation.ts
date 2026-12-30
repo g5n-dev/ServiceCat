@@ -175,6 +175,12 @@ export function openMessage(sessionId: string, messageId: string) {
   navigateHash('sessions/' + encodeURIComponent(sessionId) + '?message=' + encodeURIComponent(messageId))
 }
 
+export function openVoicePath(sessionId: string, turnId?: string) {
+  const query = new URLSearchParams({ view: 'path' })
+  if (turnId) query.set('turn', turnId)
+  navigateHash('trace/' + encodeURIComponent(sessionId) + '?' + query)
+}
+
 export function useRestorePosition(key: string) {
   useLayoutEffect(() => {
     const { top, rail } = visit() ?? {}

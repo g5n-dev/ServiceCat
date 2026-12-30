@@ -34,7 +34,7 @@ import {
   type ApmTurn,
 } from '../sessionApm'
 import type { Session, State } from '../shared'
-import { discardedModel } from '../modelEvents'
+import { discardedModel, reflexReceipt } from '../modelEvents'
 import { percentile, turnStatus } from '../turns'
 import { tokenCounts, type TokenCounts } from '../usage'
 import { eventLabels } from './eventLabels'
@@ -218,7 +218,7 @@ function Canvas({
                 >
                   <span>
                     <Icon size={16} />
-                    <b>{tr(label)}</b>
+                    <b>{tr(reflexReceipt(n.events[0]) ? '反射层判断' : label)}</b>
                     {status === 'error' ? (
                       <CircleAlert size={14} />
                     ) : status === 'pending' ? (
@@ -277,7 +277,7 @@ function NodeDetail({ node, group, go }: { node: ApmNode; group: ApmTurn; go: Pa
       <div className="between">
         <h2>
           <Icon size={17} />
-          {tr(title)}
+          {tr(reflexReceipt(node.events[0]) ? '反射层判断' : title)}
         </h2>
         <small className={'apm-state ' + status}>{tr(nodeLabel(node))}</small>
       </div>
@@ -481,6 +481,18 @@ export function SessionApm({
           <button className="btn" onClick={openEvents}>
             <List size={15} />
             {tr('事件列表')}
+          </button>
+          <button
+            className="btn"
+            onClick={() => {
+              const query = new URLSearchParams({ view: 'path' })
+              if (voice) query.set('tab', 'voice')
+              if (filtered) query.set('direction', direction)
+              if (current) query.set('turn', current.id)
+              navigateHash('trace/' + encodeURIComponent(session.id) + '?' + query)
+            }}
+          >
+            {tr('运行链路图')}
           </button>
         </div>
       </header>

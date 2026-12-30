@@ -4,8 +4,10 @@ import type { EventRecord } from './execution.ts'
 // supplies the answer. Only that answer can close the logical generation.
 export const discardedModel = (e: EventRecord) =>
   e.type === 'model.completed' && e.data.routeDisposition === 'discarded'
+export const reflexReceipt = (e: EventRecord) =>
+  e.type === 'model.completed' && e.data.stage === 'voice_reflex'
 export const modelResult = (e: EventRecord) =>
-  e.type === 'model.failed' || (e.type === 'model.completed' && !discardedModel(e))
+  e.type === 'model.failed' || (e.type === 'model.completed' && !discardedModel(e) && !reflexReceipt(e))
 export const modelAudit = (e: EventRecord) => e.type === 'model.arbitrated' || discardedModel(e)
 
 export function modelIdentity(start?: EventRecord, end?: EventRecord, decision?: EventRecord) {

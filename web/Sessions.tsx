@@ -80,6 +80,7 @@ import {
   tenantPrefix,
   type PageProps,
 } from './ui'
+import { SessionSignals } from './SessionSignals'
 import { SessionSidebar } from './SessionSidebar'
 import './sessions.css'
 import './sessionBranches.css'
@@ -388,6 +389,14 @@ function Conversation({
         </div>
       )}
       {effects.enabled && <IntentMeteors compact session={s} state={state} />}
+      <SessionSignals
+        session={s}
+        state={state}
+        go={go}
+        userId={props.user?.id}
+        messageId={messageId}
+        followLatest={bottom}
+      />
       <div
         className="transcript"
         ref={scroll}

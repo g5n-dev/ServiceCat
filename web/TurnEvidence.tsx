@@ -1,6 +1,7 @@
 import { ButtonGroup } from './ButtonGroup'
 import { TurnOrchestration } from './TurnOrchestration'
 import { TurnDecisions } from './TurnDecisions'
+import { TurnTuning } from './TurnTuning'
 import { TurnTools } from './TurnTools'
 import { orderFlowOutcome } from '../execution'
 import { inquiryTaskLabel, OrderInquiry, InquiryStatus } from './OrderInquiry'
@@ -9,7 +10,7 @@ import { useRef } from 'react'
 import { ArrowUpRight, ChevronRight, CornerDownRight, GitBranch, ListFilter, Route, X } from 'lucide-react'
 import { continuationIntents } from '../conversation'
 import type { Intent, EventRecord } from '../shared'
-import type { Turn } from '../turns'
+import { manualSynthesis, type Turn } from '../turns'
 import { requestConditions } from './ApprovalRequest'
 import { requestSource, requestHistory } from './requestEvidence'
 import { eventLabels } from './eventLabels'
@@ -127,6 +128,14 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
   }
   return (
     <>
+      <TurnTuning
+        turn={turn}
+        go={go}
+        timeline={() => {
+          toggle(true)
+          select('')
+        }}
+      />
       <TurnOrchestration turn={turn} />
       <TurnDecisions turn={turn} />
       <TurnTools turn={turn} state={state} go={go} />
@@ -323,13 +332,27 @@ export function TurnEvidence({ turn, related, state, go, move }: Props) {
             const time = e.data.durationMs ?? e.data.latencyMs
             const item = local.get(owner(e) || '')
             const label =
-              typeof e.data.capabilityId === 'string'
-                ? e.data.capabilityId
-                : e.type === 'intent.recognized'
-                  ? String(e.data.type || '')
-                  : item && items.length > 1
-                    ? intentName(state, item)
-                    : ''
+              e.type === 'voice.playback'
+                ? tr(e.data.manual === true ? '手动重听' : '自动播报') +
+                  ' · ' +
+                  tr(
+                    e.data.phase === 'ended'
+                      ? '播放完成'
+                      : e.data.phase === 'interrupted'
+                        ? '播放已打断'
+                        : e.data.phase === 'failed'
+                          ? '播放失败'
+                          : '正在播放',
+                  )
+                : manualSynthesis(e)
+                  ? tr('手动重听')
+                  : typeof e.data.capabilityId === 'string'
+                    ? e.data.capabilityId
+                    : e.type === 'intent.recognized'
+                      ? String(e.data.type || '')
+                      : item && items.length > 1
+                        ? intentName(state, item)
+                        : ''
             return (
               <button
                 key={e.id}

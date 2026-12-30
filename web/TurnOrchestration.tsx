@@ -3,6 +3,8 @@ import type { Turn } from '../turns'
 import { orchestration, controlCodes, controlLabels } from '../turnOrchestration'
 import { useT } from './i18n'
 import { stamp } from './ui'
+import { openVoicePath } from './navigation'
+import { mergeLabel } from '../voiceOrchestration'
 
 // Only the selected turn needs the secondary evidence. Acknowledgements of
 // individual clips do not imply that an entire answer was heard.
@@ -46,6 +48,13 @@ export function TurnOrchestration({ turn }: { turn: Turn }) {
         <span>{tr(source)}</span>
       </div>
       <div>{tr(reason)}</div>
+      {input.caseInfo?.voicePair && (
+        <small>{tr(mergeLabel(input.caseInfo.voicePair.merge, input.caseInfo.voicePair.delivery))}</small>
+      )}
+      <button className="btn sm" onClick={() => openVoicePath(turn.session.id, input.id)}>
+        <Waypoints size={14} />
+        {tr('运行链路图')}
+      </button>
       {fallback && <small>{tr('本地规则已提交兜底回复')}</small>}
       {automated && (
         <small>

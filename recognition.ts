@@ -1,3 +1,4 @@
+export type RecognitionDecision = 'accepted' | 'equivalent' | 'low' | 'conflict'
 export type RecognitionEvidence = {
   confidence?: number
   minSegmentConfidence?: number

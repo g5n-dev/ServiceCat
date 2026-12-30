@@ -464,6 +464,23 @@
   padding: 12px 17px;
   border-top: 1px solid var(--line);
 }
+.st-agent-voice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-size: 12px;
+  color: var(--accent);
+  border-top: 1px solid var(--line);
+  padding: 11px 20px;
+}
+.st-agent-voice:hover {
+  background: var(--tint);
+}
+.st-agent-voice span {
+  margin-left: auto;
+  color: var(--secondary);
+}
 .st-agent .st-actions {
   gap: 5px;
 }

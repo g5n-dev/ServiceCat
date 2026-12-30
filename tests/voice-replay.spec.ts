@@ -85,7 +85,13 @@ test('打断的回复不会自动播报，下一轮手动朗读该片段仍归�
     expect(speech).toHaveLength(1)
     expect(speech[0].traceId).toBe(firstTurn.traceId)
     expect(speech[0].data.turnId).toBe(firstTurn.input.id)
-    expect(speech[0].data).toMatchObject({ model: 'tts', provider: 'openai', voice: 'alloy' })
+    expect(speech[0].data).toMatchObject({
+      model: 'tts',
+      provider: 'openai',
+      voice: 'alloy',
+      manual: true,
+      attemptId: audio.request().postDataJSON().attemptId,
+    })
 
     // The portal uses a different session and API prefix. Both responses
     // deliberately have identical text, so only the message ID is reliable.
@@ -108,7 +114,11 @@ test('打断的回复不会自动播报，下一轮手动朗读该片段仍归�
     expect(played.ok()).toBeTruthy()
     const [last, original] = buildTurns(await state()).filter((turn) => turn.session.id === id)
     expect(played.request().postDataJSON().messageId).toBe(original.responses[0].id)
-    expect(original.events.find((e) => e.type === 'tts.completed')?.data.turnId).toBe(original.input.id)
+    expect(original.events.find((e) => e.type === 'tts.completed')?.data).toMatchObject({
+      turnId: original.input.id,
+      manual: true,
+      attemptId: played.request().postDataJSON().attemptId,
+    })
     expect(last.events.some((e) => e.type === 'tts.completed')).toBe(false)
 
     // A cut made in another window still reaches the customer projection,

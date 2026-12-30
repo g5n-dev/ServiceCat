@@ -1,3 +1,6 @@
+import sessionSignals from './locales/sessionSignals'
+import voiceOrchestration from './locales/voiceOrchestration'
+import callSignals from './locales/callSignals'
 import sessionBrief from './locales/sessionBrief'
 import frequency from './locales/frequency'
 import turnOps from './locales/turnOps'
@@ -63,6 +66,9 @@ import agentAssistance from './locales/agentAssistance'
 // Localize only interface copy. Customer text, prompts, uploaded files and
 // knowledge content are never submitted to a translator or rewritten.
 const english: Record<string, string> = {
+  ...voiceOrchestration,
+  ...sessionSignals,
+  ...callSignals,
   ...admin,
   ...studio,
   ...support,

@@ -1,6 +1,6 @@
 import { downlink } from '../turnSignals.ts'
-import { discardedModel } from '../modelEvents.ts'
-import type { Turn } from '../turns'
+import { discardedModel, reflexReceipt } from '../modelEvents.ts'
+import { manualSynthesis, type Turn } from '../turns.ts'
 import type { Intent, State } from '../shared'
 import { navigateHash } from './navigation.ts'
 export const unreviewed = (t: Turn) => !t.input.inherited && !t.issue && !t.review
@@ -18,7 +18,7 @@ export const stage = (type: string): number =>
           ? 3
           : type.startsWith('model.')
             ? 4
-            : type.startsWith('tts.') || type.startsWith('sim.')
+            : type.startsWith('tts.') || type.startsWith('sim.') || type === 'voice.playback'
               ? 6
               : 5
 
@@ -43,7 +43,12 @@ export function turnTimings(t: Turn) {
   const asr = t.events.find((e) => e.type === 'asr.completed')
   const total = (type: string, field: string) => {
     const events = t.events.filter(
-      (e) => e.type === type && !discardedModel(e) && typeof e.data[field] === 'number',
+      (e) =>
+        e.type === type &&
+        !discardedModel(e) &&
+        !reflexReceipt(e) &&
+        !manualSynthesis(e) &&
+        typeof e.data[field] === 'number',
     )
     return events.length ? events.reduce((n, e) => n + Number(e.data[field]), 0) : undefined
   }

@@ -360,7 +360,7 @@ function App({ user, state, logout, online, leaving }: Identity) {
       go('quality', id, link.sub)
       return
     }
-    if (link.view === 'apm') {
+    if (link.view === 'apm' || link.view === 'path') {
       // Freeze the visible conversation before a new SSE event can move the latest pointer.
       const target = visibleSession.current ?? latestSession(state.sessions, state.events)?.id
       navigateHash(destination({ ...link, id: target }))

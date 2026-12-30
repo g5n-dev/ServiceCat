@@ -32,7 +32,7 @@ export function TurnDecisions({ turn }: { turn: Turn }) {
     if (type === 'asr.completed' && data.realtime !== true) asr = true
     if (type === 'tts.completed' && data.turnId === turn.input.id && typeof data.model === 'string') {
       synthesis.add(
-        [data.provider, data.model, data.voice, data.modelId]
+        [data.manual === true && tr('手动重听'), data.provider, data.model, data.voice, data.modelId]
           .filter((v) => typeof v === 'string' && v)
           .join(' · '),
       )

@@ -11,13 +11,17 @@ export type VoicePhrase = ((messageId: string, turnId: string, phrase: string) =
 
 // Keep restricted or mixed replies behind the normal final commit. A model
 // node with its own reply template is mixed even if the model wins.
-export function plainVoiceTurn(session: Session, plans: Plan[]) {
+export function plainVoiceTurn(session: Session, plans: Plan[], mode: 'standard' | 'pair' = 'standard') {
   const [plan] = plans
+  // Phone and avatar calls created by the studio always carry simulation
+  // settings, even in actual-call mode. Only the explicit pair may opt in.
+  const studioCall =
+    mode === 'pair' && ['phone', 'avatar', 'voice'].includes(session.channel) && !session.simulation?.sandbox
   return (
     plans.length === 1 &&
     session.status === 'active' &&
     !session.brief &&
-    !session.simulation &&
+    (!session.simulation || studioCall) &&
     !session.sandbox &&
     !plan.calls.length &&
     !plan.inputText &&

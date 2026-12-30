@@ -1,3 +1,4 @@
+import { TurnProgress } from './TurnProgress'
 import { CustomerHistory } from './CustomerHistory'
 import { sendOnEnter } from './messageKeys'
 import { useLiveTail } from './useLiveMotion'
@@ -26,17 +27,18 @@ import {
   Plus,
   Square,
   Truck,
-  Volume2,
 } from 'lucide-react'
 import { action, api, ApiError, Avatar, failed, Modal, stamp } from './ui'
 import type { Identity } from './workspaceIdentity'
 import type { RecognitionEvidence } from '../recognition'
-import type { Session } from '../shared'
+import type { Message, Session } from '../shared'
 import type { PublicVoice, VoiceMethod } from '../workspaceContracts'
 import { useVoice } from './useVoice'
 import { GuestVoiceModes, VoiceHint } from './GuestVoiceModes'
 import { InterruptedReply } from './InterruptedReply'
 import { SoundField } from './SoundField'
+import { CallSignals } from './CallSignals'
+import { CallTranscript, PauseButton, ReadButton, useCallPlayback } from './CallTranscript'
 import './customer.css'
 import './live-tail.css'
 
@@ -150,7 +152,9 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
     })
   }
   const attach = (files: File[]) => write(text, files)
+  const { activity, onPlayback } = useCallPlayback(key)
   const mic = useVoice({
+    onPlayback,
     session: s,
     state: state.voice,
     method,
@@ -170,11 +174,22 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
     },
     clientMessageId: sending?.clientMessageId,
   })
+  const controls = {
+    disabled: leaving,
+    events: activity?.events,
+    replay: (message: Message) => void mic.speak(streamingText(message), message.id, 'manual'),
+    pause: mic.pause,
+    stop: mic.silence,
+  }
   const recent = s?.messages.at(-1)
   const reply = recent?.outcome ? recent : mic.latest
   const opening = joining || !!mic.opening
   const played = useRef(reply?.id)
   const human = s?.status === 'human'
+  const phase = activity?.latest.phase
+  const generating = !!(working || s?.pendingReply || reply?.streaming)
+  const playbackMessage = activity && s?.messages.findLast((m) => m.id === activity.latest.messageId)
+  const replayDisabled = !!(leaving || opening || generating || mic.speaking || mic.recognizing || !active)
   // A new route requires a fresh socket. Revoking a route always leaves the
   // microphone off; the visitor can restart it on the available path.
   useLayoutEffect(() => {
@@ -398,13 +413,13 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
   }, [key, voice, recent?.outcome])
   useEffect(() => {
     if ((!active || s.status === 'paused') && voice && s) stop()
-    if (!reply || reply.streaming || reply.id === played.current) return
-    played.current = reply.id
+    if (!reply || (reply.streaming && !reply.voiceLead) || reply.id === played.current) return
+    if (!reply.streaming) played.current = reply.id
     // Native audio arrives over the microphone socket. The corresponding
     // history entry must not also trigger speech synthesis on the SSE path.
     if (reply.nativeVoice || (method === 'native' && !state.voice.tts)) return
-    if (voice && reply.role === 'assistant' && active) void mic.speak(reply.text, reply.id)
-  }, [key, reply?.id, reply?.text, reply?.streaming, s?.status])
+    if (voice && reply.role === 'assistant' && active) mic.readReply(reply)
+  }, [key, reply?.id, reply?.text, reply?.streaming, reply?.voiceLead, s?.status])
   function switchTo(id = '', pointer?: string, hit?: string) {
     rememberPosition()
     pendingHit.current = hit
@@ -477,61 +492,118 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
           </button>
         </div>
       </header>
-      <div className="portal-stream" ref={view} onScroll={rememberPosition}>
+      <div
+        className={voice ? 'portal-stream guest-on-call' : 'portal-stream'}
+        ref={view}
+        onScroll={rememberPosition}
+      >
         {voice ? (
-          <div className="voice-call">
-            <SoundField level={mic.level} speaking={mic.speaking} active={!!active} avatar={false} />
-            <h1>
-              {opening
-                ? mic.opening === 'connecting'
-                  ? tr('正在连接语音服务')
-                  : tr('等待麦克风权限')
-                : mic.speaking
-                  ? tr('正在回答')
-                  : working
-                    ? tr('正在处理')
-                    : mic.listening
-                      ? tr('正在聆听')
-                      : tr('麦克风已关闭')}
-            </h1>
-            <p>
-              {mic.interim ||
-                (reply?.streaming ? (
-                  <StreamingText message={reply} fallback={waitingText || tr('您可以直接说出问题')} />
-                ) : (
-                  waitingText ||
-                  (reply?.interrupted && !mic.speaking
-                    ? tr('回复已打断，对话已保留，可以继续。')
-                    : reply?.text) ||
-                  tr('您可以直接说出问题')
-                ))}
-            </p>
-            {mic.estimate && <VoiceHint value={mic.estimate} interim={!!mic.interim} />}
-            {mic.error && <p className="danger">{tr(mic.error)}</p>}
-            {voiceModes}
-            <div className="row">
-              <button
-                className="btn"
-                onClick={() => {
-                  if (opening || mic.listening) {
-                    start(false)
-                    mic.mute()
-                  } else void mic.start()
-                }}
-              >
-                {mic.listening ? <Mic size={16} /> : <MicOff size={16} />}
-                {opening ? tr('取消开启麦克风') : mic.listening ? tr('静音') : tr('打开麦克风')}
-              </button>
-              {(mic.speaking || working || s?.pendingReply || reply?.streaming) && (
-                <button className="btn" onClick={mic.interrupt}>
-                  <Square size={14} />
-                  {tr('打断')}
-                </button>
+          <div className="guest-call-layout">
+            <div className="voice-call">
+              <div className="call-field">
+                <SoundField
+                  level={mic.level}
+                  speaking={phase === 'playing'}
+                  active={!!active}
+                  avatar={false}
+                />
+                <CallSignals
+                  key={key}
+                  userId={user.id}
+                  session={s}
+                  activity={activity?.latest}
+                  recognizing={mic.recognizing}
+                  preview={mic.interim ? mic.estimate?.labels[0] : undefined}
+                />
+              </div>
+              <h1>
+                {opening
+                  ? mic.opening === 'connecting'
+                    ? tr('正在连接语音服务')
+                    : tr('等待麦克风权限')
+                  : phase === 'paused'
+                    ? tr('播放暂停')
+                    : phase === 'synthesizing'
+                      ? tr('正在合成')
+                      : phase === 'playing'
+                        ? tr('正在回答')
+                        : mic.recognizing
+                          ? tr('正在转写')
+                          : reply?.streaming
+                            ? tr('正在生成回复')
+                            : generating
+                              ? tr(human ? '正在发送…' : '正在处理')
+                              : mic.listening
+                                ? tr('正在聆听')
+                                : tr('麦克风已关闭')}
+              </h1>
+              <p>
+                {mic.interim ||
+                  (mic.speaking && playbackMessage?.text) ||
+                  (reply?.streaming ? (
+                    <StreamingText message={reply} fallback={waitingText || tr('您可以直接说出问题')} />
+                  ) : (
+                    waitingText ||
+                    (reply?.interrupted && !mic.speaking
+                      ? tr('回复已打断，对话已保留，可以继续。')
+                      : reply?.text) ||
+                    tr('您可以直接说出问题')
+                  ))}
+              </p>
+              {mic.estimate && <VoiceHint value={mic.estimate} interim={!!mic.interim} />}
+              {human && <small role="status">{tr('语音会转成文字发给人工客服。')}</small>}
+              {mic.error && (
+                <p className="danger" role="alert">
+                  {tr(mic.error)}
+                  {!mic.captureError && phase === 'failed' && playbackMessage && (
+                    <button
+                      className="btn sm"
+                      type="button"
+                      disabled={replayDisabled}
+                      onClick={() => controls.replay(playbackMessage)}
+                    >
+                      {tr('重试朗读')}
+                    </button>
+                  )}
+                </p>
               )}
-              <button className="btn primary" onClick={stop}>
-                {tr('返回文字')}
-              </button>
+              {voiceModes}
+              <div className="row">
+                <button
+                  className="btn"
+                  onClick={() => {
+                    if (opening || mic.listening) {
+                      start(false)
+                      mic.mute()
+                    } else void mic.start()
+                  }}
+                >
+                  {mic.listening ? <Mic size={16} /> : <MicOff size={16} />}
+                  {opening ? tr('取消开启麦克风') : mic.listening ? tr('静音') : tr('打开麦克风')}
+                </button>
+                <PauseButton activity={activity?.latest} pause={mic.pause} />
+                {(mic.speaking || generating) && (
+                  <button
+                    className="btn"
+                    onClick={
+                      mic.speaking && activity?.latest.source === 'manual' ? mic.silence : mic.interrupt
+                    }
+                  >
+                    <Square size={14} />
+                    {tr('打断')}
+                  </button>
+                )}
+                <button className="btn primary" onClick={stop}>
+                  {tr('返回文字')}
+                </button>
+              </div>
             </div>
+            <CallTranscript
+              key={key}
+              messages={s?.messages ?? []}
+              interim={mic.interim}
+              controls={{ ...controls, disabled: replayDisabled }}
+            />
           </div>
         ) : (
           <>
@@ -616,21 +688,12 @@ export function Customer({ state, user, logout, online, leaving }: CustomerProps
                         {tr('参考 ·')} {m.source.title}
                       </small>
                     )}
+                    <TurnProgress message={m} />
                     <small>
                       {m.role === 'operator' ? tr('人工客服 · ') : ''}
                       {stamp(m.createdAt)}
                       <InterruptedReply message={m} />
-                      {(m.role === 'assistant' || !!m.outcome) && !m.streaming && !!m.text && (
-                        <button
-                          title={tr('朗读')}
-                          disabled={leaving}
-                          onClick={() =>
-                            mic.speaking ? mic.silence() : void mic.speak(streamingText(m), m.id, 'manual')
-                          }
-                        >
-                          <Volume2 size={13} />
-                        </button>
-                      )}
+                      <ReadButton message={m} controls={controls} />
                     </small>
                   </div>
                 </div>

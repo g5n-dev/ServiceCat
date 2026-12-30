@@ -146,7 +146,15 @@ export function workspaceMenu(data: Data, access: Access) {
     {
       label: '智能体与策略',
       items: [
-        section('agents', tabs('agents', { all: '全部智能体', enabled: '已启用', disabled: '已停用' })),
+        section('agents', [
+          ...tabs('agents', { all: '全部智能体', enabled: '已启用', disabled: '已停用' }),
+          {
+            page: 'agents',
+            sub: 'orchestration',
+            label: '语音编排',
+            keywords: '双路 多模型 反射层 规划层 接话 配置 voice orchestration',
+          },
+        ]),
         section('intents', [
           ...tabs('intents', { all: '全部意图' }),
           ...topics.map((sub) => ({
@@ -251,6 +259,12 @@ export function workspaceMenu(data: Data, access: Access) {
         ]),
         section('trace', [
           ...tabs('trace', { all: '全部链路', voice: '通话记录' }),
+          {
+            page: 'trace',
+            view: 'path',
+            label: '运行链路图',
+            keywords: '语音编排 双路 话轮 可视化 执行路径 voice path',
+          },
           {
             page: 'trace',
             sub: 'system',

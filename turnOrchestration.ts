@@ -68,7 +68,7 @@ export function orchestration(turn: Turn): Decision {
     // A rejected parallel candidate with a winning fallback is not a failed turn.
     if (type === 'voice.failed' && data.turnId === input.id && !data.reason)
       failed = { kind: 'failed', source: '语音通道', reason: '语音处理或下行失败', at: time }
-    if (type === 'tts.failed' && data.turnId === input.id)
+    if (type === 'tts.failed' && data.turnId === input.id && data.manual !== true)
       failed = { kind: 'failed', source: '语音合成', reason: '语音合成失败', at: time }
   }
   if (record && cause && Object.hasOwn(interrupts, cause))

@@ -1,0 +1,26 @@
+.guest-turn-progress {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.guest-turn-progress > span {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.portal-turn.user .guest-turn-progress {
+  justify-content: flex-end;
+}
+.guest-turn-progress
+  > span:is([data-stage='待补充'], [data-stage='待审批'], [data-stage='待核实'], [data-stage='部分完成']) {
+  color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 9%, var(--panel));
+}
+.guest-turn-progress > span:is([data-stage='失败'], [data-stage='已拦截']) {
+  color: var(--red);
+}

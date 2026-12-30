@@ -1,0 +1,80 @@
+.turn-tuning {
+  container-type: inline-size;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(120deg, var(--panel-wash), transparent 90%), var(--panel);
+}
+.turn-tuning summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 11px 14px;
+  border-radius: inherit;
+}
+.turn-tuning summary::-webkit-details-marker {
+  display: none;
+}
+.turn-tuning summary:hover,
+.turn-tuning summary svg:first-child {
+  color: var(--accent);
+}
+.turn-tuning summary small {
+  margin-left: auto;
+}
+.turn-tuning[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.turn-tuning ol {
+  margin: 0;
+  padding: 0 14px 7px;
+  list-style: none;
+  font-size: 12px;
+}
+.turn-tuning li {
+  display: grid;
+  grid-template-columns: 6px minmax(6em, 1fr) minmax(0, 1.6fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+  color: var(--secondary);
+}
+.turn-tuning li::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.turn-tuning [data-attention='true']::before {
+  background: var(--orange);
+}
+.turn-tuning [data-attention='true'] > span {
+  color: var(--orange);
+  font-weight: 600;
+}
+.turn-tuning li b {
+  color: var(--text);
+}
+.turn-tuning li p,
+.turn-tuning li .tuning-receipt {
+  grid-column: 2/-1;
+  justify-self: start;
+}
+.turn-tuning li button {
+  justify-self: end;
+  white-space: normal;
+  text-align: start;
+  gap: 3px;
+}
+@container (max-width: 415px) {
+  .turn-tuning li {
+    grid-template-columns: 6px 1fr 1.2fr;
+  }
+  .turn-tuning li button {
+    grid-column: 2/-1;
+    justify-self: start;
+  }
+}

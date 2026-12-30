@@ -42,6 +42,8 @@ import { InterruptedReply } from './InterruptedReply'
 import { SoundField } from './SoundField'
 import { PhoneBar, type Dial } from './PhoneBar'
 import { phoneStatus, waitingForCall } from './phoneView'
+import { SessionSignals } from './SessionSignals'
+import type { PlaybackEvent } from './voicePlayback'
 import { IntentInfo, Timeline } from './SessionInspection'
 import './live-tail.css'
 import './voice.css'
@@ -179,7 +181,9 @@ export function Voice(props: PageProps) {
   const waiting =
     sending !== undefined &&
     (!sending || !session?.messages.some((m) => m.role === 'user' && m.clientMessageId === sending))
+  const [playback, observePlayback] = useState<PlaybackEvent>()
   const mic = useVoice({
+    onPlayback: observePlayback,
     state,
     session,
     delivering: waiting,
@@ -257,14 +261,24 @@ export function Voice(props: PageProps) {
       active.current = session.id
       previous.current = latest && !latest.streaming ? latest.id : ''
     }
+    if (latest?.streaming && latest.voiceLead && !leaving && auto && opened) mic.readReply(latest)
     if (latest && !latest.streaming && latest.id !== previous.current) {
       previous.current = latest.id
       if (!leaving && auto && opened && latest.role === 'assistant' && latest.id !== playing.current) {
         playing.current = latest.id
-        void mic.speak(latest.text, latest.id)
+        mic.readReply(latest)
       }
     }
-  }, [key, session?.messages.length, latest?.id, latest?.streaming, latest?.text, opened, panel])
+  }, [
+    key,
+    session?.messages.length,
+    latest?.id,
+    latest?.streaming,
+    latest?.voiceLead,
+    latest?.text,
+    opened,
+    panel,
+  ])
   useEffect(
     () => () => {
       requestId.current++
@@ -919,6 +933,14 @@ export function Voice(props: PageProps) {
             </button>
           )}
         </ButtonGroup>
+        <SessionSignals
+          session={session}
+          state={state}
+          go={go}
+          userId={props.user?.id}
+          playback={playback}
+          recognizing={mic.recognizing}
+        />
         {panel === 1 && session ? (
           <div className="ins-scroll">
             <IntentInfo state={state} session={session} go={go} />

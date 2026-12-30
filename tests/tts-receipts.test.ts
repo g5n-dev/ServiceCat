@@ -19,6 +19,7 @@ test('本轮合成只读同会话、同输入的成功回执，缺少模型或�
     turnTtsPresets('s', 'u', [
       { ...receipt, sessionId: 'other' },
       { ...receipt, type: 'tts.failed' },
+      { ...receipt, data: { ...receipt.data, manual: true } },
       { ...receipt, data: { ...receipt.data, turnId: 'other' } },
       { ...receipt, data: preset },
       { ...receipt, data: { ...receipt.data, modelId: undefined } },

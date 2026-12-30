@@ -20,6 +20,7 @@ import {
   Headset,
   LayoutTemplate,
   MessageCircleQuestion,
+  Waypoints,
 } from 'lucide-react'
 import type { Agent } from '../shared.ts'
 import { api, Modal, toast } from './ui'
@@ -36,6 +37,7 @@ import {
 import { ClarificationControl, clarificationIssue, savedClarification } from './ClarificationControl'
 import { TopicControl, topicError, savedTopic } from './TopicControl'
 import { modelRouteIssue } from '../modelRouteRules'
+import { orchestrationIssue } from '../voiceOrchestration'
 import { AgentModels } from './AgentModels'
 import { AgentAssistance } from './AgentAssistance'
 import './studio.css'
@@ -192,6 +194,12 @@ export default function Agents(props: StudioProps) {
                   </span>
                 )}
               </button>
+              <button className="st-agent-voice" onClick={() => go('agents', a.id, 'orchestration')}>
+                <Waypoints size={15} />
+                {tr('语音编排')}
+                <span>{tr(a.voiceOrchestration ? '双路协作' : '常规路径')}</span>
+                <ArrowUpRight size={14} />
+              </button>
               <footer className="st-line">
                 <span className="st-muted">
                   <Activity size={14} />
@@ -209,6 +217,7 @@ export default function Agents(props: StudioProps) {
                         name: a.name + ' 副本',
                         enabled: false,
                         modelRoute: undefined,
+                        voiceOrchestration: undefined,
                         assistance: undefined,
                         clarification: admin ? a.clarification : undefined,
                       })
@@ -321,9 +330,10 @@ function AgentEditor({
   const removed = !!base && !state.agents.some((a) => a.id === agent.id)
   const update = (data: Partial<Agent>) => set({ ...draft, ...data })
   const chats = state.models.filter((m) => m.kind === 'chat')
-  const invalidRoute = modelRouteIssue(draft, new Set(chats.map((m) => m.id)))
+  const chatIds = new Set(chats.map((m) => m.id))
+  const invalidRoute = modelRouteIssue(draft, chatIds) ?? orchestrationIssue(draft, chatIds)
   const protectedReads = !!base?.assistance && !admin
-  const locked = protectedReads || (!!base?.modelRoute && !admin)
+  const locked = protectedReads || (!!(base?.modelRoute || base?.voiceOrchestration) && !admin)
   const selectedFlow = state.flows.find((f) => f.id === draft.flowId)
   const invalidClarification = admin && clarificationIssue(draft.clarification)
   const invalidTopic = topicError(draft.topic, state.rules)

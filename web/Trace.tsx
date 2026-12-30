@@ -4,7 +4,7 @@ import { phoneSummary } from './phoneView'
 import { openMessage, latestSession, useVisibleSession } from './navigation'
 import { useT } from './i18n'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Activity, ArrowUpRight, Download, History, ListFilter, X } from 'lucide-react'
+import { Activity, ArrowUpRight, Download, History, ListFilter, Waypoints, X } from 'lucide-react'
 import type { EventRecord, Session } from '../shared'
 import { Empty, format, Json, type PageProps } from './ui'
 import {
@@ -23,6 +23,7 @@ import {
 } from './OperationControls'
 import { useOpRoute } from './operationRoute'
 const Replay = lazy(() => import('./Replay'))
+const VoiceTrace = lazy(() => import('./VoiceTrace'))
 const SessionApm = lazy(() => import('./SessionApm').then((x) => ({ default: x.SessionApm })))
 
 function duration(ms: number) {
@@ -80,6 +81,7 @@ function useTraceScope(props: PageProps) {
 export default function Trace(props: PageProps) {
   const scope = useTraceScope(props)
   const { session, state, go, route, sessions, voice } = scope
+  if (route.params.get('view') === 'path') return <VoiceTrace key={session?.id} {...scope} />
   if (session && route.params.get('view') === 'apm') {
     return (
       <SessionApm
@@ -234,6 +236,26 @@ function EventTimeline({
           </p>
         </div>
         <div className="op-actions">
+          {session && (
+            <button
+              className="btn"
+              onClick={() =>
+                change(
+                  chosen,
+                  {
+                    view: 'path',
+                    tab: section,
+                    direction,
+                    event: active || (taskId || round ? e?.id : undefined),
+                  },
+                  '',
+                )
+              }
+            >
+              <Waypoints size={15} />
+              {tr('运行链路图')}
+            </button>
+          )}
           {session && (
             <button
               className="btn"

@@ -1,6 +1,10 @@
 export const eventLabels: Record<string, string> = {
   'planning.ready': '轮次规划完成',
   'voice.arbitrated': '语音仲裁',
+  'voice.merged': '双路汇合',
+  'voice.playback': '浏览器播放回执',
+  'tts.completed': '已合成',
+  'tts.failed': '语音合成失败',
   'voice.signal': '语音控制决策',
   'voice.observed': '独立转写复核',
   'voice.phrase_ready': '短语已保存',

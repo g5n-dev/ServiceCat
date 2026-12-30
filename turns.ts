@@ -30,6 +30,9 @@ export function interruptedTurn(t: Turn) {
     )
   )
 }
+// Explicit replays are useful trace evidence, but are outside the original turn.
+export const manualSynthesis = (e: EventRecord) => e.type.startsWith('tts.') && e.data.manual === true
+export const turnFailure = (e: EventRecord) => e.type.endsWith('.failed') && !manualSynthesis(e)
 export const turnStatus = (t: Turn) => {
   if (t.jobs.some((j) => j.status === 'uncertain') || t.intents.some((i) => i.status === 'uncertain'))
     return '待核实'
@@ -37,7 +40,7 @@ export const turnStatus = (t: Turn) => {
     t.input.caseInfo?.model?.failed ||
     t.jobs.some((j) => j.status === 'failed') ||
     t.intents.some((i) => i.status === 'failed') ||
-    t.events.some((e) => e.type.endsWith('.failed') || e.type === 'model.simulation_failed')
+    t.events.some((e) => turnFailure(e) || e.type === 'model.simulation_failed')
   )
     return '异常'
   if (t.jobs.some((j) => j.status === 'waiting_approval')) return '待审批'

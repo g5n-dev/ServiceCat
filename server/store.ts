@@ -745,7 +745,8 @@ function loadStore(db: DatabaseSync, dir: string, demos: boolean, tenantId: stri
       type === 'planning.prepared'
     let traceId: string
     const priorTurn = typeof data.turnId === 'string' && traces.get('turn:' + sessionId + ':' + data.turnId)
-    if (priorTurn && (type.startsWith('tts.') || type.startsWith('sim.'))) traceId = priorTurn
+    if (priorTurn && (type.startsWith('tts.') || type.startsWith('sim.') || type === 'voice.playback'))
+      traceId = priorTurn
     else if (audio) {
       traceId = audio
       if (type === 'audio.speech.started' || type === 'asr.preview') traces.set(hypothesis, audio)

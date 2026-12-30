@@ -57,7 +57,12 @@ export function turnTtsPresets(
   if (!sessionId || !inputId) return []
   const presets = new Map<string, TtsPreset>()
   for (const event of events) {
-    if (event.type !== 'tts.completed' || event.sessionId !== sessionId || event.data.turnId !== inputId)
+    if (
+      event.type !== 'tts.completed' ||
+      event.data.manual === true ||
+      event.sessionId !== sessionId ||
+      event.data.turnId !== inputId
+    )
       continue
     const { modelId, provider, model, voice } = event.data
     const preset = presetSchema.safeParse({ modelId, provider, model, voice })

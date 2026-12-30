@@ -1,5 +1,5 @@
 import type { EventRecord } from './shared.ts'
-import { discardedModel, modelIdentity } from './modelEvents.ts'
+import { discardedModel, modelIdentity, reflexReceipt } from './modelEvents.ts'
 import { modelStats, ms } from './sessionApm.ts'
 import { tokenCounts, tokenScene, type TokenScene, type TokenCounts } from './usage.ts'
 
@@ -64,6 +64,10 @@ export function recentCalls(events: EventRecord[]) {
       )
     )
       continue
+    if (reflexReceipt(event)) {
+      add('success', undefined, event)
+      continue
+    }
     if (discardedModel(event)) {
       // Keep spend by actual model. Leave the generation and its first token
       // available for the selected result or a subsequent interruption.

@@ -1,5 +1,5 @@
 import type { EventRecord, Session, State } from './shared.ts'
-import { discardedModel, modelAudit, modelIdentity, modelResult } from './modelEvents.ts'
+import { discardedModel, modelAudit, modelIdentity, modelResult, reflexReceipt } from './modelEvents.ts'
 import { buildTurns, type Turn } from './turns.ts'
 import { tokenCounts, type TokenField } from './usage.ts'
 
@@ -71,7 +71,7 @@ export function durationOf(node: ApmNode) {
 }
 
 export function modelDetails(node: ApmNode) {
-  const result = node.events.findLast(modelResult)
+  const result = node.events.findLast((e) => modelResult(e) || reflexReceipt(e))
   const start = node.events.find((e) => !modelAudit(e) && (e.data.model || e.data.modelId))
   const decision = node.events.findLast((e) => e.type === 'model.arbitrated')
   return {
@@ -108,7 +108,7 @@ export function nodeState(node: ApmNode) {
   )
     return 'interrupted'
   if (last.type.endsWith('.simulated')) return 'simulated'
-  if (node.kind === 'model' && !modelResult(last)) return 'pending'
+  if (node.kind === 'model' && !modelResult(last) && !reflexReceipt(last)) return 'pending'
   if (node.kind === 'tool' && !['execution.completed', 'execution.recovered'].includes(last.type))
     return 'pending'
   if (node.kind === 'asr' && !node.events.some((e) => e.type === 'asr.completed')) return 'pending'
@@ -227,6 +227,11 @@ export function turnDag(group: ApmTurn) {
         )
         tasks.set(id, node)
       }
+    } else if (reflexReceipt(e)) {
+      // A parallel classifier has a separate receipt. It never terminates
+      // the active planner or inherits its first-token measurement.
+      const planner = models.get(branch || e.traceId)
+      add('model', e, planner?.parents ?? [branches.get(branch) ?? input])
     } else if (type.startsWith('model.')) {
       const key = branch || e.traceId
       // Decision metadata and discarded receipts belong to the same call.

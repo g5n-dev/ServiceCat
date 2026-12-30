@@ -10,6 +10,7 @@ import {
   Tags,
   AudioLines,
   Waypoints,
+  Workflow,
   Layers,
   ListChecks,
   PenLine,
@@ -31,6 +32,7 @@ import { channels, format, Modal, navigateHash, type PageProps } from './ui'
 import { seedVisitState, useVisitState, visit } from './navigation'
 import { turnSignals, signalPanels, diagnosticFilters, settled, downlink, type Panel } from '../turnSignals'
 import { controlLabels, orchestration } from '../turnOrchestration'
+import { followUpPanel, followUpSignals } from './turnFollowUp'
 import { sourceOf } from './trainingDraft'
 import './turns.css'
 
@@ -80,7 +82,7 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
     agent: '',
     channel: '',
     view: 'all',
-    panel: (snapshot?.panel ?? 'overview') as Panel,
+    panel: (snapshot?.panel ?? 'overview') as Panel | 'followup',
     metric: String(snapshot?.metric ?? ''),
     demo: true,
     sandbox: true,
@@ -116,10 +118,14 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
           ...t.intents.flatMap((i) => [i.type, i.id, i.ruleId, intentName(state, i)]),
         ].some((s) => s?.toLowerCase().includes(key))),
   )
-  const signals = turnSignals(filtered, filter.panel)
+  const panels = { ...signalPanels, followup: followUpPanel }
+  const { groups: signals, eligible } =
+    filter.panel === 'followup'
+      ? followUpSignals(filtered)
+      : { groups: turnSignals(filtered, filter.panel), eligible: filtered }
   const diagnostics = filter.panel === 'overview' ? diagnosticFilters(filtered) : []
   const selected = [...signals, ...diagnostics].find((s) => s.label === filter.metric)
-  const scope = selected?.rows ?? filtered
+  const scope = selected?.rows ?? eligible
   const timing = selected && 'measure' in selected ? selected.measure : undefined
   const control = filter.panel === 'orchestration'
   const column = timing
@@ -160,6 +166,7 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
     seedVisitState('turn.filters', filter)
     seedVisitState('turn.count', count)
     seedVisitState('turn.fromList', true)
+    if (filter.panel === 'followup') seedVisitState('turn.tuning', true)
   }
   const close = () => {
     if (visit()?.previous) history.back()
@@ -259,8 +266,8 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
       <section className="panel tm-board">
         <div className="tm-board-top">
           <ButtonGroup variant="segment" className="tm-panels">
-            {(['overview', 'voice', 'execution', 'orchestration'] as const).map((key, i) => {
-              const Icon = [ListChecks, AudioLines, Layers, Waypoints][i]
+            {(['overview', 'voice', 'execution', 'orchestration', 'followup'] as const).map((key, i) => {
+              const Icon = [ListChecks, AudioLines, Layers, Waypoints, Workflow][i]
               return (
                 <button
                   key={key}
@@ -268,7 +275,7 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
                   onClick={() => update({ panel: key, metric: '', view: 'all' })}
                 >
                   <Icon size={15} />
-                  {tr(signalPanels[key][0])}
+                  {tr(panels[key][0])}
                 </button>
               )
             })}
@@ -291,7 +298,7 @@ export function TurnMetrics({ state, go, id, user }: PageProps) {
         </div>
         <div className="tm-scope">
           <span>
-            {tr(signalPanels[filter.panel][1])}
+            {tr(panels[filter.panel][1])}
             {filter.panel === 'overview' && ' ' + signals[1].range}
           </span>
           {diagnostics.map(({ label, rows }) => (

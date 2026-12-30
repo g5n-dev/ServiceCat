@@ -31,6 +31,7 @@ import express, { type ErrorRequestHandler } from 'express'
 import { z } from 'zod'
 import { createAuth, type User } from './auth.ts'
 import { mayUse, permit, project, projectSession } from './access.ts'
+import { guestPlayback } from './guestSignals.ts'
 import { workspaceEvents } from './workspaceEvents.ts'
 import { openStore } from './store.ts'
 import { createRuntime } from './runtime.ts'
@@ -539,6 +540,15 @@ function startWorkspace(
       check(action !== 'answer' || agent?.enabled, '智能体已停用')
       store.commitSession(s, () => settleRinging(s, action, agent?.name ?? '', emit))
     }
+    res.json({ ok: true })
+  })
+  api.post('/sessions/:id/playback', (req, res) => {
+    const s = session(req.params.id)
+    const user: User = res.locals.user
+    if (user.role !== 'customer' || user.id !== s.ownerId || !['chat', 'voice'].includes(s.channel))
+      return res.status(403).json({ error: '没有此操作的权限' })
+    const data = guestPlayback(s, state.events, req.body)
+    if (data) store.recordSpeech(s, 'voice.playback', data)
     res.json({ ok: true })
   })
   api.post('/sessions/:id/speech', (req, res) => {

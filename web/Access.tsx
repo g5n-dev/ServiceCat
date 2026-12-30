@@ -1,3 +1,4 @@
+import { TurnProgress } from './TurnProgress'
 import { ButtonGroup } from './ButtonGroup'
 import { QuickReplies } from './QuickReplies'
 import { sendOnEnter } from './messageKeys'
@@ -540,6 +541,7 @@ function Ticket({ session: s, online, positions, jobs, back, data, write, attach
                       )}
                     </div>
                   )}
+                  <TurnProgress message={m} />
                   <MessageAttachments files={m.attachments} />
                   {m.card && <ResultCard card={m.card} />}
                 </div>

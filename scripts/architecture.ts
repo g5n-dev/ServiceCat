@@ -120,6 +120,8 @@ const runtimeImports = new Map([
   ['turns.ts', []],
   ['turnSignals.ts', ['turns.ts', 'turnOrchestration.ts']],
   ['turnOrchestration.ts', []],
+  ['voiceOrchestration.ts', []],
+  ['server/voicePair.ts', ['node:util', 'voiceOrchestration.ts', 'server/modelError.ts']],
   ['server/knowledgeEndpoint.ts', ['zod', 'server/connections.ts']],
   [
     'server/knowledgeProviders.ts',
@@ -304,6 +306,10 @@ const runtimeImports = new Map([
   ],
   ['recognition.ts', []],
   ['server/recognitionDecision.ts', ['recognition.ts']],
+  [
+    'server/turnRecognition.ts',
+    ['clarification.ts', 'server/intent.ts', 'server/recognitionDecision.ts', 'server/topic.ts'],
+  ],
   ['server/intentAmbiguity.ts', ['intentTerms.ts']],
   ['clarification.ts', ['recognition.ts']],
   ['server/pcm.ts', []],

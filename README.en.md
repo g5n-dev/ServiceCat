@@ -101,6 +101,8 @@ Administrators can connect Ollama, an OpenAI-compatible endpoint, or Anthropic. 
 
 ## System design
 
+Use **Agents → Voice orchestration** to configure acknowledgments, answers and playback. Preview a path locally, then open **Runtime path** for turn-level timing, approval, interruption and playback evidence. See the [voice orchestration guide in Chinese](docs/voice-orchestration.md).
+
 **A turn connects three records.** The original message captures what the customer asked for. A task graph explains which actions can proceed. A review records what should change without overwriting the reply.
 
 ![Customers, agents and voice endpoints connect to Node.js. An embedded Rust/WASM engine controls call turns. A separate local Rust service handles audio. Tools, models, knowledge and data services support business operations.](docs/design/runtime-en.svg)

@@ -1,4 +1,4 @@
-import { interruptedTurn, problemTurn, turnStatus, type Turn } from './turns.ts'
+import { interruptedTurn, manualSynthesis, problemTurn, turnStatus, type Turn } from './turns.ts'
 import { controlCodes, controlLabels, orchestrationGroups } from './turnOrchestration.ts'
 
 const valid = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0
@@ -11,7 +11,7 @@ export function downlink(t: Turn) {
   return valid(n) ? n : undefined
 }
 export function eventDuration(t: Turn, type: string, field = 'latencyMs') {
-  const n = t.events.find((e) => e.type === type)?.data[field]
+  const n = t.events.find((e) => e.type === type && !manualSynthesis(e))?.data[field]
   return valid(n) ? n : undefined
 }
 export const interrupted = (t: Turn) =>

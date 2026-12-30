@@ -1,0 +1,347 @@
+.vs-wrap {
+  max-width: 1500px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  container: voice-studio / inline-size;
+}
+.vs-wrap .page-head {
+  margin-bottom: 2px;
+}
+.vs-actions,
+.vs-toolbar,
+.vs-history,
+.vs-box header,
+.vs-link,
+.vs-links,
+.vs-samples,
+.vs-options,
+.vs-trial-settings,
+.vs-tags,
+.vs-cues label,
+.vs-cues summary,
+.vs-check,
+.vs-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.vs-toolbar {
+  gap: 12px 20px;
+}
+.vs-toolbar select {
+  max-width: min(340px, 100%);
+  min-width: min(178px, 100%);
+  font-weight: 600;
+}
+.vs-toolbar .st-toggle {
+  width: auto;
+  gap: 9px;
+  justify-content: flex-start;
+}
+.vs-history {
+  margin-left: auto;
+  gap: 4px;
+}
+.vs-indicator {
+  color: var(--muted);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.vs-indicator::before {
+  content: '';
+  display: block;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  background: var(--dim);
+}
+.vs-indicator[data-dirty='true'] {
+  color: var(--orange);
+}
+.vs-indicator[data-dirty='true']::before {
+  background: var(--orange);
+}
+.vs-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  scroll-margin-block: 14px;
+}
+.vs-box {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vs-box header {
+  color: var(--accent);
+  gap: 8px;
+}
+.vs-box header small {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.vs-box h2 {
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.vs-box p {
+  color: var(--secondary);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.vs-box p.danger {
+  color: var(--red);
+}
+.vs-box[data-selected='reflex'] header {
+  color: var(--orange);
+}
+.vs-box label.field {
+  font-size: 12.5px;
+  color: var(--secondary);
+  gap: 6px;
+}
+.vs-box :is(input:not([type='checkbox']), select) {
+  width: 100%;
+  min-height: 37px;
+  color: var(--text);
+}
+.vs-box :disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+.vs-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(183px, 100%), 1fr));
+  gap: 13px 16px;
+}
+.vs-box .vs-callout {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--muted);
+}
+.vs-wrap .vs-link {
+  font-size: 12.5px;
+  color: var(--accent);
+  font-weight: 600;
+  gap: 4px;
+  width: fit-content;
+  line-height: 1.55;
+  white-space: normal;
+}
+.vs-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.vs-links {
+  gap: 16px;
+}
+.vs-cues {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.vs-cues summary {
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+.vs-cues summary::-webkit-details-marker {
+  display: none;
+}
+.vs-cues summary svg:last-child {
+  margin-left: auto;
+}
+.vs-cues[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.vs-cues summary b {
+  font: 12px var(--mono);
+  color: var(--accent);
+  background: var(--tint);
+  padding: 3px 7px;
+  border-radius: 6px;
+}
+.vs-cues p {
+  margin-block: 10px;
+}
+.vs-cues fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(120px, 100%), 1fr));
+  padding: 9px 0 0;
+  border: 0;
+  gap: 8px;
+  margin: 16px 0 0;
+  min-width: 0;
+}
+.vs-cues legend {
+  font-weight: 600;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+.vs-cues legend .vs-link {
+  float: right;
+}
+.vs-cues label,
+.vs-check {
+  cursor: pointer;
+  color: var(--secondary);
+  font-size: 12.5px;
+}
+.vs-cues input,
+.vs-check input {
+  margin: 0;
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+}
+.vs-samples button,
+.vs-tags span {
+  font-size: 12px;
+  color: var(--secondary);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 4px 9px;
+}
+.vs-samples button[aria-pressed='true'],
+.vs-samples button:hover {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+}
+.vs-trial {
+  gap: 12px;
+}
+.vs-trial-settings {
+  align-items: flex-end;
+  gap: 10px;
+}
+.vs-trial-settings label {
+  flex: 1 1 112px;
+}
+.vs-trial-settings .vs-alternative {
+  flex: 2 1 190px;
+}
+.vs-options {
+  gap: 8px 18px;
+}
+.vs-trial-settings .btn {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  color: var(--accent);
+}
+.vs-trial textarea {
+  width: 100%;
+}
+.vs-result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.vs-result .between {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vs-result blockquote {
+  margin: 0;
+  border-left: 3px solid var(--accent);
+  background: var(--tint);
+  padding: 10px;
+  border-radius: 2px 8px 8px 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vs-result blockquote small {
+  color: var(--accent);
+  font-weight: 600;
+}
+.vs-timing {
+  display: grid;
+  grid-template-columns: fit-content(38%) minmax(32px, 1fr) max-content;
+  align-items: center;
+  gap: 10px 14px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.vs-timing > div {
+  display: contents;
+}
+.vs-track {
+  background: var(--soft);
+  border-radius: 4px;
+  height: 9px;
+  overflow: hidden;
+}
+.vs-track i {
+  display: block;
+  min-width: 3px;
+  background: var(--accent2);
+  height: 100%;
+  border-radius: 4px;
+}
+[data-lane='reflex'] .vs-track i {
+  background: var(--orange);
+}
+[data-lane='merge'] .vs-track i {
+  background: var(--blue);
+}
+[data-lane='business'] .vs-track i {
+  background: var(--violet);
+}
+.vs-timing time {
+  font: 12px var(--mono);
+  justify-self: end;
+  color: var(--text);
+}
+.vs-wrap .st-warning {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@container voice-studio (width<830px) {
+  .vs-bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vs-toolbar {
+    gap: 10px 14px;
+  }
+}
+@container voice-studio (width<510px) {
+  .vs-box {
+    padding: 15px;
+    gap: 12px;
+  }
+  .vs-history {
+    margin-left: 0;
+  }
+  .vs-toolbar select {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 134px;
+  }
+  .vs-actions .btn {
+    padding-inline: 10px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .vs-timing {
+    gap: 8px;
+  }
+}

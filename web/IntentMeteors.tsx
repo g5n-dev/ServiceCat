@@ -96,11 +96,12 @@ export function useReducedMotion() {
   return useSyncExternalStore(subscribeMotion, () => reducedMotion.matches)
 }
 
-type Signal = {
+export type MeteorSignal = {
   id: string
   label: string
   phase: string
-  score: number
+  score?: number
+  icon?: LucideIcon
   key: string
   lane: number
   expires: number
@@ -151,7 +152,7 @@ export function IntentMeteors({
   const seen = useRef(snapshot(session))
   const serial = useRef(0)
   const style = useRef(particles)
-  const [items, show] = useState<Signal[]>([])
+  const [items, show] = useState<MeteorSignal[]>([])
   useEffect(() => {
     const before = seen.current
     seen.current = snapshot(session)
@@ -192,6 +193,14 @@ export function IntentMeteors({
       return list
     })
   }, [session?.intents, session?.id, compact, particles])
+  useMeteorExpiry(items, show)
+  return <MeteorTrack compact={compact} items={items} particles={particles} reduced={reduced} />
+}
+
+export function useMeteorExpiry(
+  items: MeteorSignal[],
+  show: React.Dispatch<React.SetStateAction<MeteorSignal[]>>,
+) {
   useEffect(() => {
     if (!items.length) return
     const timer = window.setTimeout(
@@ -199,18 +208,17 @@ export function IntentMeteors({
       Math.max(1, Math.min(...items.map((x) => x.expires)) - Date.now() + 10),
     )
     return () => clearTimeout(timer)
-  }, [items])
-  return <MeteorTrack compact={compact} items={items} particles={particles} reduced={reduced} />
+  }, [items, show])
 }
 
-function MeteorTrack({
+export function MeteorTrack({
   compact,
   items,
   particles,
   reduced,
 }: {
   compact: boolean
-  items: Signal[]
+  items: MeteorSignal[]
   particles: boolean
   reduced: boolean
 }) {
@@ -223,7 +231,7 @@ function MeteorTrack({
   )
 }
 
-function Meteor({ item, particles, reduced }: { item: Signal; particles: boolean; reduced: boolean }) {
+function Meteor({ item, particles, reduced }: { item: MeteorSignal; particles: boolean; reduced: boolean }) {
   const tr = useT()
   const anchor = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -231,15 +239,17 @@ function Meteor({ item, particles, reduced }: { item: Signal; particles: boolean
     return animateMeteor(anchor.current, item.emergedAt, item.expires)
   }, [item.emergedAt, item.expires, particles, reduced])
   const pending = item.phase === '预测'
-  const Icon = pending
-    ? ScanLine
-    : item.phase === '已撤回'
-      ? X
-      : ['待审批', '待补充', '执行中', '部分完成', '待核实'].includes(item.phase)
-        ? Clock3
-        : ['已拦截', '失败'].includes(item.phase)
-          ? TriangleAlert
-          : Check
+  const Icon =
+    item.icon ??
+    (pending
+      ? ScanLine
+      : ['已撤回', '已打断', '处理已停止'].includes(item.phase)
+        ? X
+        : ['待审批', '待补充', '执行中', '部分完成', '待核实'].includes(item.phase)
+          ? Clock3
+          : ['已拦截', '失败'].includes(item.phase)
+            ? TriangleAlert
+            : Check)
   return (
     <div ref={anchor} className={'meteor lane-' + item.lane} data-phase={item.phase}>
       <div className="meteor-path">
@@ -249,8 +259,8 @@ function Meteor({ item, particles, reduced }: { item: Signal; particles: boolean
         <span className="meteor-chip">
           <Icon size={14} />
           <strong className="ellipsis">{item.label}</strong>
-          <span>{tr(item.phase)}</span>
-          {pending && <small>{item.score}%</small>}
+          {item.phase && <span>{tr(item.phase)}</span>}
+          {pending && item.score !== undefined && <small>{item.score}%</small>}
         </span>
       </div>
     </div>

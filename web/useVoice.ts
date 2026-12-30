@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import type { RecognitionEvidence } from '../recognition'
 import { browserUpdates } from './browserTranscript'
-import type { Session, State } from '../shared'
+import type { Message, Session, State } from '../shared'
 import type { PublicVoice, SpeechDecision, VoiceEstimate, VoiceMethod } from '../workspaceContracts'
 import {
   speechEvidence,
@@ -18,8 +18,10 @@ import {
 } from '../speech'
 import { rustCapture, type Capture } from './pcm'
 import { action, api, apiRoot } from './ui'
+import { prepareSpeech, VoicePlayback, type PlaybackEvent } from './voicePlayback'
 
 type VoiceOptions = {
+  onPlayback?: (event: PlaybackEvent) => void
   method?: VoiceMethod
   early?: boolean
   state: Pick<State, 'models' | 'policy' | 'interruption'> | PublicVoice
@@ -160,116 +162,17 @@ function browserRecognition(callbacks: Capture) {
   service.start()
 }
 
-type Playback = {
-  controller: AbortController
-  audio?: HTMLAudioElement
-  utterance?: SpeechSynthesisUtterance
-  paused?: boolean
-  resume?: () => void
+type PlaybackSource = PlaybackEvent['source']
+type QueuedAudio = {
+  value: string
+  messageId?: string
+  source: PlaybackSource
+  lead?: boolean
+  prepared?: ReturnType<typeof prepareSpeech>
 }
-type PlaybackSource = 'auto' | 'manual' | 'native'
-type QueuedAudio = { value: string; messageId?: string; source: PlaybackSource }
-
-function pausePlaying(playing: Playback, active: boolean) {
-  if (!!playing.paused === active || playing.controller.signal.aborted) return
-  playing.paused = active
-  if (!active) playing.resume?.()
-  if (playing.audio) {
-    const audio = playing.audio
-    if (active) audio.pause()
-    else
-      audio.play().catch(() => {
-        if (!playing.paused && playing.audio === audio) playing.controller.abort()
-      })
-  } else if (playing.utterance) {
-    if (active) speechSynthesis.pause()
-    else speechSynthesis.resume()
-  }
-}
-
-async function readyToPlay(playing: Playback) {
-  const signal = playing.controller.signal
-  if (playing.paused && !signal.aborted) {
-    await new Promise<void>((resolve) => {
-      function resume() {
-        signal.removeEventListener('abort', resume)
-        playing.resume = undefined
-        resolve()
-      }
-      playing.resume = resume
-      signal.addEventListener('abort', resume, { once: true })
-    })
-  }
-  signal.throwIfAborted()
-}
-
-async function playAudio(playing: Playback, url: string) {
-  const { signal } = playing.controller
-  signal.throwIfAborted()
-  const audio = (playing.audio = new Audio(url))
-  let cancel: () => void
-  try {
-    await new Promise<void>((resolve, reject) => {
-      cancel = () => {
-        audio.pause()
-        resolve()
-      }
-      signal.addEventListener('abort', cancel, { once: true })
-      audio.onended = () => resolve()
-      audio.onerror = () => reject(new Error('浏览器无法播放返回的音频'))
-      audio.play().catch(() => {
-        if (!playing.paused) reject(new Error('自动播放被阻止，请点击朗读按钮重试'))
-      })
-    })
-  } finally {
-    signal.removeEventListener('abort', cancel!)
-    audio.onended = audio.onerror = null
-    playing.audio = undefined
-  }
-}
-
-async function playSegment(
-  playing: Playback,
-  text: string,
-  modelId: string | undefined,
-  sessionId: string,
-  messageId?: string,
-) {
-  const { signal } = playing.controller
-  if (modelId !== undefined) {
-    const response = await voiceRequest('/models/speech', { text, sessionId, modelId, messageId }, signal)
-    const data = await response.blob()
-    await readyToPlay(playing)
-    const url = URL.createObjectURL(data)
-    try {
-      await playAudio(playing, url)
-    } finally {
-      URL.revokeObjectURL(url)
-    }
-  } else {
-    if (!window.speechSynthesis) throw new Error('浏览器不支持朗读，请在模型接入中配置语音合成服务')
-    await readyToPlay(playing)
-    signal.throwIfAborted()
-    const message = (playing.utterance = new SpeechSynthesisUtterance(text))
-    message.lang = 'zh-CN'
-    await new Promise<void>((resolve, reject) => {
-      message.onend = () => resolve()
-      message.onerror = () => reject(new Error('语音播放失败，请检查系统中文语音包'))
-      signal.addEventListener(
-        'abort',
-        () => {
-          if (playing.utterance === message) {
-            speechSynthesis.cancel()
-            if (speechSynthesis.paused) speechSynthesis.resume()
-          }
-          resolve()
-        },
-        { once: true },
-      )
-      speechSynthesis.speak(message)
-    })
-    playing.utterance = undefined
-  }
+function discardAudio(queue: QueuedAudio[]) {
+  for (const item of queue) item.prepared?.cancel()
+  queue.length = 0
 }
 
 // Only pending receipts need a window. Once echoed, the append-only transcript
@@ -301,7 +204,8 @@ export function useVoice(options: VoiceOptions) {
   const current = useRef(options)
   current.current = options
   const capture = useRef<AbortController | null>(null)
-  const playback = useRef<Playback | null>(null)
+  const playback = useRef<VoicePlayback | null>(null)
+  const introduction = useRef<{ sessionId: string; id: string; text: string } | undefined>(undefined)
   const queuedAudio = useRef<QueuedAudio[]>([])
   const realtimeMode = useRef<Interruption['mode'] | undefined>(undefined)
   const holdPlayback = useRef(false)
@@ -385,8 +289,8 @@ export function useVoice(options: VoiceOptions) {
     const stream = current.current.session?.messages.findLast((m) => m.streaming)
     if (stream) interruptedMessage.current = stream.id
     holdPlayback.current = false
-    queuedAudio.current = []
-    playback.current?.controller.abort()
+    discardAudio(queuedAudio.current)
+    playback.current?.finish('interrupted')
     playback.current = null
     setSpeaking(false)
   }, [])
@@ -435,7 +339,7 @@ export function useVoice(options: VoiceOptions) {
     awaitingEcho.current = undefined
     level.current = 0
     holdPlayback.current = false
-    if (playback.current) pausePlaying(playback.current, false)
+    playback.current?.hold(false)
     setOpening('')
     setRecognizing(false)
     setListening(false)
@@ -586,7 +490,13 @@ export function useVoice(options: VoiceOptions) {
   }, [busyGenerating, speaking, sessionId, status, queueRevision, echoed, submit])
 
   const speak = useCallback(
-    async function speak(value: string, messageId?: string, source: PlaybackSource = 'auto'): Promise<void> {
+    async function speak(
+      value: string,
+      messageId?: string,
+      source: PlaybackSource = 'auto',
+      lead = false,
+      prepared?: QueuedAudio['prepared'],
+    ): Promise<void> {
       // The server closes the interrupted stream even if only a fragment was
       // generated. Never auto-read that fragment. An explicit replay is allowed.
       if (
@@ -597,48 +507,112 @@ export function useVoice(options: VoiceOptions) {
           messageId === interruptedMessage.current ||
           current.current.session?.messages.findLast((m) => m.id === messageId)?.interrupted)
       )
-        return
+        return prepared?.cancel()
       const text = value.trim()
-      if (!sessionId || !text) return
+      if (!sessionId || !text) return prepared?.cancel()
+      const max = tts ? 4096 : 160
+      async function synthesize(segment: string, attemptId: string, signal: AbortSignal) {
+        const response = await voiceRequest(
+          '/models/speech',
+          {
+            text: segment,
+            sessionId,
+            modelId: tts?.id,
+            messageId,
+            ...(messageId && { manual: source === 'manual', attemptId }),
+            ...(lead && { part: 'lead' }),
+          },
+          signal,
+        )
+        return response.blob()
+      }
       // The realtime socket may produce a second reply while the first is
       // still playing. With interruptions off, serialize both WAV and TTS.
       const queue = queuedAudio.current
-      if (source !== 'manual' && playback.current && realtimeMode.current === 'off') {
+      const continuing =
+        !lead &&
+        source === 'auto' &&
+        messageId &&
+        introduction.current?.id === messageId &&
+        introduction.current.sessionId === sessionId
+      if (source !== 'manual' && playback.current && (continuing || realtimeMode.current === 'off')) {
         if (
           queue.length >= 8 ||
           queue.reduce((n, item) => n + item.value.length, text.length) > 8 * 1024 * 1024
         ) {
           mute()
           setError('网络传输积压，已暂停麦克风')
-        } else queue.push({ value: text, messageId, source })
+        } else {
+          const item: QueuedAudio = { value: text, messageId, source, lead }
+          // Only synthesize an approved answer once its own prefix is audible.
+          // Playback and customer receipts still happen in queue order.
+          if (tts && continuing && playback.current.leadId === messageId && !queue.length)
+            playback.current.whenPlaying(() => {
+              item.prepared = prepareSpeech((id, signal) => synthesize(text.slice(0, max), id, signal))
+            })
+          queue.push(item)
+        }
         return
       }
-      if (source === 'manual' || playback.current) queue.length = 0
-      playback.current?.controller.abort()
-      const playing = { controller: new AbortController(), paused: holdPlayback.current }
+      if (source === 'manual' || playback.current) discardAudio(queue)
+      playback.current?.finish('interrupted')
+      const { onPlayback, state } = current.current
+      const attemptId = prepared?.attemptId ?? crypto.randomUUID()
+      let started = false
+      const playing = new VoicePlayback(
+        (phase, manualPause, error) => {
+          if (error) setPlaybackError(error)
+          if (!messageId || !onPlayback) return
+          onPlayback({
+            sessionId,
+            messageId,
+            source,
+            phase,
+            manualPause,
+            ...(lead && { part: 'lead' as const }),
+          })
+          if ('models' in state) return
+          if (phase === 'synthesizing' || phase === 'paused' || (phase === 'playing' && started)) return
+          if (phase === 'playing') started = true
+          // Best effort only. A missing observation never blocks speech, retries a
+          // business operation, or affects the automatic/manual playback queue.
+          void api(
+            '/sessions/' + sessionId + '/playback',
+            { messageId, attemptId, phase, manual: source === 'manual', ...(lead && { part: 'lead' }) },
+            'POST',
+            AbortSignal.timeout(5000),
+          ).catch(() => {})
+        },
+        lead && tts ? messageId : undefined,
+      )
       playback.current = playing
       setSpeaking(true)
       setPlaybackError('')
+      playing.hold(holdPlayback.current)
+      const { signal } = playing.controller
       try {
         if (source === 'native') {
-          await readyToPlay(playing)
-          await playAudio(playing, text)
-          return
+          playing.preparing()
+          await playing.play(text)
+        } else {
+          for (let offset = 0; offset < text.length; offset += max) {
+            if (signal.aborted) return
+            const segment = text.slice(offset, offset + max)
+            playing.preparing()
+            if (offset === 0 && prepared) await playing.play(await prepared.take(signal))
+            else if (tts) await playing.play(await synthesize(segment, attemptId, signal))
+            else await playing.read(segment)
+          }
         }
-        const max = tts ? 4096 : 160
-        for (let offset = 0; offset < text.length; offset += max) {
-          if (playing.controller.signal.aborted) return
-          await playSegment(playing, text.slice(offset, offset + max), tts?.id, sessionId, messageId)
-        }
+        playing.finish('ended')
       } catch (reason) {
-        if (!playing.controller.signal.aborted)
-          setPlaybackError(reason instanceof Error ? reason.message : '朗读失败')
+        playing.finish('failed', reason instanceof Error ? reason.message : '朗读失败')
       } finally {
         if (playback.current === playing) {
           playback.current = null
           setSpeaking(false)
           const next = queuedAudio.current.shift()
-          if (next) void speak(next.value, next.messageId, next.source)
+          if (next) void speak(next.value, next.messageId, next.source, next.lead, next.prepared)
         }
       }
     },
@@ -706,7 +680,7 @@ export function useVoice(options: VoiceOptions) {
     }
     function hold(active: boolean) {
       holdPlayback.current = active
-      if (playback.current) pausePlaying(playback.current, active)
+      playback.current?.hold(active)
     }
     function handleText(
       text: string,
@@ -967,10 +941,29 @@ export function useVoice(options: VoiceOptions) {
     mute,
     stop,
     speak,
+    readReply(message: Message) {
+      if (!sessionId || message.role !== 'assistant' || message.interrupted || message.nativeVoice) return
+      const prior = introduction.current
+      const prefix = prior?.sessionId === sessionId && prior.id === message.id ? prior.text : ''
+      if (message.streaming) {
+        if (prefix || !message.voiceLead || message.voiceLead > message.text.length) return
+        const text = message.text.slice(0, message.voiceLead)
+        introduction.current = { sessionId, id: message.id, text }
+        void speak(text, message.id, 'auto', true)
+      } else {
+        void speak(
+          message.text.startsWith(prefix) ? message.text.slice(prefix.length) : message.text,
+          message.id,
+        )
+      }
+    },
     deliverText(session: string, id: string, text: string, post: () => Promise<unknown>) {
       return session === current.current.session?.id ? submit({ id, text }, post) : post()
     },
     silence,
+    pause(active: boolean) {
+      playback.current?.hold(active, true)
+    },
     interrupt() {
       silence()
       requestInterrupt()

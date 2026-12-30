@@ -221,3 +221,24 @@ for (const stage of ['opening', 'outbound'])
       expect(tasks).toHaveLength(0)
     },
   )
+
+test('语音交互看板只显示本机播报，不产生客户播放回执', async ({ page }) => {
+  const { prefix } = await newWorkspace(page)
+  await browserSpeechFixture(page)
+  await page.goto(prefix + '/studio#voice')
+  const board = page.getByRole('region', { name: '对话看板' })
+  await board.getByRole('switch', { name: '语音处理' }).click()
+  await page.getByRole('button', { name: '开始对话', exact: true }).click()
+  await expect(page.getByRole('button', { name: '关闭麦克风', exact: true })).toBeVisible()
+  await page.evaluate(() =>
+    window.dispatchEvent(new CustomEvent('transcript', { detail: { transcript: '你好', isFinal: true } })),
+  )
+  await expect(page.locator('body')).toHaveAttribute('data-speech', 'speak')
+  await expect(board).toContainText('本机播报')
+  await page.evaluate(() => window.dispatchEvent(new Event('finishUtterance')))
+  await expect(board).toContainText('播放完成')
+  await expect(board).not.toContainText('浏览器报告播完')
+  const state: State = await (await page.request.get(prefix + '/api/state')).json()
+  expect(state.events.some((e) => e.type === 'voice.playback')).toBe(false)
+  await page.getByRole('button', { name: '结束通话', exact: true }).click()
+})

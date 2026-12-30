@@ -6,7 +6,7 @@ import { Toggle } from './StudioControls'
 import { useT } from './i18n'
 
 export function AgentModels({
-  agent: { modelId, modelRoute, assistance },
+  agent: { modelId, modelRoute, assistance, voiceOrchestration },
   chats,
   admin,
   update,
@@ -33,14 +33,14 @@ export function AgentModels({
         {modelRoute ? tr('对话模型（主模型）') : tr('对话模型')}
         <select
           value={modelId}
-          disabled={!admin && !!(modelRoute || assistance)}
+          disabled={!admin && !!(modelRoute || assistance || voiceOrchestration)}
           onChange={(event) => selectPrimary(event.target.value)}
         >
-          <option value="" disabled={!!modelRoute}>
+          <option value="" disabled={!!modelRoute || !!voiceOrchestration}>
             {modelRoute ? tr('请选择主模型') : tr('跟随默认 ·') + ' ' + (active?.name || tr('本地规则'))}
           </option>
           {chats.map((model) => (
-            <option value={model.id} key={model.id}>
+            <option value={model.id} key={model.id} disabled={model.id === voiceOrchestration?.reflexModelId}>
               {model.name} · {model.model}
             </option>
           ))}
@@ -85,7 +85,10 @@ export function AgentModels({
                           type="checkbox"
                           checked={checked}
                           disabled={
-                            !admin || !modelId || (!checked && alternatives.length >= maxAlternatives)
+                            !admin ||
+                            !modelId ||
+                            model.id === voiceOrchestration?.reflexModelId ||
+                            (!checked && alternatives.length >= maxAlternatives)
                           }
                           onChange={() =>
                             update({

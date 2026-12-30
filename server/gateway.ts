@@ -287,7 +287,10 @@ export function createGateway({
     const target = find(req.params.id)
     if (
       state.agents.some(
-        (agent) => agent.modelId === target.id || agent.modelRoute?.alternatives.includes(target.id),
+        (agent) =>
+          agent.modelId === target.id ||
+          agent.modelRoute?.alternatives.includes(target.id) ||
+          agent.voiceOrchestration?.reflexModelId === target.id,
       )
     )
       throw new ModelError('仍有智能体绑定此模型，请先更改智能体的模型配置', 409)
@@ -369,21 +372,46 @@ export function createGateway({
     res.json({ ...result, speechId })
   })
   router.post('/speech', async (req, res) => {
-    const { text } = req.body || {}
+    const { text, sessionId, messageId, manual, attemptId, part } = req.body || {}
     if (typeof text !== 'string' || !text.trim() || text.length > 4096)
       throw new ModelError('朗读文本长度应在 1 至 4096 字之间')
+    const message =
+      typeof messageId === 'string'
+        ? state.sessions?.find((s) => s.id === sessionId)?.messages.findLast((m) => m.id === messageId)
+        : undefined
+    const tagged = manual !== undefined || attemptId !== undefined || part !== undefined
+    if (tagged) {
+      if (typeof manual !== 'boolean' || !z.uuid().safeParse(attemptId).success)
+        throw new ModelError('播放来源无效')
+      const allowedReplay = manual && (res.locals.user?.role !== 'customer' || message?.outcome)
+      const lead =
+        part === 'lead' && !manual && message?.voiceLead && message.text.slice(0, message.voiceLead) === text
+      if (
+        !message ||
+        (part !== undefined && !lead) ||
+        (message.streaming && !lead) ||
+        (!manual && message.interrupted) ||
+        !message.text.includes(text) ||
+        (message.role !== 'assistant' && !allowedReplay)
+      )
+        throw new ModelError('朗读内容与会话消息不匹配')
+    }
     const connection = voiceRoute('tts', res, req.body)
-    const messageId = req.body.messageId
-    if (typeof messageId === 'string' && res.locals.session) {
-      res.locals.turn = state.sessions
-        .find((s) => s.id === res.locals.session)
-        ?.messages.find((m) => m.id === messageId && m.role === 'assistant')?.turnId
+    // Resolve the turn from the stored message. Untagged clients retain their
+    // original attribution. Unlinked replays must not inherit the latest trace.
+    const origin = manual || message?.role === 'assistant' ? message : undefined
+    const turnId = origin?.role === 'user' ? origin.id : origin?.turnId
+    if (tagged && !turnId) delete res.locals.session
+    res.locals.synthesis = {
+      ...(turnId && { turnId }),
+      ...(tagged && { messageId, manual, attemptId }),
+      ...(part && { part }),
     }
     const started = performance.now()
     const { audio, mime } = await speech(connection, text, signalFor(res))
     observe(res, 'tts.completed', {
       voice: connection.config.voice,
-      ...(res.locals.turn ? { turnId: res.locals.turn } : {}),
+      ...res.locals.synthesis,
       bytes: audio.length,
       latencyMs: Math.round(performance.now() - started),
     })
@@ -397,7 +425,7 @@ export function createGateway({
       observe(res, type + '.failed', {
         ...(type === 'asr' && res.locals.session ? { speechId: randomUUID() } : {}),
         status: error.status ?? 500,
-        ...(res.locals.turn ? { turnId: res.locals.turn } : {}),
+        ...res.locals.synthesis,
       })
     }
     if (error instanceof ModelError) res.status(error.status).json({ error: error.message })

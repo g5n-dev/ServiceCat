@@ -32,6 +32,7 @@ const AvatarPolicy = lazy(() => import('./AvatarPolicy'))
 const ReleaseProcess = lazy(() => import('./ReleaseProcess'))
 const WorkspaceHistory = lazy(() => import('./WorkspaceHistory'))
 const Interruptions = lazy(() => import('./Interruptions').then((x) => ({ default: x.Interruptions })))
+const VoiceStudio = lazy(() => import('./VoiceStudio'))
 // Load the selected page directly. Adding a page now requires an explicit
 // entry, with no fallback to an entire editor or operations bundle.
 const pages = {
@@ -59,6 +60,7 @@ const pages = {
 } satisfies Record<Page, ComponentType<PageProps>>
 
 export function resolveBody(page: Page, sub?: string): ComponentType<PageProps> {
+  if (page === 'agents' && sub === 'orchestration') return VoiceStudio
   if (page === 'insights' && sub === 'discovery') return IntentDiscovery
   if (page === 'insights' && sub === 'frequency') return Frequency
   if (page === 'quality') {

@@ -1,13 +1,18 @@
 import { once } from 'node:events'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import express from 'express'
 import { expect, test, type Page } from '@playwright/test'
 import type { State } from '../shared'
 import { buildTurns, turnStatus } from '../turns'
 import { newWorkspace } from './commitFixture'
+import { defaultOrchestration } from '../voiceOrchestration'
+
+// Repeated real-audio runs launch a fresh browser for each worker. Include
+// context creation in the same time budget as the rest of the voice fixture.
+test.describe.configure({ timeout: 90000 })
 
 async function setupVoice(page: Page) {
   test.skip(process.env.SERVICECAT_TEST_VOICE !== '1', '需要本机 Rust、Whisper 和系统音色')
-  test.setTimeout(90000)
   const { prefix } = await newWorkspace(page)
   const api = prefix + '/api'
   const post = async (route: string, data: object) => {
@@ -205,4 +210,88 @@ test('同一条 Rust 语音连接里，Whisper 确认回访后切换底噪参数
       expect.objectContaining({ engine: 'rust', phoneStage: 'outbound', noiseMultiplier: 2.2, mode: 'off' }),
     ]),
   )
+})
+
+test('本机语音编排从合成输入到转写、Ollama 与两段真实播放，运行图和回执一致', async ({ page }) => {
+  test.skip(process.env.SERVICECAT_TEST_OLLAMA !== '1', '需要本机 Ollama 服务')
+  test.setTimeout(135000)
+  const { prefix, state, post, play } = await setupVoice(page)
+  const agent = (await state()).agents[0]
+  const { id: modelId } = await (
+    await post('/models', {
+      provider: 'ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+      kind: 'chat',
+      name: '语音验证',
+      model: process.env.SERVICECAT_TEST_MODEL || 'qwen2.5:0.5b',
+      maxTokens: 48,
+      temperature: 0,
+      stream: true,
+    })
+  ).json()
+  await post('/agents', {
+    ...agent,
+    modelId,
+    voiceOrchestration: { ...defaultOrchestration, trigger: 'all', delayMs: 0 },
+  })
+  await page.goto(prefix + '/chat')
+  await page.getByRole('button', { name: '以访客身份咨询' }).click()
+  await page.getByRole('button', { name: '语音咨询' }).click()
+  await expect(page.getByRole('button', { name: '静音', exact: true })).toBeVisible()
+  await play('我现在很着急，请问应该怎么办？')
+  const receipts = async () =>
+    (await state()).events
+      .filter((event) => event.type === 'voice.playback' && event.data.manual === false)
+      .map((event) => [event.data.part ?? 'reply', event.data.phase])
+  await expect.poll(receipts, { timeout: 95000, intervals: [400, 800, 1200] }).toEqual([
+    ['lead', 'playing'],
+    ['lead', 'ended'],
+    ['reply', 'playing'],
+    ['reply', 'ended'],
+  ])
+  const snapshot = await state()
+  const turns = buildTurns(snapshot)
+  expect(turns).toHaveLength(1)
+  const [{ input, session, responses, events }] = turns
+  expect(input.caseInfo?.voicePair).toMatchObject({ merge: 'bridged', outcome: 'local', delivery: 'early' })
+  expect(input.caseInfo?.model).toMatchObject({ id: modelId, failed: false })
+  expect(responses.filter((m) => m.role === 'assistant')).toHaveLength(1)
+  expect(events.some((e) => e.type === 'asr.completed')).toBe(true)
+  expect(events.filter((e) => e.type === 'tts.completed').map((e) => e.data.part ?? 'reply')).toEqual([
+    'lead',
+    'reply',
+  ])
+  expect(snapshot.tasks).toHaveLength(0)
+  await page.goto(prefix + '/studio#trace/' + session.id + '?view=path&turn=' + input.id + '&step=output')
+  await expect(page.locator('.vg-node[data-node=output]')).toContainText('浏览器报告播完')
+  await expect(page.locator('.vt-timing')).toContainText('接话开始回执')
+  const pending = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出诊断摘要' }).click()
+  const report = await readFile(await (await pending).path(), 'utf8')
+  const data = JSON.parse(report)
+  expect(data.reports.lead.phase).toBe('ended')
+  expect(data.reports.reply.phase).toBe('ended')
+  expect(data.timings).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ label: '接话合成耗时', ms: expect.any(Number) }),
+      expect.objectContaining({ label: '回答合成耗时', ms: expect.any(Number) }),
+    ]),
+  )
+  expect(data.reports.gapMs).toBe(data.reports.reply.startMs - data.reports.lead.endMs)
+  await expect(page.locator('.vt-timing')).toContainText('两段回执间隔')
+  expect(report).not.toContain(input.text)
+  expect(report).not.toContain(session.id)
+  if (process.env.SERVICECAT_VOICE_SHOTS) {
+    const dir = 'artifacts/voice-orchestration/'
+    const run = test.info().repeatEachIndex
+    const suffix = run ? '-' + (run + 1) : ''
+    await mkdir(dir, { recursive: true })
+    await writeFile(dir + 'live-voice-path' + suffix + '.json', report)
+    const height = await page
+      .locator('.vt-page')
+      .evaluate((el) => el.scrollHeight + el.getBoundingClientRect().top)
+    await page.setViewportSize({ width: 1440, height: Math.ceil(height) })
+    await page.locator('.vt-page').evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }))
+    await page.screenshot({ path: dir + 'live-voice' + suffix + '.png', animations: 'disabled' })
+  }
 })

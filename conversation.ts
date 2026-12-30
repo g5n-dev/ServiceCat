@@ -38,7 +38,7 @@ export type SpeechAssessment = {
   incompleteAlternatives?: boolean
   threshold: number
   alternatives: number
-  decision: 'accepted' | 'equivalent' | 'low' | 'conflict'
+  decision: import('./recognition.ts').RecognitionDecision
 }
 export type InterruptCause =
   | 'asr_partial'
@@ -74,6 +74,8 @@ export type TurnCaseInfo = {
   safety?: import('./agentPolicy.ts').TurnSafety
   recognition?: SpeechAssessment
   modelDecision?: ModelDecision
+  voicePair?: import('./voiceOrchestration.ts').VoicePairTrace
+  voiceBypass?: keyof typeof import('./voiceOrchestration.ts').bypassReasons
   voiceRouting?: import('./sim.ts').VoiceDecision
   dispatch?: {
     calls?: TurnCall[]
@@ -163,6 +165,11 @@ export type IntentChange = {
   retired?: string[]
 }
 export type Message = {
+  // Length of the fixed, committed acknowledgement eligible for early browser speech.
+  voiceLead?: number
+  // Public projection for visitors and front-line agents. Fixed public labels, never task, policy or entity data.
+  voiceProgress?: { label: string; stage: string }[]
+  voiceReplyTo?: string
   // An authenticated live socket owns playback. Do not auto-synthesize the SSE copy.
   nativeVoice?: true
   // Visible in the transcript, never reusable as model context. A guided

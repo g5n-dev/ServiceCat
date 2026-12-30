@@ -37,6 +37,8 @@ test('同一浏览器的访客与坐席独立登录，接管后可双向回复�
     await desk.getByLabel('搜索会话').fill(id)
     await desk.locator('.sc-contact').click()
     await expect(desk.locator('.sc-task-panel')).toContainText('订单查询')
+    await expect(customer.locator('.guest-turn-progress')).toHaveText('订单查询 · 已完成')
+    await expect(desk.locator('.sc-history .guest-turn-progress')).toHaveText('订单查询 · 已完成')
     const guestSession = async () => {
       const state = await (await customer.request.get('/api/client/state')).json()
       return state.sessions.find((s: Session) => s.id === id) as Session

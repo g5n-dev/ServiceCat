@@ -54,6 +54,9 @@ function validFrame(data: unknown, role: User['role'], snapshot: boolean): data 
           keyed(m) &&
           typeof m.role === 'string' &&
           typeof m.text === 'string' &&
+          (m.voiceReplyTo === undefined || typeof m.voiceReplyTo === 'string') &&
+          (m.voiceProgress === undefined ||
+            rows(m.voiceProgress, (p) => typeof p.label === 'string' && typeof p.stage === 'string')) &&
           (m.attachments === undefined ||
             rows(m.attachments, (a) => typeof a.url === 'string' && typeof a.mime === 'string')) &&
           (m.card === undefined ||

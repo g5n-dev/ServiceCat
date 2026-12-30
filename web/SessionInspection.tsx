@@ -47,6 +47,7 @@ function EventDetails({ event, onClose }: { event: EventRecord; onClose: () => v
   )
 }
 const stages: Record<string, [string, typeof Activity, string]> = {
+  'voice.playback': ['浏览器播放回执', AudioLines, 'blue'],
   'session.started': ['建立会话', Radio, 'blue'],
   'message.received': ['收到消息', MessageSquareText, 'blue'],
   'asr.partial.received': ['语音片段', AudioLines, 'blue'],

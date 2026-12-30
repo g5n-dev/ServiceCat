@@ -18,6 +18,9 @@ import { compareInterruptions, restoreInterruption } from '../interruptionReplay
 import { flowError, parseCondition } from '../flowRules.ts'
 import { maxMemoryDays, maxReads } from '../agentPolicy.ts'
 import { maxAlternatives, modelRouteIssue } from '../modelRouteRules.ts'
+import { cueIds, orchestrationIssue } from '../voiceOrchestration.ts'
+import { defaultClarification } from '../clarification.ts'
+import { voicePreview } from './voicePreview.ts'
 import { Router, type Response } from 'express'
 import { z } from 'zod'
 import { version } from './seed.ts'
@@ -106,6 +109,17 @@ const modelRoute = z.strictObject({
   alternatives: z.array(z.string().min(1).max(128)).max(maxAlternatives),
   preferMs: z.number(),
 })
+const voiceOrchestration = z.strictObject({
+  reflexModelId: z.string().max(128),
+  historyLimit: z.int(),
+  delayMs: z.int(),
+  timeoutMs: z.int(),
+  trigger: z.enum(['all', 'matched']),
+  fallback: z.enum(['local', 'skip']),
+  delivery: z.enum(['early', 'final']),
+  style: z.enum(['warm', 'brief']),
+  signals: z.array(z.enum(cueIds)).min(1).max(cueIds.length),
+})
 const promptLine = z.string().trim().min(1).max(240)
 const clarification = z.strictObject({
   minConfidence: z.number().min(0).max(1),
@@ -137,6 +151,10 @@ const schemas = {
     knowledge: text,
     modelId: text,
     assistance: assistance.optional(),
+    voiceOrchestration: voiceOrchestration
+      .nullable()
+      .transform((value) => value ?? undefined)
+      .optional(),
     modelRoute: modelRoute
       .nullable()
       .transform((value) => value ?? undefined)
@@ -234,6 +252,11 @@ function references(state: State) {
     }
     checkTopic(a.topic, state.rules)
     if (a.assistance !== undefined) assistance.parse(a.assistance)
+    if (a.voiceOrchestration !== undefined) {
+      voiceOrchestration.parse(a.voiceOrchestration)
+      const issue = orchestrationIssue(a, chats)
+      if (issue) throw new Error(issue)
+    }
     if (a.clarification !== undefined) clarification.parse(a.clarification)
     check(!a.modelId || chats.has(a.modelId), '请检查智能体绑定的模型')
     if (a.modelRoute !== undefined) {
@@ -332,7 +355,28 @@ export function configuration(
   search?: (text: string) => import('../knowledge.ts').Match[],
   entryAgent?: () => string | undefined,
 ) {
-  function checkAgentBindings(agents: State['agents'], res: Response, routeConfirmed = true) {
+  function checkAgentBindings(
+    agents: State['agents'],
+    res: Response,
+    routeConfirmed = true,
+    voiceConfirmed = true,
+  ) {
+    const voiceBindings = (items: State['agents']) =>
+      new Map(
+        items
+          .filter((a) => a.voiceOrchestration)
+          .map((a) => [a.id, [a.enabled, a.modelId, a.voiceOrchestration]] as const),
+      )
+    if (!isDeepStrictEqual(voiceBindings(agents), voiceBindings(state.agents))) {
+      if (res.locals.user.role !== 'admin') {
+        res.status(403).json({ error: '仅管理员可以更改语音编排' })
+        return false
+      }
+      if (!voiceConfirmed) {
+        res.status(409).json({ error: '请先核对语音编排，再更改主模型或启停状态。' })
+        return false
+      }
+    }
     if (res.locals.user.role !== 'admin') {
       const protectedAgents = (items: State['agents']) =>
         new Map(
@@ -457,6 +501,9 @@ export function configuration(
       }
       // Explicit null disables routing. Older clients omit the field on unrelated edits.
       if ('prompt' in item) {
+        if (req.body.voiceOrchestration === null) delete item.voiceOrchestration
+        else if (!item.voiceOrchestration && current && 'prompt' in current && current.voiceOrchestration)
+          item.voiceOrchestration = current.voiceOrchestration
         if (req.body.modelRoute === null) delete item.modelRoute
         else if (!item.modelRoute && current && 'prompt' in current && current.modelRoute)
           item.modelRoute = current.modelRoute
@@ -532,7 +579,12 @@ export function configuration(
       else list.push(item)
       if (
         key === 'agents' &&
-        !checkAgentBindings(list as State['agents'], res, req.body.modelRoute !== undefined)
+        !checkAgentBindings(
+          list as State['agents'],
+          res,
+          req.body.modelRoute !== undefined,
+          req.body.voiceOrchestration !== undefined,
+        )
       )
         return
       const next = { ...state, [key]: list }
@@ -776,6 +828,36 @@ export function configuration(
     }
   })
   router.post('/preview', (req, res) => {
+    if (req.body?.voice !== undefined) {
+      const sample = z
+        .strictObject({
+          agentId: id,
+          text: z.string().trim().min(1).max(512),
+          voice: z.strictObject({
+            flowId: z.string().max(128),
+            minConfidence: z.number().min(0).max(1).optional(),
+            confidence: z.number().min(0).max(1).optional(),
+            alternative: z.string().trim().min(1).max(500).optional(),
+          }),
+        })
+        .parse(req.body)
+      const agent = state.agents.find((a) => a.id === sample.agentId)
+      check(agent, '智能体不存在')
+      const { flowId, minConfidence, confidence, alternative } = sample.voice
+      check(!flowId || known(state, 'flows', flowId), '流程不存在')
+      const clarification = agent.clarification ?? defaultClarification
+      const draft = {
+        ...agent,
+        flowId,
+        clarification: { ...clarification, minConfidence: minConfidence ?? clarification.minConfidence },
+      }
+      return res.json(
+        voicePreview(state, draft, sample.text, search, {
+          confidence,
+          ...(alternative && { alternatives: [{ text: alternative }] }),
+        }),
+      )
+    }
     const {
       agentId,
       text: message,

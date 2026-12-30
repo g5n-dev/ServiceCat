@@ -9,6 +9,7 @@ import type { Session, State } from '../shared.ts'
 import type { Changes } from './store.ts'
 import type { PublicVoice } from '../workspaceContracts.ts'
 import { guestVoiceOptions } from './guestVoiceConfig.ts'
+import { guestProgress } from './guestSignals.ts'
 
 export function mayUse(user: User, s?: Session) {
   return !!s && (user.role !== 'customer' || s.ownerId === user.id)
@@ -32,7 +33,7 @@ export function permit(user: User, req: Request, get: (id: string) => Session | 
     const s = get(route[1])
     if (!mayUse(user, s)) return false
     if (role === 'customer')
-      return ['messages', 'partial', 'speech', 'end', 'interrupt', 'takeover'].includes(route[2])
+      return ['messages', 'partial', 'speech', 'playback', 'end', 'interrupt', 'takeover'].includes(route[2])
     if (role === 'agent') return ['messages', 'takeover', 'resume', 'pause', 'read', 'end'].includes(route[2])
     return true
   }
@@ -89,6 +90,7 @@ function visibleCard(card: CardSnapshot): CardSnapshot {
 }
 export function projectSession(user: User, s: Session) {
   if (user.role === 'admin' || user.role === 'operator') return s
+  const progress = guestProgress(s)
   const { id, name, status, channel, createdAt, updatedAt, avatar, unread } = s
   return {
     id,
@@ -108,6 +110,7 @@ export function projectSession(user: User, s: Session) {
     messages: s.messages.map(
       ({
         id,
+        turnId,
         clientMessageId,
         outcome,
         text,
@@ -117,12 +120,14 @@ export function projectSession(user: User, s: Session) {
         streaming,
         interrupted,
         nativeVoice,
+        voiceLead,
         caseInfo,
         source,
         card,
       }) => ({
         id,
         clientMessageId,
+        ...progress({ id, turnId, role, caseInfo }),
         ...(outcome && { outcome }),
         role,
         text: role === 'system' && text.startsWith('模型调用失败') ? '当前服务繁忙，已使用备用回复。' : text,
@@ -130,6 +135,7 @@ export function projectSession(user: User, s: Session) {
         createdAt,
         streaming,
         ...(nativeVoice && { nativeVoice: true as const }),
+        ...(streaming && voiceLead && { voiceLead }),
         ...(caseInfo?.playbackPause === true && { playbackPause: true as const }),
         ...((interrupted === true || caseInfo?.interrupted === true) && { interrupted: true }),
         source,
