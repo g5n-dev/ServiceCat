@@ -423,19 +423,19 @@ export default function PlannerStudio(props: PageProps) {
   const archive = missing && tab === 'runs' && !!row
   return (
     <div className="page st pl-page">
+      <header className="page-head">
+        <div>
+          <h1>{tr('规划 Agent')}</h1>
+          <p>{tr('编排只读查询，核验结果，按话轮回放执行链路。')}</p>
+        </div>
+        {!locked && (
+          <button className="btn" onClick={() => navigateHash('planners/new?tab=config', false, true)}>
+            <Plus size={15} />
+            {tr('新建规划')}
+          </button>
+        )}
+      </header>
       <div className="pl-wrap">
-        <header className="page-head">
-          <div>
-            <h1>{tr('规划 Agent')}</h1>
-            <p>{tr('编排只读查询，核验结果，按话轮回放执行链路。')}</p>
-          </div>
-          {!locked && (
-            <button className="btn" onClick={() => navigateHash('planners/new?tab=config', false, true)}>
-              <Plus size={15} />
-              {tr('新建规划')}
-            </button>
-          )}
-        </header>
         <div className="pl-bar pl-selector">
           <span className="pl-brand">
             <BrainCircuit size={18} />

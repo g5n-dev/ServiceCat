@@ -16,6 +16,7 @@ const menus: Record<string, string> = {
   voice: 'phone avatar interruptions devices',
   executions: 'approval live issues done cancelled',
   agents: 'enabled disabled',
+  planners: 'config trial runs',
   models: 'chat asr tts audio connect',
   knowledge: 'platform integration search ontology',
   intents: 'order human knowledge logistics',

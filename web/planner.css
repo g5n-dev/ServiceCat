@@ -11,8 +11,9 @@
   gap: 14px;
   min-width: 0;
 }
-.pl-wrap .page-head {
-  margin-bottom: 3px;
+.pl-page > .page-head {
+  max-width: 1510px;
+  margin-inline: auto;
 }
 .pl-wrap small,
 .pl-wrap time {
