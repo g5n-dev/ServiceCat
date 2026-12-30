@@ -243,6 +243,32 @@ test('保存并试跑可以实时查看并停止指定请求，保留取消回�
   }
 })
 
+// Hold only the acknowledgement. The real workspace stream must deliver the
+// committed deletion and unmount the editor before the request is released.
+async function delayDelete(page: Page, id: string) {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  const endpoint = '/api/planners/' + id
+  await page.route(
+    '**' + endpoint,
+    async (route) => {
+      const response = await route.fetch()
+      await gate
+      await route.fulfill({ response })
+    },
+    { times: 1 },
+  )
+  return async () => {
+    const received = page.waitForResponse(
+      (res) => res.url().endsWith(endpoint) && res.request().method() === 'DELETE',
+    )
+    release()
+    const response = await received
+    expect(response.ok()).toBeTruthy()
+    await response.finished()
+  }
+}
+
 test('删除试跑配置后链路仍可回放，错误的会话与话轮组合不会误指其他记录', async ({ page }) => {
   const { prefix } = await newWorkspace(page)
   const api = prefix + '/api'
@@ -261,8 +287,15 @@ test('删除试跑配置后链路仍可回放，错误的会话与话轮组合�
   ).json()
   const href = prefix + '/studio#planners/' + p.id
   await page.goto(href + '?tab=config')
+  const release = await delayDelete(page, p.id)
   page.once('dialog', (dialog) => dialog.accept())
-  await button('删除规划').click()
+  try {
+    await button('删除规划').click()
+    await expect(view.getByRole('status')).toHaveText('正在处理请求…')
+    await expect(view.getByRole('heading', { name: '规划不存在' })).toHaveCount(0)
+  } finally {
+    await release()
+  }
   await expect(page).toHaveURL(/#planners\/new/)
   const history = href + '?tab=runs&session=' + receipt.sessionId + '&turn='
   await page.goto(history + receipt.turnId)
@@ -275,4 +308,30 @@ test('删除试跑配置后链路仍可回放，错误的会话与话轮组合�
   await expect(view.locator('.pl-result')).toContainText('未发货')
   await button('从此版本复制配置').click()
   await expect(button('保存规划')).toBeEnabled()
+})
+
+test('删除回执晚于切换规划时不会覆盖另一份编辑草稿', async ({ page }) => {
+  const { prefix } = await newWorkspace(page)
+  const create = async (name: string): Promise<PlanningAgent> =>
+    (await page.request.post(prefix + '/api/planners', { data: { ...defaultPlanner('mia'), name } })).json()
+  const first = await create('即将删除')
+  const next = await create('继续编辑')
+  const { view, button, combo } = controls(page)
+  await page.goto(prefix + '/studio#planners/' + first.id + '?tab=config')
+  const release = await delayDelete(page, first.id)
+  page.once('dialog', (dialog) => dialog.accept())
+  const field = view.getByLabel('规划名称')
+  try {
+    await button('删除规划').click()
+    await expect(view.getByRole('status')).toHaveText('正在处理请求…')
+    await combo('选择规划 Agent').selectOption(next.id)
+    await expect(field).toHaveValue(next.name)
+    await field.fill('另一份未保存的配置')
+  } finally {
+    await release()
+  }
+  await button('保存规划').click()
+  await expect(combo('选择规划 Agent')).toHaveValue(next.id)
+  await expect(combo('选择规划 Agent').locator('option:checked')).toContainText('另一份未保存的配置 · v2')
+  await expect(field).toHaveValue('另一份未保存的配置')
 })

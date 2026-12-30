@@ -100,9 +100,10 @@ function Editor({
   go,
   edit,
   update,
-}: Props & { edit?: Edit; update: (value?: Edit) => void }) {
+  mutation,
+}: Props & { edit?: Edit; update: (value?: Edit) => void; mutation: ReturnType<typeof useMutation> }) {
   const tr = useT()
-  const { isCurrent, busy, run, alert, setError } = useMutation()
+  const { isCurrent, busy, run, alert, setError } = mutation
   const [source] = useVisitState<PlanningAgent | undefined>('planner.copy', undefined)
   const [target] = useVisitState(
     'planner.host',
@@ -405,6 +406,10 @@ export default function PlannerStudio(props: PageProps) {
   const locked = user?.role !== 'admin'
   const rows = useMemo(() => plannerHistory(state.sessions), [state.sessions])
   const profiles = state.planners ?? []
+  // A deletion may reach the workspace stream before the HTTP acknowledgement.
+  // The visit survives the editor disappearing, but leaving this page still
+  // invalidates the receipt so it cannot redirect a later visit.
+  const editor = useMutation()
   const [edit, update] = useVisitState<Edit | undefined>('planner.editor', undefined)
   const [fallback] = useVisitState('planner.target', tab === 'runs' ? undefined : profiles[0]?.id || 'new')
   const target = id ?? fallback
@@ -506,10 +511,16 @@ export default function PlannerStudio(props: PageProps) {
             )}
             <RunBrowser rows={scope} active={row} />
           </>
+        ) : missing && editor.busy ? (
+          <div className="panel pl-blank" role="status">
+            <LoaderCircle size={18} className="spin" />
+            {tr('正在处理请求…')}
+          </div>
         ) : missing || (!ready && (tab === 'trial' || locked)) ? (
           <section className="panel pl-blank">
             <BrainCircuit size={26} />
             <h2>{tr(missing ? '规划不存在' : '请先保存一个规划 Agent')}</h2>
+            {editor.alert}
             {!locked && (
               <button className="btn primary" onClick={() => go('planners', undefined, 'config')}>
                 {tr('配置编排')}
@@ -519,7 +530,7 @@ export default function PlannerStudio(props: PageProps) {
         ) : tab === 'trial' && saved ? (
           <Trial {...props} locked={locked} current={saved} rows={scope} />
         ) : (
-          <Editor {...props} locked={locked} current={saved} edit={edit} update={update} />
+          <Editor {...props} locked={locked} current={saved} edit={edit} update={update} mutation={editor} />
         )}
       </div>
     </div>
