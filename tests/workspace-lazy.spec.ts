@@ -221,16 +221,48 @@ test('概览按需加载搜索结果和策略指引，慢速网络下保留输�
   expect(requested.filter((path) => guide.test(path))).toHaveLength(1)
 })
 
+async function holdSearchResults(page: Page) {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(/\/assets\/WorkspaceResults-[\w-]+\.js$/, async (route) => {
+    await gate
+    await route.continue()
+  })
+  return release
+}
+
+for (const action of ['首条', '末条', '改词'] as const) {
+  test('搜索结果加载前按方向键 · ' + action, async ({ page }) => {
+    const release = await holdSearchResults(page)
+    await page.goto('/studio#capabilities')
+    await expect(page.getByRole('button', { name: '注册能力' })).toBeVisible()
+    const field = page.locator('.command input')
+    try {
+      await page.keyboard.press('Control+k')
+      await field.fill('管理')
+      await expect(page.locator('.command [role=status]')).toBeVisible()
+      await field.press(action === '末条' ? 'ArrowUp' : 'ArrowDown')
+      if (action === '改词') await field.fill('MCP')
+    } finally {
+      release()
+    }
+    const results = page.locator('.command button.navlink:enabled')
+    if (action === '改词') {
+      await expect(results.first()).toContainText('MCP')
+      await expect(field).toBeFocused()
+    } else {
+      await expect(results.nth(1)).toBeVisible()
+      await expect(action === '首条' ? results.first() : results.last()).toBeFocused()
+    }
+    await expect(page).toHaveURL(/#capabilities$/)
+  })
+}
+
 for (const action of ['打开首条', '改词', '切换范围', '关闭再打开'] as const) {
   test('搜索结果加载前按回车 · ' + action, async ({ page }) => {
-    let release!: () => void
-    const gate = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    await page.route(/\/assets\/WorkspaceResults-[\w-]+\.js$/, async (route) => {
-      await gate
-      await route.continue()
-    })
+    const release = await holdSearchResults(page)
     await page.goto('/studio#overview')
     await expect(page.locator('.ov-trend')).toBeVisible()
     const field = page.locator('.command input')
