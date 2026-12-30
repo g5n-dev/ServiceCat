@@ -58,9 +58,8 @@ test('访客回执回到原轮，播放异常筛选、任务导航、知识核�
   expect(
     await page.evaluate(() => JSON.stringify([location.href, history.state, localStorage, sessionStorage])),
   ).not.toContain(text)
-  await page.getByRole('button', { name: '批量复测', exact: true }).click()
-  await expect(page.getByLabel('复测问题')).toHaveValue(text)
-  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '检索', exact: true }).click()
+  await expect(page.getByRole('region', { name: '回复依据核验' })).toContainText('候选回复核验')
   await page.getByRole('button', { name: '返回原轮次' }).click()
   await expect(page).toHaveURL(original)
   await expect(tuning.getByRole('button', { name: '带原问和答复核验' })).toBeFocused()

@@ -10,9 +10,10 @@ import {
   PencilLine,
   BookOpen,
   Network,
+  ArrowLeft,
 } from 'lucide-react'
 import { useT } from './i18n'
-import { useVisitState } from './navigation'
+import { useVisitState, visit } from './navigation'
 import { api, format } from './ui'
 import type { LibraryView, Match, PausedMatch, SearchExplanation } from '../knowledge'
 import { knowledgeDate, liveAge } from './KnowledgeReview'
@@ -76,6 +77,8 @@ export function SearchTest({
     undefined,
   )
   const valid = useValidSearchOrigin(state, origin, text)
+  const [turnId] = useVisitState('knowledge.returnTurn', '')
+  const fromTurn = turnId && visit()?.previous === '#quality/' + encodeURIComponent(turnId) + '?tab=metrics'
   const [failure, report] = useState('')
   const [cancelled, cancel] = useState(false)
   const [pending, set] = useState(false)
@@ -166,7 +169,15 @@ export function SearchTest({
   }
   return (
     <section className="kb-test panel">
-      <h2>{tr('模拟客户提问')}</h2>
+      <div className="between kb-hit-actions">
+        <h2>{tr('模拟客户提问')}</h2>
+        {fromTurn && origin !== 'invalid' && (
+          <button className="btn sm" type="button" onClick={() => history.back()}>
+            <ArrowLeft size={14} />
+            {tr('返回原轮次')}
+          </button>
+        )}
+      </div>
       <p>
         {tr('仅检索已发布的标题、关键词和正文。匹配程度相近时优先引用租户知识。')}{' '}
         {tr('每逾期一个复核周期扣 2 分，最多扣 6 分。')} {tr('已暂停的知识不参与排序。')}
