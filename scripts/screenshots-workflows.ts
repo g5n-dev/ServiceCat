@@ -10,6 +10,8 @@ export async function captureWorkspace(page: Page, output: string) {
     await page.mouse.move(700, 59)
     const account = page.getByRole('button', { name: '账户', exact: true })
     await account.locator('.profile-ears .profile-headset').waitFor({ timeout: 8000 })
+    await page.locator('.topbar .ops-launch + .alert-icon + .profile').waitFor({ timeout: 8000 })
+    if ((await page.locator('.topbar img').count()) !== 1) throw Error('顶栏应只显示账户头像')
     await account.locator('img').evaluate((photo: HTMLImageElement) => photo.decode())
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({

@@ -1,4 +1,5 @@
 import { CatMark } from './CatMark'
+import { AssistantButton } from './AssistantButton'
 import { createPortal } from 'react-dom'
 import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
@@ -486,19 +487,13 @@ export function OpsAssistant({
   const name = tr('运营助手')
   return (
     <>
-      <button
+      <AssistantButton
         ref={trigger}
-        type="button"
-        className={'ops-launch' + (proposal ? ' ready' : '')}
-        aria-label={name}
-        title={name}
-        aria-expanded={open}
-        aria-controls={open ? 'ops-panel' : undefined}
+        open={open}
+        busy={busy || !!pair}
+        ready={!!proposal}
         onClick={() => (open ? minimize() : show(true))}
-      >
-        <CatMark motion />
-        {busy || pair ? <LoaderCircle className="ops-spin" size={16} /> : proposal && <Check size={16} />}
-      </button>
+      />
       {open &&
         createPortal(
           <aside

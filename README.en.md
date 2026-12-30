@@ -44,11 +44,11 @@ Dashed amber underlines mark the original wording. Solid accent lines mark the r
   <img src="docs/showcase/prompt-feedback.gif" width="724" alt="Review two edits to a delivery prompt, submit them and wait for confirmation">
 </picture>
 
-Hover over a dashboard metric or focus it with Tab to see a single glint below the value. The [cat ears and headset](docs/showcase/profile-accessory.png) follow the account photo and match the selected cat color. The assistant next to it has its own button. With reduced motion or forced colors, text, icons and line styles still convey the result. [View the still image](docs/showcase/prompt-feedback.png).
+Hover over a dashboard metric or focus it with Tab to see a single glint below the value. The [cat ears and headset](docs/showcase/profile-accessory.png) follow the account photo and match the selected cat color. Select the sparkles icon to the left of the bell to open the operations assistant. With reduced motion or forced colors, text, icons and line styles still convey the result. [View the still image](docs/showcase/prompt-feedback.png).
 
 <picture>
   <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/profile-accessory.png">
-  <img src="docs/showcase/profile-accessory.gif" width="231" alt="The assistant follows the pointer. The ears and headset move on the account photo.">
+  <img src="docs/showcase/profile-accessory.gif" width="231" alt="The sparkles button opens the assistant. The ears and headset move when you hover over the account photo.">
 </picture>
 
 [Agent clarification and topic guidance](docs/clarification.md) · [Task evidence and speech naturalness](docs/training.md) · [Architecture and performance checks](docs/interaction-performance.md) (中文)

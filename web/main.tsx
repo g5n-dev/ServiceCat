@@ -513,13 +513,13 @@ function App({ user, state, logout, online, leaving }: Identity) {
         <button className="icon-btn theme-quick" aria-label={tr('切换主题')} onClick={switchTheme}>
           {dark ? <Sun size={18} /> : <Moon size={18} />}
         </button>
+        {(admin || user.role === 'operator') && (
+          <AssistantEntry key={user.id} {...props} suspended={mobile} />
+        )}
         <button className="icon-btn alert-icon" aria-label={tr('通知')} onClick={() => show('alerts')}>
           <Bell size={18} />
           {pending.length + reviews + alerts.length > 0 && <i />}
         </button>
-        {(admin || user.role === 'operator') && (
-          <AssistantEntry key={user.id} {...props} suspended={mobile} />
-        )}
         <button className="profile" title={user.name} onClick={() => show('workspace')}>
           <img className="avatar" src="/avatars/26.jpg" width={30} height={30} alt={tr('账户')} />
           <CatAccessory />

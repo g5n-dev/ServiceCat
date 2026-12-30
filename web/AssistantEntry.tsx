@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LoaderCircle } from 'lucide-react'
-import { CatMark } from './CatMark'
-import { useT } from './i18n'
+import { AssistantButton } from './AssistantButton'
 import { failed, type PageProps } from './ui'
 import './ops-assistant.css'
 
@@ -10,7 +8,6 @@ type Panel = typeof import('./OpsAssistant').OpsAssistant
 // The dashboard and model editor can request a panel before its code arrives.
 // Remember the latest request, then keep the mounted editor across navigation.
 export function AssistantEntry(props: PageProps & { suspended: boolean }) {
-  const tr = useT()
   const [request, launch] = useState<{ mode: 'dashboard' | 'token' }>()
   const [Assistant, loaded] = useState<Panel>()
   useEffect(() => {
@@ -42,19 +39,5 @@ export function AssistantEntry(props: PageProps & { suspended: boolean }) {
     }
   }, [loading])
   if (Assistant && request) return <Assistant {...props} request={request} />
-  const name = tr('运营助手')
-  return (
-    <button
-      type="button"
-      className="ops-launch"
-      aria-label={name}
-      title={name}
-      aria-expanded={false}
-      aria-busy={loading}
-      onClick={() => launch({ mode: 'token' })}
-    >
-      <CatMark motion />
-      {loading && <LoaderCircle className="ops-spin" size={16} />}
-    </button>
-  )
+  return <AssistantButton busy={loading} onClick={() => launch({ mode: 'token' })} />
 }

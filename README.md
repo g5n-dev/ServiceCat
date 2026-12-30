@@ -48,11 +48,11 @@
 
 - **定位**　悬停或用键盘聚焦大盘指标，数字下沿扫过一道光。搜索原话时，命中词保留下划线，当前消息短暂高亮。
 - **提交**　按下主按钮，图标轻摆、粒子散开。流光持续时请求仍在处理中，看到成功回执才算完成。校验失败时保留错误文本，按钮位置不变。
-- **账户**　右上角的[猫耳和耳麦](docs/showcase/profile-accessory.png)贴在账户头像上，跟随客服喵配色。悬停或用 Tab 聚焦时，猫耳依次轻动。左边的客服喵可以单独打开助手。
+- **账户**　右上角的[猫耳和耳麦](docs/showcase/profile-accessory.png)贴在账户头像上，跟随客服喵配色。悬停或用 Tab 聚焦时，猫耳依次轻动。点击铃铛左侧的星光图标可打开运营助手。
 
 <picture>
   <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/profile-accessory.png">
-  <img src="docs/showcase/profile-accessory.gif" width="231" alt="助手跟随指针探头，账户头像的猫耳和耳麦依次轻动">
+  <img src="docs/showcase/profile-accessory.gif" width="231" alt="星光图标打开运营助手，账户头像的猫耳和耳麦随悬停轻动">
 </picture>
 
 系统开启「减少动态效果」或强制颜色时，可通过文字、图标和线型辨认状态。[查看静态对照图](docs/showcase/prompt-feedback.png) · [动效与键盘操作](docs/workspace-ui.md#动效与差异高亮)

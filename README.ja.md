@@ -44,11 +44,11 @@
   <img src="docs/showcase/prompt-feedback.gif" width="724" alt="配送案内のプロンプトを2か所修正し、公開前の差分と完了通知を確認する様子">
 </picture>
 
-ダッシュボードの指標にマウスを重ねるか、Tab キーで移動すると、数値の下を光が一度だけ走ります。右上のアカウント写真には、選択した猫の色に合わせた[猫耳とヘッドセット](docs/showcase/profile-accessory.png)が付きます。隣の猫のボタンでアシスタントを開けます。視差効果の軽減や強制カラーを有効にしても、文字、アイコン、下線の種類で状態を確認できます。[静止画を見る](docs/showcase/prompt-feedback.png)。
+ダッシュボードの指標にマウスを重ねるか、Tab キーで移動すると、数値の下を光が一度だけ走ります。右上のアカウント写真には、選択した猫の色に合わせた[猫耳とヘッドセット](docs/showcase/profile-accessory.png)が付きます。通知ベルの左にある星のアイコンを押すと、運用アシスタントが開きます。視差効果の軽減や強制カラーを有効にしても、文字、アイコン、下線の種類で状態を確認できます。[静止画を見る](docs/showcase/prompt-feedback.png)。
 
 <picture>
   <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcset="docs/showcase/profile-accessory.png">
-  <img src="docs/showcase/profile-accessory.gif" width="231" alt="カーソルを追うアシスタントと、アカウント写真に付いた猫耳とヘッドセットの動き">
+  <img src="docs/showcase/profile-accessory.gif" width="231" alt="アシスタントを開く星のアイコンと、マウスを重ねると動くアカウント写真の猫耳とヘッドセット">
 </picture>
 
 [聞き返しと話題誘導](docs/clarification.md) · [タスク評価と音声の自然さ](docs/training.md) · [設計と性能の検証](docs/interaction-performance.md)（中国語）

@@ -17,34 +17,20 @@
     0 1px 12px #09202a0d;
 }
 .ops-launch {
-  display: grid;
-  place-items: center;
   position: relative;
-  width: 34px;
-  height: 34px;
-  border: 1px solid;
-  border-radius: 50%;
-  background: linear-gradient(160deg, var(--panel), var(--tint));
-  border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
 }
-.ops-launch:hover,
-.ops-launch.ready {
-  border-color: var(--accent);
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 28%, transparent);
+.ops-launch[aria-expanded='true'] {
+  color: var(--accent);
+  background: var(--tint);
 }
-.ops-launch .cat-peek {
-  width: 27px;
-}
-.ops-launch > svg {
+.ops-launch .ops-ready {
   position: absolute;
-  bottom: -5px;
-  left: -5px;
+  bottom: 1px;
+  right: 0;
   background: var(--accent);
   border-radius: 50%;
   color: var(--panel);
-  width: 16px;
-  height: 16px;
-  padding: 3px;
+  stroke-width: 3;
   border: 1px solid var(--panel);
 }
 .ops-panel:focus {
@@ -221,13 +207,6 @@
   .ops-panel {
     right: 12px;
     top: 59px;
-  }
-  .ops-launch {
-    width: 30px;
-    height: 30px;
-  }
-  .ops-launch .cat-peek {
-    width: 24px;
   }
   .ops-body {
     gap: 10px;

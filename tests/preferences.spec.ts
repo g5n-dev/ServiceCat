@@ -45,6 +45,9 @@ test('客服喵可跟随主题或独立换色，头像、耳麦、虚拟形象�
   await expect(page.locator('.v-switch .active')).toHaveText('虚拟形象')
   const mirror = await context.newPage()
   await mirror.goto('/studio')
+  await mirror.getByRole('button', { name: '运营助手', exact: true }).click()
+  const assistant = mirror.getByRole('dialog', { name: '运营助手' })
+  await expect(assistant).toBeVisible()
   await prefs(page).click()
   const colors = new Set<string>()
   for (const name of ['翡翠', '海蓝', '紫罗兰', '琥珀']) {
@@ -53,7 +56,9 @@ test('客服喵可跟随主题或独立换色，头像、耳麦、虚拟形象�
     expect(url).toBeTruthy()
     await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', url!)
     await expect(mirror.locator('.brand img')).toHaveAttribute('src', url!)
-    for (const selector of ['.ops-launch img', '.v-person .avatar img', '.pref-preview img']) {
+    await expect(assistant.locator('header img')).toHaveAttribute('src', url!)
+    await expect(mirror.locator('.topbar img')).toHaveCount(1)
+    for (const selector of ['.v-person .avatar img', '.pref-preview img']) {
       await expect(page.locator(selector)).toHaveAttribute('src', url!)
     }
     // Sample the actual SVG. A changing URL alone doesn't guarantee a different image.
@@ -148,10 +153,13 @@ test('四套皮肤的明暗配色对比度和窄屏交互', async ({ page }) => 
       // reading computed contrast; no fixed sleep.
       let sample: { accent: string; accentRatio: number; fillRatio: number; overflow: number }
       await expect
-        .poll(async () => {
-          sample = await dialog.evaluate(sampleSkin)
-          return sample.accentRatio >= 4.5 && sample.fillRatio >= 4.5
-        }, { timeout: 3000, intervals: [50] })
+        .poll(
+          async () => {
+            sample = await dialog.evaluate(sampleSkin)
+            return sample.accentRatio >= 4.5 && sample.fillRatio >= 4.5
+          },
+          { timeout: 3000, intervals: [50] },
+        )
         .toBe(true)
       accents.add(sample!.accent)
       expect(sample!.overflow).toBeLessThanOrEqual(1)
